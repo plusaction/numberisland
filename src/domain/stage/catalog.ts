@@ -11,4 +11,7 @@ export const STAGE_SKILLS: Record<StageId, readonly SkillId[]> = {
   pizza: ['ADD_CARRY', 'SUB_BORROW', 'RELATION'],
   cardbattle: ['ADD_CARRY', 'SUB_NOBORROW', 'COMPARE_EXPR'],
   race: ['ADD_CARRY', 'SUB_BORROW', 'SKIP_COUNT'],
+  frog: ['SKIP_COUNT', 'COMPOSE_10', 'MISSING_TERM'],
+  scale: ['RELATION', 'MISSING_TERM', 'ADD_CARRY'],
+  fruit: ['PLACE_VALUE', 'ADD_CARRY', 'SUB_BORROW'],
 };

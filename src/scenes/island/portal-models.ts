@@ -456,6 +456,84 @@ function race(g: Group) {
   part(g, new CylinderGeometry(0.075, 0.03, 0.12, 12), GOLD, { at: [-0.6, 0.23, 0.42], mat: gold });
 }
 
+/** 🐸 A frog mid-hop over a pond of lily pads (number-line stepping stones). */
+function frog(g: Group) {
+  part(g, disc(0.78, 0.06, 40), '#5fc9e8', { at: [0, 0.03, 0], mat: waterMaterial('#3fb6d9', '#8fe3f2', 1) });
+  // a curved path of pads, the frog on the middle one about to jump
+  const pads: [number, number][] = [
+    [-0.5, 0.28],
+    [-0.18, 0.05],
+    [0.16, 0.05],
+    [0.48, 0.28],
+  ];
+  pads.forEach(([x, z], i) => {
+    part(g, disc(0.17, 0.03, 20), i % 2 ? '#6cc85a' : '#86d66b', { at: [x, 0.08, z] });
+    part(g, ball(0.035, 8), '#ff9fc5', { at: [x + 0.08, 0.11, z - 0.06] });
+  });
+  const f = new Group();
+  part(f, ball(0.16, 18), '#7ed957', { scale: [1.15, 0.85, 1] });
+  part(f, ball(0.09, 12), '#c8f2a8', { at: [0, -0.03, 0.1], scale: [1.2, 0.8, 0.6] });
+  eyes(f, 0.13, 0.05, 0.08, 0.055);
+  for (const x of [-0.13, 0.13])
+    part(f, ball(0.06, 8), '#5fbf45', { at: [x, -0.1, 0.06], scale: [1, 0.5, 1.4] });
+  f.position.set(-0.18, 0.28, 0.05);
+  f.rotation.y = 0.5;
+  g.add(f);
+  // the hop arc: little dots to the next pad
+  for (let k = 1; k <= 3; k++) {
+    const t = k / 4;
+    part(g, ball(0.025, 8), PALETTE.white, {
+      at: [-0.18 + 0.34 * t, 0.3 + Math.sin(t * Math.PI) * 0.25, 0.05],
+    });
+  }
+}
+
+/** ⚖️ A toy seesaw scale with number weights in both pans, just balanced. */
+function scale(g: Group) {
+  part(g, new ConeGeometry(0.2, 0.4, 4), '#ffb84d', { at: [0, 0.2, 0], rot: [0, Math.PI / 4, 0] });
+  const beam = new Group();
+  part(beam, roundedBox(1.3, 0.06, 0.12, 0.03), '#ff7fa8');
+  for (const [x, c] of [
+    [-0.55, '#4fc3ff'],
+    [0.55, '#7ee08a'],
+  ] as const) {
+    part(beam, new CylinderGeometry(0.012, 0.012, 0.22, 6), '#e9edf5', { at: [x, -0.12, 0] });
+    part(beam, disc(0.2, 0.04, 20), '#fff1c2', { at: [x, -0.24, 0] });
+    part(beam, roundedBox(0.14, 0.14, 0.14, 0.04), c, { at: [x - 0.05, -0.15, 0] });
+    part(beam, roundedBox(0.1, 0.1, 0.1, 0.03), '#ffd23f', { at: [x + 0.08, -0.17, 0.02] });
+  }
+  beam.position.y = 0.44;
+  beam.rotation.z = 0.06;
+  g.add(beam);
+  part(g, ball(0.05, 10), PALETTE.sun, { at: [0, 0.48, 0.07] });
+}
+
+/** 🍎 A fruit stall: a crate of ten apples (two rows of five) and a few loose ones. */
+function fruit(g: Group) {
+  part(g, roundedBox(0.9, 0.26, 0.46, 0.04), '#c98a5c', { at: [0, 0.13, 0], mat: woodMaterial('#c98a5c') });
+  for (let i = 0; i < 10; i++) {
+    const x = -0.32 + (i % 5) * 0.16;
+    const z = i < 5 ? -0.09 : 0.09;
+    part(g, ball(0.075, 14), i === 9 ? '#ffb23c' : '#ff5f5f', { at: [x, 0.3, z] });
+  }
+  for (const [x, z] of [
+    [0.62, 0.32],
+    [0.48, 0.45],
+    [-0.6, 0.38],
+  ] as const) {
+    part(g, ball(0.075, 14), '#ff5f5f', { at: [x, 0.08, z] });
+    part(g, capsule(0.012, 0.04), '#8a5a3c', { at: [x, 0.17, z] });
+  }
+  // a striped awning on two posts
+  for (const x of [-0.45, 0.45])
+    part(g, new CylinderGeometry(0.025, 0.025, 0.9, 8), '#ffffff', { at: [x, 0.45, -0.28] });
+  for (let i = 0; i < 4; i++)
+    part(g, roundedBox(0.25, 0.05, 0.36, 0.02), i % 2 ? '#ffffff' : '#ff7fa8', {
+      at: [-0.375 + i * 0.25, 0.9, -0.16],
+      rot: [0.35, 0, 0],
+    });
+}
+
 const BUILD: Record<StageId, (g: Group) => void> = {
   bomb,
   zombie,
@@ -465,6 +543,9 @@ const BUILD: Record<StageId, (g: Group) => void> = {
   pizza,
   cardbattle: cards,
   race,
+  frog,
+  scale,
+  fruit,
 };
 
 export function portalModel(stage: StageId): Group {

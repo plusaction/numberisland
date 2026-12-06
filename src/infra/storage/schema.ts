@@ -90,6 +90,8 @@ export const ProfileSchema = v.object({
   friendFed: nonNeg,
   decorSeen: nonNeg,
   stamps: v.array(v.pipe(v.string(), v.maxLength(10))),
+  lastIsland: v.picklist([1, 2]),
+  island2Seen: v.boolean(),
   version: v.literal(PROFILE_VERSION),
 });
 
@@ -110,7 +112,24 @@ const MIGRATIONS: ((p: Raw) => Raw)[] = [
   }),
   // v6: five maps per stage, the first one open everywhere (D62)
   (p) => ({ ...p, maps: allMaps(), version: 6 }),
+  // v7: the rainbow island (D64) — its three stages get empty records, the hub starts on the first island
+  (p) => ({
+    ...p,
+    stageStats: fillStages(p.stageStats, () => ({ stars: 0, plays: 0, bestCorrect: 0 })),
+    tutorialSeen: fillStages(p.tutorialSeen, () => false),
+    maps: fillStages(p.maps, () => 1),
+    lastIsland: 1,
+    island2Seen: false,
+    version: 7,
+  }),
 ];
+
+/** Add a record entry for every stage that has none (keeps every existing entry as it is). */
+function fillStages<T>(rec: unknown, make: () => T): Raw {
+  const out: Raw = { ...((rec as Raw | undefined) ?? {}) };
+  for (const s of STAGE_IDS) if (!(s in out)) out[s] = make();
+  return out;
+}
 
 export interface LoadResult {
   profile: Profile;

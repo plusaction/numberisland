@@ -7,7 +7,7 @@ import { createStore } from 'zustand/vanilla';
 import { allows } from '../../domain/fsm';
 import type { Profile } from '../../domain/profile';
 import type { ApplyOutcome } from '../../domain/progression/progression';
-import type { RoundResult, StageId } from '../../domain/stage/types';
+import { ISLAND_STAGES, type IslandId, type RoundResult, type StageId } from '../../domain/stage/types';
 import { SCREENS, type Screen } from '../machines';
 
 export type { Screen } from '../machines';
@@ -29,6 +29,8 @@ export interface GameActions {
   go(screen: Screen): void;
   setProfile(p: Profile): void;
   select(stage: StageId): void;
+  /** Show the other island (D64): its first stage is picked and the island is remembered in the profile. */
+  sail(island: IslandId): void;
   pickMap(stage: StageId, map: number): void;
   finishRound(result: RoundResult, outcome: ApplyOutcome): void;
   restart(): void;
@@ -56,7 +58,18 @@ export function createGameStore() {
           console.warn(`[screens] refused ${s.screen} → ${screen}`);
           return s;
         }),
-      setProfile: (profile) => set({ profile }),
+      // a profile just loaded that was last on the rainbow island: the hub opens there again
+      setProfile: (profile) =>
+        set((s) =>
+          !s.profile && profile.lastIsland === 2
+            ? { profile, selected: ISLAND_STAGES[2][0] as StageId }
+            : { profile },
+        ),
+      sail: (island) =>
+        set((s) => ({
+          selected: ISLAND_STAGES[island][0] as StageId,
+          profile: s.profile ? { ...s.profile, lastIsland: island } : s.profile,
+        })),
       select: (selected) => set({ selected }),
       pickMap: (stage, map) => set((s) => ({ mapPick: { ...s.mapPick, [stage]: map } })),
       finishRound: (lastResult, lastOutcome) =>

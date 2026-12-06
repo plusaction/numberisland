@@ -12,10 +12,22 @@ export const STAGE_IDS = [
   'pizza',
   'cardbattle',
   'race',
+  // 무지개 섬 (D64): opens once every first-island stage has been played through once
+  'frog',
+  'scale',
+  'fruit',
 ] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
-export type StageGroup = 'block' | 'collect' | 'together';
+export type IslandId = 1 | 2;
+/** Which stages live on which island (the hub shows one island at a time; the boat goes between them). */
+export const ISLAND_STAGES: Record<IslandId, readonly StageId[]> = {
+  1: ['bomb', 'zombie', 'fishing', 'slime', 'escape', 'pizza', 'cardbattle', 'race'],
+  2: ['frog', 'scale', 'fruit'],
+};
+export const islandOf = (s: StageId): IslandId => (ISLAND_STAGES[2].includes(s) ? 2 : 1);
+
+export type StageGroup = 'block' | 'collect' | 'together' | 'rainbow';
 export const STAGE_GROUP: Record<StageId, StageGroup> = {
   bomb: 'block',
   zombie: 'block',
@@ -25,6 +37,9 @@ export const STAGE_GROUP: Record<StageId, StageGroup> = {
   pizza: 'together',
   cardbattle: 'together',
   race: 'together',
+  frog: 'rainbow',
+  scale: 'rainbow',
+  fruit: 'rainbow',
 };
 export const STAGE_PLAYERS: Record<StageId, 1 | 2 | 'both'> = {
   bomb: 1,
@@ -35,6 +50,9 @@ export const STAGE_PLAYERS: Record<StageId, 1 | 2 | 'both'> = {
   pizza: 'both',
   cardbattle: 'both',
   race: 'both',
+  frog: 1,
+  scale: 1,
+  fruit: 1,
 };
 /** Implemented stages (others show "준비 중" in the hub). */
 export const PLAYABLE: readonly StageId[] = [

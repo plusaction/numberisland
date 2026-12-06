@@ -381,3 +381,54 @@ test('[D62] five maps per stage: only the first is open, its mission opens the n
   await expect(page.getByTestId('maps')).toHaveAttribute('data-map', '0');
   expect(errors).toEqual([]);
 });
+
+test('[D64] the boat: locked until each of the 8 games is played once, then it sails to the rainbow island and back', async ({
+  page,
+}, info) => {
+  test.setTimeout(300_000);
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  type P = { stageStats: Record<string, { plays: number }>; lastIsland: number; island2Seen: boolean };
+  type St = {
+    __store: {
+      getState(): { profile: P; selected: string; setProfile(p: P): void };
+    };
+  };
+  const boat = page.getByTestId('boat');
+  await expect(boat).toHaveAttribute('data-open', 'false');
+  await boat.click();
+  await expect(page.getByTestId('boat-trip')).toHaveCount(0);
+  // seven of eight played: still locked
+  const play = (ids: string[]) =>
+    page.evaluate((list) => {
+      const st = (globalThis as unknown as St).__store.getState();
+      const p = structuredClone(st.profile);
+      for (const k of list) p.stageStats[k] = { ...p.stageStats[k], plays: 1 } as { plays: number };
+      st.setProfile(p);
+    }, ids);
+  await play(['bomb', 'zombie', 'fishing', 'slime', 'escape', 'pizza', 'cardbattle']);
+  await expect(boat).toHaveAttribute('data-open', 'false');
+  await play(['race']);
+  await expect(boat).toHaveAttribute('data-open', 'true');
+  await expect(page.getByTestId('boat-ready')).toBeVisible();
+  await page.getByTestId('boat-go').click();
+  await expect(page.getByTestId('boat-trip')).toBeVisible();
+  await page.getByTestId('boat-skip').click();
+  await expect
+    .poll(() => page.evaluate(() => (globalThis as unknown as St).__store.getState().selected))
+    .toBe('frog');
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'frog');
+  const saved = await page.evaluate(() => (globalThis as unknown as St).__store.getState().profile);
+  expect(saved.lastIsland).toBe(2);
+  expect(saved.island2Seen).toBe(true);
+  // and back home again
+  await page.getByTestId('boat').click();
+  await page.getByTestId('boat-skip').click();
+  await expect
+    .poll(() => page.evaluate(() => (globalThis as unknown as St).__store.getState().selected))
+    .toBe('bomb');
+  expect(errors.filter((e) => !/Device Lost|Instance|popErrorScope|\[render\]|experimental/.test(e))).toEqual(
+    [],
+  );
+});

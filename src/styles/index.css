@@ -1661,7 +1661,7 @@
       padding: 0.2rem 0.75rem;
     }
     .hub-meta {
-      top: 6.6rem;
+      top: 7rem;
       left: 0.6rem;
       right: 0.6rem;
       flex-direction: row;
@@ -1676,7 +1676,7 @@
       display: none;
     }
     .hub-note {
-      top: 13.4rem;
+      top: 16rem;
       font-size: 1.3rem;
     }
     .badge {
@@ -2035,5 +2035,93 @@
   }
   .world-sky[data-warming]::after {
     animation: none;
+  }
+}
+
+/* ── the boat between the islands (D64) ─────────────────────────────── */
+@layer components {
+  .boat-trip {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 1rem;
+    background: linear-gradient(#bfe6ff 0%, #e9f7ff 55%, #6fd0e3 55%, #3fb6d9 100%);
+    animation: boat-trip-in 0.3s ease-out;
+  }
+  .boat-trip-sky {
+    position: relative;
+    width: min(92vw, 640px);
+    height: 220px;
+  }
+  .boat-trip-isle {
+    position: absolute;
+    bottom: 40px;
+    font-size: 4.5rem;
+    line-height: 1;
+  }
+  .boat-trip-isle-from {
+    left: 0;
+  }
+  .boat-trip-isle-to {
+    right: 0;
+  }
+  .boat-trip-boat {
+    position: absolute;
+    bottom: 22px;
+    left: 12%;
+    animation:
+      boat-trip-sail 2.8s ease-in-out forwards,
+      boat-trip-bob 0.9s ease-in-out infinite alternate;
+  }
+  .boat-trip-waves {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 36px;
+    border-radius: 18px;
+    background: repeating-linear-gradient(90deg, #ffffff 0 18px, transparent 18px 36px);
+    opacity: 0.55;
+    animation: boat-trip-waves 1.2s linear infinite;
+  }
+  .boat-trip-text {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--color-ink);
+    background: var(--color-milk);
+    padding: 0.4rem 1.2rem;
+    border-radius: 999px;
+  }
+  .boat-trip-skip {
+    font-size: 1.2rem;
+  }
+  .boat-trip-still .boat-trip-boat,
+  .boat-trip-still .boat-trip-waves {
+    animation: none;
+    left: 40%;
+  }
+  @keyframes boat-trip-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes boat-trip-sail {
+    to {
+      left: 68%;
+    }
+  }
+  @keyframes boat-trip-bob {
+    to {
+      translate: 0 -6px;
+      rotate: 3deg;
+    }
+  }
+  @keyframes boat-trip-waves {
+    to {
+      background-position: 36px 0;
+    }
   }
 }

@@ -4,9 +4,9 @@ import { type AdaptiveState, clampLevel, createAdaptiveState, DEFAULT_SETTINGS }
 import { DEFAULT_STEP, type NumberStep } from './edu/steps';
 import type { LevelId, SkillId } from './edu/types';
 import type { Stars } from './scoring/medals';
-import { STAGE_IDS, type StageId } from './stage/types';
+import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 6;
+export const PROFILE_VERSION = 7;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -81,6 +81,10 @@ export interface Profile {
   decorSeen: number;
   /** Days ("YYYY-MM-DD") on which the daily adventure was finished. */
   stamps: string[];
+  /** The island the hub last showed (D64): the child comes back to where they were. */
+  lastIsland: IslandId;
+  /** The "the boat is ready!" card for the rainbow island has been shown (it shows once). */
+  island2Seen: boolean;
   version: number;
 }
 
@@ -128,6 +132,8 @@ export function defaultProfile(id: string, nickname: string, now: string): Profi
     friendFed: 0,
     decorSeen: 0,
     stamps: [],
+    lastIsland: 1,
+    island2Seen: false,
     version: PROFILE_VERSION,
   };
 }

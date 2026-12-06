@@ -83,6 +83,28 @@ export const MISSIONS: Record<StageId, readonly Check[]> = {
     (r) => has(r, 'zombieBoss'),
     (r) => r.stars === 3,
   ],
+  // 무지개 섬 (D64)
+  frog: [
+    done,
+    (r) => cleanRight(r) >= 3,
+    (r) => bestRun(r) >= 3,
+    (r) => done(r) && r.hintsUsed === 0,
+    (r) => r.stars === 3,
+  ],
+  scale: [
+    done,
+    (r) => cleanRight(r) >= 3,
+    (r) => bestRun(r) >= 3,
+    (r) => done(r) && r.wrong === 0,
+    (r) => r.stars === 3,
+  ],
+  fruit: [
+    done,
+    (r) => cleanRight(r) >= 3,
+    (r) => bestRun(r) >= 3,
+    (r) => done(r) && r.hintsUsed === 0,
+    (r) => r.stars === 3,
+  ],
 };
 
 export const clampMap = (m: number) => Math.max(0, Math.min(MAP_COUNT - 1, Math.floor(m)));

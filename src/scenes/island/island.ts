@@ -21,11 +21,11 @@ import {
 } from 'three/webgpu';
 import { DECOR, type DecorId } from '../../domain/meta';
 import { createRng } from '../../domain/rng/rng';
-import { STAGE_GROUP, STAGE_IDS, type StageId } from '../../domain/stage/types';
+import { ISLAND_STAGES, type IslandId, STAGE_GROUP, type StageId } from '../../domain/stage/types';
 import { Spring } from '../../engine/fx/juice';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { releaseTree } from '../../engine/geo/release';
-import { ball, blob, disc, ring, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
+import { ball, blob, capsule, disc, ring, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
 import {
   grassMaterial,
@@ -43,7 +43,12 @@ import { createFriend } from './friend';
 import { portalModel } from './portal-models';
 import { initWander, type Obstacle, stepWander, type WanderWorld } from './wander';
 
-const ZONE_COLOR = { block: PALETTE.peach, collect: PALETTE.sky, together: PALETTE.lavender } as const;
+const ZONE_COLOR = {
+  block: PALETTE.peach,
+  collect: PALETTE.sky,
+  together: PALETTE.lavender,
+  rainbow: '#ffc4e1',
+} as const;
 /** Portal angles: block (left), collect (front-right), together (back). */
 const ANGLES: Record<StageId, number> = {
   bomb: 200,
@@ -54,11 +59,26 @@ const ANGLES: Record<StageId, number> = {
   pizza: 50,
   cardbattle: 95,
   race: 140,
+  // 무지개 섬 (D64): three portals spread round its own island
+  frog: 270,
+  scale: 30,
+  fruit: 150,
+};
+/** Where the boat waits in the sea, per island (between portals, so it never hides one). */
+const BOAT_ANGLE: Record<IslandId, number> = { 1: 117, 2: 210 };
+/** Each island's own look: sand, grass, the tree's crown. */
+const LOOK: Record<IslandId, { sand: string; grass: string; crown: string; houses: boolean }> = {
+  1: { sand: PALETTE.sand, grass: '#7cc96f', crown: '#5fb86c', houses: true },
+  2: { sand: '#ffe0ef', grass: '#9fe3c4', crown: '#ffb3d1', houses: false },
 };
 
 export interface IslandOptions {
   selected: StageId;
   fruits: number;
+  /** Which island to build (default the first). */
+  island?: IslandId;
+  /** The boat in the sea was tapped (hub: sail to the other island, or say how to open it). */
+  onBoat?(): void;
   reducedMotion: boolean;
   /** Title / placement backdrop: slow camera sway, no selection, the monster friend on the beach. */
   showcase?: boolean;
@@ -109,7 +129,11 @@ function orbitLerp(from: Vector3, to: Vector3, k: number) {
 }
 
 export function createIsland(world: RenderWorld, opts: IslandOptions): IslandController {
-  const rng = createRng('island');
+  const islandId: IslandId = opts.island ?? 1;
+  /** The rainbow island's own rainbow (the first island earns its rainbow as a decoration). */
+  let decorBow: Decor | null = null;
+  const look = LOOK[islandId];
+  const rng = createRng(islandId === 1 ? 'island' : 'island-2');
   const root = new Group();
   root.name = 'island';
   world.scene.add(root);
@@ -135,11 +159,11 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const farSea = new Mesh(waterRing(22, 140), sea.material);
   farSea.position.y = sea.position.y;
   root.add(farSea);
-  const base = new Mesh(disc(7.2, 1.4, 96), sandMaterial(PALETTE.sand));
+  const base = new Mesh(disc(7.2, 1.4, 96), sandMaterial(look.sand));
   base.position.y = -0.7;
   base.receiveShadow = true;
   root.add(markStatic(base));
-  const grass = new Mesh(disc(6.6, 0.3, 96), grassMaterial('#7cc96f'));
+  const grass = new Mesh(disc(6.6, 0.3, 96), grassMaterial(look.grass));
   grass.position.y = 0.1;
   grass.receiveShadow = true;
   root.add(markStatic(grass));
@@ -147,7 +171,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   // zone paths (coloured stepping stones toward each portal)
   const portals = new Map<StageId, { group: Group; ring: Mesh; spring: Spring; pos: Vector3 }>();
   const proxies: Object3D[] = [];
-  for (const id of STAGE_IDS) {
+  for (const id of ISLAND_STAGES[islandId]) {
     const a = (ANGLES[id] * Math.PI) / 180;
     const pos = new Vector3(Math.cos(a) * 4.7, 0.25, Math.sin(a) * 4.7);
     const g = new Group();
@@ -193,7 +217,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   trunk.position.y = 1.0;
   trunk.castShadow = true;
   markStatic(trunk);
-  const crown = new Mesh(blob(1.1, rng, 0.15), grassMaterial('#5fb86c'));
+  const crown = new Mesh(blob(1.1, rng, 0.15), grassMaterial(look.crown));
   crown.position.y = 2.25;
   crown.castShadow = true;
   tree.add(trunk, crown);
@@ -225,7 +249,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   // everything the friend has to walk round (its little brain gets this list — see wander.ts)
   const obstacles: Obstacle[] = [{ x: 0, z: 0, r: 1.15, interesting: true }];
   for (const p of portals.values()) obstacles.push({ x: p.pos.x, z: p.pos.z, r: 0.88, interesting: true });
-  for (const [deg, color, size] of buildings) {
+  for (const [deg, color, size] of look.houses ? buildings : []) {
     const a = (deg * Math.PI) / 180;
     obstacles.push({ x: Math.cos(a) * 2.6, z: Math.sin(a) * 2.6, r: size * 0.72 });
     const house = new Mesh(roundedBox(size, size * 0.9, size), toyMaterial(color, { finish: 'satin' }));
@@ -310,10 +334,97 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     bushes.setColorAt(i, tint.set(i % 3 ? '#86d49a' : '#a8ebd8'));
   }
   root.add(bushes);
+
+  // the boat between the islands (D64): bobbing in the sea by the beach, tap it to sail
+  const boat = new Group();
+  {
+    const hull = new Mesh(capsule(0.42, 1.3), toyMaterial('#ff8a5c', { finish: 'satin' }));
+    hull.rotation.z = Math.PI / 2;
+    hull.scale.set(0.75, 1, 1.25);
+    const deck = new Mesh(roundedBox(1.5, 0.12, 0.62, 0.05), woodMaterial('#e8b07a'));
+    deck.position.y = 0.28;
+    const mast = new Mesh(new CylinderGeometry(0.04, 0.05, 1.5, 8), woodMaterial('#a0643c'));
+    mast.position.y = 1.0;
+    const sail = new Mesh(
+      new CylinderGeometry(0, 0.55, 1.05, 3),
+      toyMaterial(PALETTE.white, { finish: 'satin' }),
+    );
+    sail.scale.set(1, 1, 0.12);
+    sail.position.set(0.25, 1.05, 0);
+    const flag = new Mesh(
+      roundedBox(0.3, 0.18, 0.02, 0.01),
+      toyMaterial(islandId === 1 ? '#ff7fa8' : '#4fc3ff'),
+    );
+    flag.position.set(0.15, 1.78, 0);
+    for (const m of [hull, deck, mast, sail, flag]) {
+      m.castShadow = true;
+      boat.add(m);
+    }
+    // a rainbow stripe on the hull: this boat goes to the rainbow island
+    ['#ff5f7e', '#ffd23f', '#4fc3ff'].forEach((c, i) => {
+      const band = new Mesh(roundedBox(1.62, 0.05, 0.9, 0.02), toyMaterial(c));
+      band.position.y = 0.05 - i * 0.07;
+      boat.add(band);
+    });
+    const ba = (BOAT_ANGLE[islandId] * Math.PI) / 180;
+    boat.position.set(Math.cos(ba) * 7.7, -0.35, Math.sin(ba) * 7.7);
+    boat.rotation.y = -ba;
+    const boatProxy = new Mesh(
+      new CylinderGeometry(1.2, 1.2, 2.4, 10),
+      new MeshBasicNodeMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+    );
+    boatProxy.position.y = 0.9;
+    boatProxy.layers.set(1);
+    boatProxy.userData.boat = true;
+    boat.add(boatProxy);
+    if (!opts.showcase) proxies.push(boatProxy);
+    root.add(boat);
+  }
+  // the rainbow island: a rainbow over it from the start, balloons and cloud puffs drifting round
+  const floaters: { o: Object3D; y: number; ph: number }[] = [];
+  if (islandId === 2) {
+    const bow = decorModel('rainbow');
+    root.add(bow.group);
+    decorBow = bow;
+    const colors = ['#ff7fa8', '#ffd23f', '#4fc3ff', '#7ee08a', '#c49bff'];
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.3;
+      const b = new Group();
+      const orb = new Mesh(
+        ball(0.3, 14),
+        toyMaterial(colors[i % colors.length] as string, { rimStrength: 0.4 }),
+      );
+      orb.scale.set(1, 1.15, 1);
+      const str = new Mesh(new CylinderGeometry(0.01, 0.01, 1.1, 4), toyMaterial(PALETTE.white));
+      str.position.y = -0.8;
+      b.add(orb, str);
+      const y = 2.6 + (i % 3) * 0.5;
+      b.position.set(Math.cos(a) * 6.2, y, Math.sin(a) * 6.2);
+      root.add(b);
+      floaters.push({ o: b, y, ph: i * 1.3 });
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const c = new Group();
+      for (let k = 0; k < 3; k++) {
+        const puff = new Mesh(ball(0.42 - k * 0.06, 12), toyMaterial(PALETTE.white, { finish: 'matte' }));
+        puff.position.set(k * 0.46 - 0.46, k === 1 ? 0.2 : 0, 0);
+        c.add(puff);
+      }
+      // high and wide, so a puff never sits in front of the camera
+      const y = 6.4 + (i % 2) * 0.8;
+      c.position.set(Math.cos(a) * 10.5, y, Math.sin(a) * 10.5);
+      root.add(c);
+      floaters.push({ o: c, y, ph: i * 2.1 });
+    }
+  }
   const batch = mergeStatic(root);
   root.userData.batch = batch;
 
-  let selected = opts.selected;
+  // a stage from the other island was picked last: start on this island's first portal
+  let selected: StageId = portals.has(opts.selected)
+    ? opts.selected
+    : (ISLAND_STAGES[islandId][0] as StageId);
   let t = 0;
   const camPos = new Vector3();
   const camLook = new Vector3();
@@ -359,7 +470,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const UP = new Vector3(0, 1, 0);
   /** Drag-to-turn: yaw added to the selected portal's view while a pointer drags (radians). */
   let dragYaw = 0;
-  let drag: { x: number; moved: boolean; id: StageId | undefined; friend: boolean } | null = null;
+  let drag: { x: number; moved: boolean; id: StageId | undefined; friend: boolean; boat: boolean } | null =
+    null;
   const DRAG_START = 0.03; // NDC: less than this is a tap
   const TURN = 2.2; // radians per full screen width
 
@@ -392,7 +504,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     select: (id) => applySelection(id),
     setFruits,
     setMeta(meta) {
-      DECOR.slice(0, meta.decor).forEach((id, i) => {
+      // decorations belong to the first island (the rainbow island has its own look)
+      DECOR.slice(0, islandId === 1 ? meta.decor : 0).forEach((id, i) => {
         if (decor.has(id)) return;
         const d = decorModel(id);
         const [deg, r] = DECOR_SPOT[id];
@@ -440,6 +553,11 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         if (!opts.reducedMotion) p.group.rotation.y += dt * (sid === selected ? 0.8 : 0.15);
       }
       crown.scale.setScalar(1 + Math.sin(t * 1.3) * 0.015);
+      if (!opts.reducedMotion) {
+        boat.position.y = -0.35 + Math.sin(t * 1.4) * 0.06;
+        boat.rotation.x = Math.sin(t * 1.1) * 0.05;
+        for (const f of floaters) f.o.position.y = f.y + Math.sin(t * 0.9 + f.ph) * 0.18;
+      }
       if (opts.showcase) {
         // keep the friend in the lower-right corner of the screen (beside the card) on any aspect ratio
         friendRay.setFromCamera(friendNdc.set(0.8, -0.6), world.camera);
@@ -495,7 +613,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       friend.update(dt, t, opts.reducedMotion);
       for (const d of decor.values()) if (!opts.reducedMotion) d.update?.(t);
       // the rainbow always arches across the back of the view (seen edge-on it would look like a pole)
-      const bow = decor.get('rainbow');
+      const bow = decor.get('rainbow') ?? decorBow;
       if (bow) {
         const yaw = Math.atan2(camPos.x, camPos.z);
         bow.group.rotation.y = yaw;
@@ -515,6 +633,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
           moved: false,
           id: hit?.object.userData.stage as StageId | undefined,
           friend: hit?.object.userData.friend === true,
+          boat: hit?.object.userData.boat === true,
         };
         return;
       }
@@ -528,7 +647,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         return;
       }
       // up
-      const { moved, id, friend: friendTap } = drag;
+      const { moved, id, friend: friendTap, boat: boatTap } = drag;
       drag = null;
       if (moved) {
         // settle on the portal the camera now faces
@@ -552,6 +671,10 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       }
       if (friendTap) {
         opts.onFriend?.();
+        return;
+      }
+      if (boatTap) {
+        opts.onBoat?.();
         return;
       }
       // a plain tap: pick that portal, or enter the one already picked

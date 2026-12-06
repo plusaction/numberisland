@@ -19,6 +19,9 @@ const SPECIAL: Record<StageId, string | null> = {
   pizza: 'pizzaVip',
   cardbattle: 'cardPerfect',
   race: 'raceWin',
+  frog: null,
+  scale: null,
+  fruit: null,
 };
 
 /** Badges this round deserves (whether or not they are already owned). */
