@@ -36,6 +36,7 @@ for (const stage of [
   'pizza',
   'race',
   'zombie',
+  'frog',
 ] as const) {
   test(`[A1:${stage}] [G2:${stage}] round → result with stars, new thing, next goal`, async ({
     page,

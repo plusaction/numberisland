@@ -15,4 +15,5 @@ export const STAGE_LOADERS: Partial<Record<StageId, () => Promise<AnyStageModule
   race: () => import('./race/index').then((m) => m.raceModule as AnyStageModule),
   zombie: () => import('./zombie/index').then((m) => m.zombieModule as AnyStageModule),
   cardbattle: () => import('./cardbattle/index').then((m) => m.cardModule as AnyStageModule),
+  frog: () => import('./frog/index').then((m) => m.frogModule as AnyStageModule),
 };

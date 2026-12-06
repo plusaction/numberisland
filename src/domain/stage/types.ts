@@ -64,6 +64,7 @@ export const PLAYABLE: readonly StageId[] = [
   'pizza',
   'race',
   'zombie',
+  'frog',
 ];
 
 /** One simulation tick of semantic input (already resolved from pointer/keys/pad by the scene). */

@@ -1,0 +1,59 @@
+import type { StageModule } from '../_shared/module';
+import { isFinale } from '../_shared/round';
+import {
+  FROG_PHASES,
+  FROG_PHASES_INITIAL,
+  type FrogAction,
+  type FrogState,
+  frogRules,
+  initFrog,
+  landing,
+  solveFrog,
+} from './rules';
+import { createFrogScene } from './scene';
+
+/**
+ * Goal line: "🐸 7 + ? = 12". While the frog hops, the card fills the "?"; after a wrong card it shows the
+ * true sentence of where the frog really went (7 + 3 = 10), never a false "= 12".
+ */
+export function frogGoal(s: FrogState): string {
+  const p = s.puzzle;
+  if (!p) return '';
+  const card = s.jumped === null ? undefined : p.cards.find((c) => c.id === s.jumped);
+  const op = p.op === '+' ? '+' : '−';
+  if (card) return `🐸 ${p.start} ${op} ${card.value} = ${landing(p, card.value)}`;
+  return `🐸 ${p.start} ${op} ? = ${p.target}`;
+}
+
+export const frogModule: StageModule<FrogState, FrogAction> = {
+  id: 'frog',
+  rules: { ...frogRules, init: (seed, level, opts) => initFrog(seed, level, opts) },
+  bgm: 'fishing',
+  createScene: createFrogScene,
+  keyboard: {
+    targets: (s) => (s.phase === 'play' ? (s.puzzle?.cards.map((c) => c.id) ?? []) : []),
+    confirm: (_s, id) => ({ action: { t: 'jump', id } }),
+  },
+  hud: (s) => ({
+    core: s.core,
+    question: s.core.asked?.question ?? null,
+    goal: frogGoal(s),
+    wrong: s.phase === 'oops' ? s.lastWrong : null,
+    success: s.phase === 'hop',
+    hintMode: 'pair',
+    ...(s.puzzle ? { target: s.puzzle.target, pairOp: s.puzzle.op } : {}),
+  }),
+  glowTarget: (s) => (s.puzzle ? (solveFrog(s.puzzle)[0] ?? null) : null),
+  solution: (s) =>
+    s.puzzle
+      ? solveFrog(s.puzzle)
+          .slice(0, 1)
+          .map((id) => ({ t: 'jump' as const, id }))
+      : [],
+  phases: FROG_PHASES,
+  initialPhase: FROG_PHASES_INITIAL,
+  hudKey: (s) => `${s.puzzle ? `${s.puzzle.start}${s.puzzle.op}${s.puzzle.target}` : '-'}|${s.jumped ?? ''}`,
+  finale: (s) => isFinale(s.core),
+  hintAction: { t: 'hint' },
+  retryAction: { t: 'retry' },
+};

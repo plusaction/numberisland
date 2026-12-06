@@ -117,6 +117,26 @@ stateDiagram-v2
 | knock | — | 예 | play | the zombie bumps the door and hops back |
 | done | — | — | — | round over |
 
+### 🐸 개구리 징검다리 (`frog`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> hop
+  play --> oops
+  hop --> play
+  hop --> done
+  oops --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | hop, oops | pick the jump card that lands on the target pad |
+| hop | — | 예 | play, done | right card: the frog hops there, counting |
+| oops | — | 예 | play | wrong card: lands on another pad, swims back |
+| done | — | — | — | round over |
+
 ### ③ 숫자 낚시 (`fishing`)
 
 ```mermaid
