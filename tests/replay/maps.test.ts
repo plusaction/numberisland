@@ -8,6 +8,7 @@ import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
+import { scaleModule } from '../../src/stages/scale/index';
 import { slimeModule } from '../../src/stages/slime/index';
 import { zombieModule } from '../../src/stages/zombie/index';
 
@@ -21,6 +22,7 @@ const MODULES = [
   ['race', raceModule],
   ['zombie', zombieModule],
   ['frog', frogModule],
+  ['scale', scaleModule],
 ] as const;
 
 function playOut(mod: unknown, seed: string, step: 1 | 2 | 3): RoundResult {

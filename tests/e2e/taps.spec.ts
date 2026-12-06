@@ -7,7 +7,17 @@ import { startFresh, throughPlacement, url } from './helpers';
  * Phone size — the tightest layout, where an invisible overlay or a hidden hit shape hurt most.
  * Slime merges tap-then-tap, so there the second tap goes on another slime.
  */
-const STAGES = ['fishing', 'bomb', 'slime', 'escape', 'pizza', 'cardbattle', 'zombie', 'frog'] as const;
+const STAGES = [
+  'fishing',
+  'bomb',
+  'slime',
+  'escape',
+  'pizza',
+  'cardbattle',
+  'zombie',
+  'frog',
+  'scale',
+] as const;
 
 interface StageHook {
   runtime: { screenPos(id: number): { x: number; y: number } | null; state: Record<string, unknown> };

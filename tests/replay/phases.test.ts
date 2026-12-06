@@ -7,6 +7,7 @@ import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
+import { scaleModule } from '../../src/stages/scale/index';
 import { slimeModule } from '../../src/stages/slime/index';
 import { zombieModule } from '../../src/stages/zombie/index';
 
@@ -39,6 +40,7 @@ const noise: Record<string, (s: Any, r: Rand, m: Any) => Any[]> = {
     return c.length ? [{ t: 'pick', value: c[r.int(0, c.length - 1)].value }] : [];
   },
   frog: (_s, r) => (r.chance(0.1) ? [{ t: 'hint' }] : [{ t: 'jump', id: r.int(0, 3) }]),
+  scale: (_s, r) => (r.chance(0.1) ? [{ t: 'hint' }] : [{ t: 'put', id: r.int(0, 3) }]),
   zombie: (_s, r) => [
     r.chance(0.25) ? { t: 'aim', who: r.chance(0.5) ? 1 : 0 } : { t: 'card', id: r.int(0, 3) },
   ],
@@ -54,6 +56,7 @@ const MODULES = [
   raceModule,
   zombieModule,
   frogModule,
+  scaleModule,
 ] as const;
 
 describe('[S1] 스테이지 단계 전이표', () => {

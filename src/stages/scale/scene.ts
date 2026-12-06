@@ -1,0 +1,306 @@
+/**
+ * ⚖️ 시소 저울 diorama (D64): a toy balance on a post. The left pan carries the left side (6 + 3: two
+ * weights; 9 − 4: a weight with a balloon pulling −4 up), the right pan carries one weight and an empty
+ * spot. The beam leans to the heavier side and swings on a spring. A picked weight flies onto the spot;
+ * the right one swings the beam flat with a "같다!" sparkle, a wrong one tips it and the weight hops back.
+ */
+import { CylinderGeometry, Group, Mesh, RingGeometry, Vector3 } from 'three/webgpu';
+import { ball, disc, roundedBox } from '../../engine/geo/shapes';
+import { NumberLabel } from '../../engine/numbers/number-label';
+import { toyMaterial } from '../../engine/tsl/materials';
+import type { RenderWorld } from '../../engine/world';
+import { audio } from '../../infra/audio/audio';
+import type { PointerInfo } from '../../scenes/common/controller';
+import { disposeTree, hitCylinder, hitId, mapDiorama, stageCamera } from '../_shared/diorama';
+import { celebrate } from '../_shared/fx';
+import type { StageCtx, StageScene } from '../_shared/module';
+import { startStageMap } from '../_shared/stagemap';
+import { dressScale, SCALE_LOOKS, SCALE_MOODS } from './maps';
+import {
+  LEVEL_TICKS,
+  leftValue,
+  rightValue,
+  type ScaleAction,
+  type ScalePuzzle,
+  type ScaleState,
+  TIP_TICKS,
+} from './rules';
+
+const WEIGHT_COLORS = ['#ff9fc5', '#ffd23f', '#b9a6f2', '#7fe0c0'];
+const PIVOT = new Vector3(0, 3.1, -1.2);
+const ARM = 3.1;
+const HANG = 1.5;
+const SHELF_Z = 3.6;
+/** Seconds a picked weight takes to fly onto the pan. */
+const FLY = 0.5;
+
+/** A toy weight: a coloured drum with a knob, a little bigger for bigger numbers; number on a badge. */
+function weightModel(value: number, color: string) {
+  const g = new Group();
+  const r = 0.36 + Math.min(0.22, value * 0.012);
+  const drum = new Mesh(new CylinderGeometry(r, r * 1.05, 0.5, 20), toyMaterial(color));
+  drum.position.y = 0.25;
+  drum.castShadow = true;
+  const knob = new Mesh(ball(0.12, 10), toyMaterial(color));
+  knob.position.y = 0.58;
+  g.add(drum, knob);
+  const label = new NumberLabel(value, { size: 0.46, placeColors: value >= 10 });
+  label.position.set(0, 0.95, 0.1);
+  g.add(label);
+  return { g, label, r };
+}
+
+/** One pan on three strings (stays level; it is placed at the beam end every frame). */
+function panModel(color: string) {
+  const g = new Group();
+  const plate = new Mesh(disc(1.05, 0.12, 28), toyMaterial(color));
+  plate.receiveShadow = true;
+  plate.castShadow = true;
+  g.add(plate);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.5;
+    // from the plate's rim up to the hook above its middle
+    const from = new Vector3(Math.cos(a) * 0.85, 0.06, Math.sin(a) * 0.85);
+    const dir = new Vector3(0, HANG, 0).sub(from);
+    const str = new Mesh(new CylinderGeometry(0.015, 0.015, dir.length(), 4), toyMaterial('#fffaf0'));
+    str.position.copy(from).addScaledVector(dir, 0.5);
+    str.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir.normalize());
+    g.add(str);
+  }
+  return g;
+}
+
+interface WeightView {
+  id: number;
+  value: number;
+  g: Group;
+  label: NumberLabel;
+  proxy: Mesh;
+  home: Vector3;
+}
+
+export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<ScaleState, ScaleAction> {
+  const root = new Group();
+  root.name = 'stage-scale';
+  world.scene.add(root);
+  stageCamera(world, 12.8, 7.4, 40, 1.6);
+  const env = startStageMap(world, root, ctx, SCALE_MOODS);
+  const look = SCALE_LOOKS[env.map] as (typeof SCALE_LOOKS)[number];
+  root.add(mapDiorama(look.shape, look.ground, 7.2));
+  dressScale(env.map, root, env.life);
+
+  // the stand: a post on a round foot, a cap on top
+  const foot = new Mesh(disc(1.1, 0.25, 24), toyMaterial(look.post));
+  foot.position.set(PIVOT.x, 0.12, PIVOT.z);
+  const post = new Mesh(new CylinderGeometry(0.2, 0.28, PIVOT.y, 14), toyMaterial(look.post));
+  post.position.set(PIVOT.x, PIVOT.y / 2, PIVOT.z);
+  post.castShadow = true;
+  const cap = new Mesh(ball(0.32, 16), toyMaterial(look.beam));
+  cap.position.copy(PIVOT);
+  root.add(foot, post, cap);
+  const beam = new Group();
+  beam.position.copy(PIVOT);
+  const bar = new Mesh(roundedBox(ARM * 2 + 0.5, 0.26, 0.34, 0.1), toyMaterial(look.beam));
+  bar.castShadow = true;
+  beam.add(bar);
+  for (const sx of [-1, 1]) {
+    const hook = new Mesh(ball(0.14, 10), toyMaterial(look.post));
+    hook.position.set(sx * ARM, -0.08, 0);
+    beam.add(hook);
+  }
+  root.add(beam);
+  const panL = panModel('#fff6e0');
+  const panR = panModel('#fff6e0');
+  root.add(panL, panR);
+  // the empty spot on the right pan
+  const spot = new Mesh(new RingGeometry(0.34, 0.46, 28).rotateX(-Math.PI / 2), toyMaterial('#ff6fa8'));
+  spot.position.set(0.42, 0.08, 0);
+  panR.add(spot);
+  // the "=" / "≠" between them: a flat level bubble that turns green when level
+  const levelDot = new Mesh(ball(0.16, 12), toyMaterial('#ffd23f'));
+  levelDot.position.set(0, 0.24, 0.2);
+  beam.add(levelDot);
+
+  const leftG = new Group();
+  const rightG = new Group();
+  panL.add(leftG);
+  panR.add(rightG);
+  const shelf = new Group();
+  root.add(shelf);
+  const weights = new Map<number, WeightView>();
+  const proxies: Mesh[] = [];
+  let puzzleRef: ScalePuzzle | null = null;
+  let cursorId: number | null = null;
+  let glowId: number | null = null;
+  let t = 0;
+  let angle = 0;
+  let angVel = 0;
+  let wasPlaced: number | null = null;
+  let flyT = 0;
+  /** One-shot moments of this pick: landed on the pan, hopped back off. */
+  let landedFx = false;
+  let backFx = false;
+  let balloon: Group | null = null;
+  const tmp = new Vector3();
+  const endL = new Vector3();
+  const endR = new Vector3();
+
+  const build = (p: ScalePuzzle) => {
+    for (const c of [...leftG.children, ...rightG.children, ...shelf.children]) disposeTree(c);
+    weights.clear();
+    proxies.length = 0;
+    balloon = null;
+    // left pan: a and b as weights (+), or a with a balloon lifting b (−)
+    const wa = weightModel(p.a, '#7fc8ff');
+    wa.g.position.set(p.op === '+' ? -0.42 : 0, 0.06, 0);
+    leftG.add(wa.g);
+    if (p.op === '+') {
+      const wb = weightModel(p.b, '#ffb27a');
+      wb.g.position.set(0.42, 0.06, 0);
+      leftG.add(wb.g);
+    } else {
+      const b = new Group();
+      const orb = new Mesh(ball(0.42, 16), toyMaterial('#7fc8ff', { rimStrength: 0.4 }));
+      orb.scale.set(1, 1.15, 1);
+      orb.position.y = 2.1;
+      const str = new Mesh(new CylinderGeometry(0.012, 0.012, 1.4, 4), toyMaterial('#fffaf0'));
+      str.position.y = 1.1;
+      const lab = new NumberLabel(`-${p.b}`, { size: 0.42 });
+      lab.position.set(0, 2.15, 0.5);
+      b.add(orb, str, lab);
+      b.position.set(0.55, 0.3, 0);
+      leftG.add(b);
+      balloon = b;
+    }
+    const wc = weightModel(p.c, '#c9a6ff');
+    wc.g.position.set(-0.42, 0.06, 0);
+    rightG.add(wc.g);
+    const n = p.weights.length;
+    p.weights.forEach((w, i) => {
+      const m = weightModel(w.value, WEIGHT_COLORS[w.color] ?? '#ffd23f');
+      const home = new Vector3((i - (n - 1) / 2) * 1.6, 0.05, SHELF_Z);
+      m.g.position.copy(home);
+      const proxy = hitCylinder(0.7, 1.6, w.id);
+      proxy.position.y = 0.6;
+      m.g.add(proxy);
+      proxies.push(proxy);
+      shelf.add(m.g);
+      weights.set(w.id, { id: w.id, value: w.value, g: m.g, label: m.label, proxy, home });
+    });
+    wasPlaced = null;
+  };
+
+  return {
+    sync(state, _prev, dt) {
+      env.update(dt);
+      t += dt;
+      const p = state.puzzle;
+      if (p !== puzzleRef) {
+        puzzleRef = p;
+        if (p) build(p);
+      }
+      if (!p) return;
+      const L = leftValue(p);
+      const total = state.phase === 'level' ? LEVEL_TICKS : TIP_TICKS;
+      const e = state.phase === 'play' ? 0 : (total - state.phaseLeft) / 60;
+      // the picked weight: flies to the spot, sits there; on a wrong one it hops back after a while
+      const placed = state.placed;
+      if (placed !== wasPlaced) {
+        if (placed !== null) {
+          flyT = 0;
+          landedFx = false;
+          backFx = false;
+          audio.play('whoosh');
+        }
+        wasPlaced = placed;
+      }
+      const back = state.phase === 'tip' && e > 1.7;
+      const onPan = placed !== null && !back && flyT >= FLY;
+      flyT += dt;
+      const R = onPan ? rightValue(p, placed) : p.c;
+      const diff = R - L;
+      const lean = Math.max(-0.3, Math.min(0.3, (diff / Math.max(4, L)) * 0.9));
+      const want = state.phase === 'level' && onPan ? 0 : -lean;
+      // the beam swings on a spring (calm and short with reduced motion)
+      const k = ctx.reducedMotion ? 60 : 22;
+      const damp = ctx.reducedMotion ? 14 : 3.2;
+      angVel += ((want - angle) * k - angVel * damp) * Math.min(dt, 1 / 30);
+      angle += angVel * Math.min(dt, 1 / 30);
+      beam.rotation.z = angle;
+      endL.set(-ARM, 0, 0).applyEuler(beam.rotation).add(PIVOT);
+      endR.set(ARM, 0, 0).applyEuler(beam.rotation).add(PIVOT);
+      panL.position.set(endL.x, endL.y - HANG, endL.z);
+      panR.position.set(endR.x, endR.y - HANG, endR.z);
+      if (balloon) balloon.rotation.z = ctx.reducedMotion ? 0 : Math.sin(t * 1.3) * 0.08;
+      const isLevel = Math.abs(diff) === 0 && onPan;
+      levelDot.material = toyMaterial(isLevel ? '#5fd38a' : '#ffd23f');
+
+      // one-shot moments
+      if (onPan && !landedFx) {
+        landedFx = true;
+        audio.play('pizza.box');
+        if (state.phase === 'level') {
+          audio.play('correct.big', { delay: 0.3 });
+          panR.getWorldPosition(tmp);
+          celebrate(world, tmp.setY(tmp.y + 0.8), state.core.streak, false);
+          world.particles.emit('sparkle', PIVOT, 30);
+        } else audio.play('wrong.boing', { delay: 0.2 });
+      }
+      if (back && !backFx) {
+        backFx = true;
+        audio.play('pop');
+      }
+
+      for (const [id, w] of weights) {
+        const mine = id === placed;
+        if (mine && !back) {
+          // fly from the shelf to the spot on the right pan (an arc)
+          panR.updateMatrixWorld();
+          tmp.set(0.42, 0.06, 0).applyMatrix4(panR.matrixWorld);
+          const f = Math.min(1, flyT / FLY);
+          w.g.position.lerpVectors(w.home, tmp, f);
+          w.g.position.y += Math.sin(Math.PI * f) * 1.6;
+        } else if (mine && back) {
+          const f = Math.min(1, (e - 1.7) / 0.5);
+          panR.updateMatrixWorld();
+          tmp.set(0.42, 0.06, 0).applyMatrix4(panR.matrixWorld);
+          w.g.position.lerpVectors(tmp, w.home, f);
+          w.g.position.y += Math.sin(Math.PI * f) * 1.2;
+        } else {
+          const lift = cursorId === id ? 0.18 + Math.sin(t * 6) * 0.05 : 0;
+          w.g.position.set(w.home.x, w.home.y + lift, w.home.z);
+        }
+        const glow = glowId === id && placed === null ? 1 + Math.abs(Math.sin(t * 4)) * 0.12 : 1;
+        w.g.scale.setScalar((cursorId === id ? 1.08 : 1) * glow);
+        if (glow > 1 && Math.floor(t * 6) % 4 === 0) {
+          w.label.getWorldPosition(tmp);
+          world.particles.emit('sparkle', tmp, 2);
+        }
+      }
+      spot.visible = !onPan;
+      spot.scale.setScalar(ctx.reducedMotion ? 1 : 1 + Math.sin(t * 3) * 0.08);
+    },
+    pointer(p: PointerInfo, state, emit) {
+      if (p.type !== 'down' || state.phase !== 'play') return;
+      const id = hitId(proxies, p.raycaster);
+      if (id !== null) emit({ t: 'put', id });
+    },
+    screenPos(_s, id) {
+      const w = weights.get(id);
+      if (!w) return null;
+      w.label.getWorldPosition(tmp);
+      const v = tmp.project(world.camera);
+      return { x: v.x, y: v.y };
+    },
+    setCursor(id) {
+      cursorId = id;
+    },
+    setGlow(id) {
+      glowId = id;
+    },
+    dispose() {
+      env.dispose();
+      disposeTree(root);
+    },
+  };
+}

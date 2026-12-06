@@ -137,6 +137,26 @@ stateDiagram-v2
 | oops | — | 예 | play | wrong card: lands on another pad, swims back |
 | done | — | — | — | round over |
 
+### ⚖️ 시소 저울 (`scale`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> level
+  play --> tip
+  level --> play
+  level --> done
+  tip --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | level, tip | put the weight that makes both pans the same |
+| level | — | 예 | play, done | right weight: the beam swings flat, "같다!" |
+| tip | — | 예 | play | wrong weight: the beam leans, the weight hops back |
+| done | — | — | — | round over |
+
 ### ③ 숫자 낚시 (`fishing`)
 
 ```mermaid
