@@ -14,7 +14,7 @@ import {
   SpriteNodeMaterial,
   SRGBColorSpace,
 } from 'three/webgpu';
-import { PALETTE, PLACE_COLORS } from '../palette';
+import { PALETTE, PLACE_COLORS, SIGN_COLORS } from '../palette';
 import { buildAtlasCanvas, CELL_H, CELL_W, GLYPHS, type Glyph } from './atlas';
 
 let atlas: CanvasTexture | null = null;
@@ -131,7 +131,13 @@ export class NumberLabel extends Group {
     // tighter spacing so "15" reads as one number, not "1 5"
     const step = w * 0.86;
     const total = chars.length * step;
-    const digitsOnly = /^\d+$/.test(text);
+    // place value counts within each run of digits ("12+7": the 1 is a ten, the 7 a one)
+    const placeOf = chars.map((_, i) => {
+      if (!/\d/.test(chars[i] as string)) return -1;
+      let k = i;
+      while (k + 1 < chars.length && /\d/.test(chars[k + 1] as string)) k++;
+      return k - i;
+    });
     if (this.opts.badge) {
       const b = new Sprite(glyphMaterial('BADGE', PALETTE.white));
       // numbers only (D19): place value is shown by digit colour; no marks under the digits
@@ -141,9 +147,11 @@ export class NumberLabel extends Group {
       this.add(b);
     }
     chars.forEach((ch, i) => {
-      const placeIdx = chars.length - 1 - i;
+      const placeIdx = placeOf[i] ?? -1;
       const g: Glyph = this.opts.hideIndex === i ? '□' : GLYPHS.includes(ch) ? ch : '?';
-      const tintColor = placeColors && digitsOnly ? (PLACE_COLORS[Math.min(placeIdx, 3)] as string) : tint;
+      const sign = SIGN_COLORS[ch];
+      const tintColor =
+        sign ?? (placeColors && placeIdx >= 0 ? (PLACE_COLORS[Math.min(placeIdx, 3)] as string) : tint);
       const s = new Sprite(glyphMaterial(g, tintColor));
       s.scale.set(size * (CELL_W / CELL_H), size, 1);
       s.position.set(-total / 2 + step * (i + 0.5), 0, 0);

@@ -62,7 +62,7 @@ export function duck(scale = 1, color = '#ffd84a'): Group {
 
 export function penguin(scale = 1): Group {
   const g = new Group();
-  const body = new Mesh(capsule(0.2, 0.26), toyMaterial('#2c3350'));
+  const body = new Mesh(capsule(0.2, 0.26), toyMaterial('#4f6fb8'));
   body.position.y = 0.33;
   const belly = new Mesh(ball(0.17, 12), toyMaterial('#ffffff', { finish: 'satin' }));
   belly.scale.set(1, 1.35, 0.55);
@@ -75,7 +75,7 @@ export function penguin(scale = 1): Group {
     const foot = new Mesh(ball(0.07, 8), toyMaterial('#ffae3c'));
     foot.scale.set(1, 0.35, 1.4);
     foot.position.set(sx * 0.09, 0.03, 0.08);
-    const wing = new Mesh(ball(0.08, 8), toyMaterial('#2c3350'));
+    const wing = new Mesh(ball(0.08, 8), toyMaterial('#4f6fb8'));
     wing.scale.set(0.4, 1.4, 0.8);
     wing.position.set(sx * 0.21, 0.32, 0);
     g.add(foot, wing);
@@ -193,9 +193,9 @@ export function snowman(scale = 1): Group {
   const nose = new Mesh(new ConeGeometry(0.035, 0.16, 8), toyMaterial('#ff8a3c'));
   nose.rotation.x = Math.PI / 2;
   nose.position.set(0, 1.03, 0.2);
-  const hat = new Mesh(new CylinderGeometry(0.12, 0.12, 0.18, 14), toyMaterial('#3b3355'));
+  const hat = new Mesh(new CylinderGeometry(0.12, 0.12, 0.18, 14), toyMaterial('#ff6f91'));
   hat.position.y = 1.24;
-  const brim = new Mesh(disc(0.19, 0.03, 16), toyMaterial('#3b3355'));
+  const brim = new Mesh(disc(0.19, 0.03, 16), toyMaterial('#ff6f91'));
   brim.position.y = 1.15;
   const scarf = new Mesh(disc(0.2, 0.07, 16), toyMaterial('#ff5f7e'));
   scarf.position.y = 0.9;

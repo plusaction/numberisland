@@ -301,7 +301,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
   boxed.visible = false;
   heroBox.add(boxed);
   const burnt = new Group();
-  const burntDisc = new Mesh(disc(0.55, 0.1, 28), toyMaterial('#4a2a1c', { finish: 'matte' }));
+  const burntDisc = new Mesh(disc(0.55, 0.1, 28), toyMaterial('#9a6a4c', { finish: 'matte' }));
   burnt.add(burntDisc);
   for (const x of [-0.18, 0.18]) {
     const eye = new Mesh(ball(0.12, 12), toyMaterial(PALETTE.white));

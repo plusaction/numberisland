@@ -64,7 +64,7 @@ export const FISHING_LOOKS: readonly FishingLook[] = [
     ground: '#f3f7fb',
     bank: '#e6eef6',
     rock: ['#ffffff', '#dfe9f3'],
-    water: ['#123a6b', '#3f7fb8'],
+    water: ['#2a5f9a', '#3f7fb8'],
   },
   {
     shape: 'square',
@@ -78,7 +78,7 @@ export const FISHING_LOOKS: readonly FishingLook[] = [
     ground: '#5b5878',
     bank: '#6e6a8c',
     rock: ['#7a7598', '#59557a'],
-    water: ['#0b3a4f', '#1e8a8f'],
+    water: ['#1f6a80', '#1e8a8f'],
   },
 ];
 
@@ -233,7 +233,7 @@ export function dressFishing(map: number, root: Group, life: Life) {
         gait: 'swim',
         spacing: 0.025,
       });
-      flock(life, { count: 4, center: [0, 0, -2], radius: 6, height: 5.5, color: '#3b3355', size: 0.3 });
+      flock(life, { count: 4, center: [0, 0, -2], radius: 6, height: 5.5, color: '#8a7fb0', size: 0.3 });
       flutter(life, {
         count: 3,
         center: [0, 1.4, 0],
@@ -421,7 +421,7 @@ export function dressFishing(map: number, root: Group, life: Life) {
         center: [0, 0, -2],
         radius: 5,
         height: 4.2,
-        color: '#3a3157',
+        color: '#8a7fb0',
         size: 0.32,
         style: 'swoop',
       });

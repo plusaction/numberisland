@@ -90,7 +90,7 @@ function kartModel(color: string, driver: Object3D): Kart {
   const body = new Group();
   const paint = toyMaterial(color, { rimStrength: 0.35 });
   const white = toyMaterial(PALETTE.white, { finish: 'satin' });
-  const ink = toyMaterial('#2b2f3a', { finish: 'satin' });
+  const ink = toyMaterial('#6f86c9', { finish: 'satin' });
   const chrome = metalMaterial('#d7dde8', 0.25);
   const add = (
     geo: ConstructorParameters<typeof Mesh>[0],
@@ -145,7 +145,7 @@ function kartModel(color: string, driver: Object3D): Kart {
   driver.position.set(0, 0.8, 0.12);
   body.add(driver);
   const wheels: Mesh[] = [];
-  const tyre = toyMaterial('#25282f', { finish: 'matte' });
+  const tyre = toyMaterial('#6b7080', { finish: 'matte' });
   const gold = metalMaterial('#f2b632', 0.3);
   for (const [x, z, r] of [
     [-0.88, -0.98, 0.38],
@@ -324,7 +324,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
   });
   const gate = new Group();
   for (const x of [-LANE * 1.5 - 0.6, LANE * 1.5 + 0.6]) {
-    const post = new Mesh(capsule(0.2, 4.2), toyMaterial(PALETTE.ink, { finish: 'satin' }));
+    const post = new Mesh(capsule(0.2, 4.2), toyMaterial(PALETTE.berry, { finish: 'satin' }));
     post.position.set(x, 2.3, 0);
     gate.add(post);
   }
@@ -333,7 +333,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
     for (let i = 0; i < CHECK; i++) {
       const sq = new Mesh(
         roundedBox(0.58, 0.5, 0.2, 0.03),
-        toyMaterial((i + r) % 2 ? PALETTE.ink : PALETTE.white, { finish: 'satin' }),
+        toyMaterial((i + r) % 2 ? '#6f86c9' : PALETTE.white, { finish: 'satin' }),
       );
       sq.position.set((i - (CHECK - 1) / 2) * 0.58, 4.2 + r * 0.5, 0);
       gate.add(sq);
@@ -348,7 +348,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
 
   // start lights: three bulbs on a little gantry over the start line
   const gantry = new Group();
-  const bar = new Mesh(roundedBox(3.2, 0.9, 0.4, 0.2), toyMaterial(PALETTE.ink, { finish: 'satin' }));
+  const bar = new Mesh(roundedBox(3.2, 0.9, 0.4, 0.2), toyMaterial(PALETTE.sea, { finish: 'satin' }));
   bar.position.y = 4.4;
   gantry.add(bar);
   const red = toyMaterial('#ff4b4b', { rimStrength: 1 });

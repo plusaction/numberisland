@@ -32,11 +32,11 @@ export interface CardLook {
 }
 
 export const CARD_LOOKS: readonly CardLook[] = [
-  { shape: 'round', ground: '#2b2f6b', table: '#33397a', neon: ['#6fe3ff', '#ff8fd0'] },
+  { shape: 'round', ground: '#4a4f9a', table: '#5a5fb0', neon: ['#6fe3ff', '#ff8fd0'] },
   { shape: 'blob', ground: '#6fbf5a', table: '#c98a5c', neon: ['#ffd23f', '#9be07d'] },
   { shape: 'square', ground: '#a8744a', table: '#8a5a3c', neon: ['#f2b632', '#ff5f5f'] },
   { shape: 'hex', ground: '#e6f2fb', table: '#9fd0f0', neon: ['#ffffff', '#6fe3ff'] },
-  { shape: 'flower', ground: '#141238', table: '#0f0d33', neon: ['#ffd23f', '#9b7cf0'] },
+  { shape: 'flower', ground: '#3c3780', table: '#4a4590', neon: ['#ffd23f', '#9b7cf0'] },
 ];
 
 export const CARD_MOODS: readonly Mood[] = [
@@ -84,7 +84,7 @@ export function dressCards(map: number, root: Group, life: Life) {
         pivot.rotation.x = 0.55;
         add(pivot, x, 6.5, -5.2);
         sway(life, [pivot], 0.35, 0.8);
-        const lamp = new Mesh(new CylinderGeometry(0.3, 0.4, 0.5, 12), toyMaterial('#2c3350'));
+        const lamp = new Mesh(new CylinderGeometry(0.3, 0.4, 0.5, 12), toyMaterial('#4f6fb8'));
         add(lamp, x, 6.6, -5.2);
       }
       fall(life, {
@@ -146,7 +146,7 @@ export function dressCards(map: number, root: Group, life: Life) {
       const mast = new Group();
       const pole = new Mesh(new CylinderGeometry(0.16, 0.2, 7, 12), woodMaterial('#6b4a34'));
       pole.position.y = 3.5;
-      const flag = new Mesh(roundedBox(1.2, 0.7, 0.04, 0.02), toyMaterial('#2c3350'));
+      const flag = new Mesh(roundedBox(1.2, 0.7, 0.04, 0.02), toyMaterial('#4f6fb8'));
       flag.position.set(0.65, 6.6, 0);
       const skull = new Mesh(ball(0.16, 12), toyMaterial('#ffffff'));
       skull.position.set(0.65, 6.6, 0.05);

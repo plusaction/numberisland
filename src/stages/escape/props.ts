@@ -43,7 +43,7 @@ const books = (g: Group) => {
   });
 };
 const lamp = (g: Group, shade: string) => {
-  put(g, new CylinderGeometry(0.22, 0.26, 0.08, 16), toyMaterial(PALETTE.ink), [0, 0.04, 0]);
+  put(g, new CylinderGeometry(0.22, 0.26, 0.08, 16), toyMaterial('#8a7fb0'), [0, 0.04, 0]);
   put(g, new CylinderGeometry(0.04, 0.04, 0.8, 8), metalMaterial('#cfd6e4'), [0, 0.45, 0]);
   put(g, new ConeGeometry(0.36, 0.42, 20, 1, true), toyMaterial(shade, { rimStrength: 0.6 }), [0, 0.95, 0]);
 };

@@ -208,7 +208,7 @@ export function dressPizza(map: number, root: Group, life: Life) {
       drone.add(body, eye);
       const props: Object3D[] = [];
       for (const sx of [-1, 1]) {
-        const prop = new Mesh(roundedBox(0.6, 0.03, 0.1, 0.02), toyMaterial('#2c3350'));
+        const prop = new Mesh(roundedBox(0.6, 0.03, 0.1, 0.02), toyMaterial('#4f6fb8'));
         prop.position.set(sx * 0.45, 0.2, 0);
         drone.add(prop);
         props.push(prop);
@@ -236,7 +236,7 @@ export function dressPizza(map: number, root: Group, life: Life) {
         const l = new Group();
         const body = new Mesh(ball(0.28, 14), new MeshBasicNodeMaterial({ color: colors[i % 3] as string }));
         body.scale.set(1, 1.2, 1);
-        const cap = new Mesh(new CylinderGeometry(0.12, 0.12, 0.08, 10), toyMaterial('#3b3355'));
+        const cap = new Mesh(new CylinderGeometry(0.12, 0.12, 0.08, 10), toyMaterial('#c9473f'));
         cap.position.y = 0.36;
         l.add(body, cap);
         // two strings along the sides of the shop (clear of the counter, the sign and the customers' door)

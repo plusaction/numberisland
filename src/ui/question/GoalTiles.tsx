@@ -23,12 +23,22 @@ export function tokenize(goal: string): Token[] {
     });
 }
 
+/** Each sign has its own bright colour (D63, same as the 3D signs): − blue, + pink, = mint, < > lavender. */
+const OP_CLASS: Record<string, string> = {
+  '-': 'gt-op--minus',
+  '−': 'gt-op--minus',
+  '+': 'gt-op--plus',
+  '=': 'gt-op--eq',
+  '<': 'gt-op--cmp',
+  '>': 'gt-op--cmp',
+};
+
 function Digits({ text }: { text: string }) {
   const neg = text.startsWith('-');
   const digits = neg ? text.slice(1) : text;
   return (
     <>
-      {neg && <span className="text-[var(--color-berry-deep)]">−</span>}
+      {neg && <span className="text-[var(--color-op-minus)]">−</span>}
       {digits.split('').map((d, i) => {
         const place = digits.length - 1 - i;
         return (
@@ -74,7 +84,7 @@ export function GoalTiles({ goal, hideNew = false }: { goal: string; hideNew?: b
           );
         if (t.kind === 'op')
           return (
-            <span key={key} className="gt-op" aria-hidden="true">
+            <span key={key} className={`gt-op ${OP_CLASS[t.text] ?? ''}`} aria-hidden="true">
               {t.text === '-' ? '−' : t.text}
             </span>
           );

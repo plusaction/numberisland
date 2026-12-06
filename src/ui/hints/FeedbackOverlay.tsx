@@ -6,6 +6,7 @@ import { feedbackFor } from '../../domain/edu/feedback';
 import { coreComputation } from '../../domain/edu/hints';
 import type { MisconceptionTag, Question } from '../../domain/edu/types';
 import { ko } from '../../i18n/ko';
+import { MathText } from '../question/MathText';
 import { Column, NumberLine } from './Representations';
 
 /** Stage miss: "what you made" vs the target on a number line — never the correct parts. */
@@ -14,7 +15,7 @@ function MadeVsTarget({ made, target }: { made: number; target: number }) {
   return (
     <div className="text-center">
       <p className="question-main text-5xl">
-        {made} {made > target ? '>' : '<'} {target}
+        <MathText text={`${made} ${made > target ? '>' : '<'} ${target}`} />
       </p>
       <NumberLine from={lo} hop={Math.abs(made - target)} op="+" />
     </div>
@@ -67,7 +68,7 @@ export function FeedbackOverlay({
             animate={reduce ? {} : { scale: [1, 1.35, 1] }}
             transition={{ duration: 0.6, repeat: 1 }}
           >
-            {op === '+' ? '+' : '−'}
+            <MathText text={op === '+' ? '+' : '−'} />
           </motion.p>
         );
         break;

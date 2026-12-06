@@ -4,6 +4,7 @@ import { fmt, ko } from '../../i18n/ko';
 import { Button } from '../components/Button';
 import { SpeakButton } from '../components/SpeakButton';
 import { exprText } from '../question/format';
+import { MathText } from '../question/MathText';
 import { Blocks, Column, RepresentationView } from './Representations';
 
 function StrategyLine({ step }: { step: Extract<HintStep, { kind: 'strategy' }> }) {
@@ -38,7 +39,9 @@ function StrategyLine({ step }: { step: Extract<HintStep, { kind: 'strategy' }> 
   return (
     <div className="text-center">
       <p className="text-2xl font-bold">{ko.hint.strategy[step.strategy]}</p>
-      <p className="question-main mt-2 text-4xl">{line}</p>
+      <p className="question-main mt-2 text-4xl">
+        <MathText text={line} />
+      </p>
     </div>
   );
 }
@@ -93,7 +96,7 @@ export function HintBody({ q, level }: { q: Question; level: number }) {
       return (
         <div className="text-center">
           <p className="question-main text-4xl">
-            {shown} → <span className="text-[#22a654]">{ex.answer}</span>
+            <MathText text={shown} /> → <span className="text-[#22a654]">{ex.answer}</span>
           </p>
           <p className="mt-3 text-2xl font-bold">{ko.hint.yourTurn}</p>
         </div>
@@ -126,7 +129,7 @@ export function PairHint({
       <div className="text-center">
         <p className="text-2xl font-bold">{op === '+' ? ko.hint.pair.sumWay : ko.hint.pair.diffWay}</p>
         <p className="question-main mt-2 text-4xl">
-          {op === '+' ? `${target} − ★ = ?` : `★ − ${target} = ?`}
+          <MathText text={op === '+' ? `${target} − ★ = ?` : `★ − ${target} = ?`} />
         </p>
       </div>
     );

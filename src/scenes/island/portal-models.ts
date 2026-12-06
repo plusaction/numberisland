@@ -26,7 +26,9 @@ interface Put {
   mat?: Mat;
 }
 
-const INK = '#2b2f3a';
+const INK = '#2b2f3a'; // eyes only
+/** Trims, flags and checks: a bright toy blue, never dark ink (D63). */
+const TRIM = '#6f86c9';
 const GOLD = '#f2b632';
 
 /** One toy part, placed and marked for merging. */
@@ -60,7 +62,7 @@ function chequer(
 ) {
   for (let c = 0; c < cols; c++)
     for (let r = 0; r < rows; r++)
-      part(g, roundedBox(tile, tile, depth, 0.004), (c + r) % 2 ? PALETTE.white : INK, {
+      part(g, roundedBox(tile, tile, depth, 0.004), (c + r) % 2 ? PALETTE.white : TRIM, {
         at: [at[0] + (c - (cols - 1) / 2) * tile, at[1] + r * tile, at[2]],
       });
 }
@@ -97,7 +99,7 @@ function bomb(g: Group) {
     });
   });
   part(g, roundedBox(0.3, 0.2, 0.2, 0.04), '#e9edf5', { at: [-0.5, 0.12, 0.3], rot: [0, 0.5, 0] });
-  part(g, roundedBox(0.2, 0.09, 0.02, 0.01), '#27384a', { at: [-0.46, 0.14, 0.4], rot: [0, 0.5, 0] });
+  part(g, roundedBox(0.2, 0.09, 0.02, 0.01), '#6f86c9', { at: [-0.46, 0.14, 0.4], rot: [0, 0.5, 0] });
   part(g, ball(0.03, 8), '#ff5d7a', { at: [-0.56, 0.24, 0.3] });
   part(g, ball(0.03, 8), '#3fbf6b', { at: [-0.47, 0.24, 0.26] });
 }
@@ -290,7 +292,7 @@ function pizza(g: Group) {
   // brick oven with a glowing mouth and a chimney
   part(g, ball(0.42, 24), '#d9604a', { at: [-0.3, 0.3, -0.25], scale: [1, 0.85, 1] });
   part(g, roundedBox(0.92, 0.22, 0.8, 0.05), '#c9a27a', { at: [-0.3, 0.11, -0.25] });
-  part(g, roundedBox(0.34, 0.24, 0.1, 0.08), '#3a2b2b', { at: [-0.3, 0.35, 0.12] });
+  part(g, roundedBox(0.34, 0.24, 0.1, 0.08), '#8a4a30', { at: [-0.3, 0.35, 0.12] });
   part(g, roundedBox(0.26, 0.12, 0.08, 0.04), '#ff9a3d', { at: [-0.3, 0.3, 0.15] });
   part(g, roundedBox(0.14, 0.06, 0.08, 0.02), PALETTE.sun, { at: [-0.3, 0.28, 0.17] });
   part(g, new CylinderGeometry(0.07, 0.09, 0.4, 10), '#b84e3c', { at: [-0.45, 0.78, -0.35] });
@@ -354,7 +356,7 @@ function cards(g: Group) {
     g.add(c);
   });
   // a target gem on a stand in front, and two stars
-  part(g, disc(0.2, 0.06, 20), '#3b3355', { at: [0, 0.03, 0.5] });
+  part(g, disc(0.2, 0.06, 20), '#8a7fb0', { at: [0, 0.03, 0.5] });
   part(g, new ConeGeometry(0.13, 0.16, 6), '#57e0c9', { at: [0, 0.14, 0.5], rot: [Math.PI, 0, 0] });
   part(g, new ConeGeometry(0.13, 0.07, 6), '#9af3e4', { at: [0, 0.255, 0.5] });
   for (const [x, y] of [
@@ -386,7 +388,7 @@ function race(g: Group) {
     part(g, new CylinderGeometry(0.045, 0.055, 1.25, 10), '#e9edf5', { at: [x, 0.63, -0.42] });
     part(g, ball(0.08, 10), '#e8505b', { at: [x, 1.3, -0.42] });
   }
-  part(g, roundedBox(1.5, 0.28, 0.05, 0.02), INK, { at: [0, 1.1, -0.42] });
+  part(g, roundedBox(1.5, 0.28, 0.05, 0.02), TRIM, { at: [0, 1.1, -0.42] });
   chequer(g, 14, 2, 0.1, [0, 1.05, -0.39], 0.02);
   ['#e8505b', PALETTE.sun, '#3fbf6b'].forEach((c, i) => {
     part(g, ball(0.055, 10), c, { at: [-0.14 + i * 0.14, 1.31, -0.42] });
@@ -403,7 +405,7 @@ function race(g: Group) {
   });
   part(k, roundedBox(0.5, 0.035, 0.1, 0.015), PALETTE.white, { at: [0, 0.12, 0.6] });
   part(k, roundedBox(0.3, 0.012, 0.5, 0.004), PALETTE.white, { at: [0, 0.27, 0.05] });
-  for (const x of [-0.17, 0.17]) part(k, roundedBox(0.03, 0.16, 0.04, 0.01), INK, { at: [x, 0.36, -0.3] });
+  for (const x of [-0.17, 0.17]) part(k, roundedBox(0.03, 0.16, 0.04, 0.01), TRIM, { at: [x, 0.36, -0.3] });
   part(k, roundedBox(0.5, 0.035, 0.16, 0.015), INK, { at: [0, 0.45, -0.32] });
   for (const x of [-0.09, 0.09])
     part(k, new CylinderGeometry(0.035, 0.045, 0.16, 10), '#cfd6e4', {
@@ -427,7 +429,7 @@ function race(g: Group) {
   // driver: helmet with a stripe and a visor
   part(k, ball(0.13, 18), PALETTE.sun, { at: [0, 0.4, -0.05] });
   part(k, roundedBox(0.05, 0.2, 0.2, 0.02), PALETTE.white, { at: [0, 0.43, -0.07] });
-  part(k, roundedBox(0.2, 0.07, 0.06, 0.03), '#27384a', { at: [0, 0.4, 0.06] });
+  part(k, roundedBox(0.2, 0.07, 0.06, 0.03), '#6f86c9', { at: [0, 0.4, 0.06] });
   // exhaust flames: it is going fast
   for (const x of [-0.09, 0.09]) {
     part(k, new ConeGeometry(0.045, 0.2, 8), '#ff9a3d', { at: [x, 0.2, -0.53], rot: [-Math.PI / 2, 0, 0] });

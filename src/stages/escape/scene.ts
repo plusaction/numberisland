@@ -151,7 +151,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   picture.add(pFrame, pArt, sun, hill);
   picture.position.set(3.1, 2.9, WALL_Z + 0.06);
   picture.rotation.z = -0.04;
-  const lampCord = new Mesh(new CylinderGeometry(0.02, 0.02, 1.2, 6), toyMaterial('#3b3355'));
+  const lampCord = new Mesh(new CylinderGeometry(0.02, 0.02, 1.2, 6), toyMaterial('#8a7fb0'));
   lampCord.position.set(-2.4, 4.55, -0.9);
   const lampShade = new Mesh(
     new CylinderGeometry(0.22, 0.48, 0.42, 20, 1, true),

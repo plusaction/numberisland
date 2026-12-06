@@ -96,7 +96,7 @@ function tent(color: string): Group {
   const body = new Mesh(new ConeGeometry(1.3, 1.8, 4), toyMaterial(color, { finish: 'satin' }));
   body.rotation.y = Math.PI / 4;
   body.position.y = 0.9;
-  const door = new Mesh(new ConeGeometry(0.45, 0.9, 3), new MeshBasicNodeMaterial({ color: '#2a2440' }));
+  const door = new Mesh(new ConeGeometry(0.45, 0.9, 3), new MeshBasicNodeMaterial({ color: '#8a7fb0' }));
   door.position.set(0, 0.45, 0.62);
   g.add(body, door);
   return g;
@@ -146,7 +146,7 @@ export function dressZombie(map: number, root: Group, life: Life) {
       const crow = scarecrow();
       add(crow, 6.4, 0, -4.2, -0.3);
       sway(life, [crow], 0.06, 1.2);
-      flock(life, { count: 4, center: [0, 0, -3], radius: 8, height: 6.5, color: '#2a2440', size: 0.45 });
+      flock(life, { count: 4, center: [0, 0, -3], radius: 8, height: 6.5, color: '#8a7fb0', size: 0.45 });
       fall(life, {
         count: 50,
         min: [-8, 0.5, -6],

@@ -154,7 +154,7 @@ export function dressBomb(map: number, root: Group, life: Life) {
       sail.position.set(0, 4.4, 0.25);
       const stripe = new Mesh(roundedBox(3.42, 0.4, 0.08, 0.02), toyMaterial('#ff5f5f'));
       stripe.position.set(0, 4.4, 0.27);
-      const flag = new Mesh(roundedBox(1.0, 0.6, 0.04, 0.02), toyMaterial('#2c3350'));
+      const flag = new Mesh(roundedBox(1.0, 0.6, 0.04, 0.02), toyMaterial('#4f6fb8'));
       flag.position.set(0.55, 6.8, 0);
       mast.add(pole, sail, stripe, flag);
       add(mast, -4.8, 0, -3.8, 0.3);
@@ -174,7 +174,7 @@ export function dressBomb(map: number, root: Group, life: Life) {
       // a big round window to space with a ringed planet slowly turning
       const win = new Group();
       const rim = new Mesh(new TorusGeometry(2.6, 0.3, 12, 40), metalMaterial('#cfd6e4'));
-      const glass = new Mesh(disc(2.5, 0.05, 40), new MeshBasicNodeMaterial({ color: '#141238' }));
+      const glass = new Mesh(disc(2.5, 0.05, 40), new MeshBasicNodeMaterial({ color: '#3a3f8a' }));
       glass.rotation.x = Math.PI / 2;
       const planet = new Group();
       const globe = new Mesh(ball(1.0, 24), toyMaterial('#ff9f6a', { finish: 'satin' }));
@@ -223,7 +223,7 @@ export function dressBomb(map: number, root: Group, life: Life) {
       add(hearth, -3.2, 1.4, -4.2);
       const mouth = new Mesh(
         roundedBox(1.6, 1.1, 0.2, 0.08),
-        new MeshBasicNodeMaterial({ color: '#2a1a1a' }),
+        new MeshBasicNodeMaterial({ color: '#7a3a28' }),
       );
       add(mouth, -3.2, 1.0, -3.78);
       const flames: Object3D[] = [];

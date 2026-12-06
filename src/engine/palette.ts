@@ -19,5 +19,18 @@ export const PALETTE = {
 export const PLACE_COLORS = ['#22a654', '#2f6fe8', '#8a46dc', '#d99a00'] as const;
 export const PLACE_MARKS = ['●', '▬', '★', '◆'] as const;
 
+/**
+ * Maths signs everywhere (3D labels, the HUD sentence, cards): bright toy colours, never dark ink (D63).
+ * − blue, + pink, = green, < > lavender — the shape of the sign says the same thing (colour is never the only cue).
+ * Deep enough for 3:1 on white (large text), still bright toy colours. CSS twins: --color-op-*.
+ */
+export const SIGN_COLORS: Readonly<Record<string, string>> = {
+  '-': '#2f86d6',
+  '+': '#e8508a',
+  '=': '#1f9f74',
+  '<': '#9b7cf0',
+  '>': '#9b7cf0',
+};
+
 /** Gem colours (pink, sky, mint, lemon) — the currency, same family as the HUD gem icon. */
 export const GEM_COLORS: readonly string[] = ['#ff5fa2', '#4fc3ff', '#3ddc97', '#ffd23f'];

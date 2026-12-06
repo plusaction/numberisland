@@ -93,7 +93,7 @@ export function dressEscape(map: number, root: Group, life: Life) {
       add(tree('round', '#6cc85a', 1.5), 6.0, 0, -1.6);
       add(tree('pine', '#3f9a5f', 1.3), 6.2, 0, 1.8);
       add(tree('round', '#86d66b', 1.2), -5.9, 0, 3.4);
-      flock(life, { count: 4, center: [0, 0, -3], radius: 7, height: 6.5, color: '#3b3355', size: 0.4 });
+      flock(life, { count: 4, center: [0, 0, -3], radius: 7, height: 6.5, color: '#8a7fb0', size: 0.4 });
       flutter(life, {
         count: 4,
         center: [5.5, 1.2, 1],
@@ -197,7 +197,7 @@ export function dressEscape(map: number, root: Group, life: Life) {
       tower.add(body, roof, flag);
       add(tower, 6.0, 0, -1.6);
       sway(life, [flag], 0.3, 3);
-      flock(life, { count: 5, center: [0, 0, -2], radius: 8, height: 6, color: '#3b3355', size: 0.4 });
+      flock(life, { count: 5, center: [0, 0, -2], radius: 8, height: 6, color: '#8a7fb0', size: 0.4 });
       break;
     }
     case 4: {

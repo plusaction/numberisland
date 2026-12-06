@@ -110,7 +110,7 @@ export function flutter(life: Life, o: FlutterOpts): Living {
   const mat = wingMat('#ffffff');
   const left = instanced(geo, mat, n, o.colors);
   const right = instanced(geo, mat, n, o.colors);
-  const body = instanced(ball(size * 0.35, 6), toyMaterial('#3b3355', { finish: 'matte' }), n);
+  const body = instanced(ball(size * 0.35, 6), toyMaterial('#8a7fb0', { finish: 'matte' }), n);
   life.group.add(left, right, body);
   const rng = createRng(o.seed ?? 'flutter');
   const ph = Array.from({ length: n }, () => [

@@ -17,6 +17,10 @@
   --color-lavender: #b9a6f2;
   --color-ones: #22a654;
   --color-tens: #2f6fe8;
+  --color-op-minus: #2f86d6; /* maths signs (D63): bright, never dark ink — same as SIGN_COLORS */
+  --color-op-plus: #e8508a;
+  --color-op-eq: #1f9f74;
+  --color-op-cmp: #9b7cf0;
   --color-line: #c9dbe6; /* quiet hairlines inside panels */
   --font-sans: "Pretendard Variable", Pretendard, system-ui, sans-serif;
   --font-display: "Jua", "Pretendard Variable", system-ui, sans-serif;
@@ -720,9 +724,21 @@
     display: inline-grid;
     place-items: center;
     padding: 0 0.1rem;
-    color: var(--color-ink);
+    color: var(--color-op-eq);
     font-size: 2.6rem;
     line-height: 1;
+  }
+  .gt-op--minus {
+    color: var(--color-op-minus);
+  }
+  .gt-op--plus {
+    color: var(--color-op-plus);
+  }
+  .gt-op--eq {
+    color: var(--color-op-eq);
+  }
+  .gt-op--cmp {
+    color: var(--color-op-cmp);
   }
   /* big + / − toggle keys (bottom left, above nothing else) */
   .stage-hud > .hud-toggles {
@@ -758,10 +774,21 @@
     font-size: 2.6rem;
     line-height: 1;
   }
-  /* both keys stay blue; a press flashes sunny yellow and pops a star burst */
+  /* white keys with a coloured sign (D63: no dark ink); a press flashes sunny yellow and pops a star burst */
   .toggle-key {
     position: relative;
     overflow: visible;
+  }
+  .toggle-key.op-plus,
+  .toggle-key.op-minus {
+    --key: var(--color-milk);
+    --key-deep: var(--color-line);
+  }
+  .toggle-key.op-plus {
+    color: var(--color-op-plus);
+  }
+  .toggle-key.op-minus {
+    color: var(--color-op-minus);
   }
   .toggle-pop {
     z-index: 2;

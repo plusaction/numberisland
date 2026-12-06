@@ -15,7 +15,7 @@ function boot(): Group {
   shaft.position.set(-0.12, 0.36, 0);
   const foot = new Mesh(roundedBox(0.72, 0.26, 0.42, 0.12), rubber);
   foot.position.set(0.06, 0.1, 0);
-  const sole = new Mesh(roundedBox(0.78, 0.08, 0.46, 0.04), toyMaterial('#3e2a1e', { finish: 'matte' }));
+  const sole = new Mesh(roundedBox(0.78, 0.08, 0.46, 0.04), toyMaterial('#a0643c', { finish: 'matte' }));
   sole.position.set(0.06, -0.04, 0);
   const cuff = new Mesh(roundedBox(0.48, 0.1, 0.46, 0.05), toyMaterial('#c98b52', { finish: 'satin' }));
   cuff.position.set(-0.12, 0.7, 0);

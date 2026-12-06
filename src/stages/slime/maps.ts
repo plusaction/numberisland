@@ -294,7 +294,7 @@ export function dressSlime(map: number, root: Group, life: Life) {
         clouds.push(c);
       }
       drift(life, clouds, 28, 0.7);
-      flock(life, { count: 5, center: [0, 0, -3], radius: 8, height: 7, color: '#3b3355', size: 0.4 });
+      flock(life, { count: 5, center: [0, 0, -3], radius: 8, height: 7, color: '#8a7fb0', size: 0.4 });
       break;
     }
   }

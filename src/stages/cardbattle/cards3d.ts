@@ -48,7 +48,7 @@ export function card(tint: string, value: number): Card {
   const face = new Mesh(FACE, holoMaterial(tint));
   face.position.z = 0.025;
   face.castShadow = true;
-  const back = new Mesh(FACE, holoMaterial('#2b2f6b', 0.25));
+  const back = new Mesh(FACE, holoMaterial('#5a63c8', 0.25));
   back.position.z = -0.025;
   const star = new Mesh(new OctahedronGeometry(0.28), metalMaterial('#f2b632', 0.2));
   star.position.z = -0.08;
@@ -77,7 +77,7 @@ export function gem(won: boolean, hex: string): Group {
   const base = new Mesh(disc(0.3, 0.16, 24), toyMaterial(hex, { finish: 'satin' }));
   base.position.y = -0.45;
   base.castShadow = true;
-  const socket = new Mesh(disc(0.2, 0.05, 20), toyMaterial('#3b3355', { finish: 'matte' }));
+  const socket = new Mesh(disc(0.2, 0.05, 20), toyMaterial('#8a7fb0', { finish: 'matte' }));
   socket.position.y = -0.35;
   g.add(base, socket);
   if (won) {
@@ -143,7 +143,7 @@ export function botModel(id: BotId): Bot {
     bow.position.set(0.45, 1.55, 0.2);
     group.add(bow);
   } else {
-    const visor = new Mesh(roundedBox(1.0, 0.36, 0.2, 0.12), toyMaterial('#2b2f6b', { rimStrength: 0.6 }));
+    const visor = new Mesh(roundedBox(1.0, 0.36, 0.2, 0.12), toyMaterial('#5a63c8', { rimStrength: 0.6 }));
     visor.position.set(0, 1.0, 0.72);
     const antenna = new Mesh(capsule(0.03, 0.4), metalMaterial('#cfd6e4'));
     antenna.position.set(0, 1.85, 0);

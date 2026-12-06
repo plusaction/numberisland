@@ -36,7 +36,7 @@ export interface RaceLook {
 export const RACE_LOOKS: readonly RaceLook[] = [
   {
     land: '#8fd17a',
-    planks: ['#5b6178', '#6f7691'],
+    planks: ['#8e94b8', '#a2a8c8'],
     kerbs: ['#ff6f91', '#ffffff'],
     tree: ['#3fae6a', '#5cc77e'],
     trunk: '#8a5a3c',
@@ -71,11 +71,11 @@ export const RACE_LOOKS: readonly RaceLook[] = [
     cloud: '#ffffff',
   },
   {
-    land: '#2c2a55',
-    planks: ['#3b3870', '#4a4690'],
+    land: '#4a4690',
+    planks: ['#5a56a0', '#6a66b4'],
     kerbs: ['#ff5fa2', '#4fc3ff'],
-    tree: ['#25305e', '#3a4a8a'],
-    trunk: '#3a2f4f',
+    tree: ['#4a5fa8', '#6a7ac8'],
+    trunk: '#7a6a9a',
     roof: '#9b7cf0',
     cloud: '#5d5a9a',
   },
@@ -116,7 +116,7 @@ export function dressRace(map: number, root: Group, life: Life) {
         colors: ['#ffc2dc', '#ffffff'],
         speed: 0.6,
       });
-      flock(life, { count: 4, center: [0, 0, -30], radius: 12, height: 9, color: '#3b3355', size: 0.5 });
+      flock(life, { count: 4, center: [0, 0, -30], radius: 12, height: 9, color: '#8a7fb0', size: 0.5 });
       break;
     }
     case 1: {

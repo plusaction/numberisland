@@ -11,6 +11,7 @@ import { SpeakButton } from '../components/SpeakButton';
 import { ChoiceCross } from '../question/ChoiceCross';
 import { questionText } from '../question/format';
 import { GoalTiles, tokenize } from '../question/GoalTiles';
+import { MathText } from '../question/MathText';
 import { PlaceDigits } from '../question/PlaceDigits';
 import { useIslandBackdrop } from './useIslandBackdrop';
 
@@ -54,7 +55,7 @@ export function PlacementScreen({
           ) : tokenize(text.main).every((t) => t.kind !== 'icon') ? (
             <GoalTiles goal={text.main} />
           ) : (
-            text.main
+            <MathText text={text.main} />
           )}
         </div>
         {text.prompt !== text.main && (

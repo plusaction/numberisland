@@ -280,7 +280,7 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
     // the sign and the number are separate labels: the number keeps its place-value colours and both
     // are sized to fit inside the card (no plate spilling over the edge)
     // the sign takes its card's bright colour (blue −, pink +) — no dark ink on the cards
-    const sign = new NumberLabel('-', { size: 0.7, tint: MINUS, badge: false });
+    const sign = new NumberLabel('-', { size: 0.7, badge: false });
     sign.position.set(-0.47, -0.02, 0.45);
     const label = new NumberLabel(1, { size: 0.78, placeColors: true, badge: false });
     label.position.set(0.14, -0.02, 0.45);
@@ -301,7 +301,7 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
   // the thrown card + the floating sum
   const dart = new Mesh(roundedBox(0.7, 0.9, 0.06, 0.1), matMinus);
   dart.visible = false;
-  const eq = new NumberLabel('1-1=0', { size: 0.5, tint: PALETTE.ink });
+  const eq = new NumberLabel('1-1=0', { size: 0.5, placeColors: true });
   eq.visible = false;
   root.add(dart, eq);
 
@@ -370,7 +370,6 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
           c.shown = delta;
           const mag = Math.abs(delta);
           c.sign.set(delta < 0 ? '-' : '+');
-          c.sign.setTint(delta < 0 ? MINUS : PLUS);
           c.label.set(mag);
           // two digits are a little smaller so they stay inside the card
           c.label.scale.setScalar(mag >= 10 ? 0.86 : 1);

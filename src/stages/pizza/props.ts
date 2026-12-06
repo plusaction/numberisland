@@ -223,7 +223,7 @@ export function ovenModel(): { group: Group; fire: Mesh; mouth: Mesh } {
   dome.position.y = 0.9;
   dome.scale.set(1, 0.85, 0.8);
   dome.castShadow = true;
-  const mouth = new Mesh(roundedBox(1.1, 0.62, 0.3, 0.2), toyMaterial('#3a1d14', { finish: 'matte' }));
+  const mouth = new Mesh(roundedBox(1.1, 0.62, 0.3, 0.2), toyMaterial('#8a4a30', { finish: 'matte' }));
   mouth.position.set(0, 1.18, 0.78);
   const fire = new Mesh(roundedBox(0.9, 0.42, 0.06, 0.15), toyMaterial('#ff9a3c', { rimStrength: 1 }));
   fire.position.set(0, 1.14, 0.94);

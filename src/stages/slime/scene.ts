@@ -190,8 +190,7 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
     body.add(face);
     const label = new NumberLabel(minus ? `-${value}` : value, {
       size: 0.68,
-      placeColors: !minus,
-      tint: '#e8505b',
+      placeColors: true,
     });
     // tap column covers the slime and its number badge above it
     const proxy = hitCylinder(1.1, 3.2, id);
