@@ -6,6 +6,7 @@ import { CARD_PHASES, CARD_PHASES_INITIAL } from '../src/stages/cardbattle/rules
 import { ESCAPE_PHASES, ESCAPE_PHASES_INITIAL } from '../src/stages/escape/rules';
 import { FISHING_PHASES, FISHING_PHASES_INITIAL } from '../src/stages/fishing/rules';
 import { FROG_PHASES, FROG_PHASES_INITIAL } from '../src/stages/frog/rules';
+import { FRUIT_PHASES, FRUIT_PHASES_INITIAL } from '../src/stages/fruit/rules';
 import { PIZZA_PHASES, PIZZA_PHASES_INITIAL } from '../src/stages/pizza/rules';
 import { RACE_PHASES, RACE_PHASES_INITIAL } from '../src/stages/race/rules';
 import { SCALE_PHASES, SCALE_PHASES_INITIAL } from '../src/stages/scale/rules';
@@ -17,6 +18,7 @@ const STAGES: [string, string, string, PhaseTable<string>][] = [
   ['zombie', '② 좀비 숫자 막기', ZOMBIE_PHASES_INITIAL, ZOMBIE_PHASES],
   ['frog', '🐸 개구리 징검다리', FROG_PHASES_INITIAL, FROG_PHASES],
   ['scale', '⚖️ 시소 저울', SCALE_PHASES_INITIAL, SCALE_PHASES],
+  ['fruit', '🍎 과일 가게 10상자', FRUIT_PHASES_INITIAL, FRUIT_PHASES],
   ['fishing', '③ 숫자 낚시', FISHING_PHASES_INITIAL, FISHING_PHASES],
   ['slime', '④ 슬라임 합체', SLIME_PHASES_INITIAL, SLIME_PHASES],
   ['escape', '⑤ 이상한 자물쇠 방탈출', ESCAPE_PHASES_INITIAL, ESCAPE_PHASES],

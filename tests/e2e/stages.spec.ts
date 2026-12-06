@@ -38,6 +38,7 @@ for (const stage of [
   'zombie',
   'frog',
   'scale',
+  'fruit',
 ] as const) {
   test(`[A1:${stage}] [G2:${stage}] round → result with stars, new thing, next goal`, async ({
     page,
@@ -83,7 +84,7 @@ for (const stage of [
             __stage?: { solveOne(): void; runtime: { state: { phase: string } } };
             __wasReady?: boolean;
           };
-          const ready = !!g.__stage && ['play', 'hook'].includes(g.__stage.runtime.state.phase);
+          const ready = !!g.__stage && ['play', 'hook', 'pack'].includes(g.__stage.runtime.state.phase);
           if (ready && (!settle || g.__wasReady)) g.__stage?.solveOne();
           g.__wasReady = ready;
         },

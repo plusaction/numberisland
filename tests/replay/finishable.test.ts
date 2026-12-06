@@ -5,6 +5,7 @@ import { cardModule } from '../../src/stages/cardbattle/index';
 import { escapeModule } from '../../src/stages/escape/index';
 import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
+import { fruitModule } from '../../src/stages/fruit/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
 import { scaleModule } from '../../src/stages/scale/index';
@@ -23,6 +24,7 @@ const MODULES = [
   ['zombie', zombieModule],
   ['frog', frogModule],
   ['scale', scaleModule],
+  ['fruit', fruitModule],
 ] as const;
 
 for (const [name, mod] of MODULES) {
@@ -68,7 +70,8 @@ describe('[E4] 힌트 4단계 후 다른 숫자로 재도전 (스테이지)', ()
         expect(after.key).not.toBe(before.key);
         expect(after.form).toBe(before.form);
         expect(after.skill).toBe(before.skill);
-        expect(s.phase).toBe('play');
+        // a new puzzle, not a solved one (some stages replay their short entry show first)
+        expect(m.hud(s).success).toBe(false);
         expect(s.core.correct).toBe(0);
         expect(s.core.hintsUsed).toBe(4);
       }

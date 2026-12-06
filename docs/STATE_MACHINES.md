@@ -157,6 +157,40 @@ stateDiagram-v2
 | tip | — | 예 | play | wrong weight: the beam leans, the weight hops back |
 | done | — | — | — | round over |
 
+### 🍎 과일 가게 10상자 (`fruit`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> arrive
+  arrive --> pack
+  arrive --> give
+  arrive --> play
+  pack --> packing
+  pack --> arrive
+  packing --> pack
+  packing --> play
+  packing --> give
+  give --> play
+  play --> sold
+  play --> oops
+  play --> arrive
+  sold --> arrive
+  sold --> done
+  oops --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| arrive | — | 예 | pack, give, play | the order comes in: crates and loose apples onto the counter |
+| pack | 예 | — | packing, arrive | pack ten loose apples into a crate (+) / open a crate (−) |
+| packing | — | 예 | pack, play, give | ten apples hop into / out of a crate |
+| give | — | 예 | play | the customer takes the apples they asked for |
+| play | 예 | — | sold, oops, arrive | pick the price tag with how many apples there are |
+| sold | — | 예 | arrive, done | right tag: ding, happy customer |
+| oops | — | 예 | play | wrong tag: a puzzled "음?", pick again |
+| done | — | — | — | round over |
+
 ### ③ 숫자 낚시 (`fishing`)
 
 ```mermaid

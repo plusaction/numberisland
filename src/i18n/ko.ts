@@ -462,6 +462,9 @@ export const ko = {
     oddFish: '이상한 물고기!',
     goldenFish: '황금 물고기!',
     reel: '감아요!',
+    /** Fruit shop (D64): pack ten loose apples into a crate / open a crate for ten loose ones. */
+    fruitPack: '10개 묶기!',
+    fruitOpen: '상자 열기!',
     moveOn: '다음으로 ▶',
     secondPair: '다른 짝도 있어! 찾아볼래?',
     neat: '깔끔! 한 번에 딱!',

@@ -5,6 +5,7 @@ import { cardModule } from '../../src/stages/cardbattle/index';
 import { escapeModule } from '../../src/stages/escape/index';
 import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
+import { fruitModule } from '../../src/stages/fruit/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
 import { scaleModule } from '../../src/stages/scale/index';
@@ -41,6 +42,7 @@ const noise: Record<string, (s: Any, r: Rand, m: Any) => Any[]> = {
   },
   frog: (_s, r) => (r.chance(0.1) ? [{ t: 'hint' }] : [{ t: 'jump', id: r.int(0, 3) }]),
   scale: (_s, r) => (r.chance(0.1) ? [{ t: 'hint' }] : [{ t: 'put', id: r.int(0, 3) }]),
+  fruit: (_s, r) => (r.chance(0.3) ? [{ t: 'pack' }] : [{ t: 'pick', id: r.int(0, 3) }]),
   zombie: (_s, r) => [
     r.chance(0.25) ? { t: 'aim', who: r.chance(0.5) ? 1 : 0 } : { t: 'card', id: r.int(0, 3) },
   ],
@@ -57,6 +59,7 @@ const MODULES = [
   zombieModule,
   frogModule,
   scaleModule,
+  fruitModule,
 ] as const;
 
 describe('[S1] 스테이지 단계 전이표', () => {
