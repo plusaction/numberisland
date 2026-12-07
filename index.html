@@ -13,9 +13,19 @@
     <meta name="darkreader-lock" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <title>숫자섬 탐험대</title>
+    <!-- boot splash: painted from the HTML alone, before the game's scripts arrive (React replaces it) -->
+    <style>
+      html,body{margin:0;height:100%;background:#cdeefa}
+      .boot-splash{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:.9rem;background:linear-gradient(#9fd8ff,#fff1d6 70%);color:#3b3355;font:700 clamp(2.4rem,8vw,4rem)/1.2 system-ui,sans-serif}
+      .boot-splash i{display:inline-block;width:1rem;height:1rem;margin:0 .3rem;border-radius:50%;background:#ffc93c;animation:boot-hop .9s ease-in-out infinite}
+      .boot-splash i:nth-child(2){background:#ff6f91;animation-delay:.15s}
+      .boot-splash i:nth-child(3){background:#2fb4cc;animation-delay:.3s}
+      @keyframes boot-hop{50%{transform:translateY(-.7rem)}}
+      @media (prefers-reduced-motion:reduce){.boot-splash i{animation:none}}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot-splash" role="status"><span>숫자섬 탐험대</span><span aria-hidden="true"><i></i><i></i><i></i></span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

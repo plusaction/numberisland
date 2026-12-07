@@ -8,11 +8,20 @@ import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three/
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { cat } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
+import { PALETTE } from '../../engine/palette';
 import { toyMaterial, woodMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
-import { disposeTree, hitCylinder, hitId, mapDiorama, stageCamera } from '../_shared/diorama';
+import {
+  boxPoints,
+  disposeTree,
+  fitCameraToPoints,
+  hitCylinder,
+  hitId,
+  mapDiorama,
+  stageCamera,
+} from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
@@ -34,6 +43,8 @@ const MAX_CRATES = 10;
 const MAX_LOOSE = 20;
 const FRUIT_R = 0.17;
 const CUSTOMER = new Vector3(-5.7, 0, -0.4);
+/** On tall phones the cat waits behind the counter's left end. */
+const CUSTOMER_TALL = new Vector3(-3.9, 0, -3.6);
 const KEY_POS = new Vector3(4.2, 0, 1.9);
 const TAG_Z = 2.3;
 
@@ -101,10 +112,33 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const smallScale = 0.42; // fruit inside a crate is drawn smaller (two rows of five fit the box)
 
   // the cat customer with a basket
+  const cust = CUSTOMER.clone();
   const customer = cat(1.5);
-  customer.position.copy(CUSTOMER);
+  customer.position.copy(cust);
   customer.rotation.y = 1.1;
   root.add(customer);
+  // the cat's reactions (D65): hearts float up when it gets its fruit; a puzzled "?" over its head on a miss
+  const hearts: Group[] = [];
+  const heartMat = toyMaterial('#ff6fa8');
+  for (let k = 0; k < 3; k++) {
+    const h = new Group();
+    for (const sx of [-1, 1]) {
+      const lobe = new Mesh(ball(0.13, 12), heartMat);
+      lobe.position.set(sx * 0.09, 0.06, 0);
+      h.add(lobe);
+    }
+    const tip = new Mesh(ball(0.13, 12), heartMat);
+    tip.scale.set(0.9, 1.2, 0.8);
+    tip.rotation.z = Math.PI / 4;
+    tip.position.y = -0.06;
+    h.add(tip);
+    h.visible = false;
+    hearts.push(h);
+    root.add(h);
+  }
+  const puzzled = new NumberLabel('?', { size: 0.7, tint: PALETTE.berry });
+  puzzled.visible = false;
+  root.add(puzzled);
 
   // the big crate key: tap it to pack ten (+) or open one (−)
   const key = new Group();
@@ -177,15 +211,44 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     return out;
   };
 
-  /** Tall phone screens: from higher and farther back, so the whole counter and every tag fit the width. */
-  let tall: boolean | null = null;
+  /**
+   * Fit the shop to the screen (D65): the counter, crate key, tags and the cat fill the free band between the
+   * HUD bars. On tall phones the cat waits behind the counter (so the counter can span the width) and every
+   * number grows.
+   */
+  let fitKey = '';
+  let boost = 1;
+  const applyBoost = () =>
+    root.traverse((o) => {
+      if (o instanceof NumberLabel && o !== puzzled) o.scale.setScalar(boost);
+    });
+  // bigger tag numbers stand a little in front of the board, never sunk into it
+  for (const tg of tags.values()) tg.label.position.set(0, 0.78 + (boost - 1) * 0.15, 0.32);
   const fitCamera = () => {
-    const now = world.camera.aspect < 0.8;
-    if (now === tall) return;
-    tall = now;
-    if (now) world.camera.position.set(0, 15, 9.5);
-    else world.camera.position.set(0, 8.2, 11.6);
-    world.camera.lookAt(0, now ? 0.2 : 0.8, now ? 0.4 : 0);
+    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
+    if (key === fitKey) return;
+    fitKey = key;
+    const tall = world.camera.aspect < 0.8;
+    cust.copy(tall ? CUSTOMER_TALL : CUSTOMER);
+    customer.position.copy(cust);
+    customer.rotation.y = tall ? 0.5 : 1.1;
+    fitCameraToPoints(
+      world,
+      [
+        // counter + crates (+ the cat beside it on wide screens, behind it on tall ones)
+        ...boxPoints(tall ? { x: -4.9, y: 0, z: -4.3 } : { x: -6.6, y: 0, z: -3.1 }, {
+          x: 4.9,
+          y: 1.9,
+          z: -0.3,
+        }),
+        // the tags and the crate key in front
+        ...boxPoints({ x: -3.6, y: 0, z: 1.3 }, { x: 4.9, y: 1.4, z: 2.9 }),
+      ],
+      tall ? 52 : 38,
+      tall ? { top: 0.15, bottom: 0.06, side: 0.02 } : { top: 0.22, bottom: 0.07, side: 0.04 },
+    );
+    boost = tall ? 1.9 : world.camera.aspect < 1.2 ? 1.3 : 1.15;
+    applyBoost();
   };
 
   return {
@@ -196,7 +259,10 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
       const p = state.puzzle;
       if (p !== puzzleRef) {
         puzzleRef = p;
-        if (p) build(p);
+        if (p) {
+          build(p);
+          applyBoost();
+        }
       }
       if (!p) return;
       const total =
@@ -221,7 +287,10 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
           const tg = state.picked === null ? undefined : tags.get(state.picked);
           if (tg) celebrate(world, tmp.copy(tg.home).setY(1.2), state.core.streak, false);
         }
-        if (state.phase === 'oops') audio.play('wrong.boing');
+        if (state.phase === 'oops') {
+          audio.play('wrong.boing');
+          audio.play('slide', { delay: 0.3, pitch: 1.3 });
+        }
         if (lastPhase === 'packing') {
           audio.play('pizza.box');
           crateSlot(state.crates - (p.op === '+' ? 1 : 0), tmp);
@@ -246,7 +315,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
         let s = pop;
         const leaving = giving && i >= state.crates - giveCrates;
         if (leaving) {
-          arc(a, b.copy(CUSTOMER).setY(1.4), Math.min(1, f * 1.3), 1.6, a);
+          arc(a, b.copy(cust).setY(1.4), Math.min(1, f * 1.3), 1.6, a);
           s *= 1 - ease((f - 0.75) * 4);
         }
         // the new crate pops in while ten fruits hop into it; an opened crate shrinks away
@@ -282,7 +351,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
           a.lerp(b, ease((f - 0.6) * 2.5));
         }
         if (giving && j >= state.loose - giveLoose) {
-          arc(a, b.copy(CUSTOMER).setY(1.4), f * 1.3 - (j % 10) * 0.04, 1.4, a);
+          arc(a, b.copy(cust).setY(1.4), f * 1.3 - (j % 10) * 0.04, 1.4, a);
           s *= 1 - ease((f - 0.8) * 5);
         }
         put(a, s);
@@ -301,8 +370,30 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
 
       // the customer bobs; happy hop when sold
       const hop = state.phase === 'sold' ? Math.abs(Math.sin(f * Math.PI * 4)) * 0.4 : 0;
-      customer.position.y = CUSTOMER.y + hop + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 1.8)) * 0.03);
+      customer.position.y = cust.y + hop + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 1.8)) * 0.03);
       customer.rotation.z = state.phase === 'oops' ? Math.sin(f * Math.PI * 3) * 0.2 : 0;
+      // sold: a happy wiggle-dance and three hearts drifting up; packed a crate of ten: a little clap-hop
+      const dance = state.phase === 'sold' && !ctx.reducedMotion;
+      customer.rotation.y =
+        (world.camera.aspect < 0.8 ? 0.5 : 1.1) + (dance ? Math.sin(f * Math.PI * 6) * 0.35 : 0);
+      if (state.phase === 'packing' && !ctx.reducedMotion)
+        customer.position.y += Math.abs(Math.sin(f * Math.PI * 2)) * 0.15;
+      hearts.forEach((h, k) => {
+        const hf = state.phase === 'sold' ? Math.max(0, f * 1.3 - k * 0.15) : 0;
+        h.visible = hf > 0 && hf < 1;
+        h.position.set(
+          cust.x + Math.sin(hf * 6 + k * 2) * 0.35 + (k - 1) * 0.3,
+          cust.y + 2.2 + hf * 1.6,
+          cust.z + 0.3,
+        );
+        h.scale.setScalar(0.6 + Math.sin(hf * Math.PI) * 0.6);
+      });
+      puzzled.visible = state.phase === 'oops';
+      puzzled.position.set(
+        cust.x + 0.2,
+        cust.y + 2.6 + (ctx.reducedMotion ? 0 : Math.sin(t * 5) * 0.08),
+        cust.z,
+      );
 
       // price tags
       const tagsOn = state.phase === 'play' || state.phase === 'sold' || state.phase === 'oops';

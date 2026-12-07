@@ -104,6 +104,9 @@ export const ko = {
     skip: '건너뛰기',
     arrived: '{name} 도착!',
     boat: '배',
+    whale: '고래',
+    dolphin: '돌고래',
+    whaleTap: '고래를 눌러 봐!',
   },
   skills: {
     PLACE_VALUE: '자릿값',
@@ -122,6 +125,7 @@ export const ko = {
     WORD: '이야기 문제',
   },
   hub: {
+    regions: '지역',
     start: '출발!',
     random: '랜덤 모험',
     soon: '준비 중이에요',
@@ -164,6 +168,8 @@ export const ko = {
     newThing: '새로 해낸 것',
     nextGoal: '다음 목표',
     coins: '+{n} 보석',
+    best: '최고 {n}연속!',
+    gems: '보석',
     trophies: '+{n} 트로피',
     newToy: '새 장난감: {toy}!',
     /** Special moments of the round (stage highlights), shown as little badges. */
@@ -465,6 +471,9 @@ export const ko = {
     /** Fruit shop (D64): pack ten loose apples into a crate / open a crate for ten loose ones. */
     fruitPack: '10개 묶기!',
     fruitOpen: '상자 열기!',
+    combo: '{n}연속!',
+    same: '똑같다! ⚖️',
+    goldFrog: '황금 개구리! 👑',
     moveOn: '다음으로 ▶',
     secondPair: '다른 짝도 있어! 찾아볼래?',
     neat: '깔끔! 한 번에 딱!',

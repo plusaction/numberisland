@@ -464,7 +464,7 @@ export function HubScreen({
           ▶
         </Button>
       </div>
-      <nav className="sr-only" aria-label="지역">
+      <nav className="sr-only" aria-label={ko.hub.regions}>
         {ISLAND_STAGES[island].map((s) => (
           <button key={s} type="button" onClick={() => store.getState().select(s)}>
             {ko.stages[s].name}

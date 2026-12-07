@@ -458,6 +458,8 @@
   }
   .ribbon {
     display: inline-block;
+    max-width: 100%;
+    text-wrap: balance;
     margin-top: 0.5rem;
     background: var(--color-sun);
     border-radius: 0.5rem 0.5rem 0.5rem 0;
@@ -1006,12 +1008,16 @@
     translate: -50% 0;
     margin: 0;
     padding: 0.5rem 1.3rem;
-    border-radius: 999px;
+    border-radius: 1.4rem;
     background: #fff3c9;
     border: 3px solid var(--color-ink);
     font-size: 1.7rem;
     font-weight: 800;
-    white-space: nowrap;
+    /* long notes (the games still to finish) wrap inside the screen instead of running off both edges */
+    width: max-content;
+    max-width: min(46rem, calc(100vw - 2rem));
+    text-align: center;
+    text-wrap: balance;
     pointer-events: none;
     animation: hub-note-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
@@ -2073,7 +2079,7 @@
     bottom: 22px;
     left: 12%;
     animation:
-      boat-trip-sail 2.8s ease-in-out forwards,
+      boat-trip-sail 3.4s ease-in-out forwards,
       boat-trip-bob 0.9s ease-in-out infinite alternate;
   }
   .boat-trip-waves {
@@ -2097,6 +2103,104 @@
   }
   .boat-trip-skip {
     font-size: 1.2rem;
+  }
+  .boat-trip-rainbow {
+    position: absolute;
+    left: 38%;
+    bottom: 30px;
+    width: 34%;
+    aspect-ratio: 2 / 1;
+    border-radius: 999px 999px 0 0;
+    background: radial-gradient(
+      circle at 50% 100%,
+      transparent 52%,
+      #b18cff 52% 57%,
+      #4a9fe0 57% 62%,
+      #3ddc97 62% 67%,
+      #ffd84d 67% 72%,
+      #ffb347 72% 77%,
+      #ff7fa8 77% 82%,
+      transparent 82%
+    );
+    opacity: 0.8;
+  }
+  .boat-trip-dolphin {
+    position: absolute;
+    left: 30%;
+    bottom: 20px;
+    opacity: 0;
+    animation: boat-trip-dolphin 1.1s ease-in-out 0.8s forwards;
+  }
+  .boat-trip-whale {
+    position: relative;
+    border: 0;
+    background: none;
+    padding: 0.4rem;
+    cursor: pointer;
+    touch-action: manipulation;
+    animation: boat-trip-bob 1.3s ease-in-out infinite alternate;
+  }
+  .boat-trip-spout {
+    position: absolute;
+    left: 22%;
+    top: -2.6rem;
+    width: 2.2rem;
+    height: 3rem;
+    border-radius: 50% 50% 40% 40%;
+    background: radial-gradient(circle at 50% 30%, #ffffff, #bfe6ff 60%, transparent 70%);
+    animation: boat-trip-spout 0.9s ease-out forwards;
+    pointer-events: none;
+  }
+  .boat-trip-confetti {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .boat-trip-confetti > i {
+    position: absolute;
+    top: -1rem;
+    width: 0.7rem;
+    height: 1rem;
+    border-radius: 0.15rem;
+    animation: result-confetti 1.2s ease-in forwards;
+  }
+  .boat-trip-arrived .boat-trip-text {
+    background: #fff4c2;
+    scale: 1.12;
+    transition: scale 0.2s;
+  }
+  @keyframes boat-trip-dolphin {
+    0% {
+      opacity: 1;
+      transform: translate(0, 10px) rotate(-30deg);
+    }
+    50% {
+      opacity: 1;
+      transform: translate(60px, -70px) rotate(10deg);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(120px, 10px) rotate(40deg);
+    }
+  }
+  @keyframes boat-trip-spout {
+    0% {
+      transform: scale(0.2, 0.2) translateY(2rem);
+      opacity: 1;
+    }
+    60% {
+      transform: scale(1, 1.2) translateY(0);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1.3, 0.8) translateY(-0.5rem);
+      opacity: 0;
+    }
+  }
+  .boat-trip-still .boat-trip-dolphin,
+  .boat-trip-still .boat-trip-whale {
+    animation: none;
   }
   .boat-trip-still .boat-trip-boat,
   .boat-trip-still .boat-trip-waves {
@@ -2124,4 +2228,97 @@
       background-position: 36px 0;
     }
   }
+}
+
+/* combos (D65): 3 · 5 · 8 right answers in a row — a badge under the goal and a soft glowing frame */
+.combo-badge {
+  margin: 0.4rem auto 0;
+  width: fit-content;
+  padding: 0.3rem 1.1rem;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 4.5vw, 2rem);
+  color: #fff;
+  background: linear-gradient(90deg, #ff7fa8, #ffb347, #ffd84d);
+  box-shadow: 0 5px 0 #d9577f;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.18);
+  pointer-events: none;
+}
+.combo-badge.combo-2 {
+  background: linear-gradient(90deg, #4a9fe0, #3ddc97, #ffd84d);
+  box-shadow: 0 5px 0 #2f7fc0;
+}
+.combo-badge.combo-3 {
+  background: linear-gradient(90deg, #ff7fa8, #ffb347, #ffd84d, #3ddc97, #4a9fe0, #b18cff);
+  box-shadow: 0 5px 0 #8a63d9;
+}
+.stage-hud.combo-glow::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 1.2rem;
+  box-shadow:
+    inset 0 0 0 6px rgb(255 216 77 / 0.85),
+    inset 0 0 48px 10px rgb(255 200 80 / 0.55);
+  animation: combo-glow 1.6s ease-out forwards;
+}
+.stage-hud.combo-2::after {
+  box-shadow:
+    inset 0 0 0 7px rgb(61 220 151 / 0.85),
+    inset 0 0 56px 12px rgb(74 159 224 / 0.5);
+}
+.stage-hud.combo-3::after {
+  box-shadow:
+    inset 0 0 0 8px rgb(177 140 255 / 0.9),
+    inset 0 0 64px 14px rgb(255 127 168 / 0.55);
+}
+@keyframes combo-glow {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-hud.combo-glow::after {
+    animation-duration: 0.01s;
+    opacity: 0;
+  }
+}
+.result-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.result-confetti > i {
+  position: absolute;
+  top: -1rem;
+  width: 0.6rem;
+  height: 0.9rem;
+  border-radius: 0.15rem;
+  opacity: 0;
+  animation-name: result-confetti;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
+  animation-fill-mode: forwards;
+}
+@keyframes result-confetti {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(32rem) rotate(540deg);
+  }
+}
+.best-streak {
+  background: linear-gradient(90deg, #ffb347, #ff7fa8);
+  color: #fff;
 }

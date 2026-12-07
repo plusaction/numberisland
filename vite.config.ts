@@ -107,6 +107,22 @@ export default defineConfig({
     target: 'es2023',
     sourcemap: false,
     chunkSizeWarningLimit: 1500,
+    rolldownOptions: {
+      output: {
+        // three.js core in a file of its own (its addons stay with whoever uses them: post effects load lazily): its name only changes when three is upgraded, so a device keeps the
+        // biggest download (immutable cache, offline cache) across our deploys instead of fetching it again
+        codeSplitting: {
+          groups: [
+            { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]build[\\/]/, priority: 2 },
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/]\.pnpm[\\/](react|react-dom|scheduler)@/,
+              priority: 1,
+            },
+          ],
+        },
+      },
+    },
   },
   server: { port: 5173 },
 });

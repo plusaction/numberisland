@@ -11,7 +11,15 @@ import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
-import { disposeTree, hitCylinder, hitId, mapDiorama, stageCamera } from '../_shared/diorama';
+import {
+  boxPoints,
+  disposeTree,
+  fitCameraToPoints,
+  hitCylinder,
+  hitId,
+  mapDiorama,
+  stageCamera,
+} from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
@@ -44,7 +52,7 @@ function weightModel(value: number, color: string) {
   const knob = new Mesh(ball(0.12, 10), toyMaterial(color));
   knob.position.y = 0.58;
   g.add(drum, knob);
-  const label = new NumberLabel(value, { size: 0.46, placeColors: value >= 10 });
+  const label = new NumberLabel(value, { size: 0.46, placeColors: true });
   label.position.set(0, 0.95, 0.1);
   g.add(label);
   return { g, label, r };
@@ -84,6 +92,38 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
   root.name = 'stage-scale';
   world.scene.add(root);
   stageCamera(world, 12.8, 7.4, 40, 1.6);
+  /** Fit the scale + weight shelf to the screen (D65); numbers grow on narrow screens. */
+  let fitKey = '';
+  let boost = 1;
+  let arm = ARM;
+  const applyBoost = () => {
+    root.traverse((o) => {
+      if (o instanceof NumberLabel) o.scale.setScalar(boost);
+    });
+    // the weights still on the shelf stand apart: their numbers can grow more on a phone
+    for (const w of weights.values()) w.label.scale.setScalar(boost > 1.3 ? 2 : boost);
+  };
+  const fitView = () => {
+    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
+    if (key === fitKey) return;
+    fitKey = key;
+    const tall = world.camera.aspect < 0.8;
+    // tall phones: a shorter beam, so the pans (and their numbers) can be drawn bigger
+    arm = tall ? 2.2 : ARM;
+    beam.scale.x = arm / ARM;
+    fitCameraToPoints(
+      world,
+      [
+        // the beam, the pans and the pivot post (back), the weight shelf (front)
+        ...boxPoints({ x: -(arm + 1.1), y: 0.6, z: -2.3 }, { x: arm + 1.1, y: 4.5, z: -0.1 }),
+        ...boxPoints({ x: -2.3, y: 0, z: 3.0 }, { x: 2.3, y: 1.5, z: 4.2 }),
+      ],
+      tall ? 40 : 30,
+      tall ? { top: 0.15, bottom: 0.06, side: 0.02 } : { top: 0.22, bottom: 0.07, side: 0.05 },
+    );
+    boost = tall ? 1.5 : 1.1;
+    applyBoost();
+  };
   const env = startStageMap(world, root, ctx, SCALE_MOODS);
   const look = SCALE_LOOKS[env.map] as (typeof SCALE_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.2));
@@ -165,7 +205,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       orb.position.y = 2.1;
       const str = new Mesh(new CylinderGeometry(0.012, 0.012, 1.4, 4), toyMaterial('#fffaf0'));
       str.position.y = 1.1;
-      const lab = new NumberLabel(`-${p.b}`, { size: 0.42 });
+      const lab = new NumberLabel(`-${p.b}`, { size: 0.42, placeColors: true });
       lab.position.set(0, 2.15, 0.5);
       b.add(orb, str, lab);
       b.position.set(0.55, 0.3, 0);
@@ -197,8 +237,12 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       const p = state.puzzle;
       if (p !== puzzleRef) {
         puzzleRef = p;
-        if (p) build(p);
+        if (p) {
+          build(p);
+          applyBoost();
+        }
       }
+      fitView();
       if (!p) return;
       const L = leftValue(p);
       const total = state.phase === 'level' ? LEVEL_TICKS : TIP_TICKS;
@@ -227,8 +271,8 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       angVel += ((want - angle) * k - angVel * damp) * Math.min(dt, 1 / 30);
       angle += angVel * Math.min(dt, 1 / 30);
       beam.rotation.z = angle;
-      endL.set(-ARM, 0, 0).applyEuler(beam.rotation).add(PIVOT);
-      endR.set(ARM, 0, 0).applyEuler(beam.rotation).add(PIVOT);
+      endL.set(-arm, 0, 0).applyEuler(beam.rotation).add(PIVOT);
+      endR.set(arm, 0, 0).applyEuler(beam.rotation).add(PIVOT);
       panL.position.set(endL.x, endL.y - HANG, endL.z);
       panR.position.set(endR.x, endR.y - HANG, endR.z);
       if (balloon) balloon.rotation.z = ctx.reducedMotion ? 0 : Math.sin(t * 1.3) * 0.08;
@@ -240,11 +284,19 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
         landedFx = true;
         audio.play('pizza.box');
         if (state.phase === 'level') {
-          audio.play('correct.big', { delay: 0.3 });
+          // "똑같다!": a fanfare and a puff of confetti from BOTH pans (the two sides are the same)
+          audio.play('tada', { delay: 0.25 });
           panR.getWorldPosition(tmp);
           celebrate(world, tmp.setY(tmp.y + 0.8), state.core.streak, false);
+          panL.getWorldPosition(tmp);
+          world.particles.emit('confetti', tmp.setY(tmp.y + 0.8), 40);
           world.particles.emit('sparkle', PIVOT, 30);
-        } else audio.play('wrong.boing', { delay: 0.2 });
+        } else {
+          // a funny miss: the beam bonks down hard and the weight boings off, tumbling home
+          audio.play('wrong.boing', { delay: 0.2 });
+          audio.play('slide', { delay: 0.45, pitch: Math.sign(-lean) > 0 ? 1.2 : 0.8 });
+          angVel += ctx.reducedMotion ? 0 : -Math.sign(lean) * 1.4;
+        }
       }
       if (back && !backFx) {
         backFx = true;
@@ -266,6 +318,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
           tmp.set(0.42, 0.06, 0).applyMatrix4(panR.matrixWorld);
           w.g.position.lerpVectors(tmp, w.home, f);
           w.g.position.y += Math.sin(Math.PI * f) * 1.2;
+          w.g.rotation.z = ctx.reducedMotion || f >= 1 ? 0 : f * Math.PI * 2;
         } else {
           const lift = cursorId === id ? 0.18 + Math.sin(t * 6) * 0.05 : 0;
           w.g.position.set(w.home.x, w.home.y + lift, w.home.z);

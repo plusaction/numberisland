@@ -51,7 +51,12 @@ export type SfxId =
   | 'zombie.pop'
   | 'zombie.moan'
   | 'zombie.knock'
-  | 'zombie.nope';
+  | 'zombie.nope'
+  | 'combo'
+  | 'bell'
+  | 'tada'
+  | 'slide'
+  | 'gold';
 
 const C5 = 523.25;
 const E5 = 659.25;
@@ -59,6 +64,35 @@ const G5 = 783.99;
 const C6 = 1046.5;
 
 export const SFX: Record<SfxId, Note[]> = {
+  /** combo step (3 · 5 · 8 in a row): a bright rising sparkle; played higher for each step */
+  combo: [
+    { at: 0, freq: G5, dur: 0.08, wave: 'triangle', gain: 0.2 },
+    { at: 0.06, freq: C6, dur: 0.08, wave: 'triangle', gain: 0.2 },
+    { at: 0.12, freq: C6 * 1.26, dur: 0.1, wave: 'triangle', gain: 0.22 },
+    { at: 0.18, freq: C6 * 1.5, dur: 0.28, wave: 'sine', gain: 0.24 },
+  ],
+  /** ship's bell on arrival */
+  bell: [
+    { at: 0, freq: 1318.5, dur: 0.9, wave: 'sine', gain: 0.22 },
+    { at: 0, freq: 1975.5, dur: 0.6, wave: 'sine', gain: 0.08 },
+    { at: 0.32, freq: 1318.5, dur: 0.9, wave: 'sine', gain: 0.18 },
+  ],
+  /** "똑같다!" fanfare (scale levels) */
+  tada: [
+    { at: 0, freq: G5 / 2, dur: 0.1, wave: 'square', gain: 0.08 },
+    { at: 0.1, freq: C5, dur: 0.1, wave: 'square', gain: 0.08 },
+    { at: 0.2, freq: E5, dur: 0.12, wave: 'triangle', gain: 0.24 },
+    { at: 0.2, freq: G5, dur: 0.45, wave: 'triangle', gain: 0.2 },
+    { at: 0.2, freq: C6, dur: 0.5, wave: 'triangle', gain: 0.2 },
+  ],
+  /** silly slide whistle down (a funny miss) */
+  slide: [{ at: 0, freq: 1200, to: 300, dur: 0.5, wave: 'sine', gain: 0.18 }],
+  /** golden sparkle */
+  gold: [
+    { at: 0, freq: 1568, dur: 0.12, wave: 'sine', gain: 0.16 },
+    { at: 0.08, freq: 2093, dur: 0.12, wave: 'sine', gain: 0.16 },
+    { at: 0.16, freq: 2637, dur: 0.3, wave: 'sine', gain: 0.16 },
+  ],
   'ui.tap': [{ at: 0, freq: 880, to: 990, dur: 0.06, wave: 'sine', gain: 0.25 }],
   'ui.back': [{ at: 0, freq: 660, to: 520, dur: 0.08, wave: 'sine', gain: 0.22 }],
   correct: [

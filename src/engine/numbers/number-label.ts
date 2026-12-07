@@ -99,7 +99,8 @@ export class NumberLabel extends Group {
       size: opts.size ?? 0.6,
       // on a cream badge plain digits are ink-coloured; without a badge they stay white
       tint: opts.tint ?? (badge ? PALETTE.ink : PALETTE.white),
-      placeColors: opts.placeColors ?? false,
+      // digits are never drawn in dark ink: without an explicit tint they take the bright place-value colours
+      placeColors: opts.placeColors ?? opts.tint === undefined,
       badge,
     };
     if (opts.hideIndex !== undefined) this.opts.hideIndex = opts.hideIndex;
@@ -121,7 +122,8 @@ export class NumberLabel extends Group {
   }
 
   set(value: number | string) {
-    const text = String(value);
+    // the maths minus (U+2212) and an en dash use the atlas minus, never "?"
+    const text = String(value).replace(/[−–]/g, '-');
     if (text === this.text) return;
     this.text = text;
     for (const c of [...this.children]) this.remove(c);

@@ -1,9 +1,10 @@
 /** Result screen — fixed order (SPEC §12.2): ① stars one by one ② "새로 해낸 것" ③ next goal. */
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
 import type { BadgeKind } from '../../domain/badges';
+import { bestStreak } from '../../domain/combo';
 import type { Achievement, NextGoal } from '../../domain/progression/progression';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
@@ -43,6 +44,56 @@ export function goalText(g: NextGoal): string {
   }
 }
 
+/** Gems counted up one by one with a soft clink (shown at once with reduced motion). */
+function CountUp({ to, delay, still }: { to: number; delay: number; still: boolean }) {
+  const [n, setN] = useState(still ? to : 0);
+  useEffect(() => {
+    if (still) {
+      setN(to);
+      return;
+    }
+    setN(0);
+    const steps = Math.min(to, 20);
+    const timers: number[] = [];
+    for (let i = 1; i <= steps; i++)
+      timers.push(
+        window.setTimeout(
+          () => {
+            setN(Math.round((to * i) / steps));
+            if (i % 3 === 0 || i === steps) audio.play('coin', { pitch: 1 + i * 0.02 });
+          },
+          delay * 1000 + i * 55,
+        ),
+      );
+    return () => {
+      for (const t of timers) window.clearTimeout(t);
+    };
+  }, [to, delay, still]);
+  return <span data-testid="gem-count">{n}</span>;
+}
+
+/** A shower of paper confetti over the card for a three-star round (DOM only, skipped with reduced motion). */
+function Confetti() {
+  const bits = Array.from({ length: 28 }, (_, i) => i);
+  const colours = ['#ff7fa8', '#ffd84d', '#3ddc97', '#4a9fe0', '#b18cff', '#ffb347'];
+  return (
+    <div className="result-confetti" aria-hidden="true">
+      {bits.map((i) => (
+        <i
+          key={i}
+          style={{
+            left: `${(i * 37) % 100}%`,
+            background: colours[i % colours.length],
+            animationDelay: `${1.5 + (i % 7) * 0.08}s`,
+            animationDuration: `${1.6 + (i % 5) * 0.25}s`,
+            rotate: `${(i * 53) % 360}deg`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function ResultScreen({ store }: { store: GameStore }) {
   const result = useStore(store, (s) => s.lastResult);
   const outcome = useStore(store, (s) => s.lastOutcome);
@@ -62,9 +113,11 @@ export function ResultScreen({ store }: { store: GameStore }) {
     .slice(0, 4);
   const goal = goalText(outcome.next);
   const delay = (i: number) => (reduce ? 0 : 0.35 + i * 0.45);
+  const best = bestStreak(result.answers);
   return (
     <div className="screen-center" data-testid="result">
-      <div className="card max-w-2xl text-center">
+      <div className="card relative max-w-2xl text-center">
+        {result.stars === 3 && !reduce && <Confetti />}
         <h2 className="title">{ko.result.title}</h2>
         <div
           className="my-4 flex justify-center gap-3 text-7xl"
@@ -136,6 +189,17 @@ export function ResultScreen({ store }: { store: GameStore }) {
             })}
           </motion.ul>
         )}
+        {best >= 3 && (
+          <motion.p
+            className="ribbon best-streak mx-auto mt-3"
+            data-testid="best-streak"
+            initial={reduce ? false : { scale: 0, rotate: -8 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 11, delay: delay(4.5) }}
+          >
+            🔥 {fmt(ko.result.best, { n: best })}
+          </motion.p>
+        )}
         {outcome.stamped && (
           <p className="ribbon mx-auto mt-3" data-testid="stamped">
             {ko.daily.stamped}
@@ -176,7 +240,7 @@ export function ResultScreen({ store }: { store: GameStore }) {
           </motion.p>
         )}
         <p className="mt-3 text-xl">
-          <GemIcon /> {fmt(ko.result.coins, { n: outcome.coins })} ·{' '}
+          <GemIcon /> +<CountUp to={outcome.coins} delay={delay(3)} still={!!reduce} /> {ko.result.gems} ·{' '}
           {fmt(ko.result.trophies, { n: outcome.trophies })}
         </p>
         <SpeakButton text={`${newThing}. ${ko.result.nextGoal}: ${goal}`} className="mx-auto mt-2" />

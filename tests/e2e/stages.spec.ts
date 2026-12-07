@@ -55,7 +55,8 @@ for (const stage of [
       st?.go('intro');
     }, stage);
     await page.getByTestId('go').click();
-    await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', stage);
+    // the stage's own code chunk is fetched on demand: CPU-rendered CI needs more than the default 5 s here
+    await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', stage, { timeout: 30_000 });
     // tutorial: wordless ghost hand, skippable (P4, SPEC §11)
     await expect(page.getByTestId('tutorial')).toBeVisible();
     // skip it; on a slow software-GL run the two demo loops may already have ended by the time the click lands

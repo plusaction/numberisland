@@ -5,6 +5,7 @@ import { useStore } from 'zustand';
 import { useWorld } from '../../app/WorldHost';
 import { SESSION, type SessionEvent, type SessionState, sessionFlags } from '../../application/machines';
 import { currentMap, type GameStore } from '../../application/stores/game';
+import { comboHit } from '../../domain/combo';
 import { next } from '../../domain/fsm';
 import { applyPartialRound, applyRoundResult } from '../../domain/progression/progression';
 import { createRng } from '../../domain/rng/rng';
@@ -46,6 +47,8 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
   // a picked number is on its way up to the sentence: its box waits hidden until the flying copy lands
   const [flyHold, setFlyHold] = useState(false);
   const [praise, setPraise] = useState<string | null>(null);
+  /** combo step just reached (3 · 5 · 8 in a row, D65): badge + edge glow for a moment */
+  const [combo, setCombo] = useState<{ n: number; level: number } | null>(null);
   const [finale, setFinale] = useState(false);
   const sessionRef = useRef<SessionState>(SESSION.initial);
   // one explicit state for the sitting (tutorial / playing / hint / finished) instead of loose flags
@@ -157,6 +160,8 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     let lastHints = init.core.puzzleHints;
     let lastSig = '';
     let praiseTimer = 0;
+    let comboTimer = 0;
+    let lastStreak = init.core.streak;
     let lastPicks = mod.picks?.(init)?.length ?? 0;
     const rng = createRng(seed);
     const update = (s: typeof init) => {
@@ -203,7 +208,15 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         // one timer at a time: a quick second right answer must not have its praise cut short by the first
         window.clearTimeout(praiseTimer);
         praiseTimer = window.setTimeout(() => setPraise(null), 1400);
+        const level = comboHit(lastStreak, s.core.streak);
+        if (level > 0) {
+          audio.play('combo', { delay: 0.25, pitch: 1 + (level - 1) * 0.12 });
+          setCombo({ n: s.core.streak, level });
+          window.clearTimeout(comboTimer);
+          comboTimer = window.setTimeout(() => setCombo(null), 1600);
+        }
       }
+      lastStreak = s.core.streak;
     };
     update(init);
     const unsub = rt.subscribe(update);
@@ -217,7 +230,9 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       offKeys();
       unsub();
       window.clearTimeout(praiseTimer);
+      window.clearTimeout(comboTimer);
       setPraise(null);
+      setCombo(null);
       stopSpeaking(); // the friend's line stops with the stage
       audio.duck(false);
       api.setController(null);
@@ -303,7 +318,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
   );
   return (
     <div
-      className={`stage-hud${hud.cross ? ' has-cross' : ''}${hintOpen && core.puzzleHints > 0 ? ' hint-open' : ''}`}
+      className={`stage-hud${combo ? ` combo-glow combo-${combo.level}` : ''}${hud.cross ? ' has-cross' : ''}${hintOpen && core.puzzleHints > 0 ? ' hint-open' : ''}`}
       data-testid="stage"
       data-stage={selected}
       data-session={session}
@@ -392,6 +407,21 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
               exit={{ opacity: 0 }}
             >
               {praise}
+            </motion.p>
+          )}
+          {combo && (
+            <motion.p
+              key={`combo-${combo.n}`}
+              className={`combo-badge combo-${combo.level}`}
+              data-testid="combo"
+              data-level={combo.level}
+              initial={reducedMotion ? false : { scale: 0.3, rotate: -12, opacity: 0 }}
+              animate={{ scale: 1, rotate: 0, opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 12 }}
+            >
+              <span aria-hidden="true">{'★'.repeat(combo.level)}</span>{' '}
+              {fmt(ko.stageHud.combo, { n: combo.n })}
             </motion.p>
           )}
         </AnimatePresence>

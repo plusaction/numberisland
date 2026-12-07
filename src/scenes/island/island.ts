@@ -382,6 +382,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   }
   // the rainbow island: a rainbow over it from the start, balloons and cloud puffs drifting round
   const floaters: { o: Object3D; y: number; ph: number }[] = [];
+  const friends2: { o: Object3D; r: number; y: number; speed: number; ph: number; flap: Object3D[] }[] = [];
   if (islandId === 2) {
     const bow = decorModel('rainbow');
     root.add(bow.group);
@@ -416,6 +417,63 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       c.position.set(Math.cos(a) * 10.5, y, Math.sin(a) * 10.5);
       root.add(c);
       floaters.push({ o: c, y, ph: i * 2.1 });
+    }
+    // island friends (D65): two fluffy cloud sheep riding little clouds round the shore, three rainbow birds
+    for (let i = 0; i < 2; i++) {
+      const sheep = new Group();
+      const fleece = toyMaterial(PALETTE.white, { finish: 'matte' });
+      for (let k = 0; k < 5; k++) {
+        const puff = new Mesh(ball(0.2, 10), fleece);
+        puff.position.set(Math.cos(k * 1.26) * 0.16, 0.42 + (k % 2) * 0.08, Math.sin(k * 1.26) * 0.12);
+        sheep.add(puff);
+      }
+      const face = new Mesh(ball(0.13, 10), toyMaterial('#ffd9e6'));
+      face.position.set(0, 0.46, 0.24);
+      sheep.add(face);
+      for (const sx of [-1, 1]) {
+        const eye = new Mesh(ball(0.025, 6), toyMaterial(PALETTE.ink));
+        eye.position.set(sx * 0.05, 0.5, 0.35);
+        sheep.add(eye);
+      }
+      const cloud = new Group();
+      for (let k = 0; k < 3; k++) {
+        const puff = new Mesh(ball(0.3 - (k % 2) * 0.06, 10), toyMaterial('#eaf6ff', { finish: 'matte' }));
+        puff.position.set(k * 0.34 - 0.34, 0.12, 0);
+        cloud.add(puff);
+      }
+      sheep.add(cloud);
+      root.add(sheep);
+      friends2.push({ o: sheep, r: 7.4, y: 0.9, speed: 0.12, ph: i * Math.PI, flap: [] });
+    }
+    const birdColors = ['#ff7fa8', '#ffd23f', '#4fc3ff'];
+    for (let i = 0; i < 3; i++) {
+      const bird = new Group();
+      const mat = toyMaterial(birdColors[i] as string);
+      const body = new Mesh(ball(0.14, 10), mat);
+      body.scale.set(1, 0.9, 1.4);
+      const beak = new Mesh(ball(0.04, 6), toyMaterial('#ff9a3c'));
+      beak.position.set(0, 0, 0.2);
+      bird.add(body, beak);
+      const flap: Object3D[] = [];
+      for (const sx of [-1, 1]) {
+        const wing = new Group();
+        const feather = new Mesh(roundedBox(0.28, 0.03, 0.14, 0.015), mat);
+        feather.position.x = sx * 0.16;
+        wing.add(feather);
+        wing.position.x = sx * 0.06;
+        wing.userData.side = sx;
+        bird.add(wing);
+        flap.push(wing);
+      }
+      root.add(bird);
+      friends2.push({
+        o: bird,
+        r: 4.6 + i * 0.6,
+        y: 4.2 + i * 0.35,
+        speed: 0.35 + i * 0.05,
+        ph: i * 2.1,
+        flap,
+      });
     }
   }
   const batch = mergeStatic(root);
@@ -557,6 +615,18 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         boat.position.y = -0.35 + Math.sin(t * 1.4) * 0.06;
         boat.rotation.x = Math.sin(t * 1.1) * 0.05;
         for (const f of floaters) f.o.position.y = f.y + Math.sin(t * 0.9 + f.ph) * 0.18;
+      }
+      // the rainbow island's friends go round (with reduced motion they stay put, facing along their path)
+      for (const f of friends2) {
+        const a = f.ph + (opts.reducedMotion ? 0 : t * f.speed);
+        f.o.position.set(
+          Math.cos(a) * f.r,
+          f.y + (opts.reducedMotion ? 0 : Math.sin(t * 2 + f.ph) * 0.12),
+          Math.sin(a) * f.r,
+        );
+        f.o.rotation.y = -a;
+        for (const w of f.flap)
+          w.rotation.z = opts.reducedMotion ? 0 : Math.sin(t * 12 + f.ph) * 0.6 * (w.userData.side as number);
       }
       if (opts.showcase) {
         // keep the friend in the lower-right corner of the screen (beside the card) on any aspect ratio

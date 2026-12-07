@@ -47,6 +47,11 @@
 | firework | 6+7=13 숨은 폭죽 | ✅ |
 | levelup | 새 코스 세리머니 | ✅ |
 | whoosh | 화면 전환 | ✅ |
+| combo | 3·5·8연속 콤보: 올라가는 반짝 화음(단계마다 더 높게, D65) | ✅ |
+| bell | 무지개 섬 도착 배 종소리 | ✅ |
+| tada | 저울 "똑같다!" 팡파르 | ✅ |
+| slide | 웃긴 오답: 미끄럼 휘파람 내려가기 | ✅ |
+| gold | 황금 개구리 반짝 | ✅ |
 
 ## 괴물 음성
 AudioWorklet `voice-processor`(public/voice-worklet.js): 피치·비브라토·음절 수 파라미터, 괴물별 값은 M7 도감 데이터. 미지원 시 오실레이터 대체. ✅

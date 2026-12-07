@@ -1,3 +1,5 @@
+import { BALANCE } from '../../domain/balance';
+import { ko } from '../../i18n/ko';
 import type { StageModule } from '../_shared/module';
 import { isFinale } from '../_shared/round';
 import {
@@ -34,6 +36,8 @@ export const frogModule: StageModule<FrogState, FrogAction> = {
     targets: (s) => (s.phase === 'play' ? (s.puzzle?.cards.map((c) => c.id) ?? []) : []),
     confirm: (_s, id) => ({ action: { t: 'jump', id } }),
   },
+  // five right jumps in a row: the golden frog says hello (a fixed rule, D65)
+  praise: (s) => (s.core.streak === BALANCE.frog.goldenStreak ? ko.stageHud.goldFrog : null),
   hud: (s) => ({
     core: s.core,
     question: s.core.asked?.question ?? null,

@@ -1,3 +1,4 @@
+import { ko } from '../../i18n/ko';
 import type { StageModule } from '../_shared/module';
 import { isFinale } from '../_shared/round';
 import {
@@ -38,6 +39,7 @@ export const scaleModule: StageModule<ScaleState, ScaleAction> = {
     targets: (s) => (s.phase === 'play' ? (s.puzzle?.weights.map((w) => w.id) ?? []) : []),
     confirm: (_s, id) => ({ action: { t: 'put', id } }),
   },
+  praise: (s) => (s.phase === 'level' ? ko.stageHud.same : null),
   hud: (s) => ({
     core: s.core,
     question: s.core.asked?.question ?? null,

@@ -6,6 +6,7 @@ import {
   MeshBasicNodeMaterial,
   type Object3D,
   SphereGeometry,
+  Vector3,
 } from 'three/webgpu';
 import { releaseTree } from '../../engine/geo/release';
 import { disc, roundedBox } from '../../engine/geo/shapes';
@@ -19,6 +20,86 @@ export function stageCamera(world: RenderWorld, dist = 12, height = 9, fov = 38,
   world.camera.position.set(0, height, dist);
   world.camera.lookAt(0, lookY, 0);
   world.setGround(0, 7); // diorama top (bodies roll off the edge onto the table)
+}
+
+/** Screen room the HUD takes, as fractions of the screen height/width (top bar + goal box, bottom keys). */
+export interface FitMargins {
+  top: number;
+  bottom: number;
+  side: number;
+}
+
+const corner = new Vector3();
+const center = new Vector3();
+const dir = new Vector3();
+const up = new Vector3();
+
+type P3 = { x: number; y: number; z: number };
+
+/** Corners of a box, for `fitCameraToPoints`. */
+export function boxPoints(min: P3, max: P3): P3[] {
+  return Array.from({ length: 8 }, (_, i) => ({
+    x: i & 1 ? max.x : min.x,
+    y: i & 2 ? max.y : min.y,
+    z: i & 4 ? max.z : min.z,
+  }));
+}
+
+/**
+ * Point the camera so the play area fills the free part of the screen (D65): the points (corners of the
+ * things that must show — pans, shelves, tags) are seen from `pitchDeg` above the horizon, as close as can be
+ * while every point stays inside the margins, centred between the HUD bars. Runs only when the screen shape
+ * changes (a few hundred projections).
+ */
+export function fitCameraToPoints(world: RenderWorld, pts: readonly P3[], pitchDeg: number, m: FitMargins) {
+  const cam = world.camera;
+  let lo = { x: Infinity, y: Infinity, z: Infinity };
+  let hi = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (const p of pts) {
+    lo = { x: Math.min(lo.x, p.x), y: Math.min(lo.y, p.y), z: Math.min(lo.z, p.z) };
+    hi = { x: Math.max(hi.x, p.x), y: Math.max(hi.y, p.y), z: Math.max(hi.z, p.z) };
+  }
+  center.set((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2);
+  const a = (pitchDeg * Math.PI) / 180;
+  dir.set(0, Math.sin(a), Math.cos(a));
+  up.set(0, Math.cos(a), -Math.sin(a));
+  const xLim = 1 - m.side * 2;
+  const yHi = 1 - m.top * 2;
+  const yLo = -1 + m.bottom * 2;
+  let shift = 0;
+  const extent = (d: number) => {
+    cam.position.copy(center).addScaledVector(dir, d).addScaledVector(up, shift);
+    cam.lookAt(corner.copy(center).addScaledVector(up, shift));
+    cam.updateMatrixWorld(true);
+    let x = 0;
+    let yl = Infinity;
+    let yh = -Infinity;
+    for (const p of pts) {
+      corner.set(p.x, p.y, p.z).project(cam);
+      x = Math.max(x, Math.abs(corner.x));
+      yl = Math.min(yl, corner.y);
+      yh = Math.max(yh, corner.y);
+    }
+    return { x, lo: yl, hi: yh };
+  };
+  let d = 20;
+  for (let pass = 0; pass < 3; pass++) {
+    let near = 2;
+    let far = 120;
+    for (let i = 0; i < 28; i++) {
+      d = (near + far) / 2;
+      const e = extent(d);
+      if (e.x <= xLim && e.hi - e.lo <= yHi - yLo) far = d;
+      else near = d;
+    }
+    d = far;
+    // slide the view so the area sits in the middle of the free band between the HUD bars
+    const e = extent(d);
+    const off = (e.lo + e.hi) / 2 - (yHi + yLo) / 2;
+    const halfH = (Math.tan((cam.fov * Math.PI) / 360) * d) / Math.max(0.3, cam.zoom);
+    shift += off * halfH;
+  }
+  extent(d);
 }
 
 /**

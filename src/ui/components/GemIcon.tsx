@@ -2,7 +2,7 @@
 export function GemIcon({ className = '' }: { className?: string }) {
   return (
     <svg
-      className={`gem-icon ${className}`}
+      className={`gem-icon inline-block align-[-0.18em] ${className}`}
       viewBox="0 0 24 24"
       width="1.15em"
       height="1.15em"

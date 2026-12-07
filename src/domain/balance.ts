@@ -23,6 +23,10 @@ export const BALANCE = {
   orbs: { festivalAt: 8 },
   medals: { twoStarMaxHints: 2, threeStarMaxWrong: 1 },
   round: { puzzles: 8 },
+  /** Right answers in a row that light up a combo (badge, glow, rising chime). A miss quietly starts over. */
+  combo: { steps: [3, 5, 8] as const },
+  /** Frog: this many right jumps in a row turn the frog golden for the rest of the streak (never random). */
+  frog: { goldenStreak: 5 },
   /** Rooms per escape round (the last one is the treasure room with the two-step boss lock). */
   escape: { rooms: 4 },
   /** Card battle: at most 5 duels (first to 3 wins), +1 coin for an exact PERFECT. */

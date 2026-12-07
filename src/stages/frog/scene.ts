@@ -4,7 +4,16 @@
  * pad by pad (counting, a rising "pop" each time); a wrong card lands it on another pad with a splash and it
  * paddles back. Long lines (two-digit numbers) show the tens as big pads, so the frog hops by tens then ones.
  */
-import { CylinderGeometry, Group, Mesh, RingGeometry, Vector3 } from 'three/webgpu';
+import {
+  ConeGeometry,
+  CylinderGeometry,
+  Group,
+  Mesh,
+  RingGeometry,
+  TorusGeometry,
+  Vector3,
+} from 'three/webgpu';
+import { goldenFrog } from '../../domain/combo';
 import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
 import { disc, roundedBox } from '../../engine/geo/shapes';
 import { frog as frogModel } from '../../engine/life/critters';
@@ -75,8 +84,40 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   pond.receiveShadow = true;
   root.add(pond);
 
-  const frog = frogModel(2.2);
+  const green = frogModel(1);
+  // five right jumps in a row (a fixed rule, never luck — D65): the frog turns golden and wears a crown
+  const gold = frogModel(1, '#ffc93a');
+  const crown = new Group();
+  for (let k = 0; k < 5; k++) {
+    const spike = new Mesh(new ConeGeometry(0.035, 0.1, 6), toyMaterial('#ffe066'));
+    spike.position.set(
+      Math.cos((k / 5) * Math.PI * 2) * 0.07,
+      0.42,
+      0.05 + Math.sin((k / 5) * Math.PI * 2) * 0.07,
+    );
+    crown.add(spike);
+  }
+  const band = new Mesh(new TorusGeometry(0.075, 0.02, 6, 16).rotateX(Math.PI / 2), toyMaterial('#ff6fa8'));
+  band.position.set(0, 0.38, 0.05);
+  crown.add(band);
+  gold.add(crown);
+  gold.visible = false;
+  const frog = new Group();
+  frog.add(green, gold);
   root.add(frog);
+  // a funny miss: the frog plops in and paddles back in a striped swim ring
+  const swimRing = new Group();
+  for (let k = 0; k < 8; k++) {
+    const seg = new Mesh(
+      new TorusGeometry(0.42, 0.13, 8, 6, Math.PI / 4 + 0.02).rotateX(Math.PI / 2),
+      toyMaterial(k % 2 ? '#ffffff' : '#ff6f61'),
+    );
+    seg.rotation.y = (k * Math.PI) / 4;
+    swimRing.add(seg);
+  }
+  swimRing.visible = false;
+  root.add(swimRing);
+  let wasGolden = false;
   const spring = new Spring(0, 260, 12);
   const hitStop = new HitStop();
 
@@ -119,7 +160,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       const pad = new Mesh(disc(ten ? 0.56 : 0.46, 0.08, 20), ten ? bigPadMat : padMat);
       pad.receiveShadow = true;
       lineG.add(pad);
-      const label = new NumberLabel(value, { size: ten ? 0.5 : 0.44, placeColors: value >= 10 });
+      const label = new NumberLabel(value, { size: ten ? 0.5 : 0.44, placeColors: true });
       lineG.add(label);
       return { value, pad, label, pulse: 0 };
     });
@@ -134,7 +175,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       const sole = new Mesh(roundedBox(1.05, 0.04, 0.75, 0.04), toyMaterial('#fffaf0'));
       sole.position.y = 0.28;
       g.add(tile, sole);
-      const label = new NumberLabel(`${p.op}${c.value}`, { size: 0.5 });
+      const label = new NumberLabel(`${p.op}${c.value}`, { size: 0.5, placeColors: true });
       label.position.set(0, 0.62, 0.05);
       g.add(label);
       const proxy = hitCylinder(0.72, 1.4, c.id);
@@ -165,14 +206,37 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       world.camera.lookAt(0, 0.6, 0);
     }
   };
-  const spacing = () => {
+  /**
+   * Where the pads go right now (D65): one straight line when it fits with big numbers; on narrow screens the
+   * line wraps into rows like a snake (left→right, then right→left), so every number stays large enough to
+   * read and tap. The order of the pads — the number line — never changes, only its shape.
+   */
+  const layout = () => {
     const cam = world.camera;
     const dist = Math.hypot(cam.position.z - LINE_Z, cam.position.y);
     const halfW = (Math.tan(((cam.fov / 2) * Math.PI) / 180) / Math.max(0.3, cam.zoom)) * dist * cam.aspect;
-    const avail = Math.min(6.2, halfW * 0.86 - 0.5) * 2;
-    return Math.min(1.5, avail / Math.max(1, pads.length - 1));
+    const avail = Math.min(6.6, halfW * (cam.aspect < 0.8 ? 0.66 : 0.9) - 0.45) * 2;
+    const n = Math.max(1, pads.length);
+    const maxPerRow = Math.max(3, Math.floor(avail / 1.45) + 1);
+    const rows = Math.min(3, Math.ceil(n / maxPerRow));
+    const perRow = Math.ceil(n / rows);
+    const gap = Math.min(2.1, avail / Math.max(1, perRow - 1));
+    return { gap, perRow, rows };
   };
-  const padX = (i: number, gap: number) => (i - (pads.length - 1) / 2) * gap;
+  type Layout = ReturnType<typeof layout>;
+  const ROW_GAP = 1.35;
+  const padAt = (i: number, L: Layout, out: Vector3) => {
+    const r = Math.floor(i / L.perRow);
+    const c = i % L.perRow;
+    const inRow = Math.min(L.perRow, pads.length - r * L.perRow);
+    // the last row is centred under the others when it is shorter
+    const off = r === L.rows - 1 && L.rows > 1 ? ((L.perRow - inRow) * L.gap) / 2 : 0;
+    const col = r % 2 === 0 ? c : inRow - 1 - c;
+    const x = (col - (L.perRow - 1) / 2) * L.gap + (r % 2 === 0 ? off : -off);
+    return out.set(x, PAD_Y, LINE_Z + (r - (L.rows - 1) / 2) * ROW_GAP);
+  };
+  const pa = new Vector3();
+  const pb = new Vector3();
   const padIndex = (value: number) => pads.findIndex((v) => v.value === value);
   /** Pads the frog lands on going from `from` to `to`, in order (each hop is one pad of the line). */
   const route = (from: number, to: number): number[] => {
@@ -197,25 +261,30 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       }
       if (!p) return;
       fitCamera();
-      const gap = spacing();
+      const L = layout();
+      const gap = L.gap;
+      // short lines get bigger pads and numbers; crowded ones shrink a little so neighbours never overlap
+      const fit = Math.min(1.35, gap / 1.2);
       pads.forEach((v, i) => {
-        const x = padX(i, gap);
+        padAt(i, L, pa);
         const bob = ctx.reducedMotion ? 0 : Math.sin(t * 1.6 + i * 0.7) * 0.02;
         v.pulse = Math.max(0, v.pulse - dt * 2.5);
-        v.pad.position.set(x, PAD_Y + bob, LINE_Z);
-        // crowded lines (phones, long jumps) shrink pads and numbers so neighbours never overlap
-        const fit = Math.min(1, gap / 1.2);
+        v.pad.position.set(pa.x, PAD_Y + bob, pa.z);
         v.pad.scale.setScalar(fit * (1 + v.pulse * 0.3));
-        v.label.position.set(x, PAD_Y + 0.36 + v.pulse * 0.25, LINE_Z + 0.7);
-        v.label.scale.setScalar(Math.max(0.85, fit) * (1 + v.pulse * 0.35));
+        v.label.position.set(pa.x, PAD_Y + 0.36 + v.pulse * 0.25, pa.z + 0.55 + 0.15 * fit);
+        v.label.scale.setScalar(Math.max(0.9, fit) * (1 + v.pulse * 0.35));
       });
       const ti = padIndex(p.target);
-      target.position.set(padX(ti, gap), PAD_Y, LINE_Z);
-      target.scale.setScalar(ctx.reducedMotion ? 1 : 1 + Math.sin(t * 3) * 0.06);
+      target.position.copy(padAt(ti, L, pa));
+      target.scale.setScalar(fit);
+      target.scale.multiplyScalar(ctx.reducedMotion ? 1 : 1 + Math.sin(t * 3) * 0.06);
 
       // the frog: on its pad, or hopping along the route of the card it jumped with
-      const startX = padX(padIndex(p.start), gap);
+      padAt(padIndex(p.start), L, pa);
+      const startX = pa.x;
+      const startZ = pa.z;
       let fx = startX;
+      let fz = startZ;
       let fy = PAD_Y + 0.08;
       let face = 0;
       const jumped = state.jumped === null ? null : p.cards.find((c) => c.id === state.jumped);
@@ -229,9 +298,13 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         const k = Math.min(hops, e / per);
         const i = Math.min(hops - 1, Math.floor(k));
         const frac = k >= hops ? 1 : k - i;
-        const ax = padX(path[i] ?? 0, gap);
-        const bx = padX(path[i + 1] ?? path[i] ?? 0, gap);
+        padAt(path[i] ?? 0, L, pa);
+        padAt(path[i + 1] ?? path[i] ?? 0, L, pb);
+        const ax = pa.x;
+        const bx = pb.x;
+        const bz = pb.z;
         fx = ax + (bx - ax) * frac;
+        fz = pa.z + (bz - pa.z) * frac;
         fy += Math.sin(Math.PI * frac) * (ctx.reducedMotion ? 0.25 : 0.7) * (k >= hops ? 0 : 1);
         face = bx > ax ? 1 : bx < ax ? -1 : 0;
         // count each pad as the frog lands on it
@@ -245,14 +318,15 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         }
         if (k >= hops && !landed) {
           landed = true;
-          tmp.set(bx, PAD_Y + 0.3, LINE_Z);
+          tmp.set(bx, PAD_Y + 0.3, bz);
           if (state.phase === 'hop') {
             audio.play('correct.big');
             world.particles.emit('sparkle', tmp, 30);
             celebrate(world, tmp, state.core.streak, !!state.core.asked?.question.tags.includes('SIX_SEVEN'));
           } else {
             audio.play('splash');
-            audio.play('wrong.boing', { delay: 0.15 });
+            audio.play('slide', { delay: 0.1 });
+            audio.play('wrong.boing', { delay: 0.55 });
             world.particles.emit('droplet', tmp, 24);
             hitStop.trigger(60);
           }
@@ -263,17 +337,39 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
           const span = Math.max(0.3, total / 60 - hops * per - 1.0);
           const b = Math.min(1, back / span);
           fx = bx + (startX - bx) * b;
+          fz = bz + (startZ - bz) * b;
           fy = PAD_Y + 0.02 - Math.sin(Math.PI * b) * 0.08;
           face = startX > bx ? 1 : -1;
+          swimRing.visible = b < 0.97;
+        }
+        // golden frog: a rainbow trail of confetti behind every hop
+        if (gold.visible && !ctx.reducedMotion && k < hops && Math.floor(t * 30) % 2 === 0) {
+          tmp.set(fx, fy + 0.4, fz);
+          world.particles.emit('confetti', tmp, 2);
         }
       } else {
         lastHop = -1;
         landed = false;
+        swimRing.visible = false;
         if (!ctx.reducedMotion) fy += Math.abs(Math.sin(t * 2.2)) * 0.04;
       }
+      const golden = goldenFrog(state.core.streak);
+      if (golden !== wasGolden) {
+        wasGolden = golden;
+        gold.visible = golden;
+        green.visible = !golden;
+        if (golden) {
+          audio.play('gold');
+          tmp.set(fx, fy + 0.6, fz);
+          world.particles.emit('sparkle', tmp, 40);
+          spring.impulse(8);
+        }
+      }
+      swimRing.position.set(fx, PAD_Y + 0.12, fz);
       const s = squashScale(spring.update(vdt) * 0.12);
-      frog.position.set(fx, fy, LINE_Z);
-      frog.scale.set(2.2 * s.x, 2.2 * s.y, 2.2 * s.z);
+      frog.position.set(fx, fy, fz);
+      const fs = 2.2 * Math.min(1.2, Math.max(0.85, fit));
+      frog.scale.set(fs * s.x, fs * s.y, fs * s.z);
       frog.rotation.y = face === 0 ? 0 : face * 0.9;
 
       for (const [id, c] of cards) {

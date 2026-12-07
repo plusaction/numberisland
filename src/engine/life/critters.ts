@@ -19,9 +19,9 @@ function eyes(g: Group, y: number, z: number, gap: number, r = 0.05) {
   }
 }
 
-export function frog(scale = 1): Group {
+export function frog(scale = 1, color = '#5fcf6a'): Group {
   const g = new Group();
-  const body = new Mesh(ball(0.22, 14), toyMaterial('#5fcf6a'));
+  const body = new Mesh(ball(0.22, 14), toyMaterial(color));
   body.scale.set(1.1, 0.75, 1);
   body.position.y = 0.16;
   const belly = new Mesh(ball(0.17, 12), toyMaterial('#e7f7c9', { finish: 'satin' }));
@@ -29,7 +29,7 @@ export function frog(scale = 1): Group {
   belly.position.set(0, 0.12, 0.1);
   g.add(body, belly);
   for (const sx of [-1, 1]) {
-    const bump = new Mesh(ball(0.08, 10), toyMaterial('#5fcf6a'));
+    const bump = new Mesh(ball(0.08, 10), toyMaterial(color));
     bump.position.set(sx * 0.1, 0.3, 0.08);
     g.add(bump);
   }

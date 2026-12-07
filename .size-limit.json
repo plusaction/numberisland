@@ -1,8 +1,20 @@
 [
   {
-    "name": "initial JS (gzip): app + react + three",
-    "path": ["dist/assets/index-*.js", "dist/assets/react-*.js", "dist/assets/three.webgpu-*.js"],
-    "limit": "420 kB",
+    "name": "initial JS (gzip): app + react + three (index.html preloads)",
+    "path": [
+      "dist/assets/index-*.js",
+      "dist/assets/vendor-react-*.js",
+      "dist/assets/three-*.js",
+      "dist/assets/rolldown-runtime-*.js",
+      "dist/assets/rng-*.js"
+    ],
+    "limit": "395 kB",
+    "gzip": true
+  },
+  {
+    "name": "first paint: index.html with inline splash (no JS needed)",
+    "path": "dist/index.html",
+    "limit": "2 kB",
     "gzip": true
   },
   {
@@ -63,6 +75,24 @@
     "name": "stage cardbattle (gzip)",
     "path": "dist/assets/cardbattle-*.js",
     "limit": "22 kB",
+    "gzip": true
+  },
+  {
+    "name": "stage frog (gzip)",
+    "path": "dist/assets/frog-*.js",
+    "limit": "16 kB",
+    "gzip": true
+  },
+  {
+    "name": "stage scale (gzip)",
+    "path": "dist/assets/scale-*.js",
+    "limit": "16 kB",
+    "gzip": true
+  },
+  {
+    "name": "stage fruit (gzip)",
+    "path": "dist/assets/fruit-*.js",
+    "limit": "16 kB",
     "gzip": true
   },
   {
