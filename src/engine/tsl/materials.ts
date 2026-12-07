@@ -237,6 +237,34 @@ export function grassMaterial(hex: ColorRepresentation): MeshStandardNodeMateria
   });
 }
 
+/**
+ * The island lawn (D66): the grass colour broken up at five scales — sunny patches, mid mottling, clumps,
+ * blade speckle and a very fine grain — sampled in flat xz so close-up views stay crisp instead of blurry.
+ * Same one-shader-per-colour trick as `grassMaterial`.
+ */
+export function lawnMaterial(hex: ColorRepresentation): MeshStandardNodeMaterial {
+  return shared(`lawn|${new Color(hex).getHexString()}`, () => {
+    const m = new MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 });
+    m.userData.lowColor = new Color(hex).getHex();
+    m.color.set(hex);
+    const p = positionLocal;
+    const xz = vec2(p.x, p.z);
+    const tex = noiseTexture();
+    const patch = texture(tex, xz.mul(0.07)).b;
+    const mottle = texture(tex, xz.mul(0.32)).g;
+    const clump = texture(tex, xz.mul(1.4).add(vec2(0.31, 0.17))).g;
+    const blade = texture(tex, xz.mul(3.4)).r;
+    const grain = texture(tex, xz.mul(9).add(vec2(0.13, 0.57))).r;
+    m.colorNode = materialColor
+      .mul(mix(float(0.84), float(1.08), patch))
+      .mul(mix(float(0.88), float(1.06), mottle))
+      .mul(mix(float(0.93), float(1.05), clump))
+      .mul(mix(float(0.88), float(1.1), blade.mul(0.6).add(grain.mul(0.4))));
+    m.roughnessNode = float(0.8).add(grain.mul(0.15));
+    return m;
+  });
+}
+
 /** Painted / brushed metal (bomb shells, buckets, rims). */
 export function metalMaterial(hex: ColorRepresentation, roughness = 0.32): MeshStandardNodeMaterial {
   return shared(`metal|${new Color(hex).getHexString()}|${roughness}`, () => {

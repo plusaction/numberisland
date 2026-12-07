@@ -7,6 +7,8 @@ import { ISLAND_STAGES, type IslandId, type StageId } from './stage/types';
 
 interface Played {
   stageStats: Record<StageId, { plays: number }>;
+  /** The grown-up "open every island" switch (D66). */
+  settings?: { allIslands?: boolean };
 }
 
 /** First-island stages finished at least once, of how many. */
@@ -17,6 +19,6 @@ export function island2Progress(p: Played): { done: number; need: number; left: 
 }
 
 export function islandOpen(p: Played, island: IslandId): boolean {
-  if (island === 1) return true;
+  if (island === 1 || p.settings?.allIslands) return true;
   return island2Progress(p).left.length === 0;
 }

@@ -6,7 +6,7 @@ import type { LevelId, SkillId } from './edu/types';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 7;
+export const PROFILE_VERSION = 8;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -29,6 +29,8 @@ export interface Settings {
   numberStep: NumberStep;
   /** A short buzz on presses / answers where the device can (Android). */
   haptics: boolean;
+  /** Grown-up switch: every island's boat is open whatever has been played (D66). */
+  allIslands: boolean;
 }
 
 export interface AnswerLog {
@@ -103,6 +105,7 @@ export function defaultSettings(): Settings {
     shakeIntensity: 0.5,
     numberStep: DEFAULT_STEP,
     haptics: true,
+    allIslands: false,
   };
 }
 

@@ -314,6 +314,16 @@ export function SettingsSheet({ store, db, onClose }: { store: GameStore; db?: S
           ]}
           onPick={(haptics) => set({ haptics })}
         />
+        <Seg
+          label={s.allIslands}
+          testid="set-all-islands"
+          value={settings.allIslands}
+          options={[
+            { v: false, name: s.off },
+            { v: true, name: s.on },
+          ]}
+          onPick={(allIslands) => set({ allIslands })}
+        />
         {db && <SaveRow store={store} db={db} />}
         {/* which build this device runs: tells at a glance whether the newest version has arrived */}
         <p className="sheet-build" data-testid="build">

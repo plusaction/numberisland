@@ -432,3 +432,22 @@ test('[D64] the boat: locked until each of the 8 games is played once, then it s
     [],
   );
 });
+
+test('[D66] the grown-up switch "모든 섬 열기" opens the boat at once, with nothing played', async ({
+  page,
+}, info) => {
+  test.setTimeout(300_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  const boat = page.getByTestId('boat');
+  await expect(boat).toHaveAttribute('data-open', 'false');
+  await page.getByTestId('open-settings').click();
+  await expect(page.getByTestId('settings')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('set-all-islands').getByRole('button', { name: '켬' }).click();
+  await page.getByTestId('settings-close').click();
+  await expect(boat).toHaveAttribute('data-open', 'true', { timeout: 20_000 });
+  await expect(page.getByTestId('boat-ready')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('boat-go').click();
+  await page.getByTestId('boat-skip').click();
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'frog', { timeout: 30_000 });
+});

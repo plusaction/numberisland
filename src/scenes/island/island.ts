@@ -7,6 +7,7 @@ import { reflector } from 'three/tsl';
 import {
   Color,
   CylinderGeometry,
+  ExtrudeGeometry,
   Group,
   InstancedMesh,
   Matrix4,
@@ -16,6 +17,7 @@ import {
   Plane,
   Quaternion,
   Raycaster,
+  Shape,
   Vector2,
   Vector3,
 } from 'three/webgpu';
@@ -29,6 +31,7 @@ import { ball, blob, capsule, disc, ring, roundedBox, waterPlane, waterRing } fr
 import { PALETTE } from '../../engine/palette';
 import {
   grassMaterial,
+  lawnMaterial,
   sandMaterial,
   toyMaterial,
   waterMaterial,
@@ -66,6 +69,8 @@ const ANGLES: Record<StageId, number> = {
 };
 /** Where the boat waits in the sea, per island (between portals, so it never hides one). */
 const BOAT_ANGLE: Record<IslandId, number> = { 1: 117, 2: 210 };
+/** How far out the boat waits: the sand rim is r 7.2, the hull is ±0.55 wide (side-on). */
+const BOAT_R = 8.15;
 /** Each island's own look: sand, grass, the tree's crown. */
 const LOOK: Record<IslandId, { sand: string; grass: string; crown: string; houses: boolean }> = {
   1: { sand: PALETTE.sand, grass: '#7cc96f', crown: '#5fb86c', houses: true },
@@ -163,7 +168,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   base.position.y = -0.7;
   base.receiveShadow = true;
   root.add(markStatic(base));
-  const grass = new Mesh(disc(6.6, 0.3, 96), grassMaterial(look.grass));
+  const grass = new Mesh(disc(6.6, 0.3, 128), lawnMaterial(look.grass));
   grass.position.y = 0.1;
   grass.receiveShadow = true;
   root.add(markStatic(grass));
@@ -213,14 +218,67 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
 
   // growth tree (centre): trunk + crown; fruits = mastered skills (SPEC §12.2)
   const tree = new Group();
-  const trunk = new Mesh(new CylinderGeometry(0.22, 0.32, 1.6, 16), woodMaterial('#8a5a3c'));
-  trunk.position.y = 1.0;
-  trunk.castShadow = true;
-  markStatic(trunk);
-  const crown = new Mesh(blob(1.1, rng, 0.15), grassMaterial(look.crown));
+  {
+    // a gently tapered, slightly leaning trunk with root flares and two branches up into the crown (D66)
+    const tg = new CylinderGeometry(0.2, 0.34, 1.7, 20, 8);
+    const tp = tg.getAttribute('position');
+    for (let i = 0; i < tp.count; i++) {
+      const k = (tp.getY(i) + 0.85) / 1.7; // 0 at the foot → 1 at the top
+      tp.setX(i, tp.getX(i) + Math.sin(k * Math.PI * 0.9) * 0.07);
+      tp.setZ(i, tp.getZ(i) - k * k * 0.05);
+    }
+    tg.computeVertexNormals();
+    const bark = woodMaterial('#8a5a3c');
+    const trunk = new Mesh(tg, bark);
+    trunk.position.y = 1.0;
+    trunk.castShadow = true;
+    tree.add(markStatic(trunk));
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.7 + 0.4;
+      const flare = new Mesh(new CylinderGeometry(0.04, 0.13, 0.55, 10), bark);
+      flare.position.set(Math.cos(a) * 0.3, 0.3, Math.sin(a) * 0.3);
+      flare.rotation.set(Math.sin(a) * 1.05, 0, -Math.cos(a) * 1.05);
+      flare.castShadow = true;
+      tree.add(markStatic(flare));
+    }
+    for (const [a, tilt, len] of [
+      [0.6, 0.75, 0.8],
+      [3.6, 0.65, 0.7],
+    ] as const) {
+      const br = new Mesh(new CylinderGeometry(0.06, 0.11, len, 10), bark);
+      br.position.set(Math.cos(a) * len * 0.3, 1.65 + len * 0.35, Math.sin(a) * len * 0.3);
+      br.rotation.set(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt);
+      br.castShadow = true;
+      tree.add(markStatic(br));
+    }
+  }
+  // the crown: a cluster of soft leaf balls in three close shades, not one lump (D66)
+  const crown = new Group();
   crown.position.y = 2.25;
-  crown.castShadow = true;
-  tree.add(trunk, crown);
+  {
+    const treeRng = createRng(islandId === 1 ? 'island-tree' : 'island-2-tree');
+    const shade = (dl: number) => `#${new Color(look.crown).offsetHSL(0, 0, dl).getHexString()}`;
+    const balls: [number, number, number, number, number][] = [
+      // x, y, z, radius, lightness shift
+      [0, 0.05, 0, 0.95, 0],
+      [0.72, -0.18, 0.18, 0.66, -0.04],
+      [-0.66, -0.12, 0.32, 0.64, 0.03],
+      [0.1, -0.2, -0.74, 0.62, -0.02],
+      [-0.28, -0.25, -0.5, 0.55, 0.05],
+      [0.3, -0.28, 0.68, 0.56, 0.04],
+      [0.08, 0.72, 0.05, 0.62, 0.06],
+    ];
+    balls.forEach(([x, y, z, r, dl], i) => {
+      // the first ball keeps the island's own random stream, so the rest of the island stays where it was
+      const geo = i === 0 ? blob(r, rng, 0.15) : blob(r, treeRng, 0.16, 3);
+      const m = new Mesh(geo, grassMaterial(shade(dl)));
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      crown.add(m);
+    });
+  }
+  tree.add(crown);
   // fruits: one instanced draw call for up to 14 fruits
   const fruits = new InstancedMesh(ball(0.13, 16), toyMaterial(PALETTE.sun, { rimStrength: 0.5 }), 14);
   fruits.castShadow = true;
@@ -230,9 +288,11 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const setFruits = (n: number) => {
     fruits.count = Math.min(n, 14);
     for (let i = 0; i < fruits.count; i++) {
+      // spread over the crown's surface (golden angle), poking out of the leaf balls
       const a = i * 2.4;
-      const h = 1.95 + (i % 3) * 0.32;
-      fruits.setMatrixAt(i, tmp.makeTranslation(Math.cos(a) * 0.95, h, Math.sin(a) * 0.95));
+      const h = 1.95 + (i % 3) * 0.36;
+      const r = h > 2.5 ? 1.0 : 1.3;
+      fruits.setMatrixAt(i, tmp.makeTranslation(Math.cos(a) * r, h, Math.sin(a) * r));
     }
     fruits.instanceMatrix.needsUpdate = true;
     fruits.computeBoundingSphere();
@@ -345,17 +405,27 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     deck.position.y = 0.28;
     const mast = new Mesh(new CylinderGeometry(0.04, 0.05, 1.5, 8), woodMaterial('#a0643c'));
     mast.position.y = 1.0;
-    const sail = new Mesh(
-      new CylinderGeometry(0, 0.55, 1.05, 3),
-      toyMaterial(PALETTE.white, { finish: 'satin' }),
-    );
-    sail.scale.set(1, 1, 0.12);
-    sail.position.set(0.25, 1.05, 0);
+    // a real triangle sail whose straight edge hangs on the mast (it used to float beside it)
+    const sailShape = new Shape();
+    sailShape.moveTo(0.05, 0.42);
+    sailShape.lineTo(0.05, 1.62);
+    sailShape.quadraticCurveTo(0.42, 0.95, 0.78, 0.46);
+    sailShape.lineTo(0.05, 0.42);
+    const sailGeo = new ExtrudeGeometry(sailShape, {
+      depth: 0.03,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.012,
+      bevelSegments: 2,
+      curveSegments: 10,
+    });
+    sailGeo.translate(0, 0, -0.015);
+    const sail = new Mesh(sailGeo, toyMaterial(PALETTE.white, { finish: 'satin' }));
     const flag = new Mesh(
       roundedBox(0.3, 0.18, 0.02, 0.01),
       toyMaterial(islandId === 1 ? '#ff7fa8' : '#4fc3ff'),
     );
-    flag.position.set(0.15, 1.78, 0);
+    flag.position.set(0.17, 1.66, 0);
     for (const m of [hull, deck, mast, sail, flag]) {
       m.castShadow = true;
       boat.add(m);
@@ -367,8 +437,9 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       boat.add(band);
     });
     const ba = (BOAT_ANGLE[islandId] * Math.PI) / 180;
-    boat.position.set(Math.cos(ba) * 7.7, -0.35, Math.sin(ba) * 7.7);
-    boat.rotation.y = -ba;
+    // side-on to the beach and clear of the sand rim (r 7.2): the hull no longer pokes into the island
+    boat.position.set(Math.cos(ba) * BOAT_R, -0.35, Math.sin(ba) * BOAT_R);
+    boat.rotation.y = -ba + Math.PI / 2;
     const boatProxy = new Mesh(
       new CylinderGeometry(1.2, 1.2, 2.4, 10),
       new MeshBasicNodeMaterial({ transparent: true, opacity: 0, depthWrite: false }),

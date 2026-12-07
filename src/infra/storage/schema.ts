@@ -24,6 +24,7 @@ const settings = v.object({
   shakeIntensity: prob,
   numberStep: v.picklist([1, 2, 3]),
   haptics: v.boolean(),
+  allIslands: v.boolean(),
 });
 
 const card = v.object({
@@ -122,6 +123,7 @@ const MIGRATIONS: ((p: Raw) => Raw)[] = [
     island2Seen: false,
     version: 7,
   }),
+  (p) => ({ ...p, settings: { ...((p.settings as Raw | undefined) ?? {}), allIslands: false }, version: 8 }),
 ];
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */

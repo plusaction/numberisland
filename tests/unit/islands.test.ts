@@ -33,6 +33,15 @@ describe('[D64] 두 번째 섬', () => {
     expect(island2Progress(p).left).toEqual([]);
   });
 
+  it('[D66] the grown-up switch opens it at once, and switching off restores the rule', () => {
+    const p = defaultProfile('t', '해', now);
+    expect(p.settings.allIslands).toBe(false);
+    p.settings.allIslands = true;
+    expect(islandOpen(p, 2)).toBe(true);
+    p.settings.allIslands = false;
+    expect(islandOpen(p, 2)).toBe(false);
+  });
+
   it('island-2 plays do not count toward opening it', () => {
     const p = defaultProfile('t', '해', now);
     for (const s of ISLAND_STAGES[2]) p.stageStats[s].plays = 5;
