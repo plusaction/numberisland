@@ -201,10 +201,11 @@ export function dressCards(map: number, root: Group, life: Life) {
       break;
     }
     case 4: {
-      // planets circling the arena
+      // planets circling high above the arena, never through the cards (D69: one used to sweep past the
+      // camera as a giant ball), and see-through if one still crosses the view
       const orbits: [string, number, number, number][] = [
-        ['#ff9f6a', 6.4, 2.0, 0.25],
-        ['#7fd0ff', 7.2, 3.2, -0.18],
+        ['#ff9f6a', 6.4, 5.4, 0.25],
+        ['#7fd0ff', 7.2, 6.6, -0.18],
       ];
       for (const [c, r, y, sp] of orbits) {
         const orbit = new Group();
@@ -220,9 +221,10 @@ export function dressCards(map: number, root: Group, life: Life) {
           ring.position.copy(planet.position);
           orbit.add(ring);
         }
-        orbit.position.z = -2;
+        orbit.position.z = -3.5;
         root.add(orbit);
         spin(life, orbit, sp, 'y');
+        life.keepClear(planet);
       }
       fall(life, {
         count: 110,
