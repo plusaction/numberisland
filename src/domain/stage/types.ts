@@ -16,6 +16,12 @@ export const STAGE_IDS = [
   'frog',
   'scale',
   'fruit',
+  // 무지개 섬 놀이 다섯 개 더 (D70)
+  'bubble',
+  'train',
+  'bee',
+  'castle',
+  'rocket',
 ] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
@@ -23,7 +29,7 @@ export type IslandId = 1 | 2;
 /** Which stages live on which island (the hub shows one island at a time; the boat goes between them). */
 export const ISLAND_STAGES: Record<IslandId, readonly StageId[]> = {
   1: ['bomb', 'zombie', 'fishing', 'slime', 'escape', 'pizza', 'cardbattle', 'race'],
-  2: ['frog', 'scale', 'fruit'],
+  2: ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'],
 };
 export const islandOf = (s: StageId): IslandId => (ISLAND_STAGES[2].includes(s) ? 2 : 1);
 
@@ -40,6 +46,11 @@ export const STAGE_GROUP: Record<StageId, StageGroup> = {
   frog: 'rainbow',
   scale: 'rainbow',
   fruit: 'rainbow',
+  bubble: 'rainbow',
+  train: 'rainbow',
+  bee: 'rainbow',
+  castle: 'rainbow',
+  rocket: 'rainbow',
 };
 export const STAGE_PLAYERS: Record<StageId, 1 | 2 | 'both'> = {
   bomb: 1,
@@ -53,6 +64,11 @@ export const STAGE_PLAYERS: Record<StageId, 1 | 2 | 'both'> = {
   frog: 1,
   scale: 1,
   fruit: 1,
+  bubble: 1,
+  train: 1,
+  bee: 1,
+  castle: 1,
+  rocket: 1,
 };
 /** Implemented stages (others show "준비 중" in the hub). */
 export const PLAYABLE: readonly StageId[] = [

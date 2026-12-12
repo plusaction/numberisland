@@ -63,13 +63,28 @@ const ANGLES: Record<StageId, number> = {
   pizza: 50,
   cardbattle: 95,
   race: 140,
-  // 무지개 섬 (D64): three portals spread round its own island
+  // 무지개 섬 (D64, D70): eight portals every 45°, the first one facing the boat landing
   frog: 270,
-  scale: 30,
-  fruit: 150,
+  scale: 315,
+  fruit: 0,
+  bubble: 45,
+  train: 90,
+  bee: 135,
+  castle: 180,
+  rocket: 225,
 };
 /** Where the boat waits in the sea, per island (between portals, so it never hides one). */
-const BOAT_ANGLE: Record<IslandId, number> = { 1: 117, 2: 210 };
+const BOAT_ANGLE: Record<IslandId, number> = { 1: 117, 2: 247.5 };
+/** Move angle `a` (radians) to 16° beside the nearest portal angle when it lies within 14° of it. */
+export function clearOfPortals(a: number, portalAngles: readonly number[]): number {
+  const near = (14 * Math.PI) / 180;
+  const side = (16 * Math.PI) / 180;
+  for (const p of portalAngles) {
+    const d = Math.atan2(Math.sin(a - p), Math.cos(a - p));
+    if (Math.abs(d) < near) return p + (d < 0 ? -side : side);
+  }
+  return a;
+}
 /** Cloud banks sit this far out, far beyond the camera's orbit (r ≤ 13), so they never block the view. */
 export const CLOUD_R = 44;
 /** How far out the boat waits: the sand rim is r 7.2, the hull is ±0.55 wide (side-on). */
@@ -377,6 +392,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     );
     root.add(markStatic(house), markStatic(roof), front);
   }
+  const portalAngles = ISLAND_STAGES[islandId].map((id) => (ANGLES[id] * Math.PI) / 180);
   // bushes: one shared lumpy geometry, instanced with seeded scale/rotation/tint (1 draw call)
   const bushGeo = blob(0.42, rng, 0.2);
   const bushes = new InstancedMesh(bushGeo, grassMaterial('#ffffff'), 14);
@@ -385,7 +401,9 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const q = new Quaternion();
   const tint = new Color();
   for (let i = 0; i < bushes.count; i++) {
-    const a = rng.float() * Math.PI * 2;
+    // never straight in front of a portal (the camera looks at each portal from outside it): a bush that
+    // would land within 14° of one is nudged to 16° beside it (no extra rng draw, so the rest is unchanged)
+    const a = clearOfPortals(rng.float() * Math.PI * 2, portalAngles);
     const r = 5.6 + rng.float() * 0.8;
     const sc = 0.75 + rng.float() * 0.55;
     q.setFromAxisAngle(new Vector3(0, 1, 0), rng.float() * Math.PI * 2);
@@ -465,7 +483,9 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     decorBow = bow;
     const colors = ['#ff7fa8', '#ffd23f', '#4fc3ff', '#7ee08a', '#c49bff'];
     for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 + 0.3;
+      // between portals (22.5° + k·45°), skipping the boat's gap
+      const gaps = [22.5, 67.5, 112.5, 157.5, 202.5, 292.5, 337.5];
+      const a = ((gaps[i] as number) * Math.PI) / 180;
       const b = new Group();
       const orb = new Mesh(
         ball(0.3, 14),
@@ -476,7 +496,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       str.position.y = -0.8;
       b.add(orb, str);
       const y = 2.6 + (i % 3) * 0.5;
-      b.position.set(Math.cos(a) * 6.2, y, Math.sin(a) * 6.2);
+      // over the sand rim (r 7.2), well outside the portal ring (r 4.7), so a balloon never stands on a portal
+      b.position.set(Math.cos(a) * 7.0, y, Math.sin(a) * 7.0);
       root.add(b);
       floaters.push({ o: b, y, ph: i * 1.3 });
       inTheWay.push(b);
@@ -564,8 +585,15 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   }
   const batch = mergeStatic(root);
   root.userData.batch = batch;
-  const sight = inTheWay.length ? new SightFade(inTheWay, { radius: 1.0, near: 3.5 }) : null;
-  const sightTargets = [new Vector3(), new Vector3(0, 2.2, 0)];
+  // every portal and the tree stay in clear view; anything floating in the near foreground fades too (D69)
+  const sight = inTheWay.length
+    ? new SightFade(inTheWay, { radius: 1.0, near: 3.5, front: { halfDeg: 30, tMax: 0.55 } })
+    : null;
+  const sightTargets = [
+    new Vector3(),
+    new Vector3(0, 2.2, 0),
+    ...[...portals.values()].map((p) => p.pos.clone().setY(0.9)),
+  ];
 
   // a stage from the other island was picked last: start on this island's first portal
   let selected: StageId = portals.has(opts.selected)
@@ -696,7 +724,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         const tp = sightTargets[0] as Vector3;
         if (opts.showcase) tp.copy(camLook);
         else tp.copy(portals.get(selected)?.pos ?? camLook).setY(1.2);
-        sight.update(dt, camPos, sightTargets);
+        sight.update(dt, camPos, sightTargets, camLook);
       }
       for (const [sid, p] of portals) {
         const bob = sid === selected && !opts.reducedMotion ? Math.sin(t * 3) * 0.06 : 0;

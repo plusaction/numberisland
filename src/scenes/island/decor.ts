@@ -200,7 +200,7 @@ export function decorModel(id: DecorId): Decor {
       });
       const lamp = new Mesh(ball(0.22, 12), toyMaterial(PALETTE.sun, { rimStrength: 1 }));
       lamp.position.y = 2.35;
-      const cap = new Mesh(new ConeGeometry(0.3, 0.3, 10), toyMaterial('#3b4a6b'));
+      const cap = new Mesh(new ConeGeometry(0.3, 0.3, 10), toyMaterial('#6f86c9'));
       cap.position.y = 2.7;
       g.add(lamp, cap);
       return { group: g, update: (t) => lamp.scale.setScalar(1 + Math.max(0, Math.sin(t * 2.5)) * 0.25) };

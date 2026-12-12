@@ -422,6 +422,12 @@ test('[D64] the boat: locked until each of the 8 games is played once, then it s
   const saved = await page.evaluate(() => (globalThis as unknown as St).__store.getState().profile);
   expect(saved.lastIsland).toBe(2);
   expect(saved.island2Seen).toBe(true);
+  // [D70] eight portals on the rainbow island; the five new ones say "coming soon" until they are built
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'bubble');
+  await expect(page.getByTestId('soon')).toBeVisible();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'frog');
   // and back home again
   await page.getByTestId('boat').click();
   await page.getByTestId('boat-skip').click();

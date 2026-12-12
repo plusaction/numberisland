@@ -28,6 +28,7 @@ import { WAVES_POND, waveHeight } from '../../engine/water/waves';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
+import { declutter, type Tag } from '../_shared/declutter';
 import {
   disposeTree,
   hitCylinder,
@@ -61,6 +62,8 @@ const ODD_ID = 1000;
 interface FishView {
   group: Group;
   label: NumberLabel;
+  /** Badge placement: floats up over a nearer fish's badge so two numbers never overlap (D69). */
+  tag: Tag;
   model: FishModel;
   spring: Spring;
   proxy: Mesh;
@@ -274,8 +277,9 @@ export function createFishingScene(
       const label = new NumberLabel(f.value, { size: 0.7, placeColors: true });
       label.position.set(0, 1.0, 0);
       // tall tap column: the fish body and the number badge above it both count
-      const proxy = hitCylinder(0.85, 2.4, f.id);
-      proxy.position.y = 0.5;
+      // (tall enough to cover the badge when it floats up over a neighbour's)
+      const proxy = hitCylinder(0.85, 3.0, f.id);
+      proxy.position.y = 0.8;
       // the number badge is NOT a child of the turning fish: it follows the fish but never rotates,
       // so "70" can never read "07" when the fish swims the other way
       g.add(model.group, proxy);
@@ -286,6 +290,7 @@ export function createFishingScene(
       fishViews.set(f.id, {
         group: g,
         label,
+        tag: { o: label, base: new Vector3(0, 1, 0), size: 0.7, lift: 0 },
         model,
         spring: new Spring(0, 200, 11),
         proxy,
@@ -562,14 +567,18 @@ export function createFishingScene(
           v.prev.copy(v.pos);
         }
         // badge follows the fish upright (world space), scaled with it
-        v.label.position.set(
-          v.group.position.x,
-          v.group.position.y + 1.0 * v.group.scale.y,
-          v.group.position.z,
-        );
+        v.tag.base.set(v.group.position.x, v.group.position.y + 1.0 * v.group.scale.y, v.group.position.z);
+        v.tag.size = 0.7 * v.group.scale.y;
+        v.label.position.copy(v.tag.base).setY(v.tag.base.y + v.tag.lift);
         v.label.scale.setScalar(v.group.scale.y);
         if (!f.caught && v.jumpT < 0) v.label.visible = v.group.visible;
       }
+      declutter(
+        [...fishViews.values()].map((v) => v.tag),
+        world.camera,
+        world.camera.aspect,
+        vdt,
+      );
       // fishing line to the picked fish
       // one line per hooked fish (a pair = two lines); otherwise to the first picked fish
       const lineIds =

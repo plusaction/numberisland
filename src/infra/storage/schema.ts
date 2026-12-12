@@ -124,6 +124,14 @@ const MIGRATIONS: ((p: Raw) => Raw)[] = [
     version: 7,
   }),
   (p) => ({ ...p, settings: { ...((p.settings as Raw | undefined) ?? {}), allIslands: false }, version: 8 }),
+  // v8 → v9 (D70): five more rainbow-island stages get empty records; every existing entry is kept
+  (p) => ({
+    ...p,
+    stageStats: fillStages(p.stageStats, () => ({ stars: 0, plays: 0, bestCorrect: 0 })),
+    tutorialSeen: fillStages(p.tutorialSeen, () => false),
+    maps: fillStages(p.maps, () => 1),
+    version: 9,
+  }),
 ];
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */

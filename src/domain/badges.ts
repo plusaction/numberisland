@@ -22,6 +22,11 @@ const SPECIAL: Record<StageId, string | null> = {
   frog: null,
   scale: null,
   fruit: null,
+  bubble: 'bubbleTwins',
+  train: null,
+  bee: null,
+  castle: null,
+  rocket: null,
 };
 
 /** Badges this round deserves (whether or not they are already owned). */

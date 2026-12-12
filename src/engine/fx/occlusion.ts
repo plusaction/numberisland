@@ -54,6 +54,29 @@ export function blockWeight(
   return w;
 }
 
+/**
+ * 1 when `p` is in the camera's view cone (`halfDeg` round the eye→look axis) and closer than `tMax` of the
+ * way to the look point — the foreground, where a floating prop would sit over the scene (pure). Eases to 0
+ * over the last third of the cone angle and past `tMax`.
+ */
+export function foreground(eye: Point3, look: Point3, p: Point3, halfDeg: number, tMax: number): number {
+  const ax = look.x - eye.x;
+  const ay = look.y - eye.y;
+  const az = look.z - eye.z;
+  const al = Math.hypot(ax, ay, az);
+  const px = p.x - eye.x;
+  const py = p.y - eye.y;
+  const pz = p.z - eye.z;
+  const pl = Math.hypot(px, py, pz);
+  if (al < 1e-6 || pl < 1e-6) return 1;
+  const along = (px * ax + py * ay + pz * az) / al;
+  if (along <= 0) return 0;
+  const angle = (Math.acos(Math.min(1, along / pl)) * 180) / Math.PI;
+  const inCone = clamp01((halfDeg - angle) / (halfDeg / 3));
+  const near = clamp01((tMax * al - along) / (0.15 * al));
+  return Math.min(inCone, near);
+}
+
 function clamp01(v: number) {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
@@ -67,6 +90,8 @@ export interface SightFadeOpts {
   minAlpha?: number;
   /** Extra size per object: bigger things need a wider berth (default 0). */
   pad?: number;
+  /** Also fade anything in the foreground of the view (see `foreground`). */
+  front?: { halfDeg: number; tMax: number };
 }
 
 interface Entry {
@@ -83,10 +108,12 @@ export class SightFade {
   private radius: number;
   private near: number;
   private minAlpha: number;
+  private front: { halfDeg: number; tMax: number } | undefined;
   constructor(objects: readonly Object3D[], opts: SightFadeOpts = {}) {
     this.radius = (opts.radius ?? 1.1) + (opts.pad ?? 0);
     this.near = opts.near ?? 3.5;
     this.minAlpha = opts.minAlpha ?? 0.2;
+    this.front = opts.front;
     for (const o of objects) this.add(o);
   }
   /** Register one more object (its meshes get private transparent material copies). */
@@ -109,11 +136,12 @@ export class SightFade {
     this.entries.push({ o, mats: [...copies.values()], alpha: 1 });
   }
   /** Ease every object's opacity toward clear (in the way) or solid (out of the way). */
-  update(dt: number, eye: Point3, targets: readonly Point3[]) {
+  update(dt: number, eye: Point3, targets: readonly Point3[], look?: Point3) {
     const k = 1 - Math.exp(-dt * 8);
     for (const e of this.entries) {
       e.o.getWorldPosition(wp);
-      const w = blockWeight(eye, targets, wp, this.radius, this.near);
+      let w = blockWeight(eye, targets, wp, this.radius, this.near);
+      if (look && this.front) w = Math.max(w, foreground(eye, look, wp, this.front.halfDeg, this.front.tMax));
       const want = 1 - (1 - this.minAlpha) * w;
       e.alpha += (want - e.alpha) * k;
       if (Math.abs(e.alpha - want) < 0.002) e.alpha = want;

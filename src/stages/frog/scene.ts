@@ -274,12 +274,11 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         v.pulse = Math.max(0, v.pulse - dt * 2.5);
         v.pad.position.set(pa.x, PAD_Y + bob, pa.z);
         v.pad.scale.setScalar(fit * (1 + v.pulse * 0.3));
-        const lift = i === sitting ? 1.05 * fit : 0;
-        v.label.position.set(
-          pa.x,
-          PAD_Y + 0.36 + lift + v.pulse * 0.25,
-          pa.z + 0.55 + 0.15 * fit + lift * 0.15,
-        );
+        // (D69) up a little and out in front of the frog, not high over its head: high up it landed on the
+        // number of the pad in the row behind ("49" over "42")
+        const lift = i === sitting ? 0.5 * fit : 0;
+        const ahead = i === sitting ? 0.75 * fit : 0;
+        v.label.position.set(pa.x, PAD_Y + 0.36 + lift + v.pulse * 0.25, pa.z + 0.55 + 0.15 * fit + ahead);
         v.label.scale.setScalar(Math.max(0.9, fit) * (1 + v.pulse * 0.35));
       });
       const ti = padIndex(p.target);

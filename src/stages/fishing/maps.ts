@@ -71,14 +71,14 @@ export const FISHING_LOOKS: readonly FishingLook[] = [
     ground: '#f2d39a',
     bank: '#f7e3b5',
     rock: ['#d9b98c', '#c9a77a'],
-    water: ['#0f78b8', '#4fd0f0'],
+    water: ['#1488c8', '#5fe0f5'],
   },
   {
     shape: 'round',
-    ground: '#5b5878',
-    bank: '#6e6a8c',
-    rock: ['#7a7598', '#59557a'],
-    water: ['#1f6a80', '#1e8a8f'],
+    ground: '#8f86c4',
+    bank: '#a69ed4',
+    rock: ['#b3a9e3', '#9488cf'],
+    water: ['#2a8fb0', '#3fc4c9'],
   },
 ];
 
@@ -383,7 +383,7 @@ export function dressFishing(map: number, root: Group, life: Life) {
         const h = 1.6 + rng.float() * 2.4;
         const spire = new Mesh(
           new ConeGeometry(0.45 + rng.float() * 0.3, h, 7),
-          toyMaterial(i % 2 ? '#6e6a8c' : '#5d5980', { finish: 'matte' }),
+          toyMaterial(i % 2 ? '#a99fdc' : '#9488cf', { finish: 'matte' }),
         );
         spire.position.set(Math.cos(a) * 6.1, h / 2, Math.sin(a) * 5.9);
         spire.castShadow = true;
@@ -391,7 +391,7 @@ export function dressFishing(map: number, root: Group, life: Life) {
       }
       // stalactites hanging from an unseen roof: points above the back
       for (let i = 0; i < 6; i++) {
-        const st = new Mesh(new ConeGeometry(0.22, 1.2, 6), toyMaterial('#7a7598', { finish: 'matte' }));
+        const st = new Mesh(new ConeGeometry(0.22, 1.2, 6), toyMaterial('#b3a9e3', { finish: 'matte' }));
         st.rotation.x = Math.PI;
         st.position.set(-4 + i * 1.6, 5.4 + rng.float() * 0.6, -6.5);
         root.add(st);

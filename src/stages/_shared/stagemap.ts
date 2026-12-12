@@ -2,7 +2,7 @@
  * Per-stage map setup (D62): applies the map's mood (sky, sun, fog), owns its living things, and puts the
  * island's mood back when the stage ends. Scenes call `env.update(dt)` every frame and `env.dispose()`.
  */
-import type { Group } from 'three/webgpu';
+import type { Fog, Group } from 'three/webgpu';
 import { clampMap } from '../../domain/maps';
 import { type Point3, SightFade } from '../../engine/fx/occlusion';
 import { Life } from '../../engine/life/life';
@@ -38,6 +38,14 @@ export function startStageMap(
     life,
     update: (dt) => {
       life.update(dt);
+      // the play area is never in the fog (D69): a camera pulled far back to fit a wide layout used to
+      // see everything through a milky haze. The map's own fog only starts past the play area.
+      const fog = world.scene.fog as Fog | null;
+      const d = world.camera.position.length();
+      if (fog && fog.near < d + 6) {
+        fog.near = d + 6;
+        fog.far = Math.max(fog.far, fog.near + 50);
+      }
       if (!fade && life.clear.length) fade = new SightFade(life.clear, { radius: 0.9, near: 3 });
       fade?.update(dt, world.camera.position, framedPoints(world) ?? ORIGIN);
     },

@@ -6,7 +6,7 @@ import type { LevelId, SkillId } from './edu/types';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 8;
+export const PROFILE_VERSION = 9;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 

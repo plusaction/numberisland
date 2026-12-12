@@ -53,7 +53,7 @@ function weightModel(value: number, color: string) {
   knob.position.y = 0.58;
   g.add(drum, knob);
   // the number sits on the drum's front, toward the child (D67): above the drum it crossed the pan strings
-  const label = new NumberLabel(value, { size: 0.46, placeColors: true });
+  const label = new NumberLabel(value, { size: 0.56, placeColors: true });
   label.position.set(0, 0.34, r + 0.14);
   g.add(label);
   return { g, label, r };
@@ -206,7 +206,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       orb.position.y = 2.1;
       const str = new Mesh(new CylinderGeometry(0.012, 0.012, 1.4, 4), toyMaterial('#fffaf0'));
       str.position.y = 1.1;
-      const lab = new NumberLabel(`-${p.b}`, { size: 0.42, placeColors: true });
+      const lab = new NumberLabel(`-${p.b}`, { size: 0.5, placeColors: true });
       lab.position.set(0, 2.15, 0.5);
       b.add(orb, str, lab);
       b.position.set(0.55, 0.3, 0);

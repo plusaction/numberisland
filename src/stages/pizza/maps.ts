@@ -54,7 +54,7 @@ export const PIZZA_LOOKS: readonly PizzaLook[] = [
     shape: 'hex',
     ground: '#8f9bb8',
     floor: '#aab4cc',
-    wall: '#3b3870',
+    wall: '#6f68b8',
     wainscot: '#6f7bd0',
     stripe: '#9b7cf0',
   },
@@ -68,7 +68,7 @@ export const PIZZA_LOOKS: readonly PizzaLook[] = [
   },
   {
     shape: 'round',
-    ground: '#3c3658',
+    ground: '#7a6fa8',
     floor: '#6b5a7e',
     wall: '#ffe6c2',
     wainscot: '#c9473f',

@@ -139,7 +139,7 @@ export function dressRace(map: number, root: Group, life: Life) {
         band.position.y += h * 0.15;
         root.add(band);
       }
-      flock(life, { count: 4, center: [0, 0, -18], radius: 10, height: 9, color: '#4a3a3a', size: 0.7 });
+      flock(life, { count: 4, center: [0, 0, -18], radius: 10, height: 9, color: '#a38c7c', size: 0.7 });
       fall(life, {
         count: 50,
         min: [-14, -4, -36],

@@ -179,11 +179,13 @@ export function dressEscape(map: number, root: Group, life: Life) {
           puff.position.set(k * 0.9 - 0.9, k === 1 ? 0.3 : 0, 0);
           c.add(puff);
         }
-        c.position.set(-14 + i * 4.5, -0.6 + (i % 3) * 0.4, 4 + (i % 2) * 2.2);
+        // low round the room's feet (sky castle), not in the foreground where they covered the floor
+        c.position.set(-14 + i * 4.5, -1.1 + (i % 3) * 0.3, 0.8 + (i % 2) * 1.4);
         root.add(c);
         clouds.push(c);
       }
       drift(life, clouds, 30, 0.6);
+      life.keepClear(...clouds);
       const tower = new Group();
       const body = new Mesh(
         new CylinderGeometry(0.9, 1.0, 4.8, 18),

@@ -130,8 +130,9 @@ export class NumberLabel extends Group {
     const { size, tint, placeColors } = this.opts;
     const w = size * (CELL_W / CELL_H) * 0.78;
     const chars = text.split('') as Glyph[];
-    // tighter spacing so "15" reads as one number, not "1 5"
-    const step = w * 0.86;
+    // tighter spacing so "15" reads as one number, not "1 5" — but without a badge behind them the outlined
+    // digits need a little more room, or "78" runs together into one blob (D69)
+    const step = w * (this.opts.badge ? 0.86 : 0.97);
     const total = chars.length * step;
     // place value counts within each run of digits ("12+7": the 1 is a ten, the 7 a one)
     const placeOf = chars.map((_, i) => {

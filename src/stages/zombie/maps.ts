@@ -36,7 +36,7 @@ export const ZOMBIE_LOOKS: readonly ZombieLook[] = [
   { shape: 'blob', ground: '#d9b77a', lawn: '#c9b27a', path: '#e8d3a6', fence: '#a8744a' },
   { shape: 'hex', ground: '#f3f7fb', lawn: '#f6f9ff', path: '#cfe2f2', fence: '#ffffff' },
   { shape: 'blob', ground: '#f2d39a', lawn: '#f6dfae', path: '#c98a5c', fence: '#c98a5c' },
-  { shape: 'round', ground: '#2f4a3f', lawn: '#3f6b4f', path: '#8a7a5a', fence: '#8a5a3c' },
+  { shape: 'round', ground: '#5f9a7c', lawn: '#78b88c', path: '#8a7a5a', fence: '#8a5a3c' },
 ];
 
 export const ZOMBIE_MOODS: readonly Mood[] = [

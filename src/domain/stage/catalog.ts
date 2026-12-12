@@ -14,4 +14,9 @@ export const STAGE_SKILLS: Record<StageId, readonly SkillId[]> = {
   frog: ['SKIP_COUNT', 'COMPOSE_10', 'MISSING_TERM'],
   scale: ['RELATION', 'MISSING_TERM', 'ADD_CARRY'],
   fruit: ['PLACE_VALUE', 'ADD_CARRY', 'SUB_BORROW'],
+  bubble: ['COMPARE_EXPR', 'ADD_NOCARRY', 'SUB_NOBORROW'],
+  train: ['SKIP_COUNT', 'PLACE_VALUE'],
+  bee: ['THREE_TERM', 'COMPOSE_10', 'ADD_CARRY'],
+  castle: ['PLACE_VALUE', 'MISSING_TERM'],
+  rocket: ['SUB_NOBORROW', 'SUB_BORROW', 'THREE_TERM'],
 };

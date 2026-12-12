@@ -162,15 +162,18 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
         door: -2.7,
         house: -5.0,
         camX: 1.1,
+        // (D69) a little smaller and closer together: the fourth card used to slide under the hint button
         hand: [
-          [-0.3, 1.15, 4.3],
-          [1.45, 1.15, 4.3],
-          [3.2, 1.15, 4.3],
-          [4.95, 1.15, 4.3],
+          [-0.2, 1.15, 4.3],
+          [1.35, 1.15, 4.3],
+          [2.9, 1.15, 4.3],
+          [4.45, 1.15, 4.3],
         ],
         spot0: -1.9,
         spotGap: 0.95,
       };
+  /** Wide screens: cards a little smaller so the row clears the hint button (D69). */
+  const CARD_SCALE = narrow ? 1 : 0.9;
   const GATE_X = L.gate;
   const DOOR_X = L.door;
   const handAt = (i: number) => (L.hand[i] ?? L.hand[0]) as [number, number, number];
@@ -372,9 +375,11 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
           c.sign.set(delta < 0 ? '-' : '+');
           c.label.set(mag);
           // two digits are a little smaller so they stay inside the card
-          c.label.scale.setScalar(mag >= 10 ? 0.86 : 1);
-          c.label.position.x = mag >= 10 ? 0.2 : 0.16;
-          c.sign.position.x = mag >= 10 ? -0.46 : -0.3;
+          // (D69: two digits used to run into the sign — "−39" read as one smudge; now a clear gap)
+          c.label.scale.setScalar(mag >= 10 ? 0.78 : 1);
+          c.label.position.x = mag >= 10 ? 0.26 : 0.16;
+          c.sign.scale.setScalar(mag >= 10 ? 0.85 : 1);
+          c.sign.position.x = mag >= 10 ? -0.5 : -0.32;
           c.face.material = delta < 0 ? matMinus : matPlus;
           c.spring.impulse(7);
         }
@@ -382,7 +387,7 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
         const glowing = glowId === i ? 1 + Math.abs(Math.sin(t * 4)) * 0.1 : 1;
         const hover = cursorId === i ? 1.08 : 1;
         const s = (1 + c.spring.update(vdt) * 0.05) * glowing * hover * dealK;
-        c.g.scale.setScalar(flying ? 0.001 : Math.max(0.001, s));
+        c.g.scale.setScalar(flying ? 0.001 : Math.max(0.001, s * CARD_SCALE));
         const [hx, hy] = handAt(i);
         c.g.position.x = hx + c.nope.update(vdt) * 0.05;
         c.g.position.y = hy + (cursorId === i ? 0.18 : 0);

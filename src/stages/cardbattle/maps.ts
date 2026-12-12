@@ -32,11 +32,11 @@ export interface CardLook {
 }
 
 export const CARD_LOOKS: readonly CardLook[] = [
-  { shape: 'round', ground: '#4a4f9a', table: '#5a5fb0', neon: ['#6fe3ff', '#ff8fd0'] },
+  { shape: 'round', ground: '#7a80d0', table: '#8a8fdc', neon: ['#6fe3ff', '#ff8fd0'] },
   { shape: 'blob', ground: '#6fbf5a', table: '#c98a5c', neon: ['#ffd23f', '#9be07d'] },
   { shape: 'square', ground: '#a8744a', table: '#8a5a3c', neon: ['#f2b632', '#ff5f5f'] },
   { shape: 'hex', ground: '#e6f2fb', table: '#9fd0f0', neon: ['#ffffff', '#6fe3ff'] },
-  { shape: 'flower', ground: '#3c3780', table: '#4a4590', neon: ['#ffd23f', '#9b7cf0'] },
+  { shape: 'flower', ground: '#6f69c0', table: '#7d77cc', neon: ['#ffd23f', '#9b7cf0'] },
 ];
 
 export const CARD_MOODS: readonly Mood[] = [

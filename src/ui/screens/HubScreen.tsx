@@ -58,7 +58,7 @@ function islandMeta(p: Profile): IslandMeta {
 /** Portals in the order the ◀ ▶ keys walk them, per island (anticlockwise round the island). */
 const ORDERS: Record<IslandId, StageId[]> = {
   1: ['bomb', 'zombie', 'fishing', 'slime', 'escape', 'pizza', 'cardbattle', 'race'],
-  2: ['frog', 'scale', 'fruit'],
+  2: ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'],
 };
 
 export function HubScreen({

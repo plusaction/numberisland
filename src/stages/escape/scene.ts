@@ -54,7 +54,8 @@ const SPOTS: readonly [number, number][] = [
 const WALL_Z = -2.6;
 const DOOR_W = 2.5;
 const DOOR_H = 3.3;
-const CAM = { z: 11, y: 6.4, lookY: 1.7 };
+// aimed a touch higher and further back (D69): the equation bar no longer covers the top of the safe
+const CAM = { z: 11.8, y: 6.6, lookY: 2.1 };
 
 interface ThingView {
   group: Group;

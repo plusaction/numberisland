@@ -712,7 +712,10 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       // ── rivals at their real distance
       rivals.forEach((r, i) => {
         const x = (i === 0 ? -1 : 1) * LANE;
-        onRoad(r.group, r.vis, x, 0.12);
+        // a rival behind the child is drawn at most a kart-length back (D69): further back it came right up
+        // to the camera and filled the screen. Ahead it is at its real distance; the HUD still says the rank.
+        const rel = r.vis - me.vis;
+        onRoad(r.group, rel >= 0 ? r.vis : me.vis - 1.6 * (1 - Math.exp(rel / 4)), x, 0.12);
         const rb = r.bounce.update(vdt);
         r.body.position.y = rb * 0.04;
         r.body.rotation.x = reduced ? 0 : -Math.max(0, rb) * 0.02;

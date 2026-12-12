@@ -63,6 +63,18 @@ export interface SkyPreset {
   bottom: string;
 }
 
+/** The least light a map mood may have: night maps become a soft dusk, never dark (D69). */
+export const MOOD_FLOOR = { sunI: 1.9, hemi: 0.42, skyTop: 0.34, skyBottom: 0.5 } as const;
+
+const liftTmp = new Color();
+const liftHsl = { h: 0, s: 0, l: 0 };
+/** `hex` with its HSL lightness raised to at least `min` (pure apart from a scratch colour). */
+export function liftLightness(hex: string, min: number): string {
+  liftTmp.set(hex).getHSL(liftHsl);
+  if (liftHsl.l >= min) return hex;
+  return `#${liftTmp.setHSL(liftHsl.h, liftHsl.s, min).getHexString()}`;
+}
+
 /** A stage map's light: sky gradient, and optionally sun colour/strength, sky-light strength and fog range. */
 export interface Mood {
   sky: SkyPreset;
@@ -261,11 +273,16 @@ export class RenderWorld {
     };
     const b = this.baseMood;
     this.sun.color.set(m.sun ?? b.sun);
-    this.sun.intensity = m.sunI ?? b.sunI;
-    this.hemi.intensity = m.hemi ?? b.hemi;
+    // night and dusk maps stay readable (D69, "no dark"): a floor on the light and on the sky's lightness
+    this.sun.intensity = Math.max(MOOD_FLOOR.sunI, m.sunI ?? b.sunI);
+    this.hemi.intensity = Math.max(MOOD_FLOOR.hemi, m.hemi ?? b.hemi);
     fog.near = m.fogNear ?? b.near;
     fog.far = m.fogFar ?? b.far;
-    this.setSky(m.sky);
+    this.setSky({
+      ...m.sky,
+      top: liftLightness(m.sky.top, MOOD_FLOOR.skyTop),
+      bottom: liftLightness(m.sky.bottom, MOOD_FLOOR.skyBottom),
+    });
   }
 
   clearMood() {

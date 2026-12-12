@@ -14,6 +14,7 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
   type Object3D,
+  PlaneGeometry,
   TorusGeometry,
 } from 'three/webgpu';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
@@ -35,7 +36,7 @@ export const BOMB_LOOKS: readonly BombLook[] = [
   { shape: 'square', ground: '#a8744a', bench: '#c98a5c' },
   { shape: 'hex', ground: '#8f9bb8', bench: '#cfd6e4' },
   { shape: 'square', ground: '#d9a27a', bench: '#e8c9a0' },
-  { shape: 'blob', ground: '#5b4a5e', bench: '#8d7a8f' },
+  { shape: 'blob', ground: '#9a7f9c', bench: '#c2aec4' },
 ];
 
 export const BOMB_MOODS: readonly Mood[] = [
@@ -52,6 +53,22 @@ export const BOMB_MOODS: readonly Mood[] = [
   { sky: { top: '#b8cde6', bottom: '#fff1e0' }, sun: '#ffe2bd', sunI: 2.6 },
   { sky: { top: '#5a2b3a', bottom: '#ff9b6a' }, sun: '#ffb27a', sunI: 2.8, hemi: 0.4 },
 ];
+
+/**
+ * A sail: a plane `w` × `h` bulging forward by `depth` at its middle, as if full of wind. `v0` = where this
+ * strip sits within a full sail (0.5 = the middle), so a stripe bulges with the sail behind it.
+ */
+function billow(w: number, h: number, depth: number, v0 = 0.5): PlaneGeometry {
+  const g = new PlaneGeometry(w, h, 14, 8);
+  const pos = g.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) / w + 0.5;
+    const v = v0 + pos.getY(i) / Math.max(h, 2.2);
+    pos.setZ(i, depth * Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, Math.max(0, v))));
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
 const shadows = (o: Object3D) =>
   o.traverse((c) => {
@@ -148,16 +165,20 @@ export function dressBomb(map: number, root: Group, life: Life) {
       sea.position.y = -1.12;
       root.add(sea);
       const mast = new Group();
-      const pole = new Mesh(new CylinderGeometry(0.16, 0.2, 7, 12), woodMaterial('#8a5a3c'));
-      pole.position.y = 3.5;
-      const sail = new Mesh(roundedBox(3.4, 2.8, 0.06, 0.04), toyMaterial('#fff6e8', { finish: 'satin' }));
-      sail.position.set(0, 4.4, 0.25);
-      const stripe = new Mesh(roundedBox(3.42, 0.4, 0.08, 0.02), toyMaterial('#ff5f5f'));
-      stripe.position.set(0, 4.4, 0.27);
-      const flag = new Mesh(roundedBox(1.0, 0.6, 0.04, 0.02), toyMaterial('#4f6fb8'));
-      flag.position.set(0.55, 6.8, 0);
-      mast.add(pole, sail, stripe, flag);
-      add(mast, -4.8, 0, -3.8, 0.3);
+      // a shorter mast so the whole sail fits on screen; the sail billows from it (not a flat board)
+      const pole = new Mesh(new CylinderGeometry(0.14, 0.18, 5.4, 12), woodMaterial('#a8744f'));
+      pole.position.y = 2.7;
+      const yard = new Mesh(new CylinderGeometry(0.06, 0.06, 2.8, 8), woodMaterial('#a8744f'));
+      yard.rotation.z = Math.PI / 2;
+      yard.position.y = 4.5;
+      const sail = new Mesh(billow(2.6, 2.2, 0.38), toyMaterial('#fff6e8', { finish: 'satin' }));
+      sail.position.set(0, 3.35, 0.16);
+      const stripe = new Mesh(billow(2.6, 0.42, 0.38, 0.5), toyMaterial('#ff6f6f'));
+      stripe.position.set(0, 3.35, 0.18);
+      const flag = new Mesh(roundedBox(0.9, 0.5, 0.04, 0.02), toyMaterial('#4fc3ff'));
+      flag.position.set(0.5, 5.15, 0);
+      mast.add(pole, yard, sail, stripe, flag);
+      add(mast, -4.6, 0, -3.8, 0.3);
       sway(life, [sail, stripe], 0.04, 1.8);
       sway(life, [flag], 0.25, 3.2);
       const rail = new Mesh(roundedBox(12, 0.14, 0.14, 0.05), woodMaterial('#6b4a34'));
@@ -174,7 +195,7 @@ export function dressBomb(map: number, root: Group, life: Life) {
       // a big round window to space with a ringed planet slowly turning
       const win = new Group();
       const rim = new Mesh(new TorusGeometry(2.6, 0.3, 12, 40), metalMaterial('#cfd6e4'));
-      const glass = new Mesh(disc(2.5, 0.05, 40), new MeshBasicNodeMaterial({ color: '#3a3f8a' }));
+      const glass = new Mesh(disc(2.5, 0.05, 40), new MeshBasicNodeMaterial({ color: '#5a6fd0' }));
       glass.rotation.x = Math.PI / 2;
       const planet = new Group();
       const globe = new Mesh(ball(1.0, 24), toyMaterial('#ff9f6a', { finish: 'satin' }));
@@ -186,7 +207,9 @@ export function dressBomb(map: number, root: Group, life: Life) {
       planet.add(globe, ring);
       planet.position.set(0.6, 0.3, 0.35);
       win.add(rim, glass, planet);
-      add(win, 0, 3.6, -4.6);
+      // to the left of the bomb (it used to sit right behind it and hide the planet)
+      win.scale.setScalar(0.75);
+      add(win, -3.7, 3.3, -4.6);
       spin(life, planet, 0.3, 'y');
       // floating tools: they bob and turn slowly in zero gravity
       const floaters: Object3D[] = [];

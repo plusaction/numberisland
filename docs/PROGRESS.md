@@ -54,6 +54,11 @@ Vite 8.3 + TS 6.0 strict + React 19.3(Compiler) + Tailwind 4.3, Biome, Vitest 5,
 - 단위 `tests/unit/occlusion.test.ts` 5개(시선 판정·카메라 앞·모든 궤도×포털×구름 조합 가림 0). `pnpm check` 309 통과.
 - 촬영: 섬2 포털 3곳 × 데스크톱·폰 — 포털 앞 풍선이 흐려짐, 구름 가림 없음.
 
+## D69 그래픽 전수 점검 · D70 새 놀이 틀 (2026-12-12)
+- 점검: 11개 놀이 × 맵 5곳 데스크톱 촬영(전/후) + 섬 두 곳 × 포털 8방향 × 데스크톱·폰. 고친 것은 DECISIONS D69 표.
+- 공용 도구: `_shared/declutter.ts`(배지 겹침 비킴), `MOOD_FLOOR`/`liftLightness`(어두운 맵 바닥값), `SightFade` 카메라 앞 판정(`foreground`), `clearOfPortals`.
+- D70: 섬2 포털 8개 + 새 놀이 5개(비눗방울·기차·꿀벌·성·로켓) 틀(이름·맵·미션·기술·포털 모형·저장 v9), 놀이 본체는 다음 단계.
+
 ## 다음 할 일
 1. 남은 약점: G3 의미 있는 선택, F3 증거, 결과 화면 아이콘, 허브 태그 용어, 터치·패드 e2e, domain 커버리지 ≥90%
 1. **사람 플레이테스트 1회** (docs/PLAYTEST.md) 후 M5 진행

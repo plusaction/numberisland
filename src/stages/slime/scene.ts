@@ -25,6 +25,7 @@ import { type JellyMaterial, jellyMaterial, toyMaterial } from '../../engine/tsl
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
+import { declutter, type Tag } from '../_shared/declutter';
 import { disposeTree, hitCylinder, mapDiorama, stageCamera } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import type { StageCtx, StageScene } from '../_shared/module';
@@ -72,6 +73,9 @@ interface SlimeView {
   lastVel: Vector3;
   accel: Vector3;
   label: NumberLabel;
+  /** The badge's own height above the slime, and its float-up when a nearer slime's badge covers it. */
+  labelY: number;
+  tag: Tag;
   proxy: Mesh;
   /** How far it is lifted off the tray right now (eased, so picking up never pops). */
   lift: number;
@@ -201,7 +205,7 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
     root.add(g);
     proxies.push(proxy);
     const now = t + Math.random() * 3;
-    return {
+    const view: SlimeView = {
       group: g,
       body,
       jelly,
@@ -217,6 +221,13 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
       lastVel: new Vector3(),
       accel: new Vector3(),
       label,
+      labelY: 1,
+      tag: {
+        o: label,
+        base: new Vector3(),
+        size: 0.68,
+        lift: 0,
+      },
       proxy,
       lift: 0,
       punch: 0,
@@ -224,6 +235,10 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
       home,
       value,
     };
+    view.tag.place = (l) => {
+      view.label.position.y = view.labelY + l;
+    };
+    return view;
   };
 
   // soft-body jelly: carried inertia (drags slosh), breathing swell, and an idle wobble now and then
@@ -448,7 +463,10 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
         // the one about to be merged into perks up under the carried slime
         if (dropId === id) v.group.position.y += 0.12 + Math.abs(Math.sin(t * 6)) * 0.08;
         v.label.scale.setScalar(1 + v.punch * 0.9);
-        v.label.position.y = r * 1.05 + 0.55;
+        v.labelY = r * 1.05 + 0.55;
+        v.label.position.y = v.labelY + v.tag.lift;
+        v.tag.base.set(v.group.position.x, v.group.position.y + v.labelY, v.group.position.z);
+        v.tag.size = 0.68 * (1 + v.punch * 0.9);
         if (state.phase === 'win' && state.winner === id && !ctx.reducedMotion)
           v.group.position.y += Math.abs(Math.sin(t * 7)) * 0.4;
         if (glowId === id) {
@@ -472,6 +490,13 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
         shadow.scale.setScalar(r * 1.15 * k);
         updateFace(v, id, state);
       }
+      // a slime in front never hides the number of the one behind it (D69)
+      declutter(
+        [...views.values()].map((v) => v.tag),
+        world.camera,
+        world.camera.aspect,
+        vdt,
+      );
       const sh = shake.update(dt);
       world.camera.position.x = sh.x;
       world.camera.position.y = 10 + sh.y;
