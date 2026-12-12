@@ -40,12 +40,18 @@ export class Life {
   readonly group = new Group();
   private items: Living[] = [];
   private t = 0;
+  /** Floating props (balloons, cloud puffs…) that must turn see-through when they drift into the view (D68). */
+  readonly clear: Object3D[] = [];
   constructor(readonly opts: LifeOpts) {
     this.group.name = 'map-life';
   }
   /** Scaled count for the tier. */
   n(count: number): number {
     return Math.max(1, Math.round(this.opts.low ? count / 2 : count));
+  }
+  /** Register floating props that should never block the view of the play area. */
+  keepClear(...objs: Object3D[]) {
+    this.clear.push(...objs);
   }
   add<T extends Living>(item: T): T {
     this.items.push(item);

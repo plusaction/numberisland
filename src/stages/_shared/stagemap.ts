@@ -4,9 +4,13 @@
  */
 import type { Group } from 'three/webgpu';
 import { clampMap } from '../../domain/maps';
+import { type Point3, SightFade } from '../../engine/fx/occlusion';
 import { Life } from '../../engine/life/life';
 import type { Mood, RenderWorld } from '../../engine/world';
+import { framedPoints } from './diorama';
 import type { StageCtx } from './module';
+
+const ORIGIN: readonly Point3[] = [{ x: 0, y: 0.5, z: 0 }];
 
 export interface StageMapEnv {
   /** Map index 0–4. */
@@ -27,10 +31,19 @@ export function startStageMap(
   if (mood) world.setMood(mood);
   const life = new Life({ low: world.tier === 'low', calm: ctx.reducedMotion });
   root.add(life.group);
+  // floating props a map registered with `life.keepClear` fade while between the camera and the play area
+  let fade: SightFade | null = null;
   return {
     map,
     life,
-    update: (dt) => life.update(dt),
-    dispose: () => world.clearMood(),
+    update: (dt) => {
+      life.update(dt);
+      if (!fade && life.clear.length) fade = new SightFade(life.clear, { radius: 0.9, near: 3 });
+      fade?.update(dt, world.camera.position, framedPoints(world) ?? ORIGIN);
+    },
+    dispose: () => {
+      fade?.dispose();
+      world.clearMood();
+    },
   };
 }

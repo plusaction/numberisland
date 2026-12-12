@@ -52,7 +52,14 @@ export function boxPoints(min: P3, max: P3): P3[] {
  * while every point stays inside the margins, centred between the HUD bars. Runs only when the screen shape
  * changes (a few hundred projections).
  */
+/** The points the camera was last framed on, per world (D68: floating decor keeps out of their sight lines). */
+const framed = new WeakMap<RenderWorld, readonly P3[]>();
+export function framedPoints(world: RenderWorld): readonly P3[] | undefined {
+  return framed.get(world);
+}
+
 export function fitCameraToPoints(world: RenderWorld, pts: readonly P3[], pitchDeg: number, m: FitMargins) {
+  framed.set(world, pts);
   const cam = world.camera;
   let lo = { x: Infinity, y: Infinity, z: Infinity };
   let hi = { x: -Infinity, y: -Infinity, z: -Infinity };

@@ -155,6 +155,7 @@ export function dressScale(map: number, root: Group, life: Life) {
         balloons.push(add(b, x, 0, z));
       }
       bob(life, balloons, 0.12, 1.1);
+      life.keepClear(...puffs, ...balloons);
       flock(life, { count: 4, center: [0, 7, -6], radius: 7, height: 7, color: '#ffffff', style: 'glide' });
       break;
     }

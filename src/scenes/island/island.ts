@@ -25,6 +25,7 @@ import { DECOR, type DecorId } from '../../domain/meta';
 import { createRng } from '../../domain/rng/rng';
 import { ISLAND_STAGES, type IslandId, STAGE_GROUP, type StageId } from '../../domain/stage/types';
 import { Spring } from '../../engine/fx/juice';
+import { SightFade } from '../../engine/fx/occlusion';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { releaseTree } from '../../engine/geo/release';
 import { ball, blob, capsule, disc, ring, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
@@ -69,6 +70,8 @@ const ANGLES: Record<StageId, number> = {
 };
 /** Where the boat waits in the sea, per island (between portals, so it never hides one). */
 const BOAT_ANGLE: Record<IslandId, number> = { 1: 117, 2: 210 };
+/** Cloud banks sit this far out, far beyond the camera's orbit (r ≤ 13), so they never block the view. */
+export const CLOUD_R = 44;
 /** How far out the boat waits: the sand rim is r 7.2, the hull is ±0.55 wide (side-on). */
 const BOAT_R = 8.15;
 /** Each island's own look: sand, grass, the tree's crown. */
@@ -454,6 +457,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   // the rainbow island: a rainbow over it from the start, balloons and cloud puffs drifting round
   const floaters: { o: Object3D; y: number; ph: number }[] = [];
   const friends2: { o: Object3D; r: number; y: number; speed: number; ph: number; flap: Object3D[] }[] = [];
+  /** Balloons, sheep and birds that drift into the view toward a portal turn see-through (D68). */
+  const inTheWay: Object3D[] = [];
   if (islandId === 2) {
     const bow = decorModel('rainbow');
     root.add(bow.group);
@@ -474,18 +479,26 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       b.position.set(Math.cos(a) * 6.2, y, Math.sin(a) * 6.2);
       root.add(b);
       floaters.push({ o: b, y, ph: i * 1.3 });
+      inTheWay.push(b);
     }
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
+    // cloud banks far out over the sea (D68): well outside the camera's orbit (r ≤ 13), so one can never come
+    // between the camera and the island — they only ever show behind it, low on the horizon
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.2;
       const c = new Group();
-      for (let k = 0; k < 3; k++) {
-        const puff = new Mesh(ball(0.42 - k * 0.06, 12), toyMaterial(PALETTE.white, { finish: 'matte' }));
-        puff.position.set(k * 0.46 - 0.46, k === 1 ? 0.2 : 0, 0);
+      for (let k = 0; k < 4; k++) {
+        const puff = new Mesh(
+          ball(0.42 - (k % 2) * 0.08, 12),
+          toyMaterial(PALETTE.white, { finish: 'matte' }),
+        );
+        puff.position.set(k * 0.42 - 0.63, k === 1 || k === 2 ? 0.2 : 0, 0);
         c.add(puff);
       }
-      // high and wide, so a puff never sits in front of the camera
-      const y = 6.4 + (i % 2) * 0.8;
-      c.position.set(Math.cos(a) * 10.5, y, Math.sin(a) * 10.5);
+      c.scale.setScalar(5 + (i % 3) * 1.2);
+      const r = CLOUD_R + (i % 3) * 4;
+      const y = 4 + (i % 2) * 3;
+      c.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      c.lookAt(0, y, 0);
       root.add(c);
       floaters.push({ o: c, y, ph: i * 2.1 });
     }
@@ -514,6 +527,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       }
       sheep.add(cloud);
       root.add(sheep);
+      inTheWay.push(sheep);
       friends2.push({ o: sheep, r: 7.4, y: 0.9, speed: 0.12, ph: i * Math.PI, flap: [] });
     }
     const birdColors = ['#ff7fa8', '#ffd23f', '#4fc3ff'];
@@ -537,6 +551,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         flap.push(wing);
       }
       root.add(bird);
+      inTheWay.push(bird);
       friends2.push({
         o: bird,
         r: 4.6 + i * 0.6,
@@ -549,6 +564,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   }
   const batch = mergeStatic(root);
   root.userData.batch = batch;
+  const sight = inTheWay.length ? new SightFade(inTheWay, { radius: 1.0, near: 3.5 }) : null;
+  const sightTargets = [new Vector3(), new Vector3(0, 2.2, 0)];
 
   // a stage from the other island was picked last: start on this island's first portal
   let selected: StageId = portals.has(opts.selected)
@@ -674,6 +691,13 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       orbitLerp(camLook, wantLook, k);
       world.camera.position.copy(camPos);
       world.camera.lookAt(camLook);
+      if (sight) {
+        // the picked portal (or, in the showcase, the point looked at) and the tree must stay in clear view
+        const tp = sightTargets[0] as Vector3;
+        if (opts.showcase) tp.copy(camLook);
+        else tp.copy(portals.get(selected)?.pos ?? camLook).setY(1.2);
+        sight.update(dt, camPos, sightTargets);
+      }
       for (const [sid, p] of portals) {
         const bob = sid === selected && !opts.reducedMotion ? Math.sin(t * 3) * 0.06 : 0;
         const s = 1 + p.spring.update(dt) * 0.05;
