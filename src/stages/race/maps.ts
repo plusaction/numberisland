@@ -71,13 +71,13 @@ export const RACE_LOOKS: readonly RaceLook[] = [
     cloud: '#ffffff',
   },
   {
-    land: '#4a4690',
+    land: '#5d58a8',
     planks: ['#5a56a0', '#6a66b4'],
     kerbs: ['#ff5fa2', '#4fc3ff'],
     tree: ['#4a5fa8', '#6a7ac8'],
     trunk: '#7a6a9a',
     roof: '#9b7cf0',
-    cloud: '#5d5a9a',
+    cloud: '#a09ce0',
   },
 ];
 
