@@ -46,7 +46,7 @@ const SLOT_POS = (slot: number) => {
   const cols = 4;
   const row = Math.floor(slot / cols);
   const col = slot % cols;
-  return new Vector3((col - 1.5) * 2.3 + (row % 2) * 1.1, 0.75, (row - 0.5) * 2.4);
+  return new Vector3((col - 1.5) * 2.3 + (row % 2) * 1.1, 0.75, (row - 0.5) * 3.0);
 };
 const radiusFor = (v: number) => 0.5 + Math.min(0.55, Math.log10(v + 1) * 0.22);
 
@@ -91,7 +91,9 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
   root.name = 'stage-slime';
   world.scene.add(root);
   // look a little above the tray: the board sits lower on screen, clear of the goal box
-  stageCamera(world, 11, 10, 40, 1.4);
+  // a little steeper and the rows a little further apart, so a front slime's number never lands on the
+  // face of the one behind it (D69)
+  stageCamera(world, 10, 11, 40, 1.4);
   // the place (D62): ground, tray and cushion colours, sky, surroundings and life — the board is the same
   const env = startStageMap(world, root, ctx, SLIME_MOODS);
   const look = SLIME_LOOKS[env.map] as (typeof SLIME_LOOKS)[number];
@@ -499,7 +501,7 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
       );
       const sh = shake.update(dt);
       world.camera.position.x = sh.x;
-      world.camera.position.y = 10 + sh.y;
+      world.camera.position.y = 11 + sh.y;
     },
     pointer(p: PointerInfo, state, emit) {
       if (tapped !== null && !state.slimes.some((x) => x.id === tapped)) tapped = null;
