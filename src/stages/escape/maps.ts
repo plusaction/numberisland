@@ -203,7 +203,23 @@ export function dressEscape(map: number, root: Group, life: Life) {
       break;
     }
     case 4: {
-      // a big brass gear turning above the room, a pendulum swinging beside the house
+      // a little clock tower beside the house: gears turning on its face and a pendulum hanging from it
+      // (D69: the gear used to float above the room behind the sum, the pendulum hung from nothing)
+      const tower = new Group();
+      const body = new Mesh(roundedBox(2, 5.4, 1.3, 0.18), toyMaterial('#e8a87c'));
+      body.position.y = 2.7;
+      const roof = new Mesh(new ConeGeometry(1.45, 1.4, 4), toyMaterial('#c86b85'));
+      roof.position.y = 6.1;
+      roof.rotation.y = Math.PI / 4;
+      const face = new Mesh(disc(0.75, 0.08, 32), toyMaterial('#fff6e0'));
+      face.rotation.x = Math.PI / 2;
+      face.position.set(0, 4.5, 0.68);
+      const hand = new Mesh(roundedBox(0.08, 0.55, 0.04, 0.02), toyMaterial('#8a5a3c'));
+      hand.position.set(0, 4.72, 0.74);
+      const hand2 = new Mesh(roundedBox(0.4, 0.08, 0.04, 0.02), toyMaterial('#8a5a3c'));
+      hand2.position.set(0.17, 4.5, 0.74);
+      tower.add(body, roof, face, hand, hand2);
+      add(tower, 6.4, 0, -1.4);
       const gear = new Group();
       const wheel = new Mesh(disc(1.4, 0.25, 32), metalMaterial('#d9a441', 0.3));
       wheel.rotation.x = Math.PI / 2;
@@ -218,20 +234,23 @@ export function dressEscape(map: number, root: Group, life: Life) {
       const hub = new Mesh(disc(0.35, 0.35, 16), metalMaterial('#8a5a3c', 0.3));
       hub.rotation.x = Math.PI / 2;
       gear.add(hub);
-      add(gear, 3.4, 5.6, -2.9);
+      gear.scale.setScalar(0.42);
+      add(gear, 6.4, 3.05, -0.66);
       spin(life, gear, 0.4, 'z');
       const small = gear.clone();
-      small.scale.setScalar(0.55);
-      add(small, 1.55, 5.95, -2.85);
+      small.scale.setScalar(0.26);
+      add(small, 7.0, 2.25, -0.64);
       spin(life, small, -0.75, 'z');
       const pendulum = new Group();
-      const rod = new Mesh(new CylinderGeometry(0.05, 0.05, 3.2, 8), metalMaterial('#d9a441', 0.3));
-      rod.position.y = -1.6;
-      const bobM = new Mesh(disc(0.45, 0.15, 24), metalMaterial('#f2b632', 0.25));
+      const rod = new Mesh(new CylinderGeometry(0.05, 0.05, 1.9, 8), metalMaterial('#d9a441', 0.3));
+      rod.position.y = -0.95;
+      const bobM = new Mesh(disc(0.4, 0.15, 24), metalMaterial('#f2b632', 0.25));
       bobM.rotation.x = Math.PI / 2;
-      bobM.position.y = -3.3;
-      pendulum.add(rod, bobM);
-      add(pendulum, 6.2, 4.6, 0.2);
+      bobM.position.y = -2.05;
+      const pin = new Mesh(disc(0.12, 0.12, 12), metalMaterial('#8a5a3c', 0.3));
+      pin.rotation.x = Math.PI / 2;
+      pendulum.add(rod, bobM, pin);
+      add(pendulum, 6.4, 3.05, -0.5);
       sway(life, [pendulum], 0.45, 1.6);
       break;
     }
