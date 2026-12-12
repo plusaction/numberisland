@@ -157,7 +157,7 @@ export function dressFrog(map: number, root: Group, life: Life) {
     case 2: {
       add(tree('round', '#ff9a52', 1.3), -6.2, 0, -5);
       add(tree('round', '#ffd23f', 1.1), 6.4, 0, -5.2);
-      add(tree('round', '#ff7f6a', 0.9), -7, 0, -1.6);
+      add(tree('round', '#ff7f6a', 0.9), -7.6, 0, -4.4);
       fall(life, {
         count: 30,
         min: [-8, 0, -7],

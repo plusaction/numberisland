@@ -226,7 +226,8 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     return { gap, perRow, rows };
   };
   type Layout = ReturnType<typeof layout>;
-  const ROW_GAP = 1.35;
+  // rows far enough apart that the back row's numbers never sit on the front row's (D69: 1.35 merged them)
+  const rowGap = (L: Layout) => (L.rows >= 3 ? 1.6 : 1.9);
   const padAt = (i: number, L: Layout, out: Vector3) => {
     const r = Math.floor(i / L.perRow);
     const c = i % L.perRow;
@@ -234,7 +235,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     // the last row is centred under the others when it is shorter
     const off = r === L.rows - 1 && L.rows > 1 ? ((L.perRow - inRow) * L.gap) / 2 : 0;
     const x = (c - (L.perRow - 1) / 2) * L.gap + off;
-    return out.set(x, PAD_Y, LINE_Z + (r - (L.rows - 1) / 2) * ROW_GAP);
+    return out.set(x, PAD_Y, LINE_Z + (r - (L.rows - 1) / 2) * rowGap(L));
   };
   const pa = new Vector3();
   const pb = new Vector3();
