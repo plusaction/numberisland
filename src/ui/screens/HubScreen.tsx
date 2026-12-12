@@ -410,30 +410,35 @@ export function HubScreen({
             {players === 1 ? ko.hub.players1 : players === 2 ? ko.hub.players2 : ko.hub.playersBoth}
           </span>
         </div>
-        <div className="mt-3 flex items-center gap-4">
-          <Stars n={stat.stars} />
-          {stat.plays > 0 && (
-            <span className="text-lg">
-              {ko.hub.best}: {fmt(ko.hub.bestValue, { n: stat.bestCorrect })}
-            </span>
-          )}
-        </div>
-        <ul className="badge-row" aria-label={ko.badges.title} data-testid="badges">
-          {badges.map((b) => {
-            const label = b.kind === 'special' ? ko.badges.special[selected] : ko.badges.kinds[b.kind];
-            return (
-              <li key={b.id} className={b.owned ? 'badge badge-on' : 'badge'} data-owned={b.owned}>
-                <span aria-hidden="true">{b.owned ? ko.badges.icons[b.kind] : '○'}</span>
-                {label}
-                {!b.owned && <span className="sr-only"> ({ko.badges.locked})</span>}
-              </li>
-            );
-          })}
-        </ul>
-        <MapRow store={store} stage={selected} />
-        <p className="mt-1 text-lg max-sm:hidden">
-          {fmt(ko.hub.rewardHint, { n: BALANCE.trophies.byStars[3] })}
-        </p>
+        {/* a game still being built shows only its name and "coming soon" — no stars, medals or maps yet (D69) */}
+        {playable && (
+          <>
+            <div className="mt-3 flex items-center gap-4">
+              <Stars n={stat.stars} />
+              {stat.plays > 0 && (
+                <span className="text-lg">
+                  {ko.hub.best}: {fmt(ko.hub.bestValue, { n: stat.bestCorrect })}
+                </span>
+              )}
+            </div>
+            <ul className="badge-row" aria-label={ko.badges.title} data-testid="badges">
+              {badges.map((b) => {
+                const label = b.kind === 'special' ? ko.badges.special[selected] : ko.badges.kinds[b.kind];
+                return (
+                  <li key={b.id} className={b.owned ? 'badge badge-on' : 'badge'} data-owned={b.owned}>
+                    <span aria-hidden="true">{b.owned ? ko.badges.icons[b.kind] : '○'}</span>
+                    {label}
+                    {!b.owned && <span className="sr-only"> ({ko.badges.locked})</span>}
+                  </li>
+                );
+              })}
+            </ul>
+            <MapRow store={store} stage={selected} />
+            <p className="mt-1 text-lg max-sm:hidden">
+              {fmt(ko.hub.rewardHint, { n: BALANCE.trophies.byStars[3] })}
+            </p>
+          </>
+        )}
         {playable ? (
           <div className="mt-4 flex gap-3">
             <Button
