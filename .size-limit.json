@@ -24,9 +24,9 @@
     "gzip": true
   },
   {
-    "name": "fonts: all woff2 incl. Fredoka (D52)",
+    "name": "fonts: all woff2 incl. Fredoka (D52; +4 kB for the five new rainbow games D70)",
     "path": "dist/assets/*.woff2",
-    "limit": "220 kB",
+    "limit": "224 kB",
     "gzip": false
   },
   {
