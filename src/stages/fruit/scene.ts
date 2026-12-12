@@ -4,7 +4,7 @@
  * tags to tap, and a cat customer. Every fruit is one instance of one mesh; each frame places it from the
  * counter state plus the current show (arrive, pack ten into a crate, open a crate, hand the order over).
  */
-import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three/webgpu';
+import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, RingGeometry, Vector3 } from 'three/webgpu';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { cat } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -70,7 +70,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
   stageCamera(world, 11.6, 8.2, 40, 0.8);
   const env = startStageMap(world, root, ctx, FRUIT_MOODS);
   const look = FRUIT_LOOKS[env.map] as (typeof FRUIT_LOOKS)[number];
-  root.add(mapDiorama(look.shape, look.ground, 7.2));
+  root.add(mapDiorama(look.shape, look.ground, 7.2, undefined, 'sea')); // in the rainbow island's sea (D67)
   dressFruit(env.map, root, env.life);
 
   const counter = new Mesh(roundedBox(9.6, TOP, 2.6, 0.18), woodMaterial(look.counter));
@@ -87,6 +87,39 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     const mid = new Mesh(roundedBox(0.04, 0.07, 0.9, 0.02), toyMaterial('#ffc4e1'));
     mid.position.set(2.13, TOP + 0.05, -2.13 + f * 1.05);
     root.add(mid);
+  }
+  // ten wells per frame (D67): children see the 2×5 places a fruit fills, not a blank grey plate
+  {
+    const wells = new InstancedMesh(
+      new RingGeometry(0.12, 0.18, 20).rotateX(-Math.PI / 2),
+      toyMaterial('#ffb3d1'),
+      20,
+    );
+    const w = new Vector3();
+    for (let j = 0; j < 20; j++) {
+      looseSlot(j, w);
+      w.y = TOP + 0.065;
+      wells.setMatrixAt(j, new Matrix4().makeTranslation(w.x, w.y, w.z));
+    }
+    wells.receiveShadow = true;
+    root.add(wells);
+  }
+  // the counter's front: a striped skirt in the shop's colours and a scalloped edge on top (D67)
+  {
+    const stripeA = toyMaterial('#fffaf0', { finish: 'satin' });
+    const stripeB = toyMaterial(look.fruit, { finish: 'satin' }); // the shop's own fruit colour
+    const front = -1.7 + 1.3;
+    for (let k = 0; k < 12; k++) {
+      const band = new Mesh(roundedBox(0.78, TOP * 0.72, 0.04, 0.02), k % 2 === 0 ? stripeA : stripeB);
+      band.position.set(-4.4 + k * 0.8, TOP * 0.42, front + 0.02);
+      root.add(band);
+    }
+    for (let k = 0; k < 22; k++) {
+      const bump = new Mesh(ball(0.22, 12), stripeB);
+      bump.scale.set(1, 0.42, 0.25);
+      bump.position.set(-4.62 + k * 0.44, TOP - 0.05, front + 0.03);
+      root.add(bump);
+    }
   }
 
   // crates (a pool, shown as the counter needs)
@@ -177,18 +210,22 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     const n = p.tags.length;
     p.tags.forEach((tg, i) => {
       const g = new Group();
-      const back = new Mesh(roundedBox(1.2, 0.85, 0.08, 0.08), toyMaterial('#ff8fb8'));
-      back.position.y = 0.75;
-      const face = new Mesh(roundedBox(1.04, 0.7, 0.1, 0.07), toyMaterial('#fffaf0'));
-      face.position.set(0, 0.75, 0.02);
-      const stick = new Mesh(roundedBox(0.08, 0.4, 0.08, 0.03), toyMaterial('#e8b884'));
-      stick.position.y = 0.2;
+      // a bigger price board, leaning back toward the child so its number reads from above (D67)
+      const board = new Group();
+      const back = new Mesh(roundedBox(1.36, 0.98, 0.08, 0.1), toyMaterial('#ff8fb8'));
+      const face = new Mesh(roundedBox(1.18, 0.82, 0.1, 0.08), toyMaterial('#fffaf0'));
+      face.position.z = 0.02;
+      board.add(back, face);
+      board.position.y = 0.9;
+      board.rotation.x = -0.42;
+      const stick = new Mesh(roundedBox(0.09, 0.5, 0.09, 0.03), toyMaterial('#e8b884'));
+      stick.position.y = 0.25;
       back.castShadow = true;
-      const label = new NumberLabel(tg.value, { size: 0.5, placeColors: true, badge: false });
-      label.position.set(0, 0.76, 0.12);
+      const label = new NumberLabel(tg.value, { size: 0.56, placeColors: true, badge: false });
+      label.position.set(0, 1.02, 0.4);
       const proxy = hitCylinder(0.65, 1.4, tg.id);
       proxy.position.y = 0.6;
-      g.add(back, face, stick, label, proxy);
+      g.add(board, stick, label, proxy);
       const home = new Vector3((i - (n - 1) / 2) * 1.6 - 0.8, 0, TAG_Z);
       g.position.copy(home);
       tagsG.add(g);
@@ -218,12 +255,14 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
    */
   let fitKey = '';
   let boost = 1;
-  const applyBoost = () =>
+  const applyBoost = () => {
     root.traverse((o) => {
       if (o instanceof NumberLabel && o !== puzzled) o.scale.setScalar(boost);
     });
-  // bigger tag numbers stand a little in front of the board, never sunk into it
-  for (const tg of tags.values()) tg.label.position.set(0, 0.78 + (boost - 1) * 0.15, 0.32);
+    // bigger tag numbers stand in front of the board, never sunk into it (this used to run once, before
+    // any tag existed, so it never moved them — D67)
+    for (const tg of tags.values()) tg.label.position.set(0, 1.02 + (boost - 1) * 0.12, 0.4);
+  };
   const fitCamera = () => {
     const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
     if (key === fitKey) return;

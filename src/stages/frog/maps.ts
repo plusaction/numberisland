@@ -107,16 +107,17 @@ export function dressFrog(map: number, root: Group, life: Life) {
         add(lotus(c), x, 0.2, z);
       flutter(life, {
         count: 4,
-        center: [0, 1, -1],
-        radius: 5,
-        height: [0.6, 2],
+        // over the far bank, never across the numbered pads (D67)
+        center: [0, 1.4, -5.6],
+        radius: 4,
+        height: [0.8, 2.6],
         colors: ['#7fe8ff'],
         darting: true,
       });
       flutter(life, {
         count: 4,
-        center: [0, 1.4, -5],
-        radius: 5,
+        center: [0, 1.4, -6],
+        radius: 4,
         height: [0.5, 2.2],
         colors: ['#ffd23f', '#ff9fc5'],
       });
@@ -177,7 +178,7 @@ export function dressFrog(map: number, root: Group, life: Life) {
     case 3: {
       const moon = new Mesh(ball(1.4, 24), new MeshBasicNodeMaterial({ color: '#fff6c8' }));
       add(moon, 5.5, 8, -14);
-      glow(life, { count: 24, center: [0, 0.6, -1], radius: 7, height: [0.4, 2.4], color: '#fff27a' });
+      glow(life, { count: 24, center: [0, 0.6, -6], radius: 4, height: [0.4, 2.4], color: '#fff27a' });
       for (const [x, z, c] of [
         [-6, -3, '#7fe8ff'],
         [-5.2, -4.4, '#c49bff'],
@@ -220,8 +221,8 @@ export function dressFrog(map: number, root: Group, life: Life) {
       });
       flutter(life, {
         count: 4,
-        center: [0, 1.2, -2],
-        radius: 6,
+        center: [0, 1.4, -5.8],
+        radius: 4,
         height: [0.6, 2.4],
         colors: ['#ffd23f', '#c49bff'],
       });

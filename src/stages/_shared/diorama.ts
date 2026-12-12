@@ -9,9 +9,10 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { releaseTree } from '../../engine/geo/release';
-import { disc, roundedBox } from '../../engine/geo/shapes';
+import { disc, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
-import { sandMaterial, tableMaterial, woodMaterial } from '../../engine/tsl/materials';
+import { sandMaterial, tableMaterial, waterMaterial, woodMaterial } from '../../engine/tsl/materials';
+import { WAVES_SEA } from '../../engine/water/waves';
 import type { RenderWorld } from '../../engine/world';
 
 export function stageCamera(world: RenderWorld, dist = 12, height = 9, fov = 38, lookY = 0.4) {
@@ -107,20 +108,46 @@ export function fitCameraToPoints(world: RenderWorld, pts: readonly P3[], pitchD
  * that reflects the toys (environment reflections everywhere, screen-space reflections on the ultra tier).
  * All parts are static and share cached geometry/materials.
  */
-export function baseDiorama(color: string = PALETTE.sand, radius = 7): Group {
+/**
+ * What the diorama stands on: the first island's games sit on a wooden play table; the rainbow island's
+ * games float in the same sea as their island (D67 — a big brown table filled the top of the screen there).
+ */
+/** The rainbow island's pink-white sand (its hub beach). */
+const BEACH = '#ffe0ef';
+
+export type DioramaFloor = 'table' | 'sea';
+
+function floorOf(floor: DioramaFloor): Mesh[] {
+  if (floor === 'table') {
+    const table = new Mesh(disc(30, 0.3, 64), tableMaterial('#c4936a'));
+    table.position.y = -1.3;
+    table.receiveShadow = true;
+    return [table];
+  }
+  // the hub's sea (no live mirror here: one less full render per frame), flat to the horizon beyond r 22
+  const mat = waterMaterial('#0b5f86', '#2fb4cc', 22, WAVES_SEA, true);
+  const sea = new Mesh(waterPlane(22, 64), mat);
+  sea.position.y = -0.8;
+  sea.receiveShadow = true;
+  const far = new Mesh(waterRing(22, 140), mat);
+  far.position.y = -0.8;
+  return [sea, far];
+}
+
+export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: DioramaFloor = 'table'): Group {
   const g = new Group();
   const base = new Mesh(disc(radius, 0.9, 96), sandMaterial(color));
   base.position.y = -0.45;
   base.receiveShadow = true;
   g.add(base);
-  const rim = new Mesh(disc(radius + 0.25, 0.4, 96), woodMaterial('#9a6a48'));
+  const rim = new Mesh(
+    disc(radius + 0.25, 0.4, 96),
+    floor === 'sea' ? sandMaterial(BEACH) : woodMaterial('#9a6a48'),
+  );
   rim.position.y = -0.95;
   rim.castShadow = true;
   g.add(rim);
-  const table = new Mesh(disc(30, 0.3, 64), tableMaterial('#c4936a'));
-  table.position.y = -1.3;
-  table.receiveShadow = true;
-  g.add(table);
+  g.add(...floorOf(floor));
   return g;
 }
 
@@ -130,8 +157,14 @@ export type GroundShape = 'round' | 'square' | 'hex' | 'blob' | 'flower';
  * A map's diorama (D62): the same play table, but the felt top takes the map's shape — round, rounded
  * square, hexagon, a soft blob or a five-petal flower — with a matching wooden rim underneath.
  */
-export function mapDiorama(shape: GroundShape, color: string, radius = 7, rimColor = '#9a6a48'): Group {
-  if (shape === 'round') return baseDiorama(color, radius);
+export function mapDiorama(
+  shape: GroundShape,
+  color: string,
+  radius = 7,
+  rimColor = '#9a6a48',
+  floor: DioramaFloor = 'table',
+): Group {
+  if (shape === 'round') return baseDiorama(color, radius, floor);
   const g = new Group();
   const top = (r: number, h: number, mat: ReturnType<typeof sandMaterial>) => {
     let m: Mesh;
@@ -159,14 +192,12 @@ export function mapDiorama(shape: GroundShape, color: string, radius = 7, rimCol
     (o as Mesh).receiveShadow = true;
   });
   g.add(base);
-  const rim = top(radius + 0.25, 0.4, woodMaterial(rimColor));
+  // in the sea the rim is a sandy beach; on the table it is wood
+  const rim = top(radius + 0.25, 0.4, floor === 'sea' ? sandMaterial(BEACH) : woodMaterial(rimColor));
   rim.position.y = -0.95;
   rim.castShadow = true;
   g.add(rim);
-  const table = new Mesh(disc(30, 0.3, 64), tableMaterial('#c4936a'));
-  table.position.y = -1.3;
-  table.receiveShadow = true;
-  g.add(table);
+  g.add(...floorOf(floor));
   return g;
 }
 

@@ -31,13 +31,14 @@ import {
   type FrogAction,
   type FrogPuzzle,
   type FrogState,
+  frogCardText,
   HOP_TICKS,
   landing,
   OOPS_TICKS,
   padValues,
 } from './rules';
 
-/** Card colours (with the number and sign on each card, colour is never the only cue). */
+/** Card colours (with the number on each card, colour is never the only cue). */
 const CARD_COLORS = ['#ff9fc5', '#ffd23f', '#b9a6f2', '#ffb27a'];
 const LINE_Z = -0.5;
 const PAD_Y = 0.24;
@@ -66,7 +67,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   stageCamera(world, CAM_D, CAM_H, 40, 0.6);
   const env = startStageMap(world, root, ctx, FROG_MOODS);
   const look = FROG_LOOKS[env.map] as (typeof FROG_LOOKS)[number];
-  root.add(mapDiorama(look.shape, look.ground, 7.4));
+  root.add(mapDiorama(look.shape, look.ground, 7.4, undefined, 'sea')); // in the rainbow island's sea (D67)
   dressFrog(env.map, root, env.life);
 
   // the pond: an oval of water with a sandy rim, long enough for the number line
@@ -175,7 +176,8 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       const sole = new Mesh(roundedBox(1.05, 0.04, 0.75, 0.04), toyMaterial('#fffaf0'));
       sole.position.y = 0.28;
       g.add(tile, sole);
-      const label = new NumberLabel(`${p.op}${c.value}`, { size: 0.5, placeColors: true });
+      // just the number (D67): the sentence above already says + or −, a sign on the card only confused
+      const label = new NumberLabel(frogCardText(c.value), { size: 0.5, placeColors: true });
       label.position.set(0, 0.62, 0.05);
       g.add(label);
       const proxy = hitCylinder(0.72, 1.4, c.id);
@@ -208,8 +210,8 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   };
   /**
    * Where the pads go right now (D65): one straight line when it fits with big numbers; on narrow screens the
-   * line wraps into rows like a snake (left→right, then right→left), so every number stays large enough to
-   * read and tap. The order of the pads — the number line — never changes, only its shape.
+   * line wraps into rows that all read left→right like a number chart (수 배열표, D67 — the snake's
+   * right→left rows were confusing), so every number stays large enough to read and tap.
    */
   const layout = () => {
     const cam = world.camera;
@@ -231,8 +233,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     const inRow = Math.min(L.perRow, pads.length - r * L.perRow);
     // the last row is centred under the others when it is shorter
     const off = r === L.rows - 1 && L.rows > 1 ? ((L.perRow - inRow) * L.gap) / 2 : 0;
-    const col = r % 2 === 0 ? c : inRow - 1 - c;
-    const x = (col - (L.perRow - 1) / 2) * L.gap + (r % 2 === 0 ? off : -off);
+    const x = (c - (L.perRow - 1) / 2) * L.gap + off;
     return out.set(x, PAD_Y, LINE_Z + (r - (L.rows - 1) / 2) * ROW_GAP);
   };
   const pa = new Vector3();
@@ -265,13 +266,20 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       const gap = L.gap;
       // short lines get bigger pads and numbers; crowded ones shrink a little so neighbours never overlap
       const fit = Math.min(1.35, gap / 1.2);
+      // the pad the frog sits on lifts its number above the frog's head, so the frog never hides it (D67)
+      const sitting = state.phase === 'play' ? padIndex(p.start) : -1;
       pads.forEach((v, i) => {
         padAt(i, L, pa);
         const bob = ctx.reducedMotion ? 0 : Math.sin(t * 1.6 + i * 0.7) * 0.02;
         v.pulse = Math.max(0, v.pulse - dt * 2.5);
         v.pad.position.set(pa.x, PAD_Y + bob, pa.z);
         v.pad.scale.setScalar(fit * (1 + v.pulse * 0.3));
-        v.label.position.set(pa.x, PAD_Y + 0.36 + v.pulse * 0.25, pa.z + 0.55 + 0.15 * fit);
+        const lift = i === sitting ? 1.05 * fit : 0;
+        v.label.position.set(
+          pa.x,
+          PAD_Y + 0.36 + lift + v.pulse * 0.25,
+          pa.z + 0.55 + 0.15 * fit + lift * 0.15,
+        );
         v.label.scale.setScalar(Math.max(0.9, fit) * (1 + v.pulse * 0.35));
       });
       const ti = padIndex(p.target);

@@ -1,6 +1,7 @@
 /**
  * 🐸 개구리 징검다리 — pure rules (D64). A frog sits on a numbered lily pad of a number line; a target pad
- * glows. The child picks one jump card (+3, −5 …) and the frog hops that many pads, counting as it goes.
+ * glows. The child picks one jump card (3, 5 … — just the number, D67) and the frog hops that many pads,
+ * counting as it goes.
  * The sentence is always "start ± ? = target": the card is the missing part. A wrong card sends the frog to
  * another pad ("어? 10이네!"), it swims back and the child tries again — nothing is lost (P2).
  */
@@ -38,8 +39,16 @@ export interface JumpCard {
   id: number;
   /** How many pads the frog hops (always > 0; the direction is the puzzle's sign). */
   value: number;
-  /** Colour slot 0..3 (shape cue: the card also carries its own number and the sign). */
+  /** Colour slot 0..3 (the card also carries its own number, so colour is never the only cue). */
   color: number;
+}
+
+/**
+ * What a jump card shows: only the number of pads (D67). Every card of a puzzle goes the same way and the
+ * sentence above ("76 − ? = 64") already carries the + or −; a sign on the card as well confused children.
+ */
+export function frogCardText(value: number): string {
+  return String(value);
 }
 
 export interface FrogPuzzle {

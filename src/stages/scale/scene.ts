@@ -45,15 +45,16 @@ const FLY = 0.5;
 /** A toy weight: a coloured drum with a knob, a little bigger for bigger numbers; number on a badge. */
 function weightModel(value: number, color: string) {
   const g = new Group();
-  const r = 0.36 + Math.min(0.22, value * 0.012);
+  const r = 0.34 + Math.min(0.14, value * 0.01);
   const drum = new Mesh(new CylinderGeometry(r, r * 1.05, 0.5, 20), toyMaterial(color));
   drum.position.y = 0.25;
   drum.castShadow = true;
   const knob = new Mesh(ball(0.12, 10), toyMaterial(color));
   knob.position.y = 0.58;
   g.add(drum, knob);
+  // the number sits on the drum's front, toward the child (D67): above the drum it crossed the pan strings
   const label = new NumberLabel(value, { size: 0.46, placeColors: true });
-  label.position.set(0, 0.95, 0.1);
+  label.position.set(0, 0.34, r + 0.14);
   g.add(label);
   return { g, label, r };
 }
@@ -65,8 +66,8 @@ function panModel(color: string) {
   plate.receiveShadow = true;
   plate.castShadow = true;
   g.add(plate);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2 + 0.5;
+  // strings at the left, right and back of the plate — none in front, where the numbers are (D67)
+  for (const a of [0, Math.PI, -Math.PI / 2]) {
     // from the plate's rim up to the hook above its middle
     const from = new Vector3(Math.cos(a) * 0.85, 0.06, Math.sin(a) * 0.85);
     const dir = new Vector3(0, HANG, 0).sub(from);
@@ -126,7 +127,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
   };
   const env = startStageMap(world, root, ctx, SCALE_MOODS);
   const look = SCALE_LOOKS[env.map] as (typeof SCALE_LOOKS)[number];
-  root.add(mapDiorama(look.shape, look.ground, 7.2));
+  root.add(mapDiorama(look.shape, look.ground, 7.2, undefined, 'sea')); // in the rainbow island's sea (D67)
   dressScale(env.map, root, env.life);
 
   // the stand: a post on a round foot, a cap on top
@@ -154,7 +155,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
   root.add(panL, panR);
   // the empty spot on the right pan
   const spot = new Mesh(new RingGeometry(0.34, 0.46, 28).rotateX(-Math.PI / 2), toyMaterial('#ff6fa8'));
-  spot.position.set(0.42, 0.08, 0);
+  spot.position.set(0.5, 0.08, 0);
   panR.add(spot);
   // the "=" / "≠" between them: a flat level bubble that turns green when level
   const levelDot = new Mesh(ball(0.16, 12), toyMaterial('#ffd23f'));
@@ -192,11 +193,11 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
     balloon = null;
     // left pan: a and b as weights (+), or a with a balloon lifting b (−)
     const wa = weightModel(p.a, '#7fc8ff');
-    wa.g.position.set(p.op === '+' ? -0.42 : 0, 0.06, 0);
+    wa.g.position.set(p.op === '+' ? -0.5 : 0, 0.06, 0);
     leftG.add(wa.g);
     if (p.op === '+') {
       const wb = weightModel(p.b, '#ffb27a');
-      wb.g.position.set(0.42, 0.06, 0);
+      wb.g.position.set(0.5, 0.06, 0);
       leftG.add(wb.g);
     } else {
       const b = new Group();
@@ -213,7 +214,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       balloon = b;
     }
     const wc = weightModel(p.c, '#c9a6ff');
-    wc.g.position.set(-0.42, 0.06, 0);
+    wc.g.position.set(-0.5, 0.06, 0);
     rightG.add(wc.g);
     const n = p.weights.length;
     p.weights.forEach((w, i) => {
@@ -308,14 +309,14 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
         if (mine && !back) {
           // fly from the shelf to the spot on the right pan (an arc)
           panR.updateMatrixWorld();
-          tmp.set(0.42, 0.06, 0).applyMatrix4(panR.matrixWorld);
+          tmp.set(0.5, 0.06, 0).applyMatrix4(panR.matrixWorld);
           const f = Math.min(1, flyT / FLY);
           w.g.position.lerpVectors(w.home, tmp, f);
           w.g.position.y += Math.sin(Math.PI * f) * 1.6;
         } else if (mine && back) {
           const f = Math.min(1, (e - 1.7) / 0.5);
           panR.updateMatrixWorld();
-          tmp.set(0.42, 0.06, 0).applyMatrix4(panR.matrixWorld);
+          tmp.set(0.5, 0.06, 0).applyMatrix4(panR.matrixWorld);
           w.g.position.lerpVectors(tmp, w.home, f);
           w.g.position.y += Math.sin(Math.PI * f) * 1.2;
           w.g.rotation.z = ctx.reducedMotion || f >= 1 ? 0 : f * Math.PI * 2;

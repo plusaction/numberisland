@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { frogGoal } from '../../src/stages/frog/index';
-import { initFrog, landing, padValues, solveFrog, stepFrog } from '../../src/stages/frog/rules';
+import { frogCardText, initFrog, landing, padValues, solveFrog, stepFrog } from '../../src/stages/frog/rules';
 
 describe('[D64] 개구리 징검다리', () => {
   it('exactly one card lands on the target, cards are distinct and stay on the line', () => {
@@ -19,6 +19,19 @@ describe('[D64] 개구리 징검다리', () => {
           expect(padValues(p)).toContain(at);
         }
         expect(padValues(p)).toContain(p.start);
+      }
+  });
+
+  it('[D67] cards show only the number: no + or − on any card (the sentence carries the sign)', () => {
+    for (const step of [1, 2, 3] as const)
+      for (let seed = 0; seed < 40; seed++) {
+        const p = initFrog(`c-${step}-${seed}`, 'A1', { step }).puzzle;
+        if (!p) throw new Error('no puzzle');
+        for (const c of p.cards) {
+          const text = frogCardText(c.value);
+          expect(text).toMatch(/^\d+$/);
+          expect(Number(text)).toBe(c.value);
+        }
       }
   });
 
