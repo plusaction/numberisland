@@ -1846,11 +1846,32 @@
 }
 
 /*
- * Short phones (≈ 360 × 640): the info card must stay under the top pills — otherwise it covers the ⚙ key
- * and today's adventure. The card drops what is also shown elsewhere (badges: result screen, ribbon,
- * group name) and tightens its spacing.
+ * Phones held upright (D71): the info card used to take half the screen and hide the island. It drops what
+ * is also shown elsewhere (badges: result screen, ribbon, group name), its map slots shrink, and it never
+ * grows past ~42% of the screen (scrolls inside if it must) — the picked portal always shows above it.
  */
-@media (max-width: 640px) and (max-height: 720px) and (orientation: portrait) {
+@media (max-width: 640px) and (orientation: portrait) {
+  .hub-card {
+    max-height: 42vh;
+    overflow-y: auto;
+  }
+  .hub-card .map-slot {
+    width: 2.7rem;
+    height: 2.7rem;
+    border-radius: 0.8rem;
+  }
+  .hub-card .map-icon {
+    font-size: 1.3rem;
+  }
+  .hub-card .map-row-wrap {
+    margin-top: 0.4rem;
+  }
+  .hub-card .mt-4 {
+    margin-top: 0.6rem;
+  }
+}
+/* phones held upright: hide what is shown elsewhere too, tighter spacing (short phones keep the ⚙ key clear) */
+@media (max-width: 640px) and (orientation: portrait) {
   .hub-card .badge-row,
   .hub-card .ribbon,
   .hub-card .stage-group {

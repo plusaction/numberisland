@@ -226,7 +226,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
       const proxy = hitCylinder(0.65, 1.4, tg.id);
       proxy.position.y = 0.6;
       g.add(board, stick, label, proxy);
-      const home = new Vector3((i - (n - 1) / 2) * 1.6 - 0.8, 0, TAG_Z);
+      const home = new Vector3((i - (n - 1) / 2) * tagGap - 0.8, 0, TAG_Z);
       g.position.copy(home);
       tagsG.add(g);
       tags.set(tg.id, { g, label, home });
@@ -255,6 +255,8 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
    */
   let fitKey = '';
   let boost = 1;
+  /** Tags stand wider apart (and bigger) on a phone, so their numbers never run together (D71). */
+  let tagGap = 1.6;
   const applyBoost = () => {
     root.traverse((o) => {
       if (o instanceof NumberLabel && o !== puzzled) o.scale.setScalar(boost);
@@ -262,6 +264,12 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     // bigger tag numbers stand in front of the board, never sunk into it (this used to run once, before
     // any tag existed, so it never moved them — D67)
     for (const tg of tags.values()) tg.label.position.set(0, 1.02 + (boost - 1) * 0.12, 0.4);
+    const n = tags.size;
+    let i = 0;
+    for (const tg of tags.values()) {
+      tg.home.x = (i++ - (n - 1) / 2) * tagGap - 0.8;
+      tg.g.scale.setScalar(tagGap > 1.6 ? 1.3 : 1);
+    }
   };
   const fitCamera = () => {
     const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
@@ -284,9 +292,10 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
         ...boxPoints({ x: -3.6, y: 0, z: 1.3 }, { x: 4.9, y: 1.4, z: 2.9 }),
       ],
       tall ? 52 : 38,
-      tall ? { top: 0.15, bottom: 0.06, side: 0.02 } : { top: 0.22, bottom: 0.07, side: 0.04 },
+      tall ? { top: 0.15, bottom: 0.06, side: 0.02 } : { top: 0.18, bottom: 0.06, side: 0.02 },
     );
-    boost = tall ? 1.9 : world.camera.aspect < 1.2 ? 1.3 : 1.15;
+    boost = tall ? 1.9 : world.camera.aspect < 1.2 ? 1.35 : 1.3;
+    tagGap = tall ? 2.6 : 1.6;
     applyBoost();
   };
 

@@ -13,7 +13,7 @@ import { disc, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes
 import { PALETTE } from '../../engine/palette';
 import { sandMaterial, tableMaterial, waterMaterial, woodMaterial } from '../../engine/tsl/materials';
 import { WAVES_SEA } from '../../engine/water/waves';
-import type { RenderWorld } from '../../engine/world';
+import { capLightness, type RenderWorld } from '../../engine/world';
 
 export function stageCamera(world: RenderWorld, dist = 12, height = 9, fov = 38, lookY = 0.4) {
   world.camera.fov = fov;
@@ -141,9 +141,17 @@ function floorOf(floor: DioramaFloor): Mesh[] {
   return [sea, far];
 }
 
+/**
+ * In the rainbow island's sea the play top is under a bright open sky: very pale pastels wash out to white
+ * there, so they are deepened a little (D71). The first island's table stages keep their colours.
+ */
+export const SEA_GROUND_MAX_L = 0.8;
+const groundTone = (color: string, floor: DioramaFloor) =>
+  floor === 'sea' ? capLightness(color, SEA_GROUND_MAX_L, 0.35) : color;
+
 export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: DioramaFloor = 'table'): Group {
   const g = new Group();
-  const base = new Mesh(disc(radius, 0.9, 96), sandMaterial(color));
+  const base = new Mesh(disc(radius, 0.9, 96), sandMaterial(groundTone(color, floor)));
   base.position.y = -0.45;
   base.receiveShadow = true;
   g.add(base);
@@ -192,7 +200,7 @@ export function mapDiorama(
     }
     return m;
   };
-  const base = top(radius, 0.9, sandMaterial(color));
+  const base = top(radius, 0.9, sandMaterial(groundTone(color, floor)));
   base.position.y = -0.45;
   base.receiveShadow = true;
   base.traverse((o) => {

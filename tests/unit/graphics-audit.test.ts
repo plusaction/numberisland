@@ -1,9 +1,11 @@
 import { Color } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { foreground } from '../../src/engine/fx/occlusion';
-import { liftLightness, MOOD_FLOOR } from '../../src/engine/world';
+import { capLightness, liftLightness, MOOD_FLOOR } from '../../src/engine/world';
 import { clearOfPortals } from '../../src/scenes/island/island';
 import { clearLift } from '../../src/stages/_shared/declutter';
+import { SEA_GROUND_MAX_L } from '../../src/stages/_shared/diorama';
+import { SCALE_LOOKS } from '../../src/stages/scale/maps';
 
 const lightness = (hex: string) => {
   const hsl = { h: 0, s: 0, l: 0 };
@@ -44,5 +46,14 @@ describe('[D69] graphics audit rules', () => {
     expect(foreground(eye, look, { x: 0, y: 6, z: 10 }, 30, 0.55)).toBe(1);
     expect(foreground(eye, look, { x: 9, y: 6, z: 10 }, 30, 0.55)).toBe(0);
     expect(foreground(eye, look, { x: 0, y: 1, z: 2 }, 30, 0.55)).toBe(0);
+  });
+  it('[D71] pale sea-stage grounds are deepened so toys stand out; strong colours stay', () => {
+    for (const look of SCALE_LOOKS) {
+      expect(lightness(capLightness(look.ground, SEA_GROUND_MAX_L, 0.35))).toBeLessThanOrEqual(
+        SEA_GROUND_MAX_L + 0.01,
+      );
+    }
+    expect(lightness(capLightness('#ffd6e8', 0.8))).toBeLessThan(lightness('#ffd6e8'));
+    expect(capLightness('#ff8fb8', 0.8)).toBe('#ff8fb8');
   });
 });

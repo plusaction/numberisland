@@ -56,6 +56,8 @@ const PLANKS = 64;
 const LANE = 2.9;
 const BASE_Y = 0.5;
 const FOV = 50;
+/** Where the camera aims: low enough that the child's kart rides above the question box (D71). */
+const AIM_Y = -1.8;
 const CAM = new Vector3(0, 4.6, 8.4);
 
 const hill = (d: number) => Math.sin(d * 0.105) * 1.15 + Math.sin(d * 0.043 + 1.3) * 0.9;
@@ -205,7 +207,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
   world.camera.fov = FOV;
   world.camera.updateProjectionMatrix();
   world.camera.position.copy(CAM);
-  world.camera.lookAt(0, -0.6, -5);
+  world.camera.lookAt(0, AIM_Y, -5);
   world.setGround(-40, 1); // no table here: decorative bodies just fall away
   const reduced = ctx.reducedMotion;
   // the track (D62): land, road and kerb colours, trees, sky, backdrop and life — the race itself is the same
@@ -781,7 +783,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         (CAM.y - fin * 2.2) * tall + sh.y - (reduced ? 0 : Math.atan(slope(me.vis)) * 1.2),
         Math.cos(orbit) * (CAM.z * tall + pull),
       );
-      world.camera.lookAt(0, -0.6 + fin * 2.2, -5 * Math.cos(orbit));
+      world.camera.lookAt(0, AIM_Y + fin * 3.4, -5 * Math.cos(orbit));
     },
     pointer() {
       // answers are the HUD's cross (touch / mouse) or the arrow keys / pad

@@ -97,12 +97,13 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
   let fitKey = '';
   let boost = 1;
   let arm = ARM;
+  let shelfGap = 1.6;
   const applyBoost = () => {
     root.traverse((o) => {
       if (o instanceof NumberLabel) o.scale.setScalar(boost);
     });
     // the weights still on the shelf stand apart: their numbers can grow more on a phone
-    for (const w of weights.values()) w.label.scale.setScalar(boost > 1.3 ? 2 : boost);
+    for (const w of weights.values()) w.label.scale.setScalar(boost > 1.3 ? 1.7 : boost);
   };
   const fitView = () => {
     const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
@@ -111,6 +112,11 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
     const tall = world.camera.aspect < 0.8;
     // tall phones: a shorter beam, so the pans (and their numbers) can be drawn bigger
     arm = tall ? 2.2 : ARM;
+    // the shelf weights spread wider on a phone, so their big numbers never touch
+    shelfGap = tall ? 2.0 : 1.6;
+    const n = weights.size;
+    let i = 0;
+    for (const w of weights.values()) w.home.x = (i++ - (n - 1) / 2) * shelfGap;
     beam.scale.x = arm / ARM;
     fitCameraToPoints(
       world,
@@ -119,10 +125,11 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
         ...boxPoints({ x: -(arm + 1.1), y: 0.6, z: -2.3 }, { x: arm + 1.1, y: 4.5, z: -0.1 }),
         ...boxPoints({ x: -2.3, y: 0, z: 3.0 }, { x: 2.3, y: 1.5, z: 4.2 }),
       ],
-      tall ? 40 : 30,
-      tall ? { top: 0.15, bottom: 0.06, side: 0.02 } : { top: 0.22, bottom: 0.07, side: 0.05 },
+      // a little steeper and tighter (D71): the scale fills the screen and the weights on the pans show
+      tall ? 40 : 36,
+      tall ? { top: 0.15, bottom: 0.06, side: 0.02 } : { top: 0.18, bottom: 0.06, side: 0.02 },
     );
-    boost = tall ? 1.5 : 1.1;
+    boost = tall ? 1.5 : 1.25;
     applyBoost();
   };
   const env = startStageMap(world, root, ctx, SCALE_MOODS);
@@ -219,7 +226,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
     const n = p.weights.length;
     p.weights.forEach((w, i) => {
       const m = weightModel(w.value, WEIGHT_COLORS[w.color] ?? '#ffd23f');
-      const home = new Vector3((i - (n - 1) / 2) * 1.6, 0.05, SHELF_Z);
+      const home = new Vector3((i - (n - 1) / 2) * shelfGap, 0.05, SHELF_Z);
       m.g.position.copy(home);
       const proxy = hitCylinder(0.7, 1.6, w.id);
       proxy.position.y = 0.6;

@@ -75,6 +75,16 @@ export function liftLightness(hex: string, min: number): string {
   return `#${liftTmp.setHSL(liftHsl.h, liftHsl.s, min).getHexString()}`;
 }
 
+/**
+ * The other way (D71): a pastel so pale it reads as white under a bright sun is brought down to at most
+ * `max` lightness and given at least `minSat` saturation, so the toys and numbers on it stand out.
+ */
+export function capLightness(hex: string, max: number, minSat = 0): string {
+  liftTmp.set(hex).getHSL(liftHsl);
+  if (liftHsl.l <= max && liftHsl.s >= minSat) return hex;
+  return `#${liftTmp.setHSL(liftHsl.h, Math.max(liftHsl.s, minSat), Math.min(liftHsl.l, max)).getHexString()}`;
+}
+
 /** A stage map's light: sky gradient, and optionally sun colour/strength, sky-light strength and fog range. */
 export interface Mood {
   sky: SkyPreset;
