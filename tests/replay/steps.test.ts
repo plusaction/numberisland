@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { fitsStep, type NumberStep } from '../../src/domain/edu/steps';
+import { beeModule } from '../../src/stages/bee/index';
 import { bombModule } from '../../src/stages/bomb/index';
+import { bubbleModule } from '../../src/stages/bubble/index';
 import { cardModule } from '../../src/stages/cardbattle/index';
+import { castleModule } from '../../src/stages/castle/index';
 import { escapeModule } from '../../src/stages/escape/index';
 import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { fruitModule } from '../../src/stages/fruit/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
+import { rocketModule } from '../../src/stages/rocket/index';
 import { scaleModule } from '../../src/stages/scale/index';
 import { slimeModule } from '../../src/stages/slime/index';
+import { trainModule } from '../../src/stages/train/index';
 import { zombieModule } from '../../src/stages/zombie/index';
 
 /** D61: the island's number step decides the shape of every number the child combines, in every stage. */
@@ -25,6 +30,11 @@ const MODULES = [
   ['frog', frogModule],
   ['scale', scaleModule],
   ['fruit', fruitModule],
+  ['bubble', bubbleModule],
+  ['train', trainModule],
+  ['bee', beeModule],
+  ['castle', castleModule],
+  ['rocket', rocketModule],
 ] as const;
 
 type Q = { operands: number[]; result: number; answer: number; skill: string; ops: string[] };
@@ -71,7 +81,7 @@ for (const [name, mod] of MODULES) {
         }
         expect(total).toBeGreaterThan(0);
         // carrying joins in for a child who keeps answering right (not in step 1 subtraction-only stages)
-        if (!(step === 1 && name === 'zombie'))
+        if (!(step === 1 && (name === 'zombie' || name === 'rocket')))
           expect(carried, `${name} step ${step} carries`).toBeGreaterThan(0);
       });
     }

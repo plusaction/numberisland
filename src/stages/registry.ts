@@ -18,4 +18,9 @@ export const STAGE_LOADERS: Partial<Record<StageId, () => Promise<AnyStageModule
   frog: () => import('./frog/index').then((m) => m.frogModule as AnyStageModule),
   scale: () => import('./scale/index').then((m) => m.scaleModule as AnyStageModule),
   fruit: () => import('./fruit/index').then((m) => m.fruitModule as AnyStageModule),
+  bubble: () => import('./bubble/index').then((m) => m.bubbleModule as AnyStageModule),
+  train: () => import('./train/index').then((m) => m.trainModule as AnyStageModule),
+  bee: () => import('./bee/index').then((m) => m.beeModule as AnyStageModule),
+  castle: () => import('./castle/index').then((m) => m.castleModule as AnyStageModule),
+  rocket: () => import('./rocket/index').then((m) => m.rocketModule as AnyStageModule),
 };

@@ -18,6 +18,11 @@ const STAGES = [
   'frog',
   'scale',
   'fruit',
+  'bubble',
+  'train',
+  'bee',
+  'castle',
+  'rocket',
 ] as const;
 
 interface StageHook {

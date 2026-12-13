@@ -1,0 +1,335 @@
+/**
+ * 🚂 무지개 기차 diorama (D73): a toy train on a track — rainbow cars with their numbers on the side, read
+ * left to right, the engine in front on the right. One car is only an empty flatbed with a "?". Three loose
+ * cars wait on a siding in front. The picked car hops onto the flatbed; the right one makes the engine toot
+ * and the whole train roll away (a new one rolls in), a wrong one clunks back to the siding.
+ */
+import { BoxGeometry, CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
+import { ball, roundedBox } from '../../engine/geo/shapes';
+import { NumberLabel } from '../../engine/numbers/number-label';
+import { toyMaterial } from '../../engine/tsl/materials';
+import type { RenderWorld } from '../../engine/world';
+import { audio } from '../../infra/audio/audio';
+import type { PointerInfo } from '../../scenes/common/controller';
+import {
+  boxPoints,
+  disposeTree,
+  fitCameraToPoints,
+  hitCylinder,
+  hitId,
+  mapDiorama,
+  stageCamera,
+} from '../_shared/diorama';
+import { celebrate } from '../_shared/fx';
+import type { StageCtx, StageScene } from '../_shared/module';
+import { startStageMap } from '../_shared/stagemap';
+import { dressTrain, TRAIN_LOOKS, TRAIN_MOODS } from './maps';
+import { CLUNK_TICKS, GO_TICKS, type TrainAction, type TrainPuzzle, type TrainState } from './rules';
+
+const CAR_COLORS = ['#ff9fc5', '#ffd23f', '#7fe0c0', '#7fc8ff', '#b9a6f2'];
+const SIDING_COLORS = ['#ffb27a', '#9fd8ff', '#c9a6ff'];
+const TRACK_Z = -0.8;
+const SIDING_Z = 2.8;
+/** Seconds a picked car takes to hop onto the flatbed. */
+const HOP = 0.5;
+/** Seconds a new train takes to roll in. */
+const ROLL_IN = 1.1;
+
+function wheels(g: Group, half: number) {
+  for (const x of [-half, half])
+    for (const z of [-0.5, 0.5]) {
+      const w = new Mesh(new CylinderGeometry(0.22, 0.22, 0.12, 14), toyMaterial('#9aa6c8'));
+      w.rotation.x = Math.PI / 2;
+      w.position.set(x, 0.24, z);
+      g.add(w);
+    }
+}
+
+/** One car: a chassis on wheels and (unless empty) a coloured box with its number on the side. */
+function carModel(color: string, value: number | null) {
+  const g = new Group();
+  const chassis = new Mesh(roundedBox(1.7, 0.18, 1.1, 0.06), toyMaterial('#e6e9f5'));
+  chassis.position.y = 0.42;
+  chassis.castShadow = true;
+  g.add(chassis);
+  wheels(g, 0.55);
+  let label: NumberLabel;
+  if (value === null) {
+    label = new NumberLabel('?', { size: 0.7 });
+    label.position.set(0, 0.95, 0.7);
+  } else {
+    const body = new Mesh(roundedBox(1.6, 0.85, 1.05, 0.16), toyMaterial(color));
+    body.position.y = 0.95;
+    body.castShadow = true;
+    g.add(body);
+    label = new NumberLabel(value, { size: 0.66, placeColors: true });
+    // well in front of the box: the camera looks down, and a sprite's depth is its centre's (the roof's
+    // front edge would cut the top of the badge)
+    label.position.set(0, 0.95, 1.05);
+  }
+  g.add(label);
+  return { g, label };
+}
+
+function engineModel(color: string) {
+  const g = new Group();
+  const chassis = new Mesh(roundedBox(2.2, 0.2, 1.1, 0.06), toyMaterial('#e6e9f5'));
+  chassis.position.y = 0.42;
+  g.add(chassis);
+  wheels(g, 0.75);
+  const boiler = new Mesh(new CylinderGeometry(0.48, 0.48, 1.3, 20), toyMaterial(color));
+  boiler.rotation.z = Math.PI / 2;
+  boiler.position.set(0.35, 0.98, 0);
+  const cab = new Mesh(roundedBox(0.9, 1.25, 1.1, 0.14), toyMaterial(color));
+  cab.position.set(-0.6, 1.15, 0);
+  const roof = new Mesh(roundedBox(1.1, 0.16, 1.25, 0.06), toyMaterial('#fffaf0'));
+  roof.position.set(-0.6, 1.85, 0);
+  const chimney = new Mesh(new CylinderGeometry(0.16, 0.12, 0.5, 12), toyMaterial('#fffaf0'));
+  chimney.position.set(0.7, 1.6, 0);
+  const nose = new Mesh(ball(0.22, 12), toyMaterial('#ffd23f'));
+  nose.position.set(1.05, 0.98, 0);
+  for (const c of [chassis, boiler, cab, roof, chimney]) c.castShadow = true;
+  g.add(boiler, cab, roof, chimney, nose);
+  return { g, chimney };
+}
+
+/** A straight piece of track: two rails on sleepers. */
+function track(length: number, rail: string, sleeper: string) {
+  const g = new Group();
+  for (const z of [-0.45, 0.45]) {
+    const r = new Mesh(new BoxGeometry(length, 0.08, 0.08), toyMaterial(rail));
+    r.position.set(0, 0.1, z);
+    g.add(r);
+  }
+  const n = Math.round(length / 0.7);
+  for (let i = 0; i < n; i++) {
+    const s = new Mesh(roundedBox(0.3, 0.08, 1.3, 0.03), toyMaterial(sleeper));
+    s.position.set(-length / 2 + (i + 0.5) * (length / n), 0.04, 0);
+    s.receiveShadow = true;
+    g.add(s);
+  }
+  return g;
+}
+
+interface SidingCar {
+  id: number;
+  value: number;
+  g: Group;
+  label: NumberLabel;
+  home: Vector3;
+}
+
+export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<TrainState, TrainAction> {
+  const root = new Group();
+  root.name = 'stage-train';
+  world.scene.add(root);
+  stageCamera(world, 12.5, 7, 40, 0.8);
+  const env = startStageMap(world, root, ctx, TRAIN_MOODS);
+  const look = TRAIN_LOOKS[env.map] as (typeof TRAIN_LOOKS)[number];
+  root.add(mapDiorama(look.shape, look.ground, 7.6, undefined, 'sea'));
+  dressTrain(env.map, root, env.life);
+  const main = track(15, look.rail, look.sleeper);
+  main.position.z = TRACK_Z;
+  const side = track(8.4, look.rail, look.sleeper);
+  side.position.z = SIDING_Z;
+  root.add(main, side);
+
+  const train = new Group();
+  root.add(train);
+  const siding = new Group();
+  root.add(siding);
+  const engine = engineModel(look.engine);
+  const cars: { g: Group; label: NumberLabel }[] = [];
+  const sidingCars = new Map<number, SidingCar>();
+  const proxies: Mesh[] = [];
+  let gapSlot = new Vector3();
+  let puzzleRef: TrainPuzzle | null = null;
+  let cursorId: number | null = null;
+  let glowId: number | null = null;
+  let t = 0;
+  let rollT = ROLL_IN;
+  let hookT = 0;
+  let wasHooked: number | null = null;
+  let lastPhase = 'play';
+  let spacing = 2.0;
+  let boost = 1;
+  const tmp = new Vector3();
+
+  /** Width of the whole train, cars + engine. */
+  const trainSpan = (n: number) => n * spacing + 2.4;
+  const layout = (p: TrainPuzzle) => {
+    const n = p.cars.length;
+    const span = trainSpan(n);
+    // centred on the track: car k at x0 + k · spacing, the engine after the last car
+    const x0 = -span / 2 + spacing / 2;
+    cars.forEach((c, k) => {
+      c.g.position.set(x0 + k * spacing, 0, 0);
+    });
+    engine.g.position.set(x0 + (n - 1) * spacing + spacing / 2 + 1.25, 0, 0);
+    gapSlot = new Vector3(x0 + p.gap * spacing, 0.2, TRACK_Z);
+    const m = p.choices.length;
+    const gapS = Math.min(2.6, 7.6 / m);
+    for (const c of sidingCars.values()) c.home.set((c.id - (m - 1) / 2) * gapS, 0, SIDING_Z);
+  };
+
+  const build = (p: TrainPuzzle) => {
+    for (const c of [...train.children]) if (c !== engine.g) disposeTree(c);
+    for (const c of [...siding.children]) disposeTree(c);
+    cars.length = 0;
+    sidingCars.clear();
+    proxies.length = 0;
+    train.add(engine.g);
+    p.cars.forEach((v, k) => {
+      const m = carModel(CAR_COLORS[k % CAR_COLORS.length] as string, k === p.gap ? null : v);
+      train.add(m.g);
+      cars.push(m);
+    });
+    p.choices.forEach((c, i) => {
+      const m = carModel(SIDING_COLORS[i % SIDING_COLORS.length] as string, c.value);
+      const proxy = hitCylinder(1.0, 1.6, c.id);
+      proxy.position.y = 0.8;
+      m.g.add(proxy);
+      proxies.push(proxy);
+      siding.add(m.g);
+      sidingCars.set(c.id, { id: c.id, value: c.value, g: m.g, label: m.label, home: new Vector3() });
+    });
+    layout(p);
+    applyBoost();
+  };
+
+  let fitKey = '';
+  const applyBoost = () => {
+    for (const c of cars) c.label.scale.setScalar(boost);
+    for (const c of sidingCars.values()) c.label.scale.setScalar(boost * 1.1);
+  };
+  const fitView = () => {
+    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}|${puzzleRef?.cars.length ?? 0}`;
+    if (key === fitKey) return;
+    fitKey = key;
+    const tall = world.camera.aspect < 0.8;
+    spacing = tall ? 1.85 : 2.0;
+    boost = tall ? 1.55 : 1.2;
+    const half = trainSpan(puzzleRef?.cars.length ?? 5) / 2;
+    if (puzzleRef) layout(puzzleRef);
+    fitCameraToPoints(
+      world,
+      [
+        ...boxPoints({ x: -half, y: 0, z: TRACK_Z - 0.7 }, { x: half, y: 2.0, z: TRACK_Z + 0.7 }),
+        ...boxPoints({ x: -3.6, y: 0, z: SIDING_Z - 0.6 }, { x: 3.6, y: 1.6, z: SIDING_Z + 0.7 }),
+      ],
+      tall ? 40 : 32,
+      tall ? { top: 0.2, bottom: 0.06, side: 0.02 } : { top: 0.22, bottom: 0.06, side: 0.03 },
+    );
+    applyBoost();
+  };
+
+  return {
+    sync(state, _prev, dt) {
+      env.update(dt);
+      t += dt;
+      const p = state.puzzle;
+      if (p !== puzzleRef) {
+        const first = puzzleRef === null;
+        puzzleRef = p;
+        if (p) {
+          build(p);
+          fitKey = '';
+          rollT = first || ctx.reducedMotion ? ROLL_IN : 0;
+          if (!first && !ctx.reducedMotion) audio.play('slide', { pitch: 0.8 });
+        }
+      }
+      fitView();
+      if (!p) return;
+      rollT += dt;
+      const phase = state.phase;
+      const total = phase === 'go' ? GO_TICKS : CLUNK_TICKS;
+      const e = phase === 'go' || phase === 'clunk' ? (total - state.phaseLeft) / 60 : 0;
+      if (state.hooked !== wasHooked) {
+        if (state.hooked !== null) {
+          hookT = 0;
+          audio.play('whoosh');
+        }
+        wasHooked = state.hooked;
+      }
+      hookT += dt;
+      if (phase !== lastPhase) {
+        if (phase === 'go') {
+          audio.play('pizza.box', { delay: HOP });
+          audio.play('tada', { delay: HOP + 0.2 });
+          tmp.copy(gapSlot).setY(1.6);
+          celebrate(world, tmp, state.core.streak, false);
+        } else if (phase === 'clunk') {
+          audio.play('wrong.boing', { delay: HOP });
+        }
+        lastPhase = phase;
+      }
+      // the train: rolls in from the left, waits, rolls away to the right after a right car
+      const inF = Math.min(1, rollT / ROLL_IN);
+      let x = ctx.reducedMotion ? 0 : -16 * (1 - inF) ** 2;
+      const leave = phase === 'go' ? Math.max(0, e - HOP - 0.4) : 0;
+      if (leave > 0) x += ctx.reducedMotion ? 0 : leave * leave * 9;
+      const rocking = leave > 0 || inF < 1 ? Math.sin(t * 22) * 0.02 : 0;
+      train.position.set(x, rocking, TRACK_Z);
+      engine.chimney.scale.y = 1 + (leave > 0 ? Math.abs(Math.sin(t * 10)) * 0.3 : 0);
+      if (leave > 0 && Math.floor(t * 8) % 2 === 0) {
+        engine.chimney.getWorldPosition(tmp);
+        world.particles.emit('dust', tmp.setY(tmp.y + 0.4), 2);
+      }
+      const gapCar = cars[p.gap];
+      if (gapCar) gapCar.label.visible = state.hooked === null || phase === 'clunk';
+      gapCar?.label.scale.setScalar(boost * (ctx.reducedMotion ? 1 : 1 + Math.sin(t * 4) * 0.08));
+
+      for (const [id, c] of sidingCars) {
+        const mine = id === state.hooked;
+        if (mine) {
+          // hop from the siding onto the flatbed (in the moving train's frame)
+          const onBed = tmp.copy(gapSlot).add(new Vector3(train.position.x, 0.2, 0));
+          const f = Math.min(1, hookT / HOP);
+          if (phase === 'clunk' && e > HOP + 0.6) {
+            const b = Math.min(1, (e - HOP - 0.6) / 0.45);
+            c.g.position.lerpVectors(onBed, c.home, b);
+            c.g.position.y += Math.sin(Math.PI * b) * 1.0;
+            c.g.rotation.z = ctx.reducedMotion || b >= 1 ? 0 : Math.sin(b * Math.PI * 3) * 0.3;
+          } else {
+            c.g.position.lerpVectors(c.home, onBed, f);
+            c.g.position.y += Math.sin(Math.PI * f) * 1.4;
+            c.g.rotation.z = 0;
+          }
+          c.g.position.y = Math.max(0, c.g.position.y - (f >= 1 && phase !== 'clunk' ? 0 : 0));
+        } else {
+          const lift = cursorId === id ? 0.18 + Math.sin(t * 6) * 0.05 : 0;
+          c.g.position.set(c.home.x, c.home.y + lift, c.home.z);
+          c.g.rotation.z = 0;
+        }
+        const glow = glowId === id && state.hooked === null ? 1 + Math.abs(Math.sin(t * 4)) * 0.1 : 1;
+        c.g.scale.setScalar((cursorId === id ? 1.06 : 1) * glow);
+        if (glow > 1 && Math.floor(t * 6) % 4 === 0) {
+          c.label.getWorldPosition(tmp);
+          world.particles.emit('sparkle', tmp, 2);
+        }
+      }
+    },
+    pointer(info: PointerInfo, state, emit) {
+      if (info.type !== 'down' || state.phase !== 'play') return;
+      const id = hitId(proxies, info.raycaster);
+      if (id !== null) emit({ t: 'hook', id });
+    },
+    screenPos(_s, id) {
+      const c = sidingCars.get(id);
+      if (!c) return null;
+      c.label.getWorldPosition(tmp);
+      const v = tmp.project(world.camera);
+      return { x: v.x, y: v.y };
+    },
+    setCursor(id) {
+      cursorId = id;
+    },
+    setGlow(id) {
+      glowId = id;
+    },
+    dispose() {
+      env.dispose();
+      disposeTree(root);
+    },
+  };
+}

@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { MAP_COUNT, mapsOpenAfter, missionMet } from '../../src/domain/maps';
 import type { RoundResult } from '../../src/domain/stage/types';
+import { beeModule } from '../../src/stages/bee/index';
 import { bombModule } from '../../src/stages/bomb/index';
+import { bubbleModule } from '../../src/stages/bubble/index';
 import { cardModule } from '../../src/stages/cardbattle/index';
+import { castleModule } from '../../src/stages/castle/index';
 import { escapeModule } from '../../src/stages/escape/index';
 import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { fruitModule } from '../../src/stages/fruit/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
+import { rocketModule } from '../../src/stages/rocket/index';
 import { scaleModule } from '../../src/stages/scale/index';
 import { slimeModule } from '../../src/stages/slime/index';
+import { trainModule } from '../../src/stages/train/index';
 import { zombieModule } from '../../src/stages/zombie/index';
 
 const MODULES = [
@@ -25,6 +30,11 @@ const MODULES = [
   ['frog', frogModule],
   ['scale', scaleModule],
   ['fruit', fruitModule],
+  ['bubble', bubbleModule],
+  ['train', trainModule],
+  ['bee', beeModule],
+  ['castle', castleModule],
+  ['rocket', rocketModule],
 ] as const;
 
 function playOut(mod: unknown, seed: string, step: 1 | 2 | 3): RoundResult {

@@ -1,0 +1,328 @@
+/**
+ * 🏰 블록 성 쌓기 diorama (D75): a toy castle wall at the back with the target number on its banner and a flag
+ * on the tower. In front of it the child's building: ten-bars standing side by side (each bar ten little
+ * cubes tall) and a column of single cubes, with the tower's number on a sign beside them. Two crates in
+ * front hold more bars (10) and singles (1): tap a crate to put one on, tap the bars or the singles to take
+ * one off. Ten singles click into a bar; taking a single from an empty column breaks a bar into ten.
+ */
+import { CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
+import { roundedBox } from '../../engine/geo/shapes';
+import { NumberLabel } from '../../engine/numbers/number-label';
+import { toyMaterial } from '../../engine/tsl/materials';
+import type { RenderWorld } from '../../engine/world';
+import { audio } from '../../infra/audio/audio';
+import type { PointerInfo } from '../../scenes/common/controller';
+import {
+  boxPoints,
+  disposeTree,
+  fitCameraToPoints,
+  hitCylinder,
+  hitId,
+  mapDiorama,
+  stageCamera,
+} from '../_shared/diorama';
+import { celebrate } from '../_shared/fx';
+import type { StageCtx, StageScene } from '../_shared/module';
+import { startStageMap } from '../_shared/stagemap';
+import { CASTLE_LOOKS, CASTLE_MOODS, dressCastle } from './maps';
+import {
+  ADD_ONE,
+  ADD_TEN,
+  type CastleAction,
+  type CastleState,
+  RAISE_TICKS,
+  TAKE_ONE,
+  TAKE_TEN,
+  TUMBLE_TICKS,
+  towerValue,
+} from './rules';
+
+const CUBE = 0.27;
+const WALL_Z = -3.0;
+const BUILD_Z = -0.6;
+const TENS_X0 = -3.3;
+const TEN_GAP = 0.4;
+const ONES_X = 1.2;
+const CRATE_Z = 2.4;
+
+/** A ten-bar: ten little cubes stacked (seams show the ten). */
+function barModel(color: string) {
+  const g = new Group();
+  for (let i = 0; i < 10; i++) {
+    const c = new Mesh(roundedBox(CUBE, CUBE - 0.02, CUBE, 0.04), toyMaterial(color));
+    c.position.y = CUBE / 2 + i * CUBE;
+    c.castShadow = true;
+    g.add(c);
+  }
+  return g;
+}
+
+function cubeModel(color: string) {
+  const c = new Mesh(roundedBox(CUBE, CUBE - 0.02, CUBE, 0.04), toyMaterial(color));
+  c.castShadow = true;
+  return c;
+}
+
+function crateModel(color: string, inside: Group | Mesh, value: number) {
+  const g = new Group();
+  const box = new Mesh(roundedBox(1.5, 0.55, 1.0, 0.1), toyMaterial(color));
+  box.position.y = 0.28;
+  box.castShadow = true;
+  g.add(box);
+  inside.position.y = 0.55;
+  g.add(inside);
+  const label = new NumberLabel(value, { size: 0.6, placeColors: true });
+  label.position.set(0, 0.3, 0.62);
+  g.add(label);
+  return { g, label };
+}
+
+function castleWall(wall: string, roof: string) {
+  const g = new Group();
+  const body = new Mesh(roundedBox(7.6, 2.0, 0.7, 0.1), toyMaterial(wall));
+  body.position.y = 1.0;
+  body.castShadow = true;
+  g.add(body);
+  for (let i = 0; i < 9; i++) {
+    const m = new Mesh(roundedBox(0.5, 0.4, 0.7, 0.06), toyMaterial(wall));
+    m.position.set(-3.5 + i * 0.875, 2.2, 0);
+    g.add(m);
+  }
+  const towers: Group[] = [];
+  for (const x of [-4.2, 4.2]) {
+    const tw = new Group();
+    const drum = new Mesh(new CylinderGeometry(0.75, 0.8, 3.0, 20), toyMaterial(wall));
+    drum.position.y = 1.5;
+    drum.castShadow = true;
+    const cone = new Mesh(new CylinderGeometry(0.02, 0.95, 1.2, 20), toyMaterial(roof));
+    cone.position.y = 3.6;
+    cone.castShadow = true;
+    tw.add(drum, cone);
+    tw.position.x = x;
+    g.add(tw);
+    towers.push(tw);
+  }
+  const door = new Mesh(roundedBox(1.0, 1.3, 0.2, 0.3), toyMaterial('#f2c28a'));
+  door.position.set(0, 0.65, 0.38);
+  g.add(door);
+  return g;
+}
+
+export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene<CastleState, CastleAction> {
+  const root = new Group();
+  root.name = 'stage-castle';
+  world.scene.add(root);
+  stageCamera(world, 12, 7, 40, 1.2);
+  const env = startStageMap(world, root, ctx, CASTLE_MOODS);
+  const look = CASTLE_LOOKS[env.map] as (typeof CASTLE_LOOKS)[number];
+  root.add(mapDiorama(look.shape, look.ground, 7.4, undefined, 'sea'));
+  dressCastle(env.map, root, env.life);
+
+  const wall = castleWall(look.wall, look.roof);
+  wall.position.z = WALL_Z;
+  root.add(wall);
+  // the target on a banner on the wall
+  const banner = new Mesh(roundedBox(2.2, 1.1, 0.1, 0.12), toyMaterial(look.banner));
+  // on the wall's right half, where no bar ever stands in front of it
+  banner.position.set(2.6, 1.55, WALL_Z + 0.4);
+  root.add(banner);
+  const targetLabel = new NumberLabel('', { size: 0.85, placeColors: true });
+  targetLabel.position.set(2.6, 1.55, WALL_Z + 0.6);
+  root.add(targetLabel);
+  // the flag on the right tower: rises when the tower is right
+  const pole = new Mesh(new CylinderGeometry(0.05, 0.05, 2.2, 8), toyMaterial('#fffaf0'));
+  pole.position.set(4.2, 5.2, WALL_Z);
+  root.add(pole);
+  const flag = new Mesh(roundedBox(0.9, 0.55, 0.05, 0.04), toyMaterial(look.flag));
+  root.add(flag);
+
+  // the building ground and the tower's own number
+  const pad = new Mesh(roundedBox(5.6, 0.12, 1.4, 0.06), toyMaterial(look.pad));
+  pad.position.set(-1.0, 0.06, BUILD_Z);
+  pad.receiveShadow = true;
+  root.add(pad);
+  const valueLabel = new NumberLabel(0, { size: 0.7, placeColors: true });
+  // the tower's own number on a little sign at the pad's front, below the bars
+  valueLabel.position.set(-1.6, 0.75, BUILD_Z + 0.95);
+  root.add(valueLabel);
+  const stick = new Mesh(new CylinderGeometry(0.05, 0.05, 0.6, 6), toyMaterial('#e8b884'));
+  stick.position.set(-1.6, 0.3, BUILD_Z + 0.85);
+  root.add(stick);
+
+  const bars: Group[] = [];
+  const barBorn: number[] = [];
+  const cubes: Mesh[] = [];
+  const cubeBorn: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const b = barModel(look.ten);
+    b.position.set(TENS_X0 + i * TEN_GAP, 0.12, BUILD_Z);
+    b.visible = false;
+    root.add(b);
+    bars.push(b);
+    barBorn.push(-9);
+    const c = cubeModel(look.one);
+    c.position.set(ONES_X, 0.12 + CUBE / 2 + i * CUBE, BUILD_Z);
+    c.visible = false;
+    root.add(c);
+    cubes.push(c);
+    cubeBorn.push(-9);
+  }
+
+  const tenCrate = crateModel('#f2c28a', barModel(look.ten).rotateZ(Math.PI / 2), 10);
+  tenCrate.g.position.set(-1.7, 0, CRATE_Z);
+  const oneCrate = crateModel('#f2c28a', cubeModel(look.one), 1);
+  oneCrate.g.position.set(1.7, 0, CRATE_Z);
+  root.add(tenCrate.g, oneCrate.g);
+  // the bar lies in its crate, a little smaller and centred
+  const lying = tenCrate.g.children[1] as Group;
+  lying.scale.setScalar(0.52);
+  lying.position.set(1.35 * 0.52, 0.62, 0);
+
+  const proxyAt = (id: number, r: number, h: number, x: number, y: number, z: number) => {
+    const p = hitCylinder(r, h, id);
+    p.position.set(x, y, z);
+    root.add(p);
+    return p;
+  };
+  const proxies = [
+    proxyAt(ADD_TEN, 0.85, 1.4, -1.7, 0.6, CRATE_Z),
+    proxyAt(ADD_ONE, 0.85, 1.4, 1.7, 0.6, CRATE_Z),
+    proxyAt(TAKE_TEN, 1.9, 3.0, TENS_X0 + 4 * TEN_GAP, 1.5, BUILD_Z),
+    proxyAt(TAKE_ONE, 0.5, 3.0, ONES_X, 1.5, BUILD_Z),
+  ];
+
+  let shownTens = -1;
+  let shownOnes = -1;
+  let lastN = 0;
+  let puzzleRef: CastleState['puzzle'] = null;
+  let cursorId: number | null = null;
+  let glowId: number | null = null;
+  let t = 0;
+  let lastPhase = 'play';
+  let boost = 1;
+  let fitKey = '';
+  const tmp = new Vector3();
+
+  const fitView = () => {
+    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
+    if (key === fitKey) return;
+    fitKey = key;
+    const tall = world.camera.aspect < 0.8;
+    boost = tall ? 1.5 : 1.2;
+    for (const l of [targetLabel, valueLabel, tenCrate.label, oneCrate.label]) l.scale.setScalar(boost);
+    fitCameraToPoints(
+      world,
+      [
+        ...boxPoints({ x: -5.0, y: 0, z: WALL_Z - 0.8 }, { x: 5.0, y: 4.4, z: WALL_Z + 0.6 }),
+        ...boxPoints({ x: -3.6, y: 0, z: BUILD_Z - 0.4 }, { x: 3.0, y: 2.9, z: CRATE_Z + 0.6 }),
+      ],
+      tall ? 30 : 26,
+      tall ? { top: 0.2, bottom: 0.1, side: 0.02 } : { top: 0.2, bottom: 0.08, side: 0.03 },
+    );
+  };
+
+  return {
+    sync(state, _prev, dt) {
+      env.update(dt);
+      t += dt;
+      fitView();
+      const p = state.puzzle;
+      if (!p) return;
+      if (p !== puzzleRef) {
+        puzzleRef = p;
+        targetLabel.set(p.target);
+        shownTens = -1;
+      }
+      const phase = state.phase;
+      const total = phase === 'raise' ? RAISE_TICKS : TUMBLE_TICKS;
+      const e = phase === 'raise' || phase === 'tumble' ? (total - state.phaseLeft) / 60 : 0;
+      // blocks: new ones drop in from above, gone ones just leave
+      if (state.tens !== shownTens || state.ones !== shownOnes) {
+        const fresh = shownTens < 0;
+        for (let i = 0; i < 9; i++) {
+          if (i < state.tens && !(bars[i] as Group).visible) barBorn[i] = fresh ? -9 : t;
+          if (i < state.ones && !(cubes[i] as Mesh).visible) cubeBorn[i] = fresh ? -9 : t;
+          (bars[i] as Group).visible = i < state.tens;
+          (cubes[i] as Mesh).visible = i < state.ones;
+        }
+        shownTens = state.tens;
+        shownOnes = state.ones;
+        valueLabel.set(towerValue(state));
+      }
+      const mv = state.lastMove;
+      if (mv && mv.n !== lastN) {
+        lastN = mv.n;
+        if (mv.kind === 'bundle' || mv.kind === 'break') {
+          audio.play('pizza.box');
+          tmp.set(TENS_X0 + Math.max(0, state.tens - 1) * TEN_GAP, 1.6, BUILD_Z);
+          world.particles.emit('sparkle', tmp, 24);
+        } else if (mv.kind === 'plain') {
+          audio.play(mv.id === ADD_TEN || mv.id === ADD_ONE ? 'pop' : 'slide', {
+            pitch: mv.id === ADD_ONE || mv.id === TAKE_ONE ? 1.4 : 1,
+          });
+        } else audio.play('wrong.boing', { pitch: 1.4 });
+      }
+      for (let i = 0; i < 9; i++) {
+        const fb = Math.max(0, 1 - (t - (barBorn[i] as number)) / 0.25);
+        const fc = Math.max(0, 1 - (t - (cubeBorn[i] as number)) / 0.2);
+        const wob =
+          phase === 'tumble' && !ctx.reducedMotion ? Math.sin(e * 18 + i) * 0.08 * Math.max(0, 1 - e) : 0;
+        const b = bars[i] as Group;
+        b.position.y = 0.12 + (ctx.reducedMotion ? 0 : fb * fb * 2.5);
+        b.rotation.z = wob;
+        const c = cubes[i] as Mesh;
+        c.position.y = 0.12 + CUBE / 2 + i * CUBE + (ctx.reducedMotion ? 0 : fc * fc * 2);
+        c.rotation.z = wob * 1.5;
+      }
+      if (phase !== lastPhase) {
+        if (phase === 'raise') {
+          audio.play('tada');
+          tmp.set(0, 3.2, WALL_Z + 0.6);
+          celebrate(world, tmp, state.core.streak, false);
+          world.particles.emit('sparkle', tmp.set(4.2, 6, WALL_Z), 40);
+        } else if (phase === 'tumble') audio.play('wrong.boing');
+        lastPhase = phase;
+      }
+      // the flag: half-mast while building, up to the top on a right tower
+      const up = phase === 'raise' ? Math.min(1, e / 0.8) : 0;
+      flag.position.set(4.65, 4.6 + up * 1.4, WALL_Z);
+      flag.rotation.y = ctx.reducedMotion ? 0 : Math.sin(t * 3) * 0.15;
+      const pulse = (id: number) =>
+        glowId === id && phase === 'play' ? 1 + Math.abs(Math.sin(t * 4)) * 0.1 : 1;
+      tenCrate.g.scale.setScalar((cursorId === ADD_TEN ? 1.06 : 1) * pulse(ADD_TEN));
+      oneCrate.g.scale.setScalar((cursorId === ADD_ONE ? 1.06 : 1) * pulse(ADD_ONE));
+      for (const [id, l] of [
+        [ADD_TEN, tenCrate.label],
+        [ADD_ONE, oneCrate.label],
+      ] as const)
+        if (pulse(id) > 1 && Math.floor(t * 6) % 4 === 0) {
+          l.getWorldPosition(tmp);
+          world.particles.emit('sparkle', tmp, 2);
+        }
+    },
+    pointer(info: PointerInfo, state, emit) {
+      if (info.type !== 'down' || state.phase !== 'play') return;
+      const id = hitId(proxies, info.raycaster);
+      if (id !== null) emit({ t: 'block', id });
+    },
+    screenPos(state, id) {
+      if (id === ADD_TEN) tenCrate.label.getWorldPosition(tmp);
+      else if (id === ADD_ONE) oneCrate.label.getWorldPosition(tmp);
+      else if (id === TAKE_TEN) tmp.set(TENS_X0 + Math.max(0, state.tens - 1) * TEN_GAP * 0.5, 1.4, BUILD_Z);
+      else if (id === TAKE_ONE) tmp.set(ONES_X, 0.12 + Math.max(1, state.ones) * CUBE * 0.5, BUILD_Z);
+      else return null;
+      const v = tmp.project(world.camera);
+      return { x: v.x, y: v.y };
+    },
+    setCursor(id) {
+      cursorId = id;
+    },
+    setGlow(id) {
+      glowId = id;
+    },
+    dispose() {
+      env.dispose();
+      disposeTree(root);
+    },
+  };
+}

@@ -520,6 +520,10 @@ export const ko = {
     combo: '{n}연속!',
     same: '똑같다! ⚖️',
     goldFrog: '황금 개구리! 👑',
+    /** Bubble workshop (D72): both bubbles hold the same. */
+    twins: '쌍둥이 방울! 🫧',
+    castleDone: '완성!',
+    castleUp: '깃발이 올라가요!',
     moveOn: '다음으로 ▶',
     secondPair: '다른 짝도 있어! 찾아볼래?',
     neat: '깔끔! 한 번에 딱!',

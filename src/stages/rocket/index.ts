@@ -1,0 +1,54 @@
+import type { StageModule } from '../_shared/module';
+import { isFinale } from '../_shared/round';
+import {
+  answerOf,
+  initRocket,
+  ROCKET_PHASES,
+  ROCKET_PHASES_INITIAL,
+  type RocketAction,
+  type RocketState,
+  rocketRules,
+  solveRocket,
+} from './rules';
+import { createRocketScene } from './scene';
+
+/** Goal line: "🚀 15 − ? = 7"; with a card flown it is a true sentence (15 − 8 = 7, or 15 − 6 = 9). */
+export function rocketGoal(s: RocketState): string {
+  const p = s.puzzle;
+  if (!p) return '';
+  const c = s.picked === null ? undefined : p.cards.find((x) => x.id === s.picked);
+  if (!c) return `🚀 ${p.from} − ? = ${p.pad}`;
+  return `🚀 ${p.from} − ${c.value} = ${p.from - c.value}`;
+}
+
+export const rocketModule: StageModule<RocketState, RocketAction> = {
+  id: 'rocket',
+  rules: { ...rocketRules, init: (seed, level, opts) => initRocket(seed, level, opts) },
+  bgm: 'race',
+  createScene: createRocketScene,
+  keyboard: {
+    targets: (s) => (s.phase === 'play' ? (s.puzzle?.cards.map((c) => c.id) ?? []) : []),
+    confirm: (_s, id) => ({ action: { t: 'card', id } }),
+  },
+  hud: (s) => ({
+    core: s.core,
+    question: s.core.asked?.question ?? null,
+    goal: rocketGoal(s),
+    wrong: s.phase === 'hover' ? s.lastWrong : null,
+    success: s.phase === 'land',
+  }),
+  glowTarget: (s) => (s.puzzle ? (solveRocket(s.puzzle)[0] ?? null) : null),
+  solution: (s) =>
+    s.puzzle
+      ? solveRocket(s.puzzle)
+          .slice(0, 1)
+          .map((id) => ({ t: 'card' as const, id }))
+      : [],
+  phases: ROCKET_PHASES,
+  initialPhase: ROCKET_PHASES_INITIAL,
+  hudKey: (s) =>
+    `${s.puzzle ? `${s.puzzle.from}|${s.puzzle.pad}|${answerOf(s.puzzle)}` : '-'}|${s.picked ?? ''}|${s.phase}`,
+  finale: (s) => isFinale(s.core),
+  hintAction: { t: 'hint' },
+  retryAction: { t: 'retry' },
+};

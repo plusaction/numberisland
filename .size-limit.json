@@ -96,6 +96,36 @@
     "gzip": true
   },
   {
+    "name": "stage bubble (gzip)",
+    "path": "dist/assets/bubble-*.js",
+    "limit": "16 kB",
+    "gzip": true
+  },
+  {
+    "name": "stage train (gzip)",
+    "path": "dist/assets/train-*.js",
+    "limit": "16 kB",
+    "gzip": true
+  },
+  {
+    "name": "stage bee (gzip)",
+    "path": "dist/assets/bee-*.js",
+    "limit": "16 kB",
+    "gzip": true
+  },
+  {
+    "name": "stage castle (gzip)",
+    "path": "dist/assets/castle-*.js",
+    "limit": "16 kB",
+    "gzip": true
+  },
+  {
+    "name": "stage rocket (gzip)",
+    "path": "dist/assets/rocket-*.js",
+    "limit": "16 kB",
+    "gzip": true
+  },
+  {
     "name": "lazy: advanced post (GTAO+SSR+bloom, high/ultra only)",
     "path": "dist/assets/post-advanced-*.js",
     "limit": "14 kB",

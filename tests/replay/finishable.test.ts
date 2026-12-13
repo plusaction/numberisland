@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { CURRICULUM } from '../../src/domain/curriculum/curriculum';
+import { beeModule } from '../../src/stages/bee/index';
 import { bombModule } from '../../src/stages/bomb/index';
+import { bubbleModule } from '../../src/stages/bubble/index';
 import { cardModule } from '../../src/stages/cardbattle/index';
+import { castleModule } from '../../src/stages/castle/index';
 import { escapeModule } from '../../src/stages/escape/index';
 import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { fruitModule } from '../../src/stages/fruit/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
+import { rocketModule } from '../../src/stages/rocket/index';
 import { scaleModule } from '../../src/stages/scale/index';
 import { slimeModule } from '../../src/stages/slime/index';
+import { trainModule } from '../../src/stages/train/index';
 import { zombieModule } from '../../src/stages/zombie/index';
 
 /** Every round, started at every curriculum level, can be finished by following the solution (no dead puzzles). */
@@ -25,6 +30,11 @@ const MODULES = [
   ['frog', frogModule],
   ['scale', scaleModule],
   ['fruit', fruitModule],
+  ['bubble', bubbleModule],
+  ['train', trainModule],
+  ['bee', beeModule],
+  ['castle', castleModule],
+  ['rocket', rocketModule],
 ] as const;
 
 for (const [name, mod] of MODULES) {

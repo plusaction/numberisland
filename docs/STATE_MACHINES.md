@@ -191,6 +191,106 @@ stateDiagram-v2
 | oops | — | 예 | play | wrong tag: a puzzled "음?", pick again |
 | done | — | — | — | round over |
 
+### 🫧 비눗방울 공방 (`bubble`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> pop
+  play --> wobble
+  pop --> play
+  pop --> done
+  wobble --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | pop, wobble | tap the bubble that holds more, or the twin bubble when both are the same |
+| pop | — | 예 | play, done | right: the bigger bubble pops into rainbow drops |
+| wobble | — | 예 | play | wrong: both bubbles show their values and wobble |
+| done | — | — | — | round over |
+
+### 🚂 무지개 기차 (`train`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> go
+  play --> clunk
+  go --> play
+  go --> done
+  clunk --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | go, clunk | hook the car whose number keeps the equal jumps into the gap |
+| go | — | 예 | play, done | right: the train toots and rolls away |
+| clunk | — | 예 | play | wrong: the car clunks back to the siding, the sentence shows the jump it needs |
+| done | — | — | — | round over |
+
+### 🐝 꿀벌 꽃길 (`bee`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> fly
+  play --> buzz
+  fly --> play
+  fly --> done
+  buzz --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | fly, buzz | tap the flowers whose numbers make the hive number (tap again to let one go) |
+| fly | — | 예 | play, done | right: the bee flies the nectar home |
+| buzz | — | 예 | play | wrong: the flowers shake, the sentence shows what they make |
+| done | — | — | — | round over |
+
+### 🏰 블록 성 쌓기 (`castle`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> raise
+  play --> tumble
+  raise --> play
+  raise --> done
+  tumble --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | raise, tumble | put ten-bars and single blocks on (or take them off), then press 완성! |
+| raise | — | 예 | play, done | right: the flag rises with fireworks |
+| tumble | — | 예 | play | wrong: the top blocks wobble, the sentence says what the tower is; building goes on from there |
+| done | — | — | — | round over |
+
+### 🚀 로켓 착륙 (`rocket`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> land
+  play --> hover
+  land --> play
+  land --> done
+  hover --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | land, hover | pick the card that brings the rocket down onto the pad |
+| land | — | 예 | play, done | right: the rocket counts down the scale and lands |
+| hover | — | 예 | play | wrong: it stops in mid-air, shows where it is, floats back up |
+| done | — | — | — | round over |
+
 ### ③ 숫자 낚시 (`fishing`)
 
 ```mermaid
