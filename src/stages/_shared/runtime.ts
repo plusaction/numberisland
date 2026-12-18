@@ -2,6 +2,7 @@
  * Runs a stage: queues actions from pointer/keyboard/HUD, steps the pure rules at 60 Hz,
  * syncs the 3D scene every frame and notifies the HUD when anything it shows changes.
  */
+import { Raycaster, Vector2 } from 'three/webgpu';
 import type { InputFrame } from '../../domain/stage/types';
 import type { RenderWorld } from '../../engine/world';
 import type { ActionSnapshot } from '../../infra/input/input';
@@ -29,6 +30,9 @@ export interface StageRuntime<S, A> extends SceneController {
   readonly latencyMs: number[];
 }
 
+/** How far (CSS px) beside a target a tap still counts as that target (V2 2.1). */
+export const MAGNET_PX = 36;
+
 export function createStageRuntime<S extends { phase: string; core: RoundCore }, A>(
   mod: StageModule<S, A>,
   world: RenderWorld,
@@ -52,6 +56,40 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   let finished = false;
   let pendingSince: number | null = null;
 
+  const magnetRay = new Raycaster();
+  const magnetNdc = new Vector2();
+  /** Screen position (NDC) of the tappable target nearest to (x, y), if within MAGNET_PX. */
+  const nearestTarget = (x: number, y: number): { x: number; y: number } | null => {
+    const ids = mod.keyboard?.targets(state) ?? [];
+    const el = world.renderer.domElement;
+    const w = el.clientWidth || 1;
+    const h = el.clientHeight || 1;
+    let best: { x: number; y: number } | null = null;
+    let bestD = MAGNET_PX;
+    for (const id of ids) {
+      const at = scene.screenPos(state, id);
+      if (!at) continue;
+      const d = Math.hypot(((at.x - x) / 2) * w, ((at.y - y) / 2) * h);
+      if (d < bestD) {
+        bestD = d;
+        best = at;
+      }
+    }
+    return best;
+  };
+  /** Does the press land on a shown hit proxy? Then the scene already handled it (drag start, cursor…). */
+  const proxyRay = new Raycaster();
+  proxyRay.layers.set(1);
+  const shown = (o: { visible: boolean; parent: unknown } | null): boolean => {
+    for (let n = o; n; n = n.parent as typeof o) if (!n.visible) return false;
+    return true;
+  };
+  const onProxy = (x: number, y: number): boolean => {
+    proxyRay.setFromCamera(magnetNdc.set(x, y), world.camera);
+    return proxyRay
+      .intersectObjects(world.scene.children, true)
+      .some((h) => h.object.userData.hit !== undefined && shown(h.object));
+  };
   const notify = () => {
     for (const fn of subs) fn(state);
   };
@@ -134,7 +172,21 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     },
     pointer(p: PointerInfo) {
       if (rt.locked || finished) return;
-      scene.pointer(p, state, rt.dispatch);
+      let emitted = false;
+      const emit = (a: A) => {
+        emitted = true;
+        rt.dispatch(a);
+      };
+      scene.pointer(p, state, emit);
+      if (emitted || p.type === 'move' || onProxy(p.x, p.y)) return;
+      // V2 2.1 magnet: a finger that lands just beside a target still means that target — the nearest
+      // tappable thing within MAGNET_PX on screen gets the press (small toys, small fingers)
+      const near = nearestTarget(p.x, p.y);
+      if (near) {
+        magnetRay.layers.enable(1); // hit proxies live on layer 1
+        magnetRay.setFromCamera(magnetNdc.set(near.x, near.y), world.camera);
+        scene.pointer({ ...p, raycaster: magnetRay, x: near.x, y: near.y }, state, emit);
+      }
     },
     dispose() {
       scene.dispose();
@@ -154,6 +206,5 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       scene.setGlow(state.core.puzzleHints >= 3 && mod.glowTarget ? mod.glowTarget(state) : null);
     prev = state;
   };
-  void world;
   return rt;
 }
