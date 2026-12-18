@@ -5,6 +5,7 @@ import { useStore } from 'zustand';
 import { useWorld } from '../../app/WorldHost';
 import { SESSION, type SessionEvent, type SessionState, sessionFlags } from '../../application/machines';
 import { currentMap, type GameStore } from '../../application/stores/game';
+import { stageFixes, WATCH_START, watch } from '../../application/usecases/watchdog';
 import { comboHit } from '../../domain/combo';
 import { next } from '../../domain/fsm';
 import { applyPartialRound, applyRoundResult } from '../../domain/progression/progression';
@@ -300,6 +301,42 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     rt.locked = flags.inputLocked;
     rt.paused = flags.simPaused;
   }, [flags.inputLocked, flags.simPaused]);
+  // V2 1.2 watchdog: once a second, the runtime and the screen must agree with the session table; a mismatch
+  // that lasts (a lock left on, a hint session with no panel…) is put right so taps work again
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    if (!mod) return;
+    let counts = WATCH_START;
+    const id = window.setInterval(() => {
+      const rt = rtRef.current;
+      if (!rt) return;
+      const session = sessionRef.current;
+      const seen = stageFixes({
+        session,
+        realtime: !!mod.realtime,
+        locked: rt.locked,
+        paused: rt.paused,
+        hintPanelShown: !!document.querySelector('[data-testid="hint-panel"]'),
+        tutorialShown: !!document.querySelector('[data-testid="tutorial"]'),
+      });
+      const r = watch(counts, seen);
+      counts = r.counts;
+      const want = sessionFlags(session, !!mod.realtime);
+      for (const fix of r.apply) {
+        if (fix === 'sync-lock') rt.locked = want.inputLocked;
+        else if (fix === 'sync-pause') rt.paused = want.simPaused;
+        else if (fix === 'close-hint') sendRef.current('hint.close');
+        else sendRef.current('tutorial.done');
+        const g = globalThis as { __watchdog?: string[] };
+        g.__watchdog = g.__watchdog ?? [];
+        const log = g.__watchdog;
+        log.push(`${mod.id}:${fix}`);
+        console.warn('[watchdog]', mod.id, fix);
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [mod]);
 
   if (!mod || !hud) return null;
   const q = hud.question;
