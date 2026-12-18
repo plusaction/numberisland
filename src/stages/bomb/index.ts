@@ -33,6 +33,17 @@ function goal(s: BombState): string {
   }
 }
 
+/** Wires still to cut so that what is cut now becomes a right set; null = the current cuts cannot be part of one. */
+function nextCuts(s: BombState): number[] | null {
+  const p = s.puzzle;
+  if (!p) return [];
+  const sets = solveBomb(p);
+  // place-value boards: cutting a wire replaces the one already cut in its group, so any right set works
+  if (p.mode === 'PLACE') return (sets[0] ?? []).filter((id) => !s.cut.includes(id));
+  const fit = sets.find((set) => s.cut.every((id) => set.includes(id)));
+  return fit ? fit.filter((id) => !s.cut.includes(id)) : null;
+}
+
 export const bombModule: StageModule<BombState, BombAction> = {
   id: 'bomb',
   rules: { ...bombRules, init: (seed, level, opts) => initBomb(seed, level, opts) },
@@ -52,8 +63,18 @@ export const bombModule: StageModule<BombState, BombAction> = {
     hintMode: s.puzzle && s.puzzle.mode !== 'PLACE' ? 'pair' : 'standard',
     ...(s.puzzle ? { target: s.puzzle.target, pairOp: s.puzzle.mode === 'DIFF2' ? '-' : '+' } : {}),
   }),
-  glowTarget: (s) => (s.puzzle && s.puzzle.mode !== 'PLACE' ? (solveBomb(s.puzzle)[0]?.[0] ?? null) : null),
-  solution: (s) => (s.puzzle ? (solveBomb(s.puzzle)[0] ?? []).map((id) => ({ t: 'cut' as const, id })) : []),
+  glowTarget: (s) => {
+    if (!s.puzzle || s.puzzle.mode === 'PLACE') return null;
+    const next = nextCuts(s);
+    return next && next.length > 0 ? (next[0] as number) : null;
+  },
+  // from what is already cut: finish a right set, or take the last cut back first (V2 1.1 — a re-tap
+  // reconnects, so replaying the whole answer over a half-cut bomb would only toggle wires on and off)
+  solution: (s) => {
+    const next = nextCuts(s);
+    if (next === null) return s.cut.length > 0 ? [{ t: 'undo' as const }] : [];
+    return next.map((id) => ({ t: 'cut' as const, id }));
+  },
   phases: BOMB_PHASES,
   initialPhase: BOMB_PHASES_INITIAL,
   hudKey: (s) => `${s.puzzle ? 1 : 0}|${s.cut.join(',')}`,
