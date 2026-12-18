@@ -13,6 +13,8 @@
     "boundaries": "depcruise src --config .dependency-cruiser.cjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "audit:scenes": "playwright test -c tools/scene-audit/playwright.config.ts --trace off",
+    "audit:report": "tsx tools/scene-audit/report.ts",
     "check:offline": "node tools/check-offline.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm boundaries && pnpm test && pnpm build && pnpm check:offline && pnpm size",
     "check:score": "tsx tools/score/check-score.ts",

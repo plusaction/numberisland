@@ -11,6 +11,7 @@ import { applyPartialRound, applyRoundResult } from '../../domain/progression/pr
 import { createRng } from '../../domain/rng/rng';
 import { pickPraise, praiseCategory } from '../../domain/scoring/praise';
 import { PLAYABLE } from '../../domain/stage/types';
+import { auditLabels } from '../../engine/numbers/label-audit';
 import { fmt, ko, PRAISE_POOL_SIZES, praiseText } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
 import { buzz } from '../../infra/platform/haptics';
@@ -142,6 +143,16 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       targets: () => mod.keyboard?.targets(rt.state) ?? [],
       undo: () => {
         if (mod.undoAction) rt.dispatch(mod.undoAction);
+      },
+      // v2 scene audit (V2_PLAN 0.1): every visible number's screen box, digit height and occlusion,
+      // plus where each tappable target sits — read-only, for tools/scene-audit and tests
+      audit: () => {
+        const r = api.world.renderer.domElement.getBoundingClientRect();
+        return {
+          labels: auditLabels(api.world.scene, api.world.camera, r),
+          targets: (mod.keyboard?.targets(rt.state) ?? []).map((id) => ({ id, at: rt.screenPos(id) })),
+          canvas: { left: r.left, top: r.top, width: r.width, height: r.height },
+        };
       },
       // for coding agents and tests: where the stage is and whether it takes input right now
       info: () => ({
