@@ -105,5 +105,38 @@ for (const id of STAGES) {
     }
     expect(tried).toBeGreaterThan(0);
     expect(dead, 'targets that did not react to a tap').toEqual([]);
+    // V2 2.1: a finger landing 20 px beside a target (on the side away from its neighbours) still presses it
+    if (id === 'slime' || id === 'race') return; // drag merges / steering cross: no single-target taps
+    const missed: string[] = [];
+    for (const tid of ids) {
+      const ready = await page.evaluate(
+        () => (globalThis as unknown as { __stage: StageHook }).__stage.info().acceptsInput,
+      );
+      if (!ready) break;
+      const spots = (await Promise.all(ids.map(async (o) => ({ o, at: await spot(page, o) })))).filter(
+        (x): x is { o: number; at: { x: number; y: number } } => !!x.at,
+      );
+      const me = spots.find((x) => x.o === tid);
+      if (!me) continue;
+      // the offset direction whose point stays nearest to this target
+      let near: { x: number; y: number } | null = null;
+      for (let k = 0; k < 8 && !near; k++) {
+        const a = (k * Math.PI) / 4;
+        const p = { x: me.at.x + Math.cos(a) * 20, y: me.at.y + Math.sin(a) * 20 };
+        const closest = spots.reduce((b, x) =>
+          Math.hypot(x.at.x - p.x, x.at.y - p.y) < Math.hypot(b.at.x - p.x, b.at.y - p.y) ? x : b,
+        );
+        if (closest.o === tid && p.x > 0 && p.y > 0 && p.x < 390 && p.y < 844) near = p;
+      }
+      if (!near) continue;
+      const before = await signature(page);
+      await page.mouse.click(near.x, near.y);
+      await page.waitForTimeout(350);
+      if ((await signature(page)) === before)
+        missed.push(`#${tid}@${Math.round(near.x)},${Math.round(near.y)}`);
+      else await page.evaluate(() => (globalThis as unknown as { __stage: StageHook }).__stage.undo());
+      await page.waitForTimeout(150);
+    }
+    expect(missed, 'targets that did not react to a tap just beside them').toEqual([]);
   });
 }
