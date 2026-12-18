@@ -68,6 +68,7 @@ domain/application은 three/react/DOM import 금지.
 adversarial-reviewer · art-reviewer · curriculum-checker. 로드 안 됐으면 같은 본문을 general-purpose에 전달.
 
 ## 보고
+**모든 답변·중간 안내·질문은 한국어로만 쓴다**(영어 금지, 짧은 진행 안내도 마찬가지).
 사용자 보고는 한국어로 짧게: 무엇이 됐고 / 점수 변화 / 사람이 할 일.
 큰 업데이트(새 놀이·새 섬·큰 개편)를 배포할 때는 `package.json` 버전 마이너를 올리고(v1.0→v1.1) 보고에 버전을 적는다(D77).
 작업 끝 보고에는 **항상 사이트 링크** https://numberisland.vercel.app 를 넣는다(main 푸시 → Vercel 자동 배포, 1~2분 뒤 Ctrl+Shift+R).
