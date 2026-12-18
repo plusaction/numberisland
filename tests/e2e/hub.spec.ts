@@ -80,6 +80,8 @@ test('[P9] settings sheet: switches apply at once, are saved, and the island ign
     });
   await page.getByTestId('open-settings').click();
   await expect(page.getByTestId('settings')).toBeVisible();
+  // [D77] the player-facing version is shown with the build id
+  await expect(page.getByTestId('build')).toContainText(/v\d+\.\d+ \(/);
   const before = await page.getByTestId('info-card').getAttribute('data-stage');
   await page.getByTestId('set-tts').getByRole('button', { name: '끔' }).click();
   await page.getByTestId('set-music').getByRole('button', { name: '끔' }).click();

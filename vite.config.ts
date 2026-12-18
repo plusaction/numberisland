@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
@@ -95,8 +96,19 @@ function buildId(): string {
   return `${sha.slice(0, 7)} · ${new Date().toISOString().slice(0, 10)}`;
 }
 
+/** Player-facing version "major.minor" from package.json (D77): bumped on each big update. */
+function appVersion(): string {
+  const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+    version: string;
+  };
+  return pkg.version.split('.').slice(0, 2).join('.');
+}
+
 export default defineConfig({
-  define: { __APP_BUILD__: JSON.stringify(buildId()) },
+  define: {
+    __APP_BUILD__: JSON.stringify(buildId()),
+    __APP_VERSION__: JSON.stringify(appVersion()),
+  },
   base: './',
   plugins: [react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss(), offlineCache()],
   resolve: {
