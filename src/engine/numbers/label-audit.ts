@@ -85,7 +85,11 @@ export function auditLabels(
     let y1 = Number.NEGATIVE_INFINITY;
     let glyphPx = Number.POSITIVE_INFINITY;
     let behind = false;
-    for (const s of label.children) {
+    const sprites: Object3D[] = [];
+    label.traverse((c) => {
+      if (c !== label) sprites.push(c);
+    });
+    for (const s of sprites) {
       if (!(s instanceof Sprite) || !s.visible) continue;
       s.getWorldPosition(pos);
       s.getWorldScale(scale);

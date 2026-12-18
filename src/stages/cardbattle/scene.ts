@@ -266,6 +266,9 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
         g.position.lerpVectors(tmp2, tmp, k);
         g.rotation.set(-0.28, Math.PI * (1 - flip) + (1 - k) * Math.PI * 2, 0);
         g.scale.setScalar(BOT_SCALE + (1 - BOT_SCALE) * grow);
+        // a face-down card shows no number: the label (a camera-facing sprite) would peek past the card's
+        // edge at some angles and give the monster's hand away (V2 audit)
+        v.card.label.visible = Math.cos(g.rotation.y) > 0.2;
       });
       // results pop over each pair
       const showResults = reveal >= 0.3;

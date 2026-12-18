@@ -71,7 +71,8 @@ export function defects(s: Scene): Defect[] {
         out.push({ ...at, kind: 'offscreen', detail: `"${l.text}"` });
         return;
       }
-      if (l.glyphPx < min)
+      // a sign or a star alone (★ + =) is decoration next to the numbers: size rules are for digits and ?
+      if (/[0-9?]/.test(l.text) && l.glyphPx < min)
         out.push({ ...at, kind: 'small', detail: `"${l.text}" ${l.glyphPx.toFixed(0)}px < ${min}px` });
       if (l.occluded)
         out.push({ ...at, kind: 'occluded', detail: `"${l.text}" behind ${l.occluder ?? '?'}` });

@@ -1,0 +1,49 @@
+/**
+ * V2 3.1 — one rule for every 3D number: on screen, a digit is never shorter than a child can read at arm's
+ * length (phone 28 px, bigger screens 24 px). Each frame, a label that would come out smaller grows (its
+ * inner `fit` group, up to MAX_BOOST, eased so nothing pops); one that is big enough is left at its size.
+ */
+import { type PerspectiveCamera, type Scene, Vector3 } from 'three/webgpu';
+import { NumberLabel } from './number-label';
+
+export const MIN_GLYPH_PX = { phone: 28, other: 24 } as const;
+export const MAX_BOOST = 1.8;
+
+const v = new Vector3();
+const ws = new Vector3();
+
+function shownDeep(o: { visible: boolean; parent: unknown } | null): boolean {
+  for (let n = o; n; n = n.parent as typeof o) if (!n.visible) return false;
+  return true;
+}
+
+/** The boost a label needs: 1 when already readable, at most MAX_BOOST. Pure (unit-tested). */
+export function readableBoost(glyphPx: number, minPx: number): number {
+  if (!(glyphPx > 0)) return 1;
+  return Math.min(MAX_BOOST, Math.max(1, minPx / glyphPx));
+}
+
+export function keepReadable(
+  scene: Scene,
+  camera: PerspectiveCamera,
+  viewW: number,
+  viewH: number,
+  dt: number,
+) {
+  const minPx = Math.min(viewW, viewH) < 600 ? MIN_GLYPH_PX.phone : MIN_GLYPH_PX.other;
+  const k = Math.min(1, dt * 10);
+  const tanHalf = Math.tan((camera.fov * Math.PI) / 180 / 2) / (camera.zoom || 1);
+  camera.updateMatrixWorld();
+  scene.traverse((o) => {
+    if (!(o instanceof NumberLabel) || !shownDeep(o)) return;
+    v.setFromMatrixPosition(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+    const depth = -v.z;
+    if (depth <= 0.01) return;
+    o.getWorldScale(ws);
+    const glyphPx = (o.size * ws.y * viewH) / (2 * depth * tanHalf);
+    const want = readableBoost(glyphPx, minPx);
+    const cur = o.fit.scale.x;
+    const next = Math.abs(want - cur) < 0.01 ? want : cur + (want - cur) * k;
+    o.fit.scale.setScalar(next);
+  });
+}

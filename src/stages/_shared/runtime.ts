@@ -4,6 +4,7 @@
  */
 import { Raycaster, Vector2 } from 'three/webgpu';
 import type { InputFrame } from '../../domain/stage/types';
+import { keepReadable } from '../../engine/numbers/keep-readable';
 import type { RenderWorld } from '../../engine/world';
 import type { ActionSnapshot } from '../../infra/input/input';
 import { buzz } from '../../infra/platform/haptics';
@@ -209,6 +210,9 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   rt.update = (dt, input) => {
     origUpdate(dt, input);
     scene.sync(state, prev, dt);
+    // every number stays readable on this screen size (V2 3.1)
+    const el = world.renderer.domElement;
+    keepReadable(world.scene, world.camera, el.clientWidth, el.clientHeight, dt);
     if (consumedAt !== null) {
       latencyMs.push(performance.now() - consumedAt);
       consumedAt = null;

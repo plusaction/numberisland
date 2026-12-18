@@ -89,6 +89,11 @@ export interface NumberLabelOptions {
 }
 
 export class NumberLabel extends Group {
+  /**
+   * The glyph sprites live in this inner group: scenes animate the label's own scale freely, while
+   * `keepReadable` sets only this group's scale so a number never shrinks below a readable size (V2 3.1).
+   */
+  readonly fit = new Group();
   private text = '';
   private opts: Required<Omit<NumberLabelOptions, 'hideIndex'>> & { hideIndex?: number };
 
@@ -105,6 +110,7 @@ export class NumberLabel extends Group {
     };
     if (opts.hideIndex !== undefined) this.opts.hideIndex = opts.hideIndex;
     this.name = 'number-label';
+    this.add(this.fit);
     this.set(value);
   }
 
@@ -121,12 +127,17 @@ export class NumberLabel extends Group {
     return this.text;
   }
 
+  /** Digit height in the label's own units (before any scale). */
+  get size(): number {
+    return this.opts.size;
+  }
+
   set(value: number | string) {
     // the maths minus (U+2212) and an en dash use the atlas minus, never "?"
     const text = String(value).replace(/[−–]/g, '-');
     if (text === this.text) return;
     this.text = text;
-    for (const c of [...this.children]) this.remove(c);
+    for (const c of [...this.fit.children]) this.fit.remove(c);
     const { size, tint, placeColors } = this.opts;
     const w = size * (CELL_W / CELL_H) * 0.78;
     const chars = text.split('') as Glyph[];
@@ -147,7 +158,7 @@ export class NumberLabel extends Group {
       b.scale.set(total + size * 0.55, size * 1.3, 1);
       b.position.set(0, 0, 0);
       b.renderOrder = 1;
-      this.add(b);
+      this.fit.add(b);
     }
     chars.forEach((ch, i) => {
       const placeIdx = placeOf[i] ?? -1;
@@ -160,7 +171,7 @@ export class NumberLabel extends Group {
       s.position.set(-total / 2 + step * (i + 0.5), 0, 0);
       s.renderOrder = 2;
       s.center.set(0.5, 0.5);
-      this.add(s);
+      this.fit.add(s);
     });
   }
 }

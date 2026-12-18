@@ -652,6 +652,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         if (!slot || n >= length) continue;
         slot.g.visible = true;
         slot.label.set(n);
+        // only the next arch wears its number: the far ones are a few pixels tall and stack on top of each
+        // other into an unreadable blob (V2 audit)
+        slot.label.visible = n === next;
         onRoad(slot.g, n * SEG, 0);
         slot.g.rotation.x = 0;
       }
