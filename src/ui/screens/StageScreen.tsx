@@ -242,6 +242,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         const level = comboHit(lastStreak, s.core.streak);
         if (level > 0) {
           audio.play('combo', { delay: 0.25, pitch: 1 + (level - 1) * 0.12 });
+          buzz('combo');
           setCombo({ n: s.core.streak, level });
           window.clearTimeout(comboTimer);
           comboTimer = window.setTimeout(() => setCombo(null), 1600);

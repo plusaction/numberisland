@@ -6,6 +6,7 @@ import { Raycaster, Vector2 } from 'three/webgpu';
 import type { InputFrame } from '../../domain/stage/types';
 import type { RenderWorld } from '../../engine/world';
 import type { ActionSnapshot } from '../../infra/input/input';
+import { buzz } from '../../infra/platform/haptics';
 import type { PointerInfo, SceneController } from '../../scenes/common/controller';
 import type { StageCtx, StageModule, StageScene } from './module';
 import type { RoundCore } from './round';
@@ -32,6 +33,8 @@ export interface StageRuntime<S, A> extends SceneController {
 
 /** How far (CSS px) beside a target a tap still counts as that target (V2 2.1). */
 export const MAGNET_PX = 36;
+/** A repeat of the very same press within this many ms is a bouncing finger, not a second press (V2 2.3). */
+export const DOUBLE_PRESS_MS = 250;
 
 export function createStageRuntime<S extends { phase: string; core: RoundCore }, A>(
   mod: StageModule<S, A>,
@@ -56,6 +59,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   let finished = false;
   let pendingSince: number | null = null;
 
+  let lastPress = { key: '', at: Number.NEGATIVE_INFINITY };
   const magnetRay = new Raycaster();
   const magnetNdc = new Vector2();
   /** Screen position (NDC) of the tappable target nearest to (x, y), if within MAGNET_PX. */
@@ -175,6 +179,13 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       let emitted = false;
       const emit = (a: A) => {
         emitted = true;
+        // V2 2.3: the same press twice in a blink (a bouncing finger) counts once — a double tap must not
+        // cut and reconnect the same wire
+        const key = JSON.stringify(a);
+        const now = performance.now();
+        if (key === lastPress.key && now - lastPress.at < DOUBLE_PRESS_MS) return;
+        lastPress = { key, at: now };
+        buzz('tap'); // V2 2.5: the hand feels the toy being pressed, like a button
         rt.dispatch(a);
       };
       scene.pointer(p, state, emit);
