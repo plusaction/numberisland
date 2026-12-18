@@ -8,6 +8,7 @@ import { currentMap, type GameStore } from '../../application/stores/game';
 import { stageFixes, WATCH_START, watch } from '../../application/usecases/watchdog';
 import { comboHit } from '../../domain/combo';
 import { next } from '../../domain/fsm';
+import { addPlayTime } from '../../domain/profile';
 import {
   applyPartialRound,
   applyRoundResult,
@@ -76,6 +77,14 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     return () => window.clearTimeout(t);
   }, [pop]);
   const anchor = mod?.toggleAnchor;
+  // time spent in stages adds to today's play time (the grown-up menu shows it; nothing is ever blocked)
+  useEffect(() => {
+    const t0 = performance.now();
+    return () => {
+      const p = store.getState().profile;
+      if (p) store.getState().setProfile(addPlayTime(p, performance.now() - t0, new Date().toISOString()));
+    };
+  }, [store]);
 
   // toggle keys that belong to a 3D spot (card battle: under the hand) follow it on screen
   useEffect(() => {
@@ -284,7 +293,13 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         .getState()
         .finishRound(
           result,
-          applyRoundResult(p, result, new Date().toISOString(), PLAYABLE, new Date().getTimezoneOffset()),
+          applyRoundResult(
+            p,
+            unbanked(result, bankedRef.current),
+            new Date().toISOString(),
+            PLAYABLE,
+            new Date().getTimezoneOffset(),
+          ),
         );
       return;
     }

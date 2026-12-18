@@ -93,6 +93,7 @@ export const ProfileSchema = v.object({
   stamps: v.array(v.pipe(v.string(), v.maxLength(10))),
   lastIsland: v.picklist([1, 2]),
   island2Seen: v.boolean(),
+  notebookDone: v.array(v.pipe(v.string(), v.maxLength(80))),
   version: v.literal(PROFILE_VERSION),
 });
 
@@ -132,6 +133,8 @@ const MIGRATIONS: ((p: Raw) => Raw)[] = [
     maps: fillStages(p.maps, () => 1),
     version: 9,
   }),
+  // v9 → v10 (V2 6.3): the wrong-answer notebook starts empty
+  (p) => ({ ...p, notebookDone: [], version: 10 }),
 ];
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */

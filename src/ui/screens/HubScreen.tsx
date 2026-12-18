@@ -19,7 +19,7 @@ import {
 } from '../../domain/meta';
 import type { Profile } from '../../domain/profile';
 import { rankFor, recommendedStage } from '../../domain/progression/progression';
-import { restDue } from '../../domain/rest';
+import { dayDone, restDue } from '../../domain/rest';
 import { STAGE_SKILLS } from '../../domain/stage/catalog';
 import {
   ISLAND_STAGES,
@@ -47,6 +47,8 @@ import { MapRow } from '../hud/MapRow';
 
 /** When play (or the last rest reminder) started in this visit — the reminder is per sitting, not saved. */
 let restSince = performance.now();
+/** The day the daily-play reminder was last shown (once a day, per visit). */
+let dayShown = '';
 
 /** What the island shows of the profile: star pennants, open decorations, how big the friend is. */
 function islandMeta(p: Profile): IslandMeta {
@@ -90,9 +92,15 @@ export function HubScreen({
   // while the settings sheet is open the island ignores keys and taps
   const gearRef = useRef<HTMLButtonElement | null>(null);
   // back on the island after a while of play: suggest resting the eyes (never blocks, nothing counts down)
-  const [rest, setRest] = useState(() =>
-    restDue(performance.now(), restSince, store.getState().profile?.settings.restMinutes ?? 0),
-  );
+  const [rest, setRest] = useState<false | 'eyes' | 'day'>(() => {
+    const p = store.getState().profile;
+    const now = new Date().toISOString();
+    if (p && dayShown !== now.slice(0, 10) && dayDone(p.dailyPlayMs, p.settings.dailyLimitMinutes, now)) {
+      dayShown = now.slice(0, 10);
+      return 'day';
+    }
+    return restDue(performance.now(), restSince, p?.settings.restMinutes ?? 0) ? 'eyes' : false;
+  });
   const sheetRef = useRef(false);
   sheetRef.current = settingsOpen || quiet || trip !== null;
   /** A short cheer line over the island (fed, grew, new decoration). */
@@ -330,9 +338,9 @@ export function HubScreen({
         </p>
       )}
       {rest && (
-        <div className="rest-card card" role="status" data-testid="rest">
-          <p className="stage-name">{ko.rest.title}</p>
-          <p className="mt-1 text-xl">{ko.rest.body}</p>
+        <div className="rest-card card" role="status" data-testid="rest" data-kind={rest}>
+          <p className="stage-name">{rest === 'day' ? ko.rest.dayTitle : ko.rest.title}</p>
+          <p className="mt-1 text-xl">{rest === 'day' ? ko.rest.dayBody : ko.rest.body}</p>
           <Button
             tone="primary"
             className="mt-3"
@@ -342,7 +350,7 @@ export function HubScreen({
               setRest(false);
             }}
           >
-            {ko.rest.ok}
+            {rest === 'day' ? ko.rest.dayOk : ko.rest.ok}
           </Button>
         </div>
       )}

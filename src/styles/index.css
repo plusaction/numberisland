@@ -1116,6 +1116,106 @@
     font-size: 1.1rem;
     color: color-mix(in oklab, var(--color-ink) 80%, transparent);
   }
+  /* 🔒 어른 메뉴: the door fills from the left while it is held (3 s); letting go empties it */
+  .parent-gate {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.2rem 1rem;
+    min-height: 3.2rem;
+    line-height: 1.1;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    background: color-mix(in oklab, var(--color-lavender) 22%, white);
+  }
+  .parent-gate::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: calc(var(--held, 0) * 100%);
+    background: color-mix(in oklab, var(--color-lavender) 70%, white);
+  }
+  .parent-gate > * {
+    position: relative;
+  }
+  .parent-gate small {
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+  }
+  .parent-panel .parent-h {
+    margin-top: 1.1rem;
+    padding-top: 0.7rem;
+    border-top: 2px dashed color-mix(in oklab, var(--color-ink) 18%, transparent);
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+  }
+  .parent-report,
+  .parent-notebook,
+  .parent-empty {
+    margin-top: 0.4rem;
+    font-family: var(--font-sans);
+    font-size: 1.05rem;
+  }
+  .parent-sub {
+    margin-top: 0.6rem;
+    font-weight: 700;
+  }
+  .parent-week {
+    display: block;
+    width: 100%;
+    max-width: 16rem;
+    height: auto;
+    margin-top: 0.3rem;
+  }
+  .parent-week .pw-all {
+    fill: color-mix(in oklab, var(--color-sea) 22%, white);
+  }
+  .parent-week .pw-ok {
+    fill: var(--color-sea);
+  }
+  .parent-week .pw-day {
+    font-size: 11px;
+    fill: var(--color-ink);
+  }
+  .parent-skills,
+  .parent-slips {
+    margin-top: 0.5rem;
+    display: grid;
+    gap: 0.35rem;
+  }
+  .parent-skills li {
+    display: grid;
+    grid-template-columns: 1fr 5rem;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .ps-bar {
+    display: block;
+    height: 0.6rem;
+    border-radius: 99px;
+    background: color-mix(in oklab, var(--color-leaf) 18%, white);
+    overflow: hidden;
+  }
+  .ps-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--color-leaf);
+  }
+  .note-q {
+    margin-top: 0.5rem;
+    font-family: var(--font-num, var(--font-display));
+    font-size: 2rem;
+    text-align: center;
+  }
+  .save-keys .note-choice {
+    min-width: 4.5rem;
+    min-height: 3.2rem;
+    font-size: 1.6rem;
+  }
   .hub-gear {
     margin-left: auto;
   }
