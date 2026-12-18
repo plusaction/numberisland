@@ -6,6 +6,7 @@ import { useWorld } from '../../app/WorldHost';
 import { SESSION, type SessionEvent, type SessionState, sessionFlags } from '../../application/machines';
 import { currentMap, type GameStore } from '../../application/stores/game';
 import { stageFixes, WATCH_START, watch } from '../../application/usecases/watchdog';
+import { BALANCE } from '../../domain/balance';
 import { comboHit } from '../../domain/combo';
 import { stageStep } from '../../domain/edu/steps';
 import { next } from '../../domain/fsm';
@@ -25,6 +26,7 @@ import { audio } from '../../infra/audio/audio';
 import { buzz } from '../../infra/platform/haptics';
 import { stopSpeaking } from '../../infra/tts/tts';
 import type { HudView } from '../../stages/_shared/module';
+import { isBonus } from '../../stages/_shared/round';
 import { createStageRuntime, type StageRuntime } from '../../stages/_shared/runtime';
 import { type AnyStageModule, STAGE_LOADERS } from '../../stages/registry';
 import { Button } from '../components/Button';
@@ -59,6 +61,8 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
   /** combo step just reached (3 · 5 · 8 in a row, D65): badge + edge glow for a moment */
   const [combo, setCombo] = useState<{ n: number; level: number } | null>(null);
   const [finale, setFinale] = useState(false);
+  /** The announced bonus puzzle is on (V2 5.3) — same ribbon place as the finale. */
+  const [bonus, setBonus] = useState(false);
   const sessionRef = useRef<SessionState>(SESSION.initial);
   // one explicit state for the sitting (tutorial / playing / hint / finished) instead of loose flags
   const [session, send] = useReducer(
@@ -216,6 +220,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         setFlyHold(flying);
         setHud(mod.hud(s));
         setFinale(!!mod.finale?.(s));
+        setBonus(isBonus(c) && !c.highlights.includes('bonus') && s.phase !== 'done');
       }
       // a picked number flies from the 3D thing into its ? box (bomb wires)
       const picks = mod.picks?.(s);
@@ -465,6 +470,11 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         {finale && (
           <p className="finale-ribbon" data-testid="finale">
             {selected === 'cardbattle' ? ko.stageHud.matchPoint : ko.stageHud.finale}
+          </p>
+        )}
+        {bonus && !finale && (
+          <p className="finale-ribbon bonus-ribbon" data-testid="bonus">
+            {fmt(ko.stageHud.bonus, { n: BALANCE.bonus.coins })}
           </p>
         )}
         <GoalTiles goal={hud.goal} hideNew={flyHold} />

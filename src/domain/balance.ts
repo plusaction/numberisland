@@ -33,6 +33,11 @@ export const BALANCE = {
   cards: { rounds: 5, perfectBonus: 1 },
   /** The last puzzle of a round is the "big one": same maths, extra coins for solving it. */
   finaleBonus: 3,
+  /**
+   * V2 5.3: one bonus puzzle at a fixed place in every long round (the 4th — never random, announced on screen):
+   * solving it (any try) adds these coins. Rounds shorter than `minPuzzles` have none.
+   */
+  bonus: { at: 3, coins: 2, minPuzzles: 6 },
   /** Slime: coins for making the target in the fewest merges ("깔끔!"). */
   slimeNeatBonus: 1,
   /** Fishing: coins for also catching the second pair when the pond holds one (optional). */

@@ -887,6 +887,9 @@
     font-size: 1.15rem;
   }
   /* the round's big one: a ribbon riding on top of the goal box */
+  .finale-ribbon.bonus-ribbon {
+    background: #ffd84d;
+  }
   .finale-ribbon {
     position: absolute;
     bottom: calc(100% - 0.55rem);

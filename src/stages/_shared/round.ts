@@ -355,12 +355,18 @@ export function recordAttempt(
   const streak = core.streak + 1;
   const highlights = [...core.highlights];
   if (q.tags.includes('SIX_SEVEN')) highlights.push('sixSeven');
+  // the announced bonus puzzle (always the same place in the round): extra coins once (V2 5.3)
+  const bonus = isBonus(core) && !highlights.includes('bonus');
+  if (bonus) highlights.push('bonus');
   return {
     ...core,
     session,
     answers,
     correct: core.correct + 1,
-    coins: core.coins + coinsForAnswer(true, core.puzzleHints + core.hintCarry),
+    coins:
+      core.coins +
+      coinsForAnswer(true, core.puzzleHints + core.hintCarry) +
+      (bonus ? BALANCE.bonus.coins : 0),
     streak,
     highlights,
   };
@@ -370,6 +376,10 @@ export function takeHint(core: RoundCore): RoundCore {
   if (!core.asked || core.puzzleHints >= 4) return core;
   return { ...core, puzzleHints: core.puzzleHints + 1, hintsUsed: core.hintsUsed + 1 };
 }
+
+/** The bonus puzzle: a fixed place in long rounds (the 4th), shown with a ribbon — never chance (V2 5.3). */
+export const isBonus = (core: Pick<RoundCore, 'index' | 'puzzles'>) =>
+  core.puzzles >= BALANCE.bonus.minPuzzles && core.index === BALANCE.bonus.at;
 
 /** The last puzzle of a round — the "big one" (same maths; the stage dresses it up). */
 export const isFinale = (core: RoundCore) => core.puzzles > 1 && core.index === core.puzzles - 1;
