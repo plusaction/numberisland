@@ -8,7 +8,12 @@ import { currentMap, type GameStore } from '../../application/stores/game';
 import { stageFixes, WATCH_START, watch } from '../../application/usecases/watchdog';
 import { comboHit } from '../../domain/combo';
 import { next } from '../../domain/fsm';
-import { applyPartialRound, applyRoundResult } from '../../domain/progression/progression';
+import {
+  applyPartialRound,
+  applyRoundResult,
+  bankCoins,
+  unbanked,
+} from '../../domain/progression/progression';
 import { createRng } from '../../domain/rng/rng';
 import { pickPraise, praiseCategory } from '../../domain/scoring/praise';
 import { PLAYABLE } from '../../domain/stage/types';
@@ -59,6 +64,8 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     SESSION.initial,
   );
   const rtRef = useRef<StageRuntime<unknown, unknown> | null>(null);
+  /** Gems of the running round already saved when the page was hidden (V2 1.3). */
+  const bankedRef = useRef(0);
   const praiseHistory = useRef<string[]>([]);
   const togglesRef = useRef<HTMLDivElement | null>(null);
   /** The toggle key just pressed (flash + burst); `n` restarts the burst on every press. */
@@ -120,9 +127,10 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       (final) => {
         send('round.done');
         const result = { ...mod.rules.summary(final), map: mapIdx };
+        // gems banked when the page was hidden are already saved: add only the rest (V2 1.3)
         const outcome = applyRoundResult(
           store.getState().profile ?? profile,
-          result,
+          unbanked(result, bankedRef.current),
           new Date().toISOString(),
           PLAYABLE,
           new Date().getTimezoneOffset(),
@@ -134,6 +142,17 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       },
     );
     rtRef.current = rt as StageRuntime<unknown, unknown>;
+    bankedRef.current = 0;
+    // the page is being hidden (tab switched, closed, phone locked): put this round's gems away now (V2 1.3)
+    const bank = () => {
+      if (!document.hidden || rt.state.phase === 'done') return;
+      const earned = (mod.rules.summary(rt.state) as { coins: number }).coins;
+      const p = store.getState().profile;
+      if (!p || earned <= bankedRef.current) return;
+      store.getState().setProfile(bankCoins(p, earned - bankedRef.current));
+      bankedRef.current = earned;
+    };
+    document.addEventListener('visibilitychange', bank);
     // test/automation hook (e2e plays rounds through the same action path as a child)
     (globalThis as { __stage?: unknown }).__stage = {
       runtime: rt,
@@ -239,6 +258,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       else exitRef.current();
     });
     return () => {
+      document.removeEventListener('visibilitychange', bank);
       offKeys();
       unsub();
       window.clearTimeout(praiseTimer);
@@ -271,7 +291,13 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     if (rt && mod && p && rt.state.phase !== 'done') {
       store
         .getState()
-        .setProfile(applyPartialRound(p, mod.rules.summary(rt.state), new Date().toISOString()));
+        .setProfile(
+          applyPartialRound(
+            p,
+            unbanked(mod.rules.summary(rt.state), bankedRef.current),
+            new Date().toISOString(),
+          ),
+        );
     }
     store.getState().go('hub');
   };

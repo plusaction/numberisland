@@ -321,3 +321,71 @@ test('[fishing] tapping a fish puts its number into the goal sentence (user repo
   await expect.poll(() => same.count(), { timeout: 10_000 }).toBeGreaterThan(before);
   await expect(same.last()).toBeVisible({ timeout: 3_000 });
 });
+
+test('[V2 1.3] closing the tab mid-round keeps the gems earned so far (P2)', async ({ page }, info) => {
+  test.setTimeout(240_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  const coins = () =>
+    page.evaluate(
+      () =>
+        (
+          globalThis as unknown as { __store: { getState(): { profile: { economy: { coins: number } } } } }
+        ).__store.getState().profile.economy.coins,
+    );
+  const before = await coins();
+  await page.evaluate(() => {
+    // biome-ignore lint/suspicious/noExplicitAny: test hook
+    const st = (globalThis as any).__store.getState();
+    const p = structuredClone(st.profile);
+    p.tutorialSeen.bubble = true;
+    p.settings.allIslands = true;
+    st.setProfile(p);
+    st.sail(2);
+    st.select('bubble');
+    st.go('intro');
+  });
+  await page.getByTestId('go').click();
+  await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', 'bubble', { timeout: 30_000 });
+  // two right answers, then the page is hidden (tab closed / phone locked) and reloaded
+  for (let k = 0; k < 2; k++) {
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              (globalThis as unknown as { __stage: { info(): { acceptsInput: boolean } } }).__stage.info()
+                .acceptsInput,
+          ),
+        { timeout: 30_000 },
+      )
+      .toBe(true);
+    await page.evaluate(() =>
+      (globalThis as unknown as { __stage: { solveOne(): void } }).__stage.solveOne(),
+    );
+  }
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (globalThis as unknown as { __stage: { runtime: { state: { core: { coins: number } } } } }).__stage
+            .runtime.state.core.coins,
+      ),
+    )
+    .toBeGreaterThan(0);
+  const earned = await page.evaluate(
+    () =>
+      (globalThis as unknown as { __stage: { runtime: { state: { core: { coins: number } } } } }).__stage
+        .runtime.state.core.coins,
+  );
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(coins).toBe(before + earned);
+  // wait for the save to reach IndexedDB, then reload
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+  expect(await coins()).toBe(before + earned);
+});

@@ -242,3 +242,17 @@ export function applyPartialRound(before: Profile, result: RoundResult, nowIso: 
     ...(result.adaptiveAfter ? { adaptive: result.adaptiveAfter } : {}),
   };
 }
+
+/**
+ * V2 1.3: gems earned so far in a round are put away the moment the page is hidden (a child may close the
+ * tab mid-round). The round's later save then counts only what was not banked yet — never twice, never less.
+ */
+export function bankCoins(before: Profile, n: number): Profile {
+  if (n <= 0) return before;
+  return { ...before, economy: { ...before.economy, coins: before.economy.coins + n } };
+}
+
+/** The part of a round result not banked yet (`banked` gems already went into the profile). */
+export function unbanked<R extends { coins: number }>(result: R, banked: number): R {
+  return { ...result, coins: Math.max(0, result.coins - banked) };
+}
