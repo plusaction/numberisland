@@ -106,7 +106,7 @@ for (const id of STAGES) {
     expect(tried).toBeGreaterThan(0);
     expect(dead, 'targets that did not react to a tap').toEqual([]);
     // V2 2.1: a finger landing 20 px beside a target (on the side away from its neighbours) still presses it
-    if (id === 'slime' || id === 'race') return; // drag merges / steering cross: no single-target taps
+    if (id === 'slime') return; // drag merges: no single-target taps
     const missed: string[] = [];
     for (const tid of ids) {
       const ready = await page.evaluate(
