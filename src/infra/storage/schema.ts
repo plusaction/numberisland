@@ -22,7 +22,7 @@ const settings = v.object({
   restMinutes: v.picklist([0, 10, 15, 20, 30]),
   dailyLimitMinutes: nonNeg,
   shakeIntensity: prob,
-  numberStep: v.picklist([1, 2, 3]),
+  numberStep: v.picklist([1, 2, 3, 4, 5]),
   haptics: v.boolean(),
   allIslands: v.boolean(),
 });

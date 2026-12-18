@@ -1,17 +1,20 @@
 /**
- * The one number-step dial (D61): ① one-digit, ② two-digit with one-digit, ③ two-digit pairs. Shown on the
+ * The one number-step dial (D61): ① one-digit, ② two-digit with one-digit, ③ two-digit pairs (grade 2 adds
+ * ④ three-digit and ⑤ four-digit, shown only when the term setting reaches 2-1 / 2-2). Shown on the
  * island's top bar and in the settings sheet; a pick is saved with the profile and every stage uses it.
  * Shape + colour: each step shows 1–3 dots and an example sum, not colour alone (P9).
  */
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
-import { NUMBER_STEPS, type NumberStep } from '../../domain/edu/steps';
+import { maxStepForTerm, NUMBER_STEPS, type NumberStep } from '../../domain/edu/steps';
 import { ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
 import { buzz } from '../../infra/platform/haptics';
 
 export function StepPicker({ store, compact = false }: { store: GameStore; compact?: boolean }) {
   const step = useStore(store, (s) => s.profile?.settings.numberStep ?? 1);
+  // ④ three-digit and ⑤ four-digit appear once the grown-up's term reaches grade 2 (V2 7.1)
+  const top = useStore(store, (s) => maxStepForTerm(s.profile?.settings.term ?? '1-2'));
   const pick = (v: NumberStep) => {
     const p = store.getState().profile;
     if (!p || p.settings.numberStep === v) return;
@@ -26,7 +29,7 @@ export function StepPicker({ store, compact = false }: { store: GameStore; compa
       data-testid="number-step"
       data-step={step}
     >
-      {NUMBER_STEPS.map((v) => (
+      {NUMBER_STEPS.filter((v) => v <= top).map((v) => (
         <button
           key={v}
           type="button"
@@ -41,7 +44,7 @@ export function StepPicker({ store, compact = false }: { store: GameStore; compa
             {ko.hub.stepWord} {ko.hub.stepNames[v - 1]}
           </span>
           <span className="step-dots" aria-hidden="true">
-            {'●'.repeat(v)}
+            {v <= 3 ? '●'.repeat(v) : '◆'.repeat(v - 3)}
           </span>
           {!compact && <span className="step-eg">{ko.hub.stepExamples[v - 1]}</span>}
         </button>

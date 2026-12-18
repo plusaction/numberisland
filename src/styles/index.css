@@ -287,6 +287,22 @@
   .step-on.step-3 {
     background: color-mix(in oklab, var(--color-berry) 35%, white);
   }
+  .step-4 .step-dots {
+    color: #6a4fc9;
+  }
+  .step-5 .step-dots {
+    color: var(--color-sun-deep);
+  }
+  .step-on.step-4 {
+    background: color-mix(in oklab, var(--color-lavender) 45%, white);
+  }
+  .step-on.step-5 {
+    background: color-mix(in oklab, var(--color-sun) 40%, white);
+  }
+  /* five keys (grade 2 terms): the examples stay off so the bar still fits a phone */
+  .step-picker:has(.step-5) .step-eg {
+    display: none;
+  }
   .step-on .step-num {
     background: var(--color-sun);
   }

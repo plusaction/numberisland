@@ -29,6 +29,7 @@ import {
   STAGE_GROUP,
   STAGE_IDS,
   STAGE_PLAYERS,
+  STAGE_STEP_CAP,
   type StageId,
 } from '../../domain/stage/types';
 import { fmt, ko } from '../../i18n/ko';
@@ -407,6 +408,12 @@ export function HubScreen({
           <SpeakButton text={name} />
         </div>
         {rec === selected && <p className="ribbon">{ko.hub.recommended}</p>}
+        {/* the island is on ④/⑤ but this stage is built for up to ③: say so instead of surprising the child */}
+        {playable && profile && profile.settings.numberStep > STAGE_STEP_CAP[selected] && (
+          <p className="tag step-cap" data-testid="step-cap">
+            {fmt(ko.hub.stepCap, { n: STAGE_STEP_CAP[selected] })}
+          </p>
+        )}
         {/* phones: the card stays short so the picked portal shows above it */}
         <div className="mt-2 flex flex-wrap gap-2 max-sm:hidden">
           {STAGE_SKILLS[selected].slice(0, 3).map((k) => (

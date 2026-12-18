@@ -101,11 +101,11 @@ export type RaceAction =
   | { t: 'mode'; mode: 'dash' | 'shield' };
 export const CROSS_ID = 200;
 
-/** A number sentence with four different number answers, everything 0..99. */
+/** A number sentence with four different number answers, everything 0..9999 (the island step sizes it). */
 export function preferRace(q: Question): boolean {
   if (q.form !== 'EXPR' && q.form !== 'MISSING') return false;
   if (q.operands.length !== 2) return false;
-  if (q.answer < 0 || q.answer > 99 || q.result < 0 || q.result > 99) return false;
+  if (q.answer < 0 || q.answer > 9999 || q.result < 0 || q.result > 9999) return false;
   const values = q.choices.filter((c) => c.display === undefined).map((c) => c.value);
   return new Set(values).size >= 4 && values.includes(q.answer);
 }

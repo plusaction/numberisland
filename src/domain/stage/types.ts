@@ -142,3 +142,28 @@ export interface StageRules<S, A> {
   isDone(state: S): boolean;
   summary(state: S): RoundResult;
 }
+
+/**
+ * The highest number step each stage plays (V2 7.2). Stages whose pieces are tens and ones (fruit boxes,
+ * castle rods), whose path is a two-digit number line (frog, train), whose code lock has two digits (escape)
+ * or whose decoys are built for two-digit sums (bubble, scale, bee, pizza, zombie) keep their ③ shape when
+ * the island is on ④/⑤. The rest play three- and four-digit numbers too.
+ */
+export const STAGE_STEP_CAP: Record<StageId, 3 | 5> = {
+  fishing: 5,
+  bomb: 5,
+  slime: 5,
+  escape: 3,
+  cardbattle: 5,
+  pizza: 3,
+  race: 5,
+  zombie: 3,
+  frog: 3,
+  scale: 3,
+  fruit: 3,
+  bubble: 3,
+  train: 3,
+  bee: 3,
+  castle: 3,
+  rocket: 5,
+};

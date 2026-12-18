@@ -15,6 +15,7 @@ import {
   noteChoices,
   noteText,
 } from '../../domain/edu/report';
+import { maxStepForTerm } from '../../domain/edu/steps';
 import { MISCONCEPTIONS, type MisconceptionTag } from '../../domain/edu/types';
 import { fitProfileToTerm, type Settings } from '../../domain/profile';
 import { fmt, ko } from '../../i18n/ko';
@@ -285,7 +286,11 @@ export function ParentPanel({
   const set = (patch: Partial<Settings>, refit = false) => {
     const p = store.getState().profile;
     if (!p) return;
-    const next = { ...p, settings: { ...p.settings, ...patch } };
+    const settings = { ...p.settings, ...patch };
+    // a lower term hides ④/⑤: the island step comes down with it (never above what the term offers)
+    const cap = maxStepForTerm(settings.term);
+    if (settings.numberStep > cap) settings.numberStep = cap;
+    const next = { ...p, settings };
     store.getState().setProfile(refit ? fitProfileToTerm(next) : next);
   };
   const todayMin =

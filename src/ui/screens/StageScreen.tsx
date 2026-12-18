@@ -7,6 +7,7 @@ import { SESSION, type SessionEvent, type SessionState, sessionFlags } from '../
 import { currentMap, type GameStore } from '../../application/stores/game';
 import { stageFixes, WATCH_START, watch } from '../../application/usecases/watchdog';
 import { comboHit } from '../../domain/combo';
+import { stageStep } from '../../domain/edu/steps';
 import { next } from '../../domain/fsm';
 import { addPlayTime } from '../../domain/profile';
 import {
@@ -17,7 +18,7 @@ import {
 } from '../../domain/progression/progression';
 import { createRng } from '../../domain/rng/rng';
 import { pickPraise, praiseCategory } from '../../domain/scoring/praise';
-import { PLAYABLE } from '../../domain/stage/types';
+import { PLAYABLE, STAGE_STEP_CAP } from '../../domain/stage/types';
 import { auditLabels } from '../../engine/numbers/label-audit';
 import { fmt, ko, PRAISE_POOL_SIZES, praiseText } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
@@ -123,7 +124,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     const mapIdx = currentMap(st, selected);
     // the island's one number step decides the numbers in every stage (D61)
     const init = mod.rules.init(seed, profile.adaptive.level, {
-      step: profile.settings.numberStep,
+      step: stageStep(profile.settings.numberStep, STAGE_STEP_CAP[mod.id]),
       term: profile.settings.term,
       day: today(),
       adaptive: profile.adaptive,

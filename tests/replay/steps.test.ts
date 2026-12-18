@@ -87,3 +87,42 @@ for (const [name, mod] of MODULES) {
     }
   });
 }
+
+import { maxStepForTerm, stageStep } from '../../src/domain/edu/steps';
+import { STAGE_STEP_CAP } from '../../src/domain/stage/types';
+
+/** V2 7.1/7.2: grade 2 adds ④ three-digit and ⑤ four-digit — the stages built for them play them fully. */
+for (const [name, mod] of MODULES) {
+  if (STAGE_STEP_CAP[name] < 5) continue;
+  describe(`[V2 7.2:${name}] 숫자 단계 ④⑤`, () => {
+    for (const step of [4, 5] as const) {
+      it(`step ${step}: every question has the step's size, rounds finish, carrying joins in`, () => {
+        let carried = 0;
+        let big = 0;
+        for (let seed = 0; seed < 6; seed++) {
+          for (const q of play(mod, step, seed)) {
+            expect(fitsStep(q, step), `${name}/${seed}: ${q.operands.join(` ${q.ops[0]} `)}`).toBe(true);
+            if (Math.max(...q.operands, q.result) >= (step === 4 ? 100 : 1000)) big++;
+            if (q.skill === 'ADD_CARRY' || q.skill === 'SUB_BORROW') carried++;
+          }
+        }
+        expect(big).toBeGreaterThan(0);
+        expect(carried, `${name} step ${step} carries`).toBeGreaterThan(0);
+      });
+    }
+  });
+}
+
+describe('[V2 7.1] 진도와 단계', () => {
+  it('grade-1 terms stop at ③, 2-1 opens ④, 2-2 opens ⑤', () => {
+    expect(maxStepForTerm('1-1')).toBe(3);
+    expect(maxStepForTerm('1-2')).toBe(3);
+    expect(maxStepForTerm('2-1')).toBe(4);
+    expect(maxStepForTerm('2-2')).toBe(5);
+  });
+  it('a stage built up to ③ plays ③ when the island is on ④/⑤', () => {
+    expect(stageStep(5, STAGE_STEP_CAP.fruit)).toBe(3);
+    expect(stageStep(4, STAGE_STEP_CAP.race)).toBe(4);
+    expect(stageStep(2, STAGE_STEP_CAP.fruit)).toBe(2);
+  });
+});
