@@ -2,7 +2,7 @@
  * Runs a stage: queues actions from pointer/keyboard/HUD, steps the pure rules at 60 Hz,
  * syncs the 3D scene every frame and notifies the HUD when anything it shows changes.
  */
-import { Raycaster, Vector2 } from 'three/webgpu';
+import { type Object3D, Raycaster, Vector2 } from 'three/webgpu';
 import type { InputFrame } from '../../domain/stage/types';
 import { keepReadable } from '../../engine/numbers/keep-readable';
 import type { RenderWorld } from '../../engine/world';
@@ -30,10 +30,14 @@ export interface StageRuntime<S, A> extends SceneController {
    * Measured with performance.now() on the real frame loop.
    */
   readonly latencyMs: number[];
+  /** V2 2.2 / 0.4: ms from pointerdown to the frame where the pressed toy first squashes. */
+  readonly pressMs: number[];
 }
 
 /** How far (CSS px) beside a target a tap still counts as that target (V2 2.1). */
 export const MAGNET_PX = 36;
+/** How long a press squash lasts (V2 2.2). */
+export const PRESS_S = 0.16;
 /** A repeat of the very same press within this many ms is a bouncing finger, not a second press (V2 2.3). */
 export const DOUBLE_PRESS_MS = 250;
 
@@ -51,6 +55,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   const frames: InputFrame<A>[] = [];
   const latency: number[] = [];
   const latencyMs: number[] = [];
+  const pressMs: number[] = [];
   let pendingAt: number | null = null;
   let consumedAt: number | null = null;
   const scene: StageScene<S, A> = mod.createScene(world, ctx);
@@ -89,11 +94,30 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     for (let n = o; n; n = n.parent as typeof o) if (!n.visible) return false;
     return true;
   };
-  const onProxy = (x: number, y: number): boolean => {
+  const proxyAt = (x: number, y: number): Object3D | null => {
     proxyRay.setFromCamera(magnetNdc.set(x, y), world.camera);
-    return proxyRay
-      .intersectObjects(world.scene.children, true)
-      .some((h) => h.object.userData.hit !== undefined && shown(h.object));
+    return (
+      proxyRay
+        .intersectObjects(world.scene.children, true)
+        .find((h) => h.object.userData.hit !== undefined && shown(h.object))?.object ?? null
+    );
+  };
+  const onProxy = (x: number, y: number): boolean => proxyAt(x, y) !== null;
+  /**
+   * V2 2.2 — every toy answers the finger at once: the thing a press lands on squashes a little and springs
+   * back (≈ 0.16 s), in the same frame as the press, whatever the stage does next. The pulse is put on after
+   * the scene has posed the toy and taken off before it poses it again, so it never adds up.
+   */
+  let pulse: { obj: Object3D; t: number; k: number; at: number } | null = null;
+  const press = (x: number, y: number) => {
+    const hit = proxyAt(x, y);
+    // a proxy may name its toy (`userData.press`) when it does not sit inside it
+    const named = hit?.userData.press as Object3D | undefined;
+    const toy = named ?? hit?.parent;
+    // a proxy sitting straight on a stage root (or the scene) has no toy of its own to squash
+    if (!toy || toy === world.scene || (!named && toy.parent === world.scene)) return;
+    if (pulse) pulse.obj.scale.divideScalar(pulse.k);
+    pulse = { obj: toy, t: -1, k: 1, at: performance.now() };
   };
   const notify = () => {
     for (const fn of subs) fn(state);
@@ -106,6 +130,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     frames,
     latencyTicks: latency,
     latencyMs,
+    pressMs,
     locked: false,
     paused: false,
     dispatch(a) {
@@ -177,6 +202,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     },
     pointer(p: PointerInfo) {
       if (rt.locked || finished) return;
+      if (p.type === 'down') press(p.x, p.y);
       let emitted = false;
       const emit = (a: A) => {
         emitted = true;
@@ -209,7 +235,21 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   const origUpdate = rt.update;
   rt.update = (dt, input) => {
     origUpdate(dt, input);
+    if (pulse) pulse.obj.scale.divideScalar(pulse.k);
     scene.sync(state, prev, dt);
+    if (pulse) {
+      // the first frame after the press shows the deepest squash at once
+      if (pulse.t < 0) {
+        pressMs.push(performance.now() - pulse.at);
+        pulse.t = 0;
+      } else pulse.t += dt;
+      // 0.86 at once, back through 1.06 to 1 — a press, not a wobble (gentler with reduced motion)
+      const u = Math.min(1, pulse.t / PRESS_S);
+      const dip = ctx.reducedMotion ? 0.06 : 0.14;
+      pulse.k = u >= 1 ? 1 : 1 - dip * Math.cos(u * Math.PI * 1.5) * (1 - u);
+      pulse.obj.scale.multiplyScalar(pulse.k);
+      if (u >= 1) pulse = null;
+    }
     // every number stays readable on this screen size (V2 3.1)
     const el = world.renderer.domElement;
     keepReadable(world.scene, world.camera, el.clientWidth, el.clientHeight, dt);

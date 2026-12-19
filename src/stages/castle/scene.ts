@@ -192,6 +192,9 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
     proxyAt(TAKE_TEN, 1.9, 3.0, TENS_X0 + 4 * TEN_GAP, 1.5, BUILD_Z),
     proxyAt(TAKE_ONE, 0.5, 3.0, ONES_X, 1.5, BUILD_Z),
   ];
+  // the crates squash under the finger (V2 2.2)
+  (proxies[0] as Mesh).userData.press = tenCrate.g;
+  (proxies[1] as Mesh).userData.press = oneCrate.g;
 
   let shownTens = -1;
   let shownOnes = -1;

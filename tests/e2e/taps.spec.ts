@@ -105,6 +105,16 @@ for (const id of STAGES) {
     }
     expect(tried).toBeGreaterThan(0);
     expect(dead, 'targets that did not react to a tap').toEqual([]);
+    // V2 0.4 / 2.2: pointerdown → the frame where the pressed toy squashes (logged for docs/V2_LATENCY.md)
+    const press = await page.evaluate(
+      () =>
+        (globalThis as unknown as { __stage: { runtime: { pressMs?: number[] } } }).__stage.runtime.pressMs ??
+        [],
+    );
+    const ps = press.slice().sort((a, b) => a - b);
+    console.info(
+      `[press:${id}:${info.project.name}] n ${ps.length} median ${ps.length ? (ps[Math.floor(ps.length / 2)] as number).toFixed(0) : '-'} ms max ${ps.length ? (ps[ps.length - 1] as number).toFixed(0) : '-'} ms`,
+    );
     // V2 2.1: a finger landing 20 px beside a target (on the side away from its neighbours) still presses it
     if (id === 'slime') return; // drag merges: no single-target taps
     const missed: string[] = [];

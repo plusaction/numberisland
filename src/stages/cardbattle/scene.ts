@@ -147,6 +147,7 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
       const c = card(TINTS[i % TINTS.length] as string, v);
       root.add(c.group);
       const proxy = hitSphere(0.95, i);
+      proxy.userData.press = c.group; // the card squashes under the finger (V2 2.2)
       root.add(proxy);
       proxies.push(proxy);
       mine.push({ card: c, spring: new Spring(0, 200, 10), proxy });
