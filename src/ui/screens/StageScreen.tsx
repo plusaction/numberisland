@@ -35,6 +35,7 @@ import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { FeedbackOverlay } from '../hints/FeedbackOverlay';
 import { HintBody, HintPanel, PairHint } from '../hints/HintPanel';
+import { CheerFriend, cheerWho } from '../hud/CheerFriend';
 import { FingerPreview } from '../hud/FingerPreview';
 import { RaceBar, RoomCut, SayBubble, StepGuide } from '../hud/StageGuide';
 import { ChoiceCross } from '../question/ChoiceCross';
@@ -496,6 +497,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       <section className="hud-goal card" data-testid="goal" aria-live="polite">
         {finale && (
           <p className="finale-ribbon" data-testid="finale">
+            <CheerFriend who={cheerWho(selected, 2)} />
             {selected === 'cardbattle' ? ko.stageHud.matchPoint : ko.stageHud.finale}
           </p>
         )}
@@ -553,6 +555,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
               exit={{ opacity: 0 }}
               transition={{ type: 'spring', stiffness: 420, damping: 12 }}
             >
+              <CheerFriend who={cheerWho(selected, combo.level)} />
               <span aria-hidden="true">{'★'.repeat(combo.level)}</span>{' '}
               {fmt(ko.stageHud.combo, { n: combo.n })}
             </motion.p>

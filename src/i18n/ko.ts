@@ -326,6 +326,11 @@ export const ko = {
     stamped: '📅 오늘의 모험 도장 꾹!',
     stamps: '도장 {n}개',
   },
+  cheer: {
+    monster: '괴물 친구 응원',
+    sheep: '구름 양 응원',
+    bird: '무지개 새 응원',
+  },
   friend: {
     feed: '먹이 주기',
     bag: '간식 {n}개',

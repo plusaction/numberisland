@@ -2405,10 +2405,42 @@
   }
 }
 
+/* 🎉 island friend cheering next to the combo badge / finale ribbon (V2 5.4) */
+.cheer-friend {
+  width: 1.9em;
+  height: 1.9em;
+  vertical-align: middle;
+  margin-inline-end: 0.1em;
+  flex: none;
+  filter: drop-shadow(0 0 1.5px rgb(59 51 85 / 0.55)) drop-shadow(0 2px 0 rgb(0 0 0 / 0.15));
+  animation: cheer-hop 0.5s ease-in-out 3 alternate;
+}
+.finale-ribbon .cheer-friend {
+  width: 1.5em;
+  height: 1.5em;
+}
+@keyframes cheer-hop {
+  from {
+    transform: translateY(0) rotate(-6deg);
+  }
+  to {
+    transform: translateY(-0.25em) rotate(6deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cheer-friend {
+    animation: none;
+  }
+}
+
 /* combos (D65): 3 · 5 · 8 right answers in a row — a badge under the goal and a soft glowing frame */
 .combo-badge {
   margin: 0.4rem auto 0;
   width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  white-space: nowrap;
   padding: 0.3rem 1.1rem;
   border-radius: 999px;
   font-family: var(--font-display);
