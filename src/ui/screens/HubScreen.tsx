@@ -529,12 +529,20 @@ export function HubScreen({
               className={`seg-btn duo-key ${players2 === 2 ? 'seg-on' : ''}`}
               aria-pressed={players2 === 2}
               data-testid="duo"
+              aria-label={ko.hub.duo}
+              title={ko.hub.duo}
               onClick={() => {
                 store.getState().setPlayers(players2 === 2 ? 1 : 2);
                 audio.play('ui.tap');
               }}
             >
-              {ko.hub.duo}
+              {/* phones: the two-children icon alone, so the row never runs off the card (art review 3.4) */}
+              <span aria-hidden="true" className="sm:hidden text-2xl">
+                {ko.hub.duo.split(' ')[0]}
+              </span>
+              <span aria-hidden="true" className="max-sm:hidden">
+                {ko.hub.duo}
+              </span>
             </button>
           </div>
         ) : (
