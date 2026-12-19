@@ -45,6 +45,7 @@ import type { PointerInfo, SceneController } from '../common/controller';
 import { DECOR_SIZE, DECOR_SPOT, type Decor, decorModel } from './decor';
 import { createFriend } from './friend';
 import { portalModel } from './portal-models';
+import { type RainbowIsland, rainbowIsland } from './rainbow-island';
 import { initWander, type Obstacle, stepWander, type WanderWorld } from './wander';
 
 const ZONE_COLOR = {
@@ -477,7 +478,17 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const friends2: { o: Object3D; r: number; y: number; speed: number; ph: number; flap: Object3D[] }[] = [];
   /** Balloons, sheep and birds that drift into the view toward a portal turn see-through (D68). */
   const inTheWay: Object3D[] = [];
+  let land: RainbowIsland | null = null;
   if (islandId === 2) {
+    // the island's own landscape: ring path, waterfall pond + rainbow bridge, candy trees (V2 4.2)
+    land = rainbowIsland({
+      portalDegs: ISLAND_STAGES[2].map((id) => ANGLES[id]),
+      low: world.governor.tier === 'low',
+      calm: opts.reducedMotion,
+      emit: (at, n) => world.particles.emit('sparkle', at, n),
+    });
+    root.add(land.group);
+    obstacles.push(...land.obstacles);
     const bow = decorModel('rainbow');
     root.add(bow.group);
     decorBow = bow;
@@ -736,6 +747,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         if (!opts.reducedMotion) p.group.rotation.y += dt * (sid === selected ? 0.8 : 0.15);
       }
       crown.scale.setScalar(1 + Math.sin(t * 1.3) * 0.015);
+      land?.update(dt);
       if (!opts.reducedMotion) {
         boat.position.y = -0.35 + Math.sin(t * 1.4) * 0.06;
         boat.rotation.x = Math.sin(t * 1.1) * 0.05;
@@ -881,6 +893,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       }
     },
     dispose() {
+      land?.dispose();
       releaseTree(root);
       mirror?.dispose();
     },

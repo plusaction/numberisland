@@ -38,6 +38,12 @@ export interface RainbowDressOptions {
   seed: string;
   /** Particles for the pollen drift (skipped when absent). */
   emit?: (at: { x: number; y: number; z: number }, n: number) => void;
+  /** The rainbow far behind (off where the scene has its own rainbow, e.g. the hub). Default on. */
+  arc?: boolean;
+  /** Flower tufts on the rim (off where the scene grows its own). Default on. */
+  flowers?: boolean;
+  /** Height of the foam band (the water level). Default -0.9 (stage maps). */
+  foamY?: number;
 }
 
 export interface RainbowDress {
@@ -82,11 +88,11 @@ export function rainbowDress(o: RainbowDressOptions): RainbowDress {
   );
   foam.rotation.x = Math.PI / 2;
   foam.scale.z = 0.3; // a flat band on the water, not a pipe
-  foam.position.y = -0.9;
+  foam.position.y = o.foamY ?? -0.9;
   group.add(foam);
 
   // flower tufts on the outer rim of the island top
-  const count = o.low ? 28 : 64;
+  const count = o.flowers === false ? 0 : o.low ? 28 : 64;
   const stemGeo = new CylinderGeometry(0.025, 0.03, 0.32, 4);
   stemGeo.translate(0, 0.16, 0);
   const headGeo = new ConeGeometry(0.15, 0.14, 6);
@@ -146,7 +152,7 @@ export function rainbowDress(o: RainbowDressOptions): RainbowDress {
     bow.add(arc);
   });
   bow.position.set(0, -2.2, -36);
-  group.add(bow);
+  if (o.arc !== false) group.add(bow);
 
   let t = 0;
   let pollen = 1.5;
