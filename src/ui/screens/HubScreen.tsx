@@ -80,6 +80,11 @@ export function HubScreen({
   const api = useWorld();
   const profile = useStore(store, (s) => s.profile);
   const selected = useStore(store, (s) => s.selected);
+  const easier = useStore(
+    store,
+    (s) => s.lowRuns >= BALANCE.adapt.easierAfterRounds && (s.profile?.settings.numberStep ?? 1) > 1,
+  );
+  const players2 = useStore(store, (st) => st.players);
   const island = islandOf(selected);
   const ORDER = ORDERS[island];
   /** The boat is crossing to this island (the crossing picture is on screen). */
@@ -227,7 +232,6 @@ export function HubScreen({
   const rank = rankFor(profile.trophies.total);
   const nextNeed = BALANCE.ranks[rank + 1];
   const players = STAGE_PLAYERS[selected];
-  const players2 = useStore(store, (st) => st.players);
   const step = (d: 1 | -1) => {
     const i = ORDER.indexOf(selected);
     // ▶ picks the portal on the right of the screen (ORDER goes right-to-left as seen from outside)
@@ -338,6 +342,27 @@ export function HubScreen({
         <p key={note.key} className="hub-note" role="status" data-testid="hub-note">
           {note.text}
         </p>
+      )}
+      {!rest && easier && (
+        // V2 R2: a few hard rounds in a row → a friendly offer, never a forced drop
+        <div className="rest-card card" role="status" data-testid="step-down">
+          <p className="stage-name">{ko.easier.title}</p>
+          <p className="mt-1 text-xl">
+            {fmt(ko.easier.body, { a: profile.settings.numberStep, b: profile.settings.numberStep - 1 })}
+          </p>
+          <div className="mt-3 flex justify-center gap-3">
+            <Button
+              tone="primary"
+              data-testid="step-down-yes"
+              onClick={() => store.getState().answerEasier(true)}
+            >
+              {ko.easier.yes}
+            </Button>
+            <Button data-testid="step-down-no" onClick={() => store.getState().answerEasier(false)}>
+              {ko.easier.no}
+            </Button>
+          </div>
+        </div>
       )}
       {rest && (
         <div className="rest-card card" role="status" data-testid="rest" data-kind={rest}>

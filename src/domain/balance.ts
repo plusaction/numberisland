@@ -23,6 +23,13 @@ export const BALANCE = {
   orbs: { festivalAt: 8 },
   medals: { twoStarMaxHints: 2, threeStarMaxWrong: 1 },
   round: { puzzles: 8 },
+  /**
+   * V2 R2 — adapting inside the number step: after this many puzzles in a row missed on the first try, the
+   * next ones are the step's gentlest shape (no carrying, plain + / −, the smallest numbers of the step) until
+   * a first-try right. After `easierAfterRounds` rounds in a row ending with ≤ `easierMaxStars` stars, the
+   * island offers "한 단계 쉽게 해 볼까?" once (a suggestion only: the child or grown-up can say no).
+   */
+  adapt: { gentleAfterMisses: 2, easierAfterRounds: 3, easierMaxStars: 1 },
   /** Right answers in a row that light up a combo (badge, glow, rising chime). A miss quietly starts over. */
   combo: { steps: [3, 5, 8] as const },
   /** Frog: this many right jumps in a row turn the frog golden for the rest of the streak (never random). */

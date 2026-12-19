@@ -109,6 +109,13 @@ export const STEP_SOURCES: Record<NumberStep, { easy: readonly StepSource[]; car
 /** Right answers in a row before carrying joins in (a miss resets the run, so it goes away again). */
 export const CARRY_AFTER_STREAK = 2;
 
+/**
+ * V2 R2: rounds in a row that ended with few stars at a step above ①. Any better round (or step ①, where
+ * there is nothing easier) starts the count again. The island offers one step easier once it reaches the mark.
+ */
+export const lowRunAfter = (prev: number, stars: number, step: NumberStep, maxStars: number): number =>
+  step > 1 && stars <= maxStars ? prev + 1 : 0;
+
 const one = (n: number) => n >= 0 && n <= 9;
 const two = (n: number) => n >= 10 && n <= 99;
 

@@ -25,6 +25,7 @@ import {
   fitsStep,
   type NumberStep,
   STEP_SOURCES,
+  type StepSource,
   stepShift,
 } from '../../domain/edu/steps';
 import type { LevelId, Question, SkillId } from '../../domain/edu/types';
@@ -76,6 +77,8 @@ export interface RoundCore {
   correct: number;
   coins: number;
   streak: number;
+  /** Puzzles in a row missed on the first try (V2 R2): two or more → the step's gentlest questions. */
+  missRun: number;
   highlights: string[];
   done: boolean;
 }
@@ -111,6 +114,7 @@ export function initRound(
     correct: 0,
     coins: 0,
     streak: 0,
+    missRun: 0,
     highlights: [],
     done: false,
   };
@@ -172,7 +176,7 @@ export function stageLevel(
  * first so review and practice still follow the child. Falls back to the other half, then to any shape-fit.
  */
 export function stepQuestion(
-  core: Pick<RoundCore, 'streak' | 'stage'>,
+  core: Pick<RoundCore, 'streak' | 'stage'> & Partial<Pick<RoundCore, 'missRun'>>,
   step: NumberStep,
   rng: Rng,
   avoid: readonly string[],
@@ -182,9 +186,14 @@ export function stepQuestion(
   keep?: (q: Question) => boolean,
 ): Question {
   const src = STEP_SOURCES[step];
-  const carryOn = core.streak >= CARRY_AFTER_STREAK && rng.chance(0.5);
   const ok = (q: Question) =>
     usable.includes(q.skill) && fitsStep(q, step) && (!prefer || prefer(q)) && (!keep || keep(q));
+  // V2 R2: two first-try misses in a row → the gentlest question of the same step (smallest numbers)
+  if ((core.missRun ?? 0) >= BALANCE.adapt.gentleAfterMisses) {
+    const soft = gentleQuestion(src.easy, step, rng, avoid, usable, ok);
+    if (soft) return soft;
+  }
+  const carryOn = core.streak >= CARRY_AFTER_STREAK && rng.chance(0.5);
   const tiers = carryOn ? [src.carry, src.easy] : [src.easy, src.carry];
   for (const tier of tiers) {
     const cands = tier.filter((x) => usable.includes(x.skill));
@@ -207,6 +216,37 @@ export function stepQuestion(
   }
   throw new Error(`no step-${step} question for ${core.stage}`);
 }
+
+const PLAIN_SKILLS: readonly SkillId[] = ['ADD_NOCARRY', 'SUB_NOBORROW'];
+const GENTLE_TRIES = 8;
+
+/**
+ * The gentlest question of a step (V2 R2): plain + / − without carrying where the stage has them (else any
+ * easy source), the one with the smallest numbers among a few seeded tries. Never leaves the step's shape.
+ */
+export function gentleQuestion(
+  easy: readonly StepSource[],
+  step: NumberStep,
+  rng: Rng,
+  avoid: readonly string[],
+  usable: readonly SkillId[],
+  ok: (q: Question) => boolean,
+): Question | null {
+  const own = easy.filter((x) => usable.includes(x.skill));
+  const plain = own.filter((x) => PLAIN_SKILLS.includes(x.skill));
+  const pool = plain.length ? plain : own;
+  let best: Question | null = null;
+  for (let i = 0; i < GENTLE_TRIES * 3 && pool.length; i++) {
+    const c = rng.pick(pool);
+    const q = generateQuestion({ level: c.level, skill: c.skill, rng, avoid, forceSkill: c.force ?? false });
+    if (q.skill !== c.skill || !ok(q) || !fitsStep(q, step)) continue;
+    if (!best || size(q) < size(best)) best = q;
+    if (i >= GENTLE_TRIES && best) break;
+  }
+  return best;
+}
+
+const size = (q: Question) => Math.max(...q.operands, q.result);
 
 /**
  * Pick the next question for a stage: the adaptive engine chooses level/skill, then the stage keeps only
@@ -326,6 +366,7 @@ export function recordAttempt(
       puzzleWrong: core.puzzleWrong + 1,
       wrong: core.wrong + 1,
       streak: 0,
+      missRun: first ? core.missRun + 1 : core.missRun,
       answers: first ? [...core.answers, rec] : core.answers,
     };
   }
@@ -368,6 +409,7 @@ export function recordAttempt(
       coinsForAnswer(true, core.puzzleHints + core.hintCarry) +
       (bonus ? BALANCE.bonus.coins : 0),
     streak,
+    missRun: core.puzzleWrong === 0 ? 0 : core.missRun,
     highlights,
   };
 }

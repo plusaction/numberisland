@@ -532,3 +532,40 @@ test('[V2 6.1-6.4] grown-up menu: a 3-second hold opens it, report + notebook wo
   await expect(page.getByTestId('parent-gate')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('[V2 R2] three hard rounds → "한 단계 쉽게?" offer; yes lowers the step, no keeps it', async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  type St = {
+    profile: { settings: { numberStep: number } };
+    setProfile(p: unknown): void;
+  };
+  type S = { __store: { getState(): St; setState(p: unknown): void } };
+  const offer = async (step: number) =>
+    page.evaluate((n) => {
+      const g = (globalThis as unknown as S).__store;
+      const p = g.getState().profile;
+      g.getState().setProfile({ ...p, settings: { ...p.settings, numberStep: n } });
+      g.setState({ lowRuns: 3 });
+    }, step);
+  const step = () =>
+    page.evaluate(() => (globalThis as unknown as S).__store.getState().profile.settings.numberStep);
+  await offer(3);
+  await expect(page.getByTestId('step-down')).toBeVisible();
+  await page.getByTestId('step-down-no').click();
+  await expect(page.getByTestId('step-down')).toHaveCount(0);
+  expect(await step()).toBe(3);
+  await offer(3);
+  await page.getByTestId('step-down-yes').click();
+  await expect(page.getByTestId('step-down')).toHaveCount(0);
+  expect(await step()).toBe(2);
+  await expect(page.getByTestId('number-step')).toHaveAttribute('data-step', '2');
+  // step ① has nothing easier: no offer
+  await offer(1);
+  await expect(page.getByTestId('step-down')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

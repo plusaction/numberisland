@@ -279,6 +279,12 @@ export const ko = {
     title: '둘이 함께 해냈어!',
     line: '{seat}P: {solved}문제 · 한 번에 {clean}',
   },
+  easier: {
+    title: '한 단계 쉽게 해 볼까?',
+    body: '{a}단계 → {b}단계',
+    yes: '좋아, 쉽게!',
+    no: '그대로 할래',
+  },
   rest: {
     title: '눈 쉬는 시간!',
     body: '창밖 먼 곳을 스무 번 세며 봐요.',

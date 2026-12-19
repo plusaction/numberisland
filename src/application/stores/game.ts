@@ -4,6 +4,8 @@
  */
 import { subscribeWithSelector } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
+import { BALANCE } from '../../domain/balance';
+import { lowRunAfter } from '../../domain/edu/steps';
 import { allows } from '../../domain/fsm';
 import type { Profile } from '../../domain/profile';
 import type { ApplyOutcome } from '../../domain/progression/progression';
@@ -27,6 +29,8 @@ export interface GameState {
   players: 1 | 2;
   /** The two seats' tallies of the round just finished in turn mode (null when played alone). */
   lastDuo: Record<1 | 2, { solved: number; clean: number }> | null;
+  /** Rounds in a row with ≤ 1 star above step ① (V2 R2, this visit only): at 3 the island offers a step easier. */
+  lowRuns: number;
 }
 
 export interface GameActions {
@@ -41,6 +45,8 @@ export interface GameActions {
   setStorageWarning(on: boolean): void;
   setPlayers(n: 1 | 2): void;
   setDuo(d: Record<1 | 2, { solved: number; clean: number }> | null): void;
+  /** Answer the "한 단계 쉽게?" card: yes → one number step down; either way the count starts again. */
+  answerEasier(yes: boolean): void;
 }
 
 export type GameStore = ReturnType<typeof createGameStore>;
@@ -58,6 +64,7 @@ export function createGameStore() {
       runId: 0,
       players: 1,
       lastDuo: null,
+      lowRuns: 0,
       // screens follow the SCREENS machine: a move it does not list is refused (and reported), never applied
       go: (screen) =>
         set((s) => {
@@ -84,7 +91,18 @@ export function createGameStore() {
         set((s) =>
           // only a running stage can hand over a result (a late timer after "나가기" changes nothing)
           s.screen === 'stage'
-            ? { lastResult, lastOutcome, profile: lastOutcome.profile, screen: 'result' }
+            ? {
+                lastResult,
+                lastOutcome,
+                profile: lastOutcome.profile,
+                screen: 'result',
+                lowRuns: lowRunAfter(
+                  s.lowRuns,
+                  lastResult.stars,
+                  lastOutcome.profile.settings.numberStep,
+                  BALANCE.adapt.easierMaxStars,
+                ),
+              }
             : s,
         ),
       restart: () =>
@@ -92,6 +110,13 @@ export function createGameStore() {
       setStorageWarning: (storageWarning) => set({ storageWarning }),
       setPlayers: (players) => set({ players }),
       setDuo: (lastDuo) => set({ lastDuo }),
+      answerEasier: (yes) =>
+        set((s) => {
+          const p = s.profile;
+          if (!yes || !p || p.settings.numberStep <= 1) return { lowRuns: 0 };
+          const numberStep = (p.settings.numberStep - 1) as typeof p.settings.numberStep;
+          return { lowRuns: 0, profile: { ...p, settings: { ...p.settings, numberStep } } };
+        }),
     })),
   );
 }
