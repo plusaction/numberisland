@@ -80,7 +80,7 @@ export function createBubbleScene(world: RenderWorld, ctx: StageCtx): StageScene
   root.name = 'stage-bubble';
   world.scene.add(root);
   stageCamera(world, 12, 5.5, 40, 2.2);
-  const env = startStageMap(world, root, ctx, BUBBLE_MOODS);
+  const env = startStageMap(world, root, ctx, BUBBLE_MOODS, { radius: 7.2, seed: 'bubble' });
   const look = BUBBLE_LOOKS[env.map] as (typeof BUBBLE_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.2, undefined, 'sea'));
   dressBubble(env.map, root, env.life);

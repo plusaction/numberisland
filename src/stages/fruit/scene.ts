@@ -70,7 +70,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
   root.name = 'stage-fruit';
   world.scene.add(root);
   stageCamera(world, 11.6, 8.2, 40, 0.8);
-  const env = startStageMap(world, root, ctx, FRUIT_MOODS);
+  const env = startStageMap(world, root, ctx, FRUIT_MOODS, { radius: 7.2, seed: 'fruit' });
   const look = FRUIT_LOOKS[env.map] as (typeof FRUIT_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.2, undefined, 'sea')); // in the rainbow island's sea (D67)
   dressFruit(env.map, root, env.life);

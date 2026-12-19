@@ -65,7 +65,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   const CAM_H = 8.6;
   const CAM_D = 12.6;
   stageCamera(world, CAM_D, CAM_H, 40, 0.6);
-  const env = startStageMap(world, root, ctx, FROG_MOODS);
+  const env = startStageMap(world, root, ctx, FROG_MOODS, { radius: 7.4, seed: 'frog' });
   const look = FROG_LOOKS[env.map] as (typeof FROG_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.4, undefined, 'sea')); // in the rainbow island's sea (D67)
   dressFrog(env.map, root, env.life);

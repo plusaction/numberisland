@@ -8,7 +8,6 @@ import type { DecorId } from '../../domain/meta';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
-import type { Decor } from './decor';
 
 const CANDY = ['#ff8fb8', '#ffd166', '#8ee6a8', '#7fd3f0', '#c7b3ff'] as const;
 const pick = (i: number) => CANDY[i % CANDY.length] as string;
@@ -19,6 +18,12 @@ const stick = (h: number, color: string = PALETTE.white) => {
   m.castShadow = true;
   return m;
 };
+
+/** Same shape as `Decor` in decor.ts (not imported: decor.ts imports this file). */
+interface Decor {
+  group: Group;
+  update?(t: number): void;
+}
 
 export function rainbowDecor(id: DecorId, g: Group): Decor {
   switch (id) {

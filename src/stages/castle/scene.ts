@@ -115,7 +115,7 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
   root.name = 'stage-castle';
   world.scene.add(root);
   stageCamera(world, 12, 7, 40, 1.2);
-  const env = startStageMap(world, root, ctx, CASTLE_MOODS);
+  const env = startStageMap(world, root, ctx, CASTLE_MOODS, { radius: 7.4, seed: 'castle' });
   const look = CASTLE_LOOKS[env.map] as (typeof CASTLE_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.4, undefined, 'sea'));
   dressCastle(env.map, root, env.life);

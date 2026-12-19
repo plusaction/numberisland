@@ -126,7 +126,7 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
   root.name = 'stage-train';
   world.scene.add(root);
   stageCamera(world, 12.5, 7, 40, 0.8);
-  const env = startStageMap(world, root, ctx, TRAIN_MOODS);
+  const env = startStageMap(world, root, ctx, TRAIN_MOODS, { radius: 7.6, seed: 'train' });
   const look = TRAIN_LOOKS[env.map] as (typeof TRAIN_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.6, undefined, 'sea'));
   dressTrain(env.map, root, env.life);

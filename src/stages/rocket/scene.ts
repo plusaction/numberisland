@@ -86,7 +86,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
   root.name = 'stage-rocket';
   world.scene.add(root);
   stageCamera(world, 12, 6, 40, 2);
-  const env = startStageMap(world, root, ctx, ROCKET_MOODS);
+  const env = startStageMap(world, root, ctx, ROCKET_MOODS, { radius: 7.2, seed: 'rocket' });
   const look = ROCKET_LOOKS[env.map] as (typeof ROCKET_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.2, undefined, 'sea'));
   dressRocket(env.map, root, env.life);

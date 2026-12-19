@@ -134,7 +134,7 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
   root.name = 'stage-bee';
   world.scene.add(root);
   stageCamera(world, 12, 7, 40, 1);
-  const env = startStageMap(world, root, ctx, BEE_MOODS);
+  const env = startStageMap(world, root, ctx, BEE_MOODS, { radius: 7.2, seed: 'bee' });
   const look = BEE_LOOKS[env.map] as (typeof BEE_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.2, undefined, 'sea'));
   dressBee(env.map, root, env.life);

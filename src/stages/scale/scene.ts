@@ -134,7 +134,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
     boost = tall ? 1.5 : 1.25;
     applyBoost();
   };
-  const env = startStageMap(world, root, ctx, SCALE_MOODS);
+  const env = startStageMap(world, root, ctx, SCALE_MOODS, { radius: 7.2, seed: 'scale' });
   const look = SCALE_LOOKS[env.map] as (typeof SCALE_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.2, undefined, 'sea')); // in the rainbow island's sea (D67)
   dressScale(env.map, root, env.life);
