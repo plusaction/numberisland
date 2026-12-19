@@ -4,6 +4,7 @@
  * When the set is full the bee flies the nectar to the hive — right: the hive glows, honey drops and
  * confetti; wrong: the picked flowers shake and close, the bee buzzes back to the hive.
  */
+
 import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
 import { ball, ring } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -21,6 +22,7 @@ import {
   stageCamera,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
+import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { BEE_LOOKS, BEE_MOODS, dressBee } from './maps';
@@ -219,10 +221,13 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
     applyBoost();
   };
 
+  const juice = juiceKit(ctx, world.camera);
+
   return {
-    sync(state, _prev, dt) {
+    sync(state, prev, dt) {
       env.update(dt);
-      t += dt;
+      // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
+      t += juice.step(state, prev, dt);
       fitView();
       const p = state.puzzle;
       if (p !== puzzleRef) {

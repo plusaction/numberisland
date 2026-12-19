@@ -4,6 +4,7 @@
  * cars wait on a siding in front. The picked car hops onto the flatbed; the right one makes the engine toot
  * and the whole train roll away (a new one rolls in), a wrong one clunks back to the siding.
  */
+
 import { BoxGeometry, CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -21,6 +22,7 @@ import {
   stageCamera,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
+import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { dressTrain, TRAIN_LOOKS, TRAIN_MOODS } from './maps';
@@ -223,10 +225,13 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
     applyBoost();
   };
 
+  const juice = juiceKit(ctx, world.camera);
+
   return {
-    sync(state, _prev, dt) {
+    sync(state, prev, dt) {
       env.update(dt);
-      t += dt;
+      // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
+      t += juice.step(state, prev, dt);
       const p = state.puzzle;
       if (p !== puzzleRef) {
         const first = puzzleRef === null;

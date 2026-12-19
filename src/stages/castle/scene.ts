@@ -5,6 +5,7 @@
  * front hold more bars (10) and singles (1): tap a crate to put one on, tap the bars or the singles to take
  * one off. Ten singles click into a bar; taking a single from an empty column breaks a bar into ten.
  */
+
 import { CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
 import { roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -22,6 +23,7 @@ import {
   stageCamera,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
+import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { CASTLE_LOOKS, CASTLE_MOODS, dressCastle } from './maps';
@@ -221,10 +223,13 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
     );
   };
 
+  const juice = juiceKit(ctx, world.camera);
+
   return {
-    sync(state, _prev, dt) {
+    sync(state, prev, dt) {
       env.update(dt);
-      t += dt;
+      // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
+      t += juice.step(state, prev, dt);
       fitView();
       const p = state.puzzle;
       if (!p) return;

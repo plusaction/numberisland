@@ -4,6 +4,7 @@
  * lower down, a little pair of twin bubbles with "=" is the choice for "the same". The right bubble pops into
  * sparkles and confetti; a wrong one boings, both bubbles wobble and show what they are really worth.
  */
+
 import { CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
 import { ball, disc, ring } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -21,6 +22,7 @@ import {
   stageCamera,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
+import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { BUBBLE_LOOKS, BUBBLE_MOODS, dressBubble } from './maps';
@@ -202,10 +204,13 @@ export function createBubbleScene(world: RenderWorld, ctx: StageCtx): StageScene
 
   const posOf = (id: number) => (id === TWIN ? twin : (views[id]?.g ?? twin));
 
+  const juice = juiceKit(ctx, world.camera);
+
   return {
-    sync(state, _prev, dt) {
+    sync(state, prev, dt) {
       env.update(dt);
-      t += dt;
+      // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
+      t += juice.step(state, prev, dt);
       blowT += dt;
       fitView();
       const p = state.puzzle;

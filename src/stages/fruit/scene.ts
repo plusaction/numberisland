@@ -4,6 +4,7 @@
  * tags to tap, and a cat customer. Every fruit is one instance of one mesh; each frame places it from the
  * counter state plus the current show (arrive, pack ten into a crate, open a crate, hand the order over).
  */
+
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, RingGeometry, Vector3 } from 'three/webgpu';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { cat } from '../../engine/life/critters';
@@ -23,6 +24,7 @@ import {
   stageCamera,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
+import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { dressFruit, FRUIT_LOOKS, FRUIT_MOODS } from './maps';
@@ -299,11 +301,14 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     applyBoost();
   };
 
+  const juice = juiceKit(ctx, world.camera);
+
   return {
-    sync(state, _prev, dt) {
+    sync(state, prev, dt) {
       env.update(dt);
       fitCamera();
-      t += dt;
+      // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
+      t += juice.step(state, prev, dt);
       const p = state.puzzle;
       if (p !== puzzleRef) {
         puzzleRef = p;

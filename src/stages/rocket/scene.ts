@@ -4,6 +4,7 @@
  * right card brings the rocket down the scale one mark at a time ("통, 통 …") onto the ring; a wrong one stops
  * it in mid-air beside a little height sign (it may sink right through the ring), then it floats back up.
  */
+
 import { ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
 import { ball, ring, roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -21,6 +22,7 @@ import {
   stageCamera,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
+import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { dressRocket, ROCKET_LOOKS, ROCKET_MOODS } from './maps';
@@ -192,10 +194,13 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     );
   };
 
+  const juice = juiceKit(ctx, world.camera);
+
   return {
-    sync(state, _prev, dt) {
+    sync(state, prev, dt) {
       env.update(dt);
-      t += dt;
+      // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
+      t += juice.step(state, prev, dt);
       fitView();
       const p = state.puzzle;
       if (p !== puzzleRef) {
@@ -210,6 +215,8 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
       const card = state.picked === null ? undefined : cards.get(state.picked);
       if (phase !== lastPhase) {
         if (phase === 'hover') audio.play('wrong.boing', { delay: 1.0 });
+        // its own engine sound as it sets off down the scale (V2 R6)
+        if (phase === 'land' || phase === 'hover') audio.play('rocket.thrust');
         lastPhase = phase;
       }
       // the rocket's height in numbers: sink mark by mark (a "통" per mark), then rest or float back
@@ -230,7 +237,8 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
         lastMark = mark;
         if (phase === 'land' && f >= 1 && lastMark !== 9999) {
           lastMark = 9999;
-          audio.play('tada');
+          audio.play('rocket.land');
+          audio.play('tada', { delay: 0.3 });
           tmp.set(ROCKET_X, yOf(goal) + 0.6, 0);
           celebrate(world, tmp, state.core.streak, false);
           world.particles.emit('dust', tmp.setY(yOf(goal)), 20);
