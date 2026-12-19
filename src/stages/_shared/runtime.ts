@@ -121,6 +121,10 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     pulse = { obj: toy, t: -1, k: 1, at: performance.now() };
     // V2 2.4: the number on the pressed toy, shown big above the finger while it is held
     let text: string | null = null;
+    // a badge that floats beside its toy (so it never turns with it) is named by the proxy: `userData.label`
+    const badge = hit?.userData.label as (Object3D & { value?: number | string }) | undefined;
+    if (badge && shown(badge) && badge.value !== undefined && String(badge.value) !== '')
+      text = String(badge.value);
     toy.traverse((o) => {
       if (text === null && o.name === 'number-label' && shown(o)) {
         const v = (o as { value?: number | string }).value;

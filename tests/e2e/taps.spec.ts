@@ -53,6 +53,20 @@ async function signature(page: Page) {
   });
 }
 
+/** Takes input now, or within a few seconds (a banner, a tutorial that started a beat late). */
+async function ready(page: Page) {
+  return page
+    .waitForFunction(
+      () => (globalThis as unknown as { __stage: StageHook }).__stage.info().acceptsInput,
+      null,
+      {
+        timeout: 8_000,
+      },
+    )
+    .then(() => true)
+    .catch(() => false);
+}
+
 /** Hub → this stage's intro → play, past the tutorial, until it takes input. */
 async function enter(page: Page, id: string) {
   await page.evaluate((s) => {
@@ -92,10 +106,7 @@ for (const id of STAGES) {
     let fingerShown = 0;
     let kept = false; // a tap the stage cannot take back (escape: a found clue stays found)
     for (const tid of ids) {
-      const ready = await page.evaluate(
-        () => (globalThis as unknown as { __stage: StageHook }).__stage.info().acceptsInput,
-      );
-      if (!ready) break;
+      if (!(await ready(page))) break;
       const at = await spot(page, tid);
       if (!at || at.x < 0 || at.y < 0 || at.x > 390 || at.y > 844) continue;
       const before = await signature(page);
@@ -115,7 +126,22 @@ for (const id of STAGES) {
         }
       }
       tried++;
-      if ((await signature(page)) === before) dead.push(`#${tid}@${Math.round(at.x)},${Math.round(at.y)}`);
+      let same = (await signature(page)) === before;
+      if (same) {
+        // already chosen (parcel: the box the cursor is in) — choose another first, then this one again
+        const other = ids.find((o) => Math.abs(o - tid) === 1) ?? ids.find((o) => o !== tid); // a sibling (next box)
+        const q = other === undefined ? null : await spot(page, other);
+        if (q) {
+          await page.mouse.click(q.x, q.y);
+          await page.waitForTimeout(350);
+          const mid = await signature(page);
+          await page.mouse.click(at.x, at.y);
+          await page.waitForTimeout(350);
+          same = (await signature(page)) === mid;
+          kept = true; // two taps in: start the near-tap pass from a fresh round
+        }
+      }
+      if (same) dead.push(`#${tid}@${Math.round(at.x)},${Math.round(at.y)}`);
       else {
         await page.evaluate(() => (globalThis as unknown as { __stage: StageHook }).__stage.undo());
         await page.waitForTimeout(150);
@@ -123,6 +149,14 @@ for (const id of STAGES) {
       }
       await page.waitForTimeout(150);
     }
+    if (tried === 0)
+      console.info(
+        `[taps:${id}] nothing tried`,
+        JSON.stringify(await Promise.all(ids.map(async (t) => ({ t, at: await spot(page, t) })))),
+        await page.evaluate(() =>
+          JSON.stringify((globalThis as unknown as { __stage: StageHook }).__stage.info()),
+        ),
+      );
     expect(tried).toBeGreaterThan(0);
     expect(dead, 'targets that did not react to a tap').toEqual([]);
     // V2 0.4 / 2.2: pointerdown → the frame where the pressed toy squashes (logged for docs/V2_LATENCY.md)
@@ -141,10 +175,7 @@ for (const id of STAGES) {
     if (kept) await enter(page, id); // fresh round, so every target can react again
     const missed: string[] = [];
     for (const tid of ids) {
-      const ready = await page.evaluate(
-        () => (globalThis as unknown as { __stage: StageHook }).__stage.info().acceptsInput,
-      );
-      if (!ready) break;
+      if (!(await ready(page))) break;
       const spots = (await Promise.all(ids.map(async (o) => ({ o, at: await spot(page, o) })))).filter(
         (x): x is { o: number; at: { x: number; y: number } } => !!x.at,
       );

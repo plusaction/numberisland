@@ -26,7 +26,8 @@
     "images:ingest": "tsx tools/ingest-images.ts",
     "shots": "playwright test -c playwright.visual.config.ts",
     "fonts:subset": "node tools/subset-fonts.mjs",
-    "sim:economy": "tsx tools/sim-economy.ts"
+    "sim:economy": "tsx tools/sim-economy.ts",
+    "latency:doc": "node tools/latency-doc.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "5.3.0",

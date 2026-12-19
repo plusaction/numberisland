@@ -239,7 +239,8 @@ export function stepParcel(state: ParcelState, input: InputFrame<ParcelAction>):
 export function parcelTargets(p: ParcelPuzzle): number[] {
   return [
     ...Array.from({ length: 10 }, (_, d) => DIGIT_ID + d),
-    ...Array.from({ length: p.cols }, (_, i) => BOX_ID + i),
+    // one box only (a one-digit answer): nothing to choose, so the box is no target of its own
+    ...(p.cols > 1 ? Array.from({ length: p.cols }, (_, i) => BOX_ID + i) : []),
     ...Array.from({ length: p.cols - 1 }, (_, i) => MARK_ID + i + 1),
     ERASE_ID,
   ];

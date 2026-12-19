@@ -367,6 +367,8 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
       proxy.position.set(end.x, 1.3, end.z + 0.3);
       const wireProxy = hitSphere(0.45, w.id);
       wireProxy.position.copy(curve.getPoint(0.82));
+      // V2 2.4: a press squashes the plug post and shows the wire's number above the finger
+      for (const q of [proxy, wireProxy]) Object.assign(q.userData, { press: post, label: lab });
       proxies.push(proxy, wireProxy);
       root.add(whole, stubA, stubB, post, lab, proxy, wireProxy);
       wires.set(w.id, {
