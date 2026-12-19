@@ -8,6 +8,7 @@ import { ConeGeometry, CylinderGeometry, Group, Mesh, TorusGeometry } from 'thre
 import type { StageId } from '../../domain/stage/types';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule, disc, roundedBox, waterPlane } from '../../engine/geo/shapes';
+import { kangaroo } from '../../engine/life/critters';
 import { PALETTE } from '../../engine/palette';
 import {
   jellyMaterial,
@@ -739,6 +740,27 @@ function coins(g: Group) {
   });
 }
 
+/** 🦘 캥거루 뛰어 세기: a number-line path of stepping stones with hop arcs and the kangaroo mid-path. */
+function kangarooPortal(g: Group) {
+  part(g, roundedBox(1.0, 0.08, 0.6, 0.03), '#bfe6a8', { at: [0, 0.04, 0] });
+  // the number line: a white strip with stones and tick posts
+  part(g, roundedBox(1.0, 0.03, 0.12, 0.01), PALETTE.white, { at: [0, 0.095, 0.12] });
+  for (let i = 0; i < 4; i++) {
+    part(g, new CylinderGeometry(0.08, 0.09, 0.05, 16), i === 3 ? '#ffd84d' : '#e9edf5', {
+      at: [-0.39 + i * 0.26, 0.12, 0.12],
+    });
+    // hop arcs: three dots each
+    if (i < 3)
+      for (let k = 1; k < 4; k++)
+        part(g, ball(0.022, 6), '#ff8fbf', {
+          at: [-0.39 + i * 0.26 + k * 0.065, 0.16 + Math.sin((k / 4) * Math.PI) * 0.16, 0.12],
+        });
+  }
+  const roo = kangaroo(0.62);
+  roo.position.set(0.13, 0.14, -0.08);
+  g.add(roo);
+}
+
 const BUILD: Record<StageId, (g: Group) => void> = {
   bomb,
   zombie,
@@ -758,6 +780,7 @@ const BUILD: Record<StageId, (g: Group) => void> = {
   rocket,
   elevator,
   coins,
+  kangaroo: kangarooPortal,
 };
 
 export function portalModel(stage: StageId): Group {

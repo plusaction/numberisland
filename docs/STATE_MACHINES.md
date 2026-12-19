@@ -331,6 +331,26 @@ stateDiagram-v2
 | oops | — | 예 | play | wrong tray: counted out, handed back |
 | done | — | — | — | round over |
 
+### 🦘 캥거루 뛰어 세기 (`kangaroo`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> land
+  play --> oops
+  land --> play
+  land --> done
+  oops --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | land, oops | hop along the line, then "여기!" |
+| land | — | 예 | play, done | right spot: cheer, the baby waves |
+| oops | — | 예 | play | wrong spot: reads the number, stays there |
+| done | — | — | — | round over |
+
 ### ③ 숫자 낚시 (`fishing`)
 
 ```mermaid

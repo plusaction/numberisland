@@ -147,6 +147,13 @@ export const MISSIONS: Record<StageId, readonly Check[]> = {
     (r) => done(r) && r.hintsUsed === 0,
     (r) => r.stars === 3,
   ],
+  kangaroo: [
+    done,
+    (r) => cleanRight(r) >= 3,
+    (r) => stat(r, 'rounds') >= 5,
+    (r) => done(r) && r.hintsUsed === 0,
+    (r) => r.stars === 3,
+  ],
   elevator: [
     done,
     (r) => cleanRight(r) >= 3,

@@ -11,6 +11,7 @@ import { escapeModule } from '../../src/stages/escape/index';
 import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { fruitModule } from '../../src/stages/fruit/index';
+import { kangarooModule } from '../../src/stages/kangaroo/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
 import { rocketModule } from '../../src/stages/rocket/index';
@@ -67,6 +68,13 @@ export const noise: Record<string, (s: Any, r: Rand, m: Any) => Any[]> = {
       : r.chance(0.05)
         ? [{ t: 'hint' }]
         : [{ t: 'coin', id: 500 + r.int(0, 7) }],
+  // hop keys 700.. and "여기!" now and then
+  kangaroo: (_s, r) =>
+    r.chance(0.15)
+      ? [{ t: 'stop' }]
+      : r.chance(0.05)
+        ? [{ t: 'hint' }]
+        : [{ t: 'hop', id: 700 + r.int(0, 7) }],
   zombie: (_s, r) => [
     r.chance(0.25) ? { t: 'aim', who: r.chance(0.5) ? 1 : 0 } : { t: 'card', id: r.int(0, 3) },
   ],
@@ -91,4 +99,5 @@ export const MODULES = [
   rocketModule,
   elevatorModule,
   coinsModule,
+  kangarooModule,
 ] as const;
