@@ -1,6 +1,16 @@
 import { CURRICULUM, levelSpec } from '../src/domain/curriculum/curriculum';
 import { generateQuestion } from '../src/domain/edu/generate';
+import {
+  fitsStep,
+  maxStepForTerm,
+  NUMBER_STEPS,
+  type NumberStep,
+  STEP_SOURCES,
+  type StepSource,
+} from '../src/domain/edu/steps';
+import type { Question } from '../src/domain/edu/types';
 import { createRng } from '../src/domain/rng/rng';
+import { ko } from '../src/i18n/ko';
 
 const STATUS: Record<string, string> = {
   confirmed: '✅ confirmed',
@@ -39,6 +49,59 @@ function sample(levelId: (typeof CURRICULUM)[number]['id']): string {
   return out.join('<br>');
 }
 
+function exprText(q: Question): string {
+  const terms = q.operands.map((v, k) => (k === q.missingIndex ? '□' : String(v)));
+  const expr = terms.map((t, k) => (k === 0 ? t : `${q.ops[k - 1] === '-' ? '−' : '+'} ${t}`)).join(' ');
+  return q.missingIndex !== undefined && q.missingIndex >= 0
+    ? `${expr} = ${q.result}`
+    : `${expr} = ${q.answer}`;
+}
+
+/** A few questions of one tier of a step, exactly as the stages draw them (shape-checked). */
+function stepSamples(step: NumberStep, tier: readonly StepSource[], seed: string, n = 3): string {
+  const rng = createRng(seed);
+  const out: string[] = [];
+  for (const src of tier) {
+    for (let i = 0; i < 30 && out.length < n; i++) {
+      const q = generateQuestion({ level: src.level, skill: src.skill, rng, forceSkill: src.force ?? false });
+      if (q.skill === src.skill && fitsStep(q, step)) {
+        out.push(exprText(q));
+        break;
+      }
+    }
+  }
+  return out.join('<br>');
+}
+
+const TERM_OF: Record<NumberStep, string> = { 1: '1-1~', 2: '1-2~', 3: '1-2~', 4: '2-1~', 5: '2-2' };
+/** Where each step's carrying sits in the textbook, and the decisions behind it. */
+const STEP_NOTE: Record<NumberStep, string> = {
+  1: '1-1 9 이내 + / −. 받아올림은 1-2 "(몇)+(몇)=(십몇)"(A2) — 잘 맞히면 섞임',
+  2: '받아올림 없는 (두 자리)±(한 자리)는 1-2. **받아올림 있는 27+5·32−8은 2-1 내용** — D61: 단계 안에서 잘 맞히면 섞고, 틀리면 빠짐',
+  3: '받아올림 없는 (두 자리)±(두 자리)는 1-2 "덧셈과 뺄셈(1)". **받아올림 있는 38+24(A5)는 2-1** — D61로 ③ 안에 둠(진도 1-2라도 잘 맞히면 나옴)',
+  4: '진도 2-1부터 열림(D78). 2-1 "세 자리 수"·"덧셈과 뺄셈"(합이 세 자리) + (세 자리)±(두 자리)(C3, 교과 근거 약함 — 대조 필요)',
+  5: '진도 2-2에서만 열림(D78). 2-2 "네 자리 수"의 몇백·몇십 덧셈·뺄셈(C2, 가정)',
+};
+
+function renderSteps(): string[] {
+  const rows = NUMBER_STEPS.map((step) => {
+    const src = STEP_SOURCES[step];
+    const levels = (t: readonly StepSource[]) =>
+      [...new Set(t.map((x) => `${x.level} ${x.skill}`))].join(', ');
+    return `| ${'①②③④⑤'[step - 1]} ${ko.hub.stepNames[step - 1]} | ${TERM_OF[step]} | ${levels(src.easy)} | ${stepSamples(step, src.easy, `step-${step}-easy`)} | ${levels(src.carry)} | ${stepSamples(step, src.carry, `step-${step}-carry`)} | ${STEP_NOTE[step]} |`;
+  });
+  return [
+    '## 숫자 단계 ①~⑤ (섬에서 고르는 하나의 난이도, D61·D78)',
+    '',
+    `> 놀이는 모두 섬에서 고른 단계의 모양으로만 문제를 냅니다(자릿수가 단계를 벗어나지 않음). 받아올림·내림은 두 번 연속 맞히면 절반쯤 섞이고, 틀리면 다시 빠집니다. 두 번 연속 첫 시도 오답이면 같은 단계의 가장 쉬운 모양(D80). 진도 설정이 1학년이면 ${'①②③④⑤'[maxStepForTerm('1-2') - 1]}까지, 2-1이면 ${'①②③④⑤'[maxStepForTerm('2-1') - 1]}, 2-2면 ${'①②③④⑤'[maxStepForTerm('2-2') - 1]}까지 보입니다.`,
+    '',
+    '| 단계 | 진도 | 받아올림 없음: 원천 | 예시 | 받아올림·내림: 원천 | 예시 | 교과 메모 |',
+    '|---|---|---|---|---|---|---|',
+    ...rows,
+    '',
+  ];
+}
+
 export function renderCurriculumDoc(): string {
   const rows = CURRICULUM.map(
     (l) =>
@@ -54,6 +117,7 @@ export function renderCurriculumDoc(): string {
     '|---|---|---|---|---|---|---|---|---|---|---|',
     ...rows,
     '',
+    ...renderSteps(),
     '## 사람 확인 (E2b)',
     '',
     '| 날짜 | 확인자 | 교과서(출판사/연도) | 일치하지 않는 레벨 | 메모 |',

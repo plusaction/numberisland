@@ -104,7 +104,7 @@
 - [x] R5 `tools/sim-economy.ts`(7·30·60일 경제 시뮬, SPEC §12.1).
 - [x] R6 SOUND_LIST 양방향 검사, 16놀이 주스 체크(무지개 섬 스프링·히트스톱·흔들림), 로켓 전용 효과음.
 - [ ] R7 접근성: 16놀이·결과 화면 axe, 움직임 줄이기 e2e.
-- [ ] R8 단계 ①~⑤를 `docs/CURRICULUM_VERIFY.md`에(단계② 받아올림, ③ A5 = D61 결정 명시).
+- [x] R8 단계 ①~⑤를 `docs/CURRICULUM_VERIFY.md`에(단계② 받아올림, ③ A5 = D61 결정 명시).
 - [ ] R9 웹 매니페스트(설치), AUDIT.md 재작성.
 
 ## 진행 메모 (세션마다 한 줄씩 아래에 추가)
@@ -126,3 +126,4 @@
 - 2026-12-19: R3 완료 — `tagMistake`(distractors.ts)로 무지개 섬 7놀이(개구리·저울·과일·기차·벌·성·로켓)의 만든 답에 실수 이름(1 차이·10 차이·자리 밀림·받아올림…) → 기록·어른 리포트·오답 노트 + 화면에 한 줄 단서(`slip`). 거품은 두 쪽 비교라 해당 없음, 좀비는 고르는 답이 없고 '없는 만큼 빼기' 거절만 기록이라 해당 없음. `tests/replay/rainbow-slips.test.ts`.
 - 2026-12-19: R5 완료(D81) — `pnpm sim:economy` + `tests/unit/sim-economy.test.ts`. 무지개 섬 꾸미기 10개(`decor-rainbow.ts`)·랭크 14단계. 새 꾸미기 그림은 3.4 art-reviewer 때 같이 보기.
 - 2026-12-19: R6 완료 — SOUND_LIST 양방향 검사(audio.test), 무지개 섬 7놀이에 공용 손맛 `juiceKit`(정답 멈칫+살짝 흔들, 오답 흔들), 16놀이 손맛 정적 검사(`tests/unit/juice.test.ts`), 로켓 전용 `rocket.thrust`/`rocket.land`.
+- 2026-12-19: R8 완료 — `docs/CURRICULUM_VERIFY.md`에 숫자 단계 ①~⑤ 표(원천·예시·교과 메모, ②③ 받아올림 = 2-1 내용을 D61로 둔 것 명시).

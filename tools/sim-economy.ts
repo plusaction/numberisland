@@ -54,7 +54,10 @@ export const TOTALS = {
 };
 
 /** Design ranges (D81): [min, max] by day, for the 70 % and the 85 % child alike unless split. */
-export const TARGETS: Record<7 | 30 | 60, Partial<Record<keyof DaySnapshot | 'collected', [number, number]>>> = {
+export const TARGETS: Record<
+  7 | 30 | 60,
+  Partial<Record<keyof DaySnapshot | 'collected', [number, number]>>
+> = {
   // the first week: something new every day (decorations, toys, badges, maps), far from everything.
   // Gems are never spent, so their daily number only sets the pace against the decoration marks (D81).
   7: { decor: [6, 14], coinsPerDay: [150, 450], collected: [0.3, 0.7], friend: [1, 2] },
