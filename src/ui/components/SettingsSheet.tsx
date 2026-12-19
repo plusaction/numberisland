@@ -2,7 +2,7 @@
  * Settings sheet (hub ⚙): the few switches a child or parent needs — music, sound effects, read-aloud,
  * screen shake, reduced motion. Every change applies at once and is saved with the profile (P7: local only).
  */
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
 import { saveFileName, saveSummary } from '../../application/usecases/savefile';
@@ -12,9 +12,12 @@ import { audio } from '../../infra/audio/audio';
 import { blobToProfile, profileToBlob } from '../../infra/storage/savefile';
 import type { Store } from '../../infra/storage/store';
 import { Button } from './Button';
-import { ParentGate, ParentPanel } from './ParentMenu';
+import { ParentGate } from './ParentGate';
 import { Seg } from './Seg';
 import { StepPicker } from './StepPicker';
+
+/** The grown-up menu (report, notebook…) is fetched only when the door opens — not in the first bundle. */
+const ParentPanel = lazy(() => import('./ParentMenu').then((m) => ({ default: m.ParentPanel })));
 
 /** Nearest listed option (saved values may sit between the steps). */
 const nearest = (v: number, steps: readonly number[]) =>
@@ -216,30 +219,32 @@ export function SettingsSheet({ store, db, onClose }: { store: GameStore; db?: S
         data-testid="settings"
       >
         {parent ? (
-          <ParentPanel store={store} onBack={() => setParent(false)}>
-            <Seg<Settings['restMinutes']>
-              label={s.rest}
-              testid="set-rest"
-              value={settings.restMinutes === 0 ? 0 : settings.restMinutes >= 30 ? 30 : 15}
-              options={[
-                { v: 0, name: s.off },
-                { v: 15, name: s.min15 },
-                { v: 30, name: s.min30 },
-              ]}
-              onPick={(restMinutes) => set({ restMinutes })}
-            />
-            <Seg
-              label={s.allIslands}
-              testid="set-all-islands"
-              value={settings.allIslands}
-              options={[
-                { v: false, name: s.off },
-                { v: true, name: s.on },
-              ]}
-              onPick={(allIslands) => set({ allIslands })}
-            />
-            {db && <SaveRow store={store} db={db} />}
-          </ParentPanel>
+          <Suspense fallback={<p className="parent-loading">⏳</p>}>
+            <ParentPanel store={store} onBack={() => setParent(false)}>
+              <Seg<Settings['restMinutes']>
+                label={s.rest}
+                testid="set-rest"
+                value={settings.restMinutes === 0 ? 0 : settings.restMinutes >= 30 ? 30 : 15}
+                options={[
+                  { v: 0, name: s.off },
+                  { v: 15, name: s.min15 },
+                  { v: 30, name: s.min30 },
+                ]}
+                onPick={(restMinutes) => set({ restMinutes })}
+              />
+              <Seg
+                label={s.allIslands}
+                testid="set-all-islands"
+                value={settings.allIslands}
+                options={[
+                  { v: false, name: s.off },
+                  { v: true, name: s.on },
+                ]}
+                onPick={(allIslands) => set({ allIslands })}
+              />
+              {db && <SaveRow store={store} db={db} />}
+            </ParentPanel>
+          </Suspense>
         ) : (
           <>
             <h2 className="stage-name">{s.title}</h2>
