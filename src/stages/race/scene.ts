@@ -669,8 +669,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       gate.rotation.x = 0;
       onRoad(gantry, 7, 0);
       gantry.rotation.x = 0;
-      // the start lights sit ahead of the line and are gone as soon as the karts roll under them
-      gantry.visible = state.phase === 'start' || me.vis < 3.5;
+      // the start lights sit ahead of the line and go once the lights are done — the first question's arch
+      // number behind them must not be hidden (scene audit: "1" behind the bulbs on phones)
+      gantry.visible = state.phase === 'start';
       const lit = state.phase === 'start' ? Math.floor((1 - state.phaseLeft / START_TICKS) * 3.6) : 4;
       bulbs.forEach((b, i) => {
         b.material = lit >= 3 ? green : i <= lit ? red : dark;
