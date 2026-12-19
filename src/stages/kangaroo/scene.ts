@@ -194,7 +194,8 @@ export function createKangarooScene(
       ticks.add(post);
       if (v === p.start || v === p.target || (narrow && k % 2 === 1 && !round)) continue;
       const label = new NumberLabel(v, { size: narrow ? 0.34 : 0.24, placeColors: true });
-      label.position.set(xOf(v), 0.55, LINE_Z - 0.3);
+      // in front of the line like the start number: behind it, the kangaroo standing next door hid it (audit)
+      label.position.set(xOf(v), 0.42, LINE_Z + 0.45);
       ticks.add(label);
     }
     startStone.position.set(xOf(p.start), 0.1, LINE_Z);

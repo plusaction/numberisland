@@ -53,6 +53,7 @@ import {
 const SEG = 9;
 /** An arch nearer than this (world units ahead of the kart) no longer shows its number. */
 const ARCH_NEAR = 5;
+const ARCH_NEAR_WIDE = 10;
 const STEP = 1.2;
 const PLANKS = 64;
 const LANE = 2.9;
@@ -322,10 +323,8 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
     }
     const beam = new Mesh(roundedBox(LANE * 3 + 1.4, 0.4, 0.3, 0.14), toyMaterial(c));
     beam.position.y = 3.8;
-    // the number hangs just under the beam: on wide screens the chase camera's top edge cuts the beam itself
-    // when the arch is near (scene audit: "1" off screen at the start on desktop)
     const label = new NumberLabel(1, { size: 0.7, placeColors: true });
-    label.position.set(0, 3.05, 0.3);
+    label.position.set(0, 3.8, 0.3);
     g.add(beam, label);
     root.add(g);
     return { g, label };
@@ -652,7 +651,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       // arches for the next three squares; the last square wears the finish gate instead
       const next = Math.max(1, Math.floor(me.vis / SEG - 0.4) + 1);
       for (const a of arches) a.g.visible = false;
-      const numbered = next * SEG - me.vis > ARCH_NEAR ? next : next + 1;
+      // wide screens see less height: a near arch's beam is already above the top edge, so number the one after
+      const near = world.camera.aspect > 1.2 ? ARCH_NEAR_WIDE : ARCH_NEAR;
+      const numbered = next * SEG - me.vis > near ? next : next + 1;
       for (let n = next; n < next + arches.length; n++) {
         // each square keeps its own arch (slot by n), so colours never jump as the pool is re-used
         const slot = arches[n % arches.length];

@@ -42,7 +42,8 @@ const b = new Vector3();
 export function clearLift(dx: number, dy: number, h: number, widthRatio = 1.4): number {
   if (Math.abs(dx) >= h * widthRatio * 0.95) return 0;
   if (dy <= -h) return 0;
-  const need = h * 1.02 - dy;
+  // the badge plate is ~1.3× the digit height: clear most of it, not just the digits (scene audit overlaps)
+  const need = h * 1.2 - dy;
   return need > 0 ? need / h : 0;
 }
 
@@ -86,7 +87,7 @@ export function declutter(tags: readonly Tag[], camera: Camera, aspect: number, 
       if (up > 0) back.want += up;
     }
   }
-  const k = 1 - Math.exp(-dt * 10);
+  const k = 1 - Math.exp(-dt * 16); // quick enough to keep up with a fish swimming past
   for (const p of ps) {
     const want = Math.min(1.6, p.want) * p.tag.size * p.boost;
     p.tag.lift += (want - p.tag.lift) * k;
