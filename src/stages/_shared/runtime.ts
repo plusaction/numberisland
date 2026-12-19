@@ -10,6 +10,7 @@ import type { ActionSnapshot } from '../../infra/input/input';
 import { buzz } from '../../infra/platform/haptics';
 import type { PointerInfo, SceneController } from '../../scenes/common/controller';
 import type { StageCtx, StageModule, StageScene } from './module';
+import { setPreview } from './press-preview';
 import type { RoundCore } from './round';
 
 export interface StageRuntime<S, A> extends SceneController {
@@ -118,6 +119,15 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     if (!toy || toy === world.scene || (!named && toy.parent === world.scene)) return;
     if (pulse) pulse.obj.scale.divideScalar(pulse.k);
     pulse = { obj: toy, t: -1, k: 1, at: performance.now() };
+    // V2 2.4: the number on the pressed toy, shown big above the finger while it is held
+    let text: string | null = null;
+    toy.traverse((o) => {
+      if (text === null && o.name === 'number-label' && shown(o)) {
+        const v = (o as { value?: number | string }).value;
+        if (v !== undefined && String(v) !== '') text = String(v);
+      }
+    });
+    if (text !== null) setPreview({ text, x, y });
   };
   const notify = () => {
     for (const fn of subs) fn(state);
@@ -201,6 +211,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       }
     },
     pointer(p: PointerInfo) {
+      if (p.type === 'up') setPreview(null);
       if (rt.locked || finished) return;
       if (p.type === 'down') press(p.x, p.y);
       let emitted = false;
@@ -227,6 +238,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       }
     },
     dispose() {
+      setPreview(null);
       scene.dispose();
       subs.clear();
     },

@@ -2497,3 +2497,22 @@
   background: linear-gradient(90deg, #ffb347, #ff7fa8);
   color: #fff;
 }
+
+/* V2 2.4: the number under the finger, big and just above it (phones) */
+.finger-preview {
+  position: absolute;
+  z-index: 40;
+  transform: translate(-50%, calc(-100% - 56px));
+  min-width: 4.5rem;
+  padding: 0.25rem 0.9rem;
+  border-radius: 1.2rem;
+  border: 4px solid var(--ink, #3b3355);
+  background: #fffaf0;
+  color: var(--ink, #3b3355);
+  font-size: 3rem;
+  font-weight: 900;
+  line-height: 1.1;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 6px 0 rgb(59 51 85 / 0.25);
+}

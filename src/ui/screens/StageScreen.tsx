@@ -35,6 +35,7 @@ import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { FeedbackOverlay } from '../hints/FeedbackOverlay';
 import { HintBody, HintPanel, PairHint } from '../hints/HintPanel';
+import { FingerPreview } from '../hud/FingerPreview';
 import { RaceBar, RoomCut, SayBubble, StepGuide } from '../hud/StageGuide';
 import { ChoiceCross } from '../question/ChoiceCross';
 import { flyToGoal } from '../question/flyToGoal';
@@ -446,6 +447,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       data-puzzle={core.index}
       data-phase={(rtRef.current?.state as { phase?: string } | undefined)?.phase}
     >
+      <FingerPreview />
       <header className="hud-top">
         <Button onClick={exit} aria-label={ko.stageHud.exit} data-testid="exit">
           ✕ <span className="hide-narrow ml-1 text-xl">{ko.stageHud.exit}</span>

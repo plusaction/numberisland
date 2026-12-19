@@ -80,6 +80,7 @@ for (const id of STAGES) {
     expect(ids.length).toBeGreaterThan(0);
     const dead: string[] = [];
     let tried = 0;
+    let fingerShown = 0;
     for (const tid of ids) {
       const ready = await page.evaluate(
         () => (globalThis as unknown as { __stage: StageHook }).__stage.info().acceptsInput,
@@ -88,7 +89,12 @@ for (const id of STAGES) {
       const at = await spot(page, tid);
       if (!at || at.x < 0 || at.y < 0 || at.x > 390 || at.y > 844) continue;
       const before = await signature(page);
-      await page.mouse.click(at.x, at.y);
+      // a press held like a finger: the number shows above it (V2 2.4), and goes when the finger lifts
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      if (await page.getByTestId('finger-preview').isVisible()) fingerShown++;
+      await page.mouse.up();
+      await expect(page.getByTestId('finger-preview')).toHaveCount(0);
       await page.waitForTimeout(350);
       if (id === 'slime') {
         const other = ids.find((o) => o !== tid);
@@ -112,6 +118,7 @@ for (const id of STAGES) {
         [],
     );
     const ps = press.slice().sort((a, b) => a - b);
+    console.info(`[finger:${id}:${info.project.name}] shown ${fingerShown}/${tried}`);
     console.info(
       `[press:${id}:${info.project.name}] n ${ps.length} median ${ps.length ? (ps[Math.floor(ps.length / 2)] as number).toFixed(0) : '-'} ms max ${ps.length ? (ps[ps.length - 1] as number).toFixed(0) : '-'} ms`,
     );
