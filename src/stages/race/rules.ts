@@ -8,6 +8,9 @@
  * question stays). Between answers the kart cruises on its booster fuel, which runs down in a few seconds —
  * without answers it only crawls, so the race is won with right answers, not by waiting.
  *
+ * Thinking is free (D79): after a few seconds on one question the rivals only keep the child's pace — a slow,
+ * careful child loses no ground; places come from right and wrong answers, not from answer time.
+ *
  * Gentle competition (D35): the rivals drive by themselves (fixed 60 Hz ticks + seeded boosts and slips, so
  * a replay is exact), but on a rubber band — a rival ahead eases off and never gets more than about two and
  * a half squares away, a rival behind speeds up. No countdown is shown and nothing is ever lost (P2); the
@@ -87,6 +90,8 @@ export interface RaceState {
   blockedAt: number;
   /** The wrong-answer count right after that block: any later miss ends the "blocked" line. */
   blockedWrong: number;
+  /** Ticks spent thinking on this question (play phase); past `thinkFreeSeconds` the gaps freeze (D79). */
+  think: number;
   /** 1..3 once the child has crossed the line. */
   place: number | null;
   phase: RacePhase;
@@ -153,7 +158,13 @@ export const rivalPace = (i: number, progress: number) => {
 export const band = (gap: number) => Math.max(0.04, Math.min(2.1, 1 - 0.55 * (gap - 0.3)));
 
 function ask(s: RaceState): RaceState {
-  return { ...s, core: nextStageQuestion(s.core, RACE_SKILLS, preferRace), tried: [], lastWrong: null };
+  return {
+    ...s,
+    core: nextStageQuestion(s.core, RACE_SKILLS, preferRace),
+    tried: [],
+    lastWrong: null,
+    think: 0,
+  };
 }
 
 export function initRace(
@@ -181,6 +192,7 @@ export function initRace(
     blocked: 0,
     blockedAt: -1,
     blockedWrong: -1,
+    think: 0,
     place: null,
     phase: 'start',
     phaseLeft: START_TICKS,
@@ -197,6 +209,13 @@ export function solveRace(s: RaceState): RaceAction[] {
 /** One tick of the rivals: seeded boosts / slips now and then, cruising on the rubber band otherwise. */
 function driveRivals(s: RaceState, mySpeed: number): RaceState {
   const length = s.core.puzzles;
+  // a long think: everybody rolls at the child's pace, nobody gains or loses ground (D79)
+  if (s.phase === 'play' && s.think > BALANCE.race.thinkFreeSeconds * 60) {
+    return {
+      ...s,
+      rivals: s.rivals.map((pos) => (pos >= length ? length : Math.min(length, pos + mySpeed / 60))),
+    };
+  }
   let core = s.core;
   const rivalFx = s.rivalFx.slice();
   const rivalNext = s.rivalNext.slice();
@@ -300,7 +319,11 @@ export function stepRace(state: RaceState, input: InputFrame<RaceAction>): RaceS
   let core = s.core;
   const got = STAR_SQUARES.filter((sq) => sq <= me && !s.stars.includes(sq));
   if (got.length) core = { ...core, coins: core.coins + got.length * BALANCE.race.starCoin };
-  s = driveRivals({ ...s, core, me, fuel, stars: got.length ? [...s.stars, ...got] : s.stars }, mySpeed);
+  const think = s.phase === 'play' ? s.think + 1 : s.think;
+  s = driveRivals(
+    { ...s, core, me, fuel, think, stars: got.length ? [...s.stars, ...got] : s.stars },
+    mySpeed,
+  );
   const finish = (x: RaceState): RaceState => ({
     ...x,
     me: length,

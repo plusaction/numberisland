@@ -64,6 +64,11 @@ export const BALANCE = {
     fuelSeconds: 6,
     /** Ticks a boost takes to cover its square(s). */
     boostTicks: 45,
+    /**
+     * D79 (V2 R1): thinking is never a race against the clock. After this many seconds on one question the
+     * rivals only keep the child's own pace (gaps frozen, their seeded boosts/slips paused) until it is answered.
+     */
+    thinkFreeSeconds: 4,
     /** Rivals' cruising speed (squares / s) by hub difficulty. */
     rival: { easy: 0.14, normal: 0.19, hard: 0.25 },
   },
