@@ -11,5 +11,9 @@ describe('[F4] 손맛 — 16놀이 전부', () => {
       const kit = /juiceKit\(/.test(src) && /juice\.step\(/.test(src);
       expect(own || kit).toBe(true);
     });
+    it(`${id}: a wrong try is funny, not a buzzer (a comic sound in the scene, V2 5.2)`, () => {
+      const src = readFileSync(`src/stages/${id}/scene.ts`, 'utf8');
+      expect(/audio\.play\('(wrong\.(boing|duck|pfft)|boom|race\.slip|zombie\.nope|slime\.split)'/.test(src)).toBe(true);
+    });
   }
 });

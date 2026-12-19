@@ -29,6 +29,7 @@
 | pizza.toss | ⑥ 반죽 휙 던지기(바람 + 오르는 소리) | ✅ |
 | pizza.ding | ⑥ 오븐 종 띵 | ✅ |
 | rocket.thrust / rocket.land | 🚀 로켓 엔진 부릉(낮은 소리가 올라감) / 착륙 쿵 + 삐빅 (V2 R6) | ✅ |
+| train.toot | 🚂 기차 출발 기적 "뿌우~" (V2 5.1) | ✅ |
 | pizza.box | ⑥ 피자 상자 닫힘 퉁 | ✅ |
 | pizza.five | ⑥ 하이파이브 짝 + 신나는 소리 | ✅ |
 | pizza.puff | ⑥ 오답: 오븐이 연기를 뿡 | ✅ |

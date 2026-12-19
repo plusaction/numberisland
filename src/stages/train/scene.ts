@@ -260,6 +260,7 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
       if (phase !== lastPhase) {
         if (phase === 'go') {
           audio.play('pizza.box', { delay: HOP });
+          audio.play('train.toot', { delay: HOP + 0.5 }); // the whistle as it sets off (V2 5.1)
           audio.play('tada', { delay: HOP + 0.2 });
           tmp.copy(gapSlot).setY(1.6);
           celebrate(world, tmp, state.core.streak, false);

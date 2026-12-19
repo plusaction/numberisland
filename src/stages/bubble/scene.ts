@@ -239,6 +239,7 @@ export function createBubbleScene(world: RenderWorld, ctx: StageCtx): StageScene
           posOf(state.picked ?? TWIN).getWorldPosition(tmp);
           celebrate(world, tmp, state.core.streak, false);
           world.particles.emit('sparkle', tmp, 40);
+          world.particles.emit('droplet', tmp, 30); // the big bubble bursts into droplets (V2 5.1)
           world.particles.emit('droplet', tmp, 30);
         } else if (wobbling) {
           audio.play('wrong.boing');

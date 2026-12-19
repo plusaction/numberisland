@@ -288,6 +288,9 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
           tmp.set(0, 3.2, WALL_Z + 0.6);
           celebrate(world, tmp, state.core.streak, false);
           world.particles.emit('sparkle', tmp.set(4.2, 6, WALL_Z), 40);
+          // the flag gets its fireworks (V2 5.1)
+          audio.play('firework', { delay: 0.35 });
+          world.particles.emit('confetti', tmp.set(4.2, 6.4, WALL_Z), 90);
         } else if (phase === 'tumble') audio.play('wrong.boing');
         lastPhase = phase;
       }

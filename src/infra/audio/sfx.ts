@@ -58,7 +58,8 @@ export type SfxId =
   | 'slide'
   | 'gold'
   | 'rocket.thrust'
-  | 'rocket.land';
+  | 'rocket.land'
+  | 'train.toot';
 
 const C5 = 523.25;
 const E5 = 659.25;
@@ -66,6 +67,13 @@ const G5 = 783.99;
 const C6 = 1046.5;
 
 export const SFX: Record<SfxId, Note[]> = {
+  /** 🚂 "뿌우~" two-tone toy whistle as the train sets off (V2 5.1) */
+  'train.toot': [
+    { at: 0, freq: 587, dur: 0.32, wave: 'triangle', gain: 0.2 },
+    { at: 0, freq: 740, dur: 0.32, wave: 'sine', gain: 0.14 },
+    { at: 0.36, freq: 587, to: 560, dur: 0.5, wave: 'triangle', gain: 0.2 },
+    { at: 0.36, freq: 740, to: 705, dur: 0.5, wave: 'sine', gain: 0.14 },
+  ],
   /** 🚀 the engine lights: a soft rumble that rises (filtered noise + a low hum sliding up) — V2 R6 */
   'rocket.thrust': [
     { at: 0, freq: 220, to: 900, dur: 0.6, wave: 'sine', gain: 0.18, noise: true },
