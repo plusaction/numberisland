@@ -5,6 +5,7 @@
  * still be finishable. Fails on any page error or a stage that stops taking input ("stuck").
  * Filters: CHAOS_STG=a,b  CHAOS_N=<actions per stage> (default 90)  CHAOS_SEED=<n>.
  */
+import { appendFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { STAGE_IDS } from '../../src/domain/stage/types';
 import { collectErrors, startFresh, throughPlacement, url } from './helpers';
@@ -112,10 +113,11 @@ for (const stage of STAGES)
     const r = rng(SEED * 1000 + STAGES.indexOf(stage));
     const cdp = await context.newCDPSession(page);
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-    await startFresh(page, url(info, '/'));
+    await startFresh(page, url(info, '/?tier=low')); // CPU-rendered CI: the light tier, like stages.spec
     await throughPlacement(page);
     await enter(page, stage, 1 + Math.floor(r() * 3));
     const log: string[] = [];
+    const t0 = Date.now();
     const stuck: string[] = [];
     for (let i = 0; i < N; i++) {
       const s = await snap(page);
@@ -126,78 +128,106 @@ for (const stage of STAGES)
       }
       const vp = page.viewportSize() ?? { width: 1280, height: 800 };
       const roll = r();
-      let act = '';
-      if (roll < 0.34) {
-        const p = await targetPoint(page, r());
-        if (p) await page.mouse.click(p.x, p.y);
-        act = 'tap-target';
-      } else if (roll < 0.46) {
-        await page.mouse.click(r() * vp.width, r() * vp.height);
-        act = 'tap-anywhere';
-      } else if (roll < 0.54) {
-        const p = await targetPoint(page, r());
-        if (p) for (let k = 0; k < 3; k++) await page.mouse.click(p.x, p.y, { delay: 10 });
-        act = 'triple-tap';
-      } else if (roll < 0.6) {
-        const x = r() * vp.width;
-        const y = r() * vp.height;
-        await page.mouse.move(x, y);
-        await page.mouse.down();
-        await page.mouse.move(x + (r() - 0.5) * 300, y + (r() - 0.5) * 300, { steps: 6 });
-        await page.mouse.up();
-        act = 'drag';
-      } else if (roll < 0.65) {
-        const pts = [0, 1].map((id) => ({ x: r() * vp.width, y: r() * vp.height, id }));
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts });
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        act = 'two-fingers';
-      } else if (roll < 0.78) {
-        for (let k = 0; k < 1 + Math.floor(r() * 4); k++)
-          await page.keyboard.press(KEYS[Math.floor(r() * KEYS.length)] as string);
-        act = 'keys';
-      } else if (roll < 0.84) {
-        const which = r() < 0.5 ? 'hint' : 'undo';
-        const b = page.getByTestId(which);
-        if (await b.isEnabled().catch(() => false)) await b.click({ timeout: 2000 }).catch(() => {});
-        // close a hint panel the way a child would, sometimes
-        if (r() < 0.6) await page.keyboard.press('Escape');
-        act = which;
-      } else if (roll < 0.88) {
-        await page.setViewportSize(
-          SIZES[Math.floor(r() * SIZES.length)] as { width: number; height: number },
+      // CHAOS_TRACE=<file>: one line per move as it starts (a hang shows where it happened)
+      if (process.env.CHAOS_TRACE)
+        appendFileSync(
+          process.env.CHAOS_TRACE,
+          `${stage} #${i} roll ${roll.toFixed(3)} ${Date.now() - t0}ms\n`,
         );
-        act = 'resize';
-      } else if (roll < 0.91) {
-        await page.evaluate(async () => {
-          const set = (hidden: boolean) => {
-            Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
-            Object.defineProperty(document, 'visibilityState', {
-              value: hidden ? 'hidden' : 'visible',
-              configurable: true,
-            });
-            document.dispatchEvent(new Event('visibilitychange'));
-          };
-          set(true);
-          await new Promise((res) => setTimeout(res, 400));
-          set(false);
-        });
-        act = 'hide-tab';
-      } else if (roll < 0.94) {
-        await page
-          .getByTestId('exit')
-          .click({ timeout: 2000 })
-          .catch(() => {});
-        act = 'exit';
-      } else {
-        // a calm, correct move now and then keeps the round moving forward
-        await page.evaluate(() => {
-          // biome-ignore lint/suspicious/noExplicitAny: test hook
-          const st = (globalThis as any).__stage;
-          if (st?.info().acceptsInput) st.solveOne();
-        });
-        act = 'solve';
+      let act = '';
+      const move = async () => {
+        if (roll < 0.34) {
+          const p = await targetPoint(page, r());
+          if (p) await page.mouse.click(p.x, p.y);
+          act = 'tap-target';
+        } else if (roll < 0.46) {
+          await page.mouse.click(r() * vp.width, r() * vp.height);
+          act = 'tap-anywhere';
+        } else if (roll < 0.54) {
+          const p = await targetPoint(page, r());
+          if (p) for (let k = 0; k < 3; k++) await page.mouse.click(p.x, p.y, { delay: 10 });
+          act = 'triple-tap';
+        } else if (roll < 0.6) {
+          const x = r() * vp.width;
+          const y = r() * vp.height;
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+          await page.mouse.move(x + (r() - 0.5) * 300, y + (r() - 0.5) * 300, { steps: 6 });
+          await page.mouse.up();
+          act = 'drag';
+        } else if (roll < 0.65) {
+          const pts = [0, 1].map((id) => ({ x: r() * vp.width, y: r() * vp.height, id }));
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts });
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          act = 'two-fingers';
+        } else if (roll < 0.78) {
+          for (let k = 0; k < 1 + Math.floor(r() * 4); k++)
+            await page.keyboard.press(KEYS[Math.floor(r() * KEYS.length)] as string);
+          act = 'keys';
+        } else if (roll < 0.84) {
+          const which = r() < 0.5 ? 'hint' : 'undo';
+          const b = page.getByTestId(which);
+          if ((await b.count()) > 0 && (await b.isEnabled({ timeout: 500 }).catch(() => false)))
+            await b.click({ timeout: 2000 }).catch(() => {});
+          // close a hint panel the way a child would, sometimes
+          if (r() < 0.6) await page.keyboard.press('Escape');
+          act = which;
+        } else if (roll < 0.88) {
+          await page.setViewportSize(
+            SIZES[Math.floor(r() * SIZES.length)] as { width: number; height: number },
+          );
+          act = 'resize';
+        } else if (roll < 0.91) {
+          await page.evaluate(async () => {
+            const set = (hidden: boolean) => {
+              Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+              Object.defineProperty(document, 'visibilityState', {
+                value: hidden ? 'hidden' : 'visible',
+                configurable: true,
+              });
+              document.dispatchEvent(new Event('visibilitychange'));
+            };
+            set(true);
+            await new Promise((res) => setTimeout(res, 400));
+            set(false);
+          });
+          act = 'hide-tab';
+        } else if (roll < 0.94) {
+          await page
+            .getByTestId('exit')
+            .click({ timeout: 2000 })
+            .catch(() => {});
+          act = 'exit';
+        } else {
+          // a calm, correct move now and then keeps the round moving forward
+          await page.evaluate(() => {
+            // biome-ignore lint/suspicious/noExplicitAny: test hook
+            const st = (globalThis as any).__stage;
+            if (st?.info().acceptsInput) st.solveOne();
+          });
+          act = 'solve';
+        }
+      };
+      // a move that never returns (an input the page never acknowledges) is a defect, not a test timeout
+      const hung = await Promise.race([
+        move().then(() => false),
+        page.waitForTimeout(20_000).then(() => true),
+      ]);
+      if (hung) {
+        const alive = await Promise.race([
+          page.evaluate(() =>
+            (globalThis as unknown as { __game?: { snapshot(): unknown } }).__game?.snapshot(),
+          ),
+          new Promise((res) => setTimeout(() => res('no answer'), 5000)),
+        ]);
+        stuck.push(
+          `#${i} ${act || 'move'} hung 20s — page: ${JSON.stringify(alive)} after ${log.slice(-6).join(',')}`,
+        );
+        break;
       }
       log.push(act);
+      if (i % 15 === 14)
+        console.info(`[chaos:${stage}] ${i + 1}/${N} ${((Date.now() - t0) / 1000).toFixed(0)}s`);
       await page.waitForTimeout(40 + r() * 260);
       if (i % 8 === 7 && !(await settles(page))) {
         const now = await snap(page);
