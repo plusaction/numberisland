@@ -138,6 +138,7 @@ export const ko = {
     players1: '혼자',
     players2: '둘이',
     playersBoth: '혼자·둘이',
+    duo: '👫 둘이 번갈아',
     best: '최고 기록',
     bestValue: '{n}개 정답',
     step: '숫자 단계',
@@ -273,6 +274,10 @@ export const ko = {
       OFF_BY_TEN: '10 차이',
       OFF_BY_ONE: '1 차이',
     },
+  },
+  duo: {
+    title: '둘이 함께 해냈어!',
+    line: '{seat}P: {solved}문제 · 한 번에 {clean}',
   },
   rest: {
     title: '눈 쉬는 시간!',
@@ -573,6 +578,7 @@ export const ko = {
     neat: '깔끔! 한 번에 딱!',
     finale: '🔥 마지막 큰 한 방!',
     bonus: '✨ 보너스 문제! 보석 +{n}',
+    seat: '{n}P 차례',
     matchPoint: '🔥 한 판만 더 이기면 승리!',
     countTogether: '같이 세어 볼까?',
     rescued: '친구를 구했어!',

@@ -23,6 +23,10 @@ export interface GameState {
   storageWarning: boolean;
   /** Incremented to restart the same stage ("다시 하기"). */
   runId: number;
+  /** 👫 번갈아 하기: two children take the puzzles in turn (V2 Phase 8; not saved — picked on the card). */
+  players: 1 | 2;
+  /** The two seats' tallies of the round just finished in turn mode (null when played alone). */
+  lastDuo: Record<1 | 2, { solved: number; clean: number }> | null;
 }
 
 export interface GameActions {
@@ -35,6 +39,8 @@ export interface GameActions {
   finishRound(result: RoundResult, outcome: ApplyOutcome): void;
   restart(): void;
   setStorageWarning(on: boolean): void;
+  setPlayers(n: 1 | 2): void;
+  setDuo(d: Record<1 | 2, { solved: number; clean: number }> | null): void;
 }
 
 export type GameStore = ReturnType<typeof createGameStore>;
@@ -50,6 +56,8 @@ export function createGameStore() {
       lastOutcome: null,
       storageWarning: false,
       runId: 0,
+      players: 1,
+      lastDuo: null,
       // screens follow the SCREENS machine: a move it does not list is refused (and reported), never applied
       go: (screen) =>
         set((s) => {
@@ -82,6 +90,8 @@ export function createGameStore() {
       restart: () =>
         set((s) => (allows(SCREENS, s.screen, 'stage') ? { runId: s.runId + 1, screen: 'stage' } : s)),
       setStorageWarning: (storageWarning) => set({ storageWarning }),
+      setPlayers: (players) => set({ players }),
+      setDuo: (lastDuo) => set({ lastDuo }),
     })),
   );
 }

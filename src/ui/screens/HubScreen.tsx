@@ -227,6 +227,7 @@ export function HubScreen({
   const rank = rankFor(profile.trophies.total);
   const nextNeed = BALANCE.ranks[rank + 1];
   const players = STAGE_PLAYERS[selected];
+  const players2 = useStore(store, (st) => st.players);
   const step = (d: 1 | -1) => {
     const i = ORDER.indexOf(selected);
     // ▶ picks the portal on the right of the screen (ORDER goes right-to-left as seen from outside)
@@ -468,6 +469,19 @@ export function HubScreen({
             <Button tone="sea" onClick={random}>
               {ko.hub.random}
             </Button>
+            {/* 👫 번갈아 하기: two children share the screen and take the puzzles in turn (V2 Phase 8) */}
+            <button
+              type="button"
+              className={`seg-btn duo-key ${players2 === 2 ? 'seg-on' : ''}`}
+              aria-pressed={players2 === 2}
+              data-testid="duo"
+              onClick={() => {
+                store.getState().setPlayers(players2 === 2 ? 1 : 2);
+                audio.play('ui.tap');
+              }}
+            >
+              {ko.hub.duo}
+            </button>
           </div>
         ) : (
           <p className="mt-4 text-2xl font-bold" data-testid="soon">

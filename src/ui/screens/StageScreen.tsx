@@ -19,6 +19,7 @@ import {
 } from '../../domain/progression/progression';
 import { createRng } from '../../domain/rng/rng';
 import { pickPraise, praiseCategory } from '../../domain/scoring/praise';
+import { type DuoLog, emptyDuo, logPuzzle, type Seat, seatOf, tally } from '../../domain/stage/turns';
 import { PLAYABLE, STAGE_STEP_CAP } from '../../domain/stage/types';
 import { auditLabels } from '../../engine/numbers/label-audit';
 import { fmt, ko, PRAISE_POOL_SIZES, praiseText } from '../../i18n/ko';
@@ -63,6 +64,12 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
   const [finale, setFinale] = useState(false);
   /** The announced bonus puzzle is on (V2 5.3) — same ribbon place as the finale. */
   const [bonus, setBonus] = useState(false);
+  // 👫 번갈아 하기: whose turn it is, and the finished puzzles with their misses (V2 Phase 8)
+  const players = useStore(store, (st) => st.players);
+  const [seat, setSeat] = useState<Seat>(1);
+  const duoRef = useRef<DuoLog>(emptyDuo());
+  const duoIdx = useRef(0);
+  const duoMiss = useRef(0);
   const sessionRef = useRef<SessionState>(SESSION.initial);
   // one explicit state for the sitting (tutorial / playing / hint / finished) instead of loose flags
   const [session, send] = useReducer(
@@ -141,6 +148,12 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       (final) => {
         send('round.done');
         const result = { ...mod.rules.summary(final), map: mapIdx };
+        if (store.getState().players === 2) {
+          let log = duoRef.current;
+          for (let i = 0; i < final.core.puzzles; i++)
+            log = logPuzzle(log, i, i === duoIdx.current ? duoMiss.current : 0);
+          store.getState().setDuo(tally(log));
+        } else store.getState().setDuo(null);
         // gems banked when the page was hidden are already saved: add only the rest (V2 1.3)
         const outcome = applyRoundResult(
           store.getState().profile ?? profile,
@@ -157,6 +170,9 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     );
     rtRef.current = rt as StageRuntime<unknown, unknown>;
     bankedRef.current = 0;
+    duoRef.current = emptyDuo();
+    duoIdx.current = 0;
+    duoMiss.current = 0;
     // the page is being hidden (tab switched, closed, phone locked): put this round's gems away now (V2 1.3)
     const bank = () => {
       if (!document.hidden || rt.state.phase === 'done') return;
@@ -212,6 +228,13 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     const update = (s: typeof init) => {
       // re-render the HUD only when something it shows changed (state changes every tick)
       const c = s.core;
+      if (c.index !== duoIdx.current) {
+        if (c.index > duoIdx.current)
+          duoRef.current = logPuzzle(duoRef.current, duoIdx.current, duoMiss.current);
+        duoIdx.current = c.index;
+        duoMiss.current = 0;
+      }
+      duoMiss.current = Math.max(duoMiss.current, c.puzzleWrong);
       const sig = `${s.phase}|${c.asked?.question.key ?? ''}|${c.index}|${c.coins}|${c.correct}|${c.wrong}|${c.puzzleHints}|${mod.hudKey(s)}`;
       const pickedNow = mod.picks?.(s)?.length ?? 0;
       const flying = pickedNow > lastPicks && !reducedMotion;
@@ -221,6 +244,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         setHud(mod.hud(s));
         setFinale(!!mod.finale?.(s));
         setBonus(isBonus(c) && !c.highlights.includes('bonus') && s.phase !== 'done');
+        setSeat(seatOf(Math.min(c.index, Math.max(0, c.puzzles - 1))));
       }
       // a picked number flies from the 3D thing into its ? box (bomb wires)
       const picks = mod.picks?.(s);
@@ -470,6 +494,11 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         {finale && (
           <p className="finale-ribbon" data-testid="finale">
             {selected === 'cardbattle' ? ko.stageHud.matchPoint : ko.stageHud.finale}
+          </p>
+        )}
+        {players === 2 && (
+          <p className={`seat-badge seat-${seat}`} data-testid="seat" data-seat={seat}>
+            <span aria-hidden="true">{seat === 1 ? '●' : '▲'}</span> {fmt(ko.stageHud.seat, { n: seat })}
           </p>
         )}
         {bonus && !finale && (

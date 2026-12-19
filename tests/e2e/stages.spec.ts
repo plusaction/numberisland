@@ -389,3 +389,45 @@ test('[V2 1.3] closing the tab mid-round keeps the gems earned so far (P2)', asy
   await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
   expect(await coins()).toBe(before + earned);
 });
+
+test('[V2 8] 👫 둘이 번갈아: whose turn shows, turns swap, the result praises both', async ({
+  page,
+}, info) => {
+  test.setTimeout(300_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  await page.getByTestId('duo').click();
+  await expect(page.getByTestId('duo')).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => {
+    // biome-ignore lint/suspicious/noExplicitAny: test hook
+    const st = (globalThis as any).__store.getState();
+    const p = structuredClone(st.profile);
+    p.tutorialSeen.bubble = true;
+    p.settings.allIslands = true;
+    st.setProfile(p);
+    st.sail(2);
+    st.select('bubble');
+    st.go('intro');
+  });
+  await page.getByTestId('go').click();
+  await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', 'bubble', { timeout: 30_000 });
+  const seat = page.getByTestId('seat');
+  await expect(seat).toHaveAttribute('data-seat', '1');
+  type H = { __stage: { info(): { acceptsInput: boolean }; solveOne(): void } };
+  const ready = () => page.evaluate(() => (globalThis as unknown as H).__stage.info().acceptsInput);
+  for (let k = 0; k < 40; k++) {
+    if (await page.getByTestId('result').isVisible()) break;
+    if (!(await ready())) {
+      await page.waitForTimeout(150);
+      continue;
+    }
+    await page.evaluate(() => (globalThis as unknown as H).__stage.solveOne());
+    if (k === 0) await expect(seat).toHaveAttribute('data-seat', '2', { timeout: 20_000 });
+    await page.waitForTimeout(300);
+  }
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 });
+  const duo = page.getByTestId('duo-result');
+  await expect(duo).toBeVisible();
+  await expect(duo.locator('[data-seat="1"]')).toContainText('1P');
+  await expect(duo.locator('[data-seat="2"]')).toContainText('2P');
+});
