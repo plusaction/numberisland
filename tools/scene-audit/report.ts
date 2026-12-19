@@ -105,7 +105,8 @@ export function defects(s: Scene): Defect[] {
 }
 
 function main() {
-  const dir = 'reports/scene-audit';
+  // AUDIT_OUT: a side run (e.g. a second build) reports next to its JSON instead of docs/V2_DEFECTS.md
+  const dir = process.env.AUDIT_OUT ?? 'reports/scene-audit';
   const scenes = readdirSync(dir)
     .filter((f) => f.endsWith('.json'))
     .map((f) => JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')) as Scene);
@@ -150,7 +151,7 @@ function main() {
     ),
     '',
   ];
-  writeFileSync('docs/V2_DEFECTS.md', lines.join('\n'));
+  writeFileSync(process.env.AUDIT_OUT ? `${dir}/DEFECTS.md` : 'docs/V2_DEFECTS.md', lines.join('\n'));
   console.log(`scenes ${scenes.length}, defects ${all.length}`);
 }
 

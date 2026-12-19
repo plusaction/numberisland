@@ -181,7 +181,10 @@ export function createKangarooScene(
       ticks.remove(c);
       disposeTree(c);
     }
-    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    // tall phones: a number on every other tick, bigger, so each stays readable (scene audit: 22px < 28px)
+    const narrow = world.camera.aspect < 0.8;
+    let k = 0;
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step, k++) {
       const round = isRound(v);
       const post = new Mesh(
         roundedBox(0.05, round ? 0.32 : 0.2, 0.05, 0.02),
@@ -189,8 +192,8 @@ export function createKangarooScene(
       );
       post.position.set(xOf(v), 0.2, LINE_Z - 0.2);
       ticks.add(post);
-      if (v === p.start || v === p.target) continue;
-      const label = new NumberLabel(v, { size: 0.24, placeColors: true });
+      if (v === p.start || v === p.target || (narrow && k % 2 === 1 && !round)) continue;
+      const label = new NumberLabel(v, { size: narrow ? 0.34 : 0.24, placeColors: true });
       label.position.set(xOf(v), 0.55, LINE_Z - 0.3);
       ticks.add(label);
     }

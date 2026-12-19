@@ -191,7 +191,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         g.add(d);
         discs.push(d);
       }
-      const label = new NumberLabel(coin, { size: 0.24, placeColors: true });
+      const label = new NumberLabel(coin, { size: 0.3, placeColors: true });
       label.position.set(0, 0.1, 0.38);
       g.add(label);
       return { coin, group: g, discs, label };
