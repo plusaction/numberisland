@@ -652,7 +652,8 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       const next = Math.max(1, Math.floor(me.vis / SEG - 0.4) + 1);
       for (const a of arches) a.g.visible = false;
       // wide screens see less height: a near arch's beam is already above the top edge, so number the one after
-      const near = world.camera.aspect > 1.2 ? ARCH_NEAR_WIDE : ARCH_NEAR;
+      const wide = world.camera.aspect > 1.2;
+      const near = wide ? ARCH_NEAR_WIDE : ARCH_NEAR;
       const numbered = next * SEG - me.vis > near ? next : next + 1;
       for (let n = next; n < next + arches.length; n++) {
         // each square keeps its own arch (slot by n), so colours never jump as the pool is re-used
@@ -665,6 +666,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         // … and an arch the kart is about to drive under hides its number (it would fill the top of the
         // screen for a moment, under the HUD): the next one along shows it instead (V2 3.2)
         slot.label.visible = n === numbered;
+        // … and on wide screens it hangs under the beam: the chase camera's top edge cuts the beam at the start
+        // (only there: on tall screens a nearer beam would cover a hanging number)
+        slot.label.position.y = wide ? 3.0 : 3.8;
         onRoad(slot.g, n * SEG, 0);
         slot.g.rotation.x = 0;
       }
@@ -789,13 +793,15 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       const sh = shake.update(dt);
       // portrait screens: back off so all three lanes stay in view
       const tall = world.camera.aspect < 1 ? 1.5 : 1;
+      // wide screens: a step further back, so the arches ahead fit under the top bar (scene audit, desktop)
+      const back = world.camera.aspect > 1.2 ? 1.3 : 1;
       const fin = state.phase === 'finish' && !reduced ? ease((1 - state.phaseLeft / FINISH_TICKS) * 1.3) : 0;
       const orbit = fin * 2.5;
       const pull = reduced ? 0 : fast * 0.9;
       world.camera.position.set(
-        Math.sin(orbit) * (CAM.z * tall + pull) + sh.x,
+        Math.sin(orbit) * (CAM.z * tall * back + pull) + sh.x,
         (CAM.y - fin * 2.2) * tall + sh.y - (reduced ? 0 : Math.atan(slope(me.vis)) * 1.2),
-        Math.cos(orbit) * (CAM.z * tall + pull),
+        Math.cos(orbit) * (CAM.z * tall * back + pull),
       );
       world.camera.lookAt(0, AIM_Y + fin * 3.4, -5 * Math.cos(orbit));
     },
