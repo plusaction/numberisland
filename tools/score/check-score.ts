@@ -3,14 +3,15 @@
  * - Validates rubric totals (each axis = 100).
  * - Runs vitest (json + coverage) and maps test names tagged `[ID]` / `[ID:stage]` to rubric items.
  * - Evidence rules: no passing tagged test and no evidence file ⇒ 0. Any failing tagged test ⇒ 0.
- * - perStage items scale by stages covered / 8.
+ * - perStage items scale by stages covered / all stages (tags of unknown stages do not count; never above the item's points).
+ * - Unknown tag IDs and tags on HUMAN items are listed as warnings; a partial e2e report (not every spec file) is not "e2e OK".
  * - Reviewer verdicts (docs/review/verdicts.json, written from adversarial-reviewer output) cap the claim.
  * - HUMAN scores come only from docs/HUMAN_INPUT.md.
  * - Without a GPU, `gpu` items (and `gpuPart` points) move to HUMAN (QUALITY96 §0-5).
  * Writes reports/score.json and the auto section of docs/SCORECARD.md.
  */
 import { execSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 interface Item {
   id: string;
@@ -68,6 +69,7 @@ if (existsSync('reports/vitest.json')) {
     for (const a of f.assertionResults) tests.push({ name: a.fullName, ok: a.status === 'passed' });
 }
 const e2e: { name: string; ok: boolean }[] = [];
+let e2eFiles = new Set<string>();
 if (existsSync('reports/e2e.json')) {
   interface PwSpec {
     title: string;
@@ -84,7 +86,13 @@ if (existsSync('reports/e2e.json')) {
   };
   const pj = JSON.parse(readFileSync('reports/e2e.json', 'utf8')) as { suites: PwSuite[] };
   for (const s of pj.suites) walk(s, '');
+  e2eFiles = new Set(pj.suites.map((s) => s.title.replace(/^.*\//, '')));
 }
+// a report from `-g` or a single file is not the whole e2e suite
+const specFiles = existsSync('tests/e2e')
+  ? readdirSync('tests/e2e').filter((f) => f.endsWith('.spec.ts'))
+  : [];
+const e2eMissing = specFiles.filter((f) => !e2eFiles.has(f));
 const allTests = [...tests, ...e2e];
 
 // 4. special checks
@@ -118,12 +126,12 @@ const special: Record<string, { ok: boolean; note: string; fraction?: number }> 
   const cruise = run('pnpm -s boundaries');
   const unitOk = tests.length > 0 && tests.every((t) => t.ok);
   const hasReplay = tests.some((t) => /\[G1:/.test(t.name));
-  const hasE2e = e2e.length > 0 && e2e.every((t) => t.ok);
+  const hasE2e = e2e.length > 0 && e2e.every((t) => t.ok) && e2eMissing.length === 0;
   const parts = [tsc, cruise, unitOk, cov >= 90, hasReplay, hasE2e];
   special.S4 = {
     ok: parts.every(Boolean),
     fraction: parts.filter(Boolean).length / parts.length,
-    note: `tsc ${tsc ? 'OK' : 'FAIL'}, 경계 ${cruise ? 'OK' : 'FAIL'}, 단위/속성 ${unitOk ? 'OK' : 'FAIL'} (${tests.length}), domain 커버리지 ${cov.toFixed(1)}%, 리플레이 ${hasReplay ? '있음' : '없음'}, e2e ${hasE2e ? 'OK' : '없음/실패'}`,
+    note: `tsc ${tsc ? 'OK' : 'FAIL'}, 경계 ${cruise ? 'OK' : 'FAIL'}, 단위/속성 ${unitOk ? 'OK' : 'FAIL'} (${tests.length}), domain 커버리지 ${cov.toFixed(1)}%, 리플레이 ${hasReplay ? '있음' : '없음'}, e2e ${hasE2e ? 'OK' : e2eMissing.length && e2e.length ? `부분 실행(빠진 파일 ${e2eMissing.length})` : '없음/실패'}`,
   };
 }
 
@@ -207,8 +215,10 @@ for (const it of rubric.items) {
     claim = 0;
     evidence = '증거 없음';
   } else if (it.perStage) {
-    const covered = new Set(tagged.map((t) => tagRe.exec(t.name)?.[1]).filter(Boolean));
-    claim = (autoPoints * covered.size) / rubric.stages.length;
+    const covered = new Set(
+      tagged.map((t) => tagRe.exec(t.name)?.[1]).filter((x): x is string => !!x && rubric.stages.includes(x)),
+    );
+    claim = Math.min(autoPoints, (autoPoints * covered.size) / rubric.stages.length);
     evidence = `테스트 ${tagged.length}개 통과, 스테이지 ${covered.size}/${rubric.stages.length} (${[...covered].join(', ')})`;
   } else {
     claim = autoPoints;
@@ -240,6 +250,27 @@ for (const it of rubric.items) {
   });
 }
 
+// 6b. tag hygiene: a test tagged with an ID the rubric does not have, or with a HUMAN item, proves nothing
+const ids = new Set(rubric.items.map((i) => i.id));
+const humanIds = new Set(rubric.items.filter((i) => i.kind === 'HUMAN').map((i) => i.id));
+const warnings: string[] = [];
+for (const t of allTests) {
+  for (const m of t.name.matchAll(/\[([A-Z]\d+[a-z]?)(?::([a-z]+))?\]/g)) {
+    const id = m[1] as string;
+    // only rubric-shaped tags (an axis letter): [D68] / [W1] / [V2 …] are decision and plan references
+    if (!(id[0] && id[0] in rubric.axes)) continue;
+    if (!ids.has(id)) warnings.push(`알 수 없는 태그 [${id}]: ${t.name.trim()}`);
+    else if (humanIds.has(id)) warnings.push(`HUMAN 항목 태그 [${id}](점수 안 됨): ${t.name.trim()}`);
+    if (
+      m[2] &&
+      !rubric.stages.includes(m[2]) &&
+      /^[a-z]+$/.test(m[2]) &&
+      rubric.items.find((i) => i.id === id)?.perStage
+    )
+      warnings.push(`알 수 없는 놀이 [${id}:${m[2]}]: ${t.name.trim()}`);
+  }
+}
+
 // 7. axis summary
 const summary = Object.entries(rubric.axes).map(([axis, name]) => {
   const r = rows.filter((x) => x.axis === axis);
@@ -261,7 +292,7 @@ const summary = Object.entries(rubric.axes).map(([axis, name]) => {
   };
 });
 
-writeFileSync('reports/score.json', JSON.stringify({ hasGpu, summary, rows, errors }, null, 2));
+writeFileSync('reports/score.json', JSON.stringify({ hasGpu, summary, rows, errors, warnings }, null, 2));
 
 const table = [
   `> 자동 생성 \`pnpm check:score\` (${new Date().toISOString().slice(0, 10)}, GPU ${hasGpu ? '있음' : '없음 → F6·S3/S5 일부는 HUMAN'})`,
@@ -280,6 +311,13 @@ const table = [
     (r) =>
       `| ${r.id} | ${r.title} | ${r.kind} | ${r.points} | ${r.human ? '—' : r.claim} | ${r.reviewer ?? '—'} | ${r.final} | ${r.evidence} |`,
   ),
+  ...(warnings.length
+    ? [
+        '',
+        `**태그 경고 ${warnings.length}개** (점수에 안 들어감):`,
+        ...[...new Set(warnings)].slice(0, 30).map((w) => `- ${w}`),
+      ]
+    : []),
 ].join('\n');
 
 const path = 'docs/SCORECARD.md';
@@ -290,6 +328,7 @@ if (!doc.includes(START)) doc += `\n${START}\n${END}\n`;
 doc = doc.replace(new RegExp(`${START}[\\s\\S]*${END}`), `${START}\n${table}\n${END}`);
 writeFileSync(path, doc);
 
+for (const w of new Set(warnings)) console.warn(`경고: ${w}`);
 for (const s of summary) console.log(`${s.axis} ${s.name}: ${s.total} (비-HUMAN ${s.nhFinal}/${s.nhMax})`);
 if (errors.length) {
   console.error(errors.join('\n'));

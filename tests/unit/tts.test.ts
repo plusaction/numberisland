@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { speechText } from '../../src/infra/tts/tts';
 
-describe('[P4] 읽어 주기 문장 다듬기', () => {
+describe('(원칙 P4) 읽어 주기 문장 다듬기', () => {
   it('drops pictures and says number sentences as words', () => {
     expect(speechText('🐙 젤리 문어랑 카드 배틀!')).toBe('젤리 문어랑 카드 배틀!');
     expect(speechText('12 − 7 = 5! 이제 5 남았어!')).toBe('12 빼기 7 은 5! 이제 5 남았어!');

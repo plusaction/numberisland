@@ -62,7 +62,7 @@ test('[P4] progress survives a reload (IndexedDB)', async ({ page }, info) => {
   await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
 });
 
-test('[P9] settings sheet: switches apply at once, are saved, and the island ignores keys meanwhile', async ({
+test('[G7] (원칙 P9) settings sheet: switches apply at once, are saved, and the island ignores keys meanwhile', async ({
   page,
 }, info) => {
   await startFresh(page, url(info, '/'));
@@ -210,7 +210,7 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
   await expect(page.getByTestId('feed')).toHaveAttribute('data-fed', '2', { timeout: 30_000 });
 });
 
-test('[P7] save file: download, open it back after changes, and undo the swap (nothing is lost)', async ({
+test('[P4] save file: download, open it back after changes, and undo the swap (nothing is lost)', async ({
   page,
 }, info) => {
   const errors = await collectErrors(page);

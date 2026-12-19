@@ -18,7 +18,7 @@ const round = (stage: RoundResult['stage'], cleared: boolean): RoundResult => ({
   highlights: [],
 });
 
-describe('[P2] 폭탄 선물상자 장난감: 정해진 순서, 줄지 않음', () => {
+describe('[A6] (원칙 P2) 폭탄 선물상자 장난감: 정해진 순서, 줄지 않음', () => {
   it('nextToy walks the fixed list and ends with null', () => {
     expect(nextToy([])).toBe(TOY_IDS[0]);
     expect(nextToy(TOY_IDS.slice(0, 3))).toBe(TOY_IDS[3]);

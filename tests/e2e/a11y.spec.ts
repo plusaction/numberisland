@@ -10,7 +10,7 @@ async function violations(page: Page) {
     .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`);
 }
 
-test('[P9] no serious accessibility violations: welcome, island, settings, stage', async ({ page }, info) => {
+test('[S2] no serious accessibility violations: welcome, island, settings, stage', async ({ page }, info) => {
   test.setTimeout(240_000);
   await startFresh(page, url(info, '/'));
   expect(await violations(page), 'welcome').toEqual([]);
