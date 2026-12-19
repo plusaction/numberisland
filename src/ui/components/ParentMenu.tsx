@@ -59,7 +59,6 @@ export function ParentGate({ onOpen }: { onOpen(): void }) {
       type="button"
       className="seg-btn parent-gate"
       data-testid="parent-gate"
-      aria-label={`${s.gate} — ${s.hold}`}
       style={{ ['--held' as string]: String(held) }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture?.(e.pointerId);
