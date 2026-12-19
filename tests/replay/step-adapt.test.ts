@@ -102,3 +102,43 @@ describe('[V2 R2] 단계 안 적응', () => {
     expect(store.getState().profile?.settings.numberStep).toBe(2);
   });
 });
+
+/**
+ * [E5] Convergence on the step path (re-score 9.3: the convergence sim only ran on the level engine): a
+ * simulated child who cannot carry yet (carry puzzles right first try 20 %, others 90 %) plays 300 puzzles
+ * on step ② and ③. The round must settle into a zone the child can work in — first-try accuracy ≥ 65 % and
+ * fewer carry puzzles than a child who carries well is given — and still offer carrying now and then.
+ */
+describe('[E5] 단계 경로 수렴 시뮬', () => {
+  const play = (step: NumberStep, pCarry: number, seed: string) => {
+    const rng = createRng(seed);
+    let c = nextStageQuestion(initRound('fishing', `${seed}-0`, 'A1', { step }), ALL);
+    let n = 0;
+    let right = 0;
+    let carry = 0;
+    let rounds = 0;
+    while (n < 300) {
+      const q = c.asked?.question as Question;
+      const p = isCarrySkill(q.skill) ? pCarry : 0.9;
+      const ok = rng.float() < p;
+      n++;
+      if (isCarrySkill(q.skill)) carry++;
+      if (ok) right++;
+      c = recordAttempt(c, ok, ok ? q.answer : q.answer + 1);
+      if (!ok) c = recordAttempt(c, true, q.answer); // the hint ladder gets every child there
+      c = advancePuzzle(c);
+      if (c.done) c = initRound('fishing', `${seed}-${++rounds}`, 'A1', { step });
+      c = nextStageQuestion(c, ALL);
+    }
+    return { acc: right / n, carry: carry / n };
+  };
+  for (const step of [2, 3] as const)
+    it(`step ${step}: a child who cannot carry yet still lands in a workable zone`, () => {
+      const weak = play(step, 0.2, `w${step}`);
+      const strong = play(step, 0.95, `s${step}`);
+      if (process.env.SIM_LOG) console.info(step, weak, strong);
+      expect(weak.acc).toBeGreaterThanOrEqual(0.65);
+      expect(weak.carry).toBeLessThan(strong.carry);
+      expect(weak.carry).toBeGreaterThan(0); // carrying is offered again, not hidden for good
+    });
+});
