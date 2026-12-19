@@ -79,7 +79,7 @@ describe('[M2] 섬 꾸미기 · 괴물 친구', () => {
   });
 });
 
-describe('[M3] 오늘의 모험', () => {
+describe('[P3] [M3] 오늘의 모험', () => {
   it('three different stages, the same all day, different on other days', () => {
     const a = dailyCourse('2026-11-16', PLAYABLE);
     expect(a).toHaveLength(3);

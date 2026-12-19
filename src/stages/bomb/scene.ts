@@ -16,7 +16,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { nextToy, TOY_IDS } from '../../domain/toys';
-import { HitStop, Shake, Spring, squashScale } from '../../engine/fx/juice';
+import { FlashGuard, HitStop, Shake, Spring, squashScale } from '../../engine/fx/juice';
 import { createSmoke } from '../../engine/fx/smoke';
 import { ball, capsule, roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -184,9 +184,10 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
     mesh.visible = false;
     mesh.position.copy(boomAt).add(m.off);
     root.add(mesh);
-    return { ...m, mesh, fired: false };
+    return { ...m, mesh, fired: false, lit: false };
   });
   root.add(shockwave2);
+  let flashGuard = new FlashGuard();
   /** Whole show ≈ 2.6 s (rules hold the "puff" phase as long), so the child can actually watch it. */
   const updateBoom = (dt: number) => {
     if (boomT < 0) return;
@@ -210,7 +211,9 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
     shockwave2.scale.setScalar((0.5 + (Math.max(0, k2) / 1.2) * 5.5) * big);
     ring2Mat.opacity = Math.max(0, 0.7 * (1 - Math.max(0, k2) / 1.2));
     // warm flash that flickers with each blast
-    const flick = MINI.some((m) => k > m.at && k < m.at + 0.15) ? 25 : 0;
+    // (photosensitivity, SPEC §14: each flicker asks the guard — at most 3 bright flashes a second — and
+    // with reduced motion there is no flicker at all, only the smooth fade)
+    const flick = MINI.some((m) => m.lit && k > m.at && k < m.at + 0.15) ? 25 : 0;
     flash.intensity = (Math.max(0, 70 * (1 - k / 0.9)) + flick) * big;
     // chain blasts: small fireballs pop around the bomb with their own sparkle showers
     for (const m of MINI) {
@@ -220,6 +223,7 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
         m.mesh.scale.setScalar((0.3 + Math.min(1, mk / 0.15) * 0.9) * big * (1 - mk / 0.5 + 0.2));
       if (!m.fired && mk > 0) {
         m.fired = true;
+        m.lit = !ctx.reducedMotion && flashGuard.allow(k * 1000);
         audio.play('wrong.pfft', { pitch: 0.8 + Math.random() * 0.4 });
         world.particles.emit('sparkle', m.mesh.position, 70);
         world.particles.emit('confetti', m.mesh.position, 60);
@@ -236,7 +240,9 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
   };
   const kaboom = () => {
     boomT = 0;
-    for (const m of MINI) m.fired = false;
+    flashGuard = new FlashGuard();
+    flashGuard.allow(0); // the big flash itself
+    for (const m of MINI) m.fired = m.lit = false;
     slowmo = ctx.reducedMotion ? 0 : 0.35; // a moment of slow motion as it goes off
     audio.play('fuse');
     audio.play('boom', { delay: 0.12 });

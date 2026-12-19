@@ -5,7 +5,7 @@ import { createGameStore } from '../../src/application/stores/game';
 import { allows, can, next, toMermaid } from '../../src/domain/fsm';
 import { renderMachinesDoc } from '../../tools/machines-doc';
 
-describe('[S1] 화면 흐름 머신', () => {
+describe('[S4] 화면 흐름 머신', () => {
   it('every screen is reachable from boot and the hub is reachable from every screen but boot', () => {
     const reach = (from: keyof typeof SCREENS.states) => {
       const seen = new Set<string>([from]);
@@ -55,7 +55,7 @@ describe('[S1] 화면 흐름 머신', () => {
   });
 });
 
-describe('[S1] 스테이지 진행 머신', () => {
+describe('[S4] 스테이지 진행 머신', () => {
   it('hints cannot open during the tutorial; a finished round takes no more events but a new start', () => {
     expect(next(SESSION, 'tutorial', 'hint.open')).toBe('tutorial');
     expect(next(SESSION, 'tutorial', 'tutorial.done')).toBe('playing');
@@ -94,7 +94,7 @@ describe('[S1] 스테이지 진행 머신', () => {
   });
 });
 
-describe('[S1] 상태 머신 문서', () => {
+describe('[S4] 상태 머신 문서', () => {
   it('docs/STATE_MACHINES.md is up to date with the tables in the code (run `pnpm machines:doc`)', () => {
     expect(readFileSync('docs/STATE_MACHINES.md', 'utf8')).toBe(renderMachinesDoc());
   });

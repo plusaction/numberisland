@@ -24,7 +24,7 @@ const log = (qid: string, correct: boolean, at: string, extra: Partial<AnswerLog
   ...extra,
 });
 
-describe('[V2 6.2] 학습 리포트', () => {
+describe('[E8] [V2 6.2] 학습 리포트', () => {
   it('counts skills, the last 7 days and the most frequent slips', () => {
     const h = [
       log('A2:ADD_CARRY|EXPR|5,7|+|||||', true, '2026-12-18T09:00:00Z'),
@@ -52,7 +52,7 @@ describe('[V2 6.2] 학습 리포트', () => {
   });
 });
 
-describe('[V2 6.3] 오답 노트', () => {
+describe('[E8] [V2 6.3] 오답 노트', () => {
   it('rebuilds plain sums and fill-the-box questions from their id', () => {
     const add = parseQid('A3:ADD_NOCARRY|EXPR|5,31|+|||||');
     expect(add).toMatchObject({ operands: [31, 5], ops: ['+'], missing: -1 });
@@ -116,7 +116,7 @@ describe('[V2 6.4] 오늘 놀이 시간', () => {
 
 import { dayDone } from '../../src/domain/rest';
 
-describe('[V2 6.4] 하루 놀이 알림', () => {
+describe('[P5] [V2 6.4] 하루 놀이 알림', () => {
   it('suggests stopping once today reaches the limit; off at 0; a new day starts fresh', () => {
     expect(dayDone({ date: '2026-12-18', ms: 40 * 60_000 }, 40, '2026-12-18T12:00:00Z')).toBe(true);
     expect(dayDone({ date: '2026-12-18', ms: 39 * 60_000 }, 40, '2026-12-18T12:00:00Z')).toBe(false);

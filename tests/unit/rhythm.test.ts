@@ -8,7 +8,7 @@ import { initFishing, solveFishing, stepFishing } from '../../src/stages/fishing
 import { rivalPace } from '../../src/stages/race/rules';
 import { initSlime, stepSlime } from '../../src/stages/slime/rules';
 
-describe('[G2] 한 판의 리듬', () => {
+describe('[G3] 한 판의 리듬', () => {
   it('finale: only the last puzzle, bonus coins once, never fewer coins', () => {
     const core = initRound('bomb', 1, 'A1', { puzzles: 4 });
     expect(isFinale(core)).toBe(false);
@@ -92,7 +92,7 @@ describe('[G2] 한 판의 리듬', () => {
   });
 });
 
-describe('[G2] 레이스: 터보 선택', () => {
+describe('[G3] 레이스: 터보 선택', () => {
   it('shield mode: the third right answer in a row saves a bubble; the next wrong answer does not spin the kart', async () => {
     const { initRace, stepRace, solveRace, crossChoices } = await import('../../src/stages/race/rules');
     let s = initRace(5, 'A1');
@@ -117,7 +117,7 @@ describe('[G2] 레이스: 터보 선택', () => {
   });
 });
 
-describe('[G2] 좀비: 꼬마 비틀이', () => {
+describe('[G3] 좀비: 꼬마 비틀이', () => {
   it('the little one is optional: its exact card pops it for coins, a refused card is not a wrong answer, the main zombie stays finishable', async () => {
     const { initZombie, stepZombie, solveZombie, finisher } = await import('../../src/stages/zombie/rules');
     let seen = 0;
@@ -152,7 +152,7 @@ describe('[G2] 좀비: 꼬마 비틀이', () => {
   });
 });
 
-describe('[G2] 피자: 톡톡 세어 담기', () => {
+describe('[G3] 피자: 톡톡 세어 담기', () => {
   it('a small pack order can be answered by tapping slices in; a wrong count spills (no loss) and can be redone', async () => {
     const { initPizza, stepPizza, countable, solvePizza } = await import('../../src/stages/pizza/rules');
     let tested = 0;
@@ -190,7 +190,7 @@ describe('[G2] 피자: 톡톡 세어 담기', () => {
   });
 });
 
-describe('[G2] 좀비: 손패', () => {
+describe('[G3] 좀비: 손패', () => {
   it('a dealt hand never shows the same card twice, and the zombie is always finishable', async () => {
     const { initZombie, stepZombie, solveZombie, finisher } = await import('../../src/stages/zombie/rules');
     let dupes = 0;
@@ -222,7 +222,7 @@ describe('[G2] 좀비: 손패', () => {
   });
 });
 
-describe('[G2] 레이스: 방패 말풍선', () => {
+describe('[G3] 레이스: 방패 말풍선', () => {
   it('the "shield blocked it" line shows right after the block only, not after a later unshielded miss', async () => {
     const { initRace, stepRace, solveRace, crossChoices } = await import('../../src/stages/race/rules');
     const { raceModule } = await import('../../src/stages/race/index');

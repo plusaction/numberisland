@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { restDue } from '../../src/domain/rest';
 
-describe('[W1] 쉬는 시간 알림', () => {
+describe('[P5] [W1] 쉬는 시간 알림', () => {
   it('is due only after the chosen minutes, and never when switched off', () => {
     expect(restDue(14 * 60_000, 0, 15)).toBe(false);
     expect(restDue(15 * 60_000, 0, 15)).toBe(true);

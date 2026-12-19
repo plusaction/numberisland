@@ -23,7 +23,11 @@
     "train",
     "bee",
     "castle",
-    "rocket"
+    "rocket",
+    "elevator",
+    "coins",
+    "kangaroo",
+    "parcel"
   ],
   "items": [
     {
