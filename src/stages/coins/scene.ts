@@ -119,7 +119,20 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   leftGoods.position.set(-1.95, 1.1, 0.1);
   const rightGoods = goods('#8ee6a8');
   rightGoods.position.set(1.95, 1.1, 0.1);
-  stall.add(leftGoods, rightGoods);
+  // a purse: "the money I have" (change and what-is-missing puzzles), in place of the left goods
+  const purse = new Group();
+  {
+    const bag = new Mesh(roundedBox(0.7, 0.5, 0.36, 0.16), toyMaterial('#ffb3d1'));
+    bag.position.y = 0.25;
+    const clasp = new Mesh(roundedBox(0.5, 0.08, 0.4, 0.04), toyMaterial('#ffd84d', { rimStrength: 0.4 }));
+    clasp.position.y = 0.52;
+    const coin = new Mesh(new CylinderGeometry(0.15, 0.15, 0.05, 18), toyMaterial('#ffd84d'));
+    coin.rotation.x = Math.PI / 2;
+    coin.position.set(0, 0.27, 0.19);
+    purse.add(bag, clasp, coin);
+  }
+  purse.position.set(-1.95, 1.1, 0.1);
+  stall.add(leftGoods, rightGoods, purse);
   const tagA = new NumberLabel(0, { size: 0.4, placeColors: true });
   tagA.position.set(-1.95, 2.0, 0.3);
   const tagB = new NumberLabel(0, { size: 0.4, placeColors: true });
@@ -222,6 +235,9 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
     });
     // price tags: what the sweets cost, what was handed over, or what there is and what is needed
     const result = p.op === '+' ? p.a + p.target : p.a - p.target;
+    // total: two goods, the first already paid on the tray · change / missing: my purse, then the goods
+    leftGoods.visible = p.kind === 'total';
+    purse.visible = p.kind !== 'total';
     if (p.kind === 'missing') {
       tagA.set(p.a);
       tagB.set(result);
