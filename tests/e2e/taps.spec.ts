@@ -53,6 +53,28 @@ async function signature(page: Page) {
   });
 }
 
+/** Hub → this stage's intro → play, past the tutorial, until it takes input. */
+async function enter(page: Page, id: string) {
+  await page.evaluate((s) => {
+    const st = (
+      globalThis as unknown as { __store: { getState(): { go(x: string): void; select(x: string): void } } }
+    ).__store.getState();
+    st.go('hub');
+    st.select(s);
+    st.go('intro');
+  }, id);
+  await page.getByTestId('go').click();
+  await page
+    .getByTestId('skip-tutorial')
+    .click({ timeout: 20_000 })
+    .catch(() => {});
+  await page.waitForFunction(
+    () => (globalThis as unknown as { __stage?: StageHook }).__stage?.info().acceptsInput,
+    null,
+    { timeout: 120_000 },
+  );
+}
+
 test.describe.configure({ mode: 'serial' });
 for (const id of STAGES) {
   test(`[${id}] every target reacts to a real tap`, async ({ page }, info) => {
@@ -60,24 +82,7 @@ for (const id of STAGES) {
     await page.setViewportSize({ width: 390, height: 844 });
     await startFresh(page, url(info, '/?tier=low'));
     await throughPlacement(page);
-    await page.evaluate((s) => {
-      const st = (
-        globalThis as unknown as { __store: { getState(): { go(x: string): void; select(x: string): void } } }
-      ).__store.getState();
-      st.go('hub');
-      st.select(s);
-      st.go('intro');
-    }, id);
-    await page.getByTestId('go').click();
-    await page
-      .getByTestId('skip-tutorial')
-      .click({ timeout: 20_000 })
-      .catch(() => {});
-    await page.waitForFunction(
-      () => (globalThis as unknown as { __stage?: StageHook }).__stage?.info().acceptsInput,
-      null,
-      { timeout: 120_000 },
-    );
+    await enter(page, id);
     const ids = await page.evaluate(() =>
       (globalThis as unknown as { __stage: StageHook }).__stage.targets(),
     );
@@ -85,6 +90,7 @@ for (const id of STAGES) {
     const dead: string[] = [];
     let tried = 0;
     let fingerShown = 0;
+    let kept = false; // a tap the stage cannot take back (escape: a found clue stays found)
     for (const tid of ids) {
       const ready = await page.evaluate(
         () => (globalThis as unknown as { __stage: StageHook }).__stage.info().acceptsInput,
@@ -110,7 +116,11 @@ for (const id of STAGES) {
       }
       tried++;
       if ((await signature(page)) === before) dead.push(`#${tid}@${Math.round(at.x)},${Math.round(at.y)}`);
-      else await page.evaluate(() => (globalThis as unknown as { __stage: StageHook }).__stage.undo());
+      else {
+        await page.evaluate(() => (globalThis as unknown as { __stage: StageHook }).__stage.undo());
+        await page.waitForTimeout(150);
+        if ((await signature(page)) !== before) kept = true;
+      }
       await page.waitForTimeout(150);
     }
     expect(tried).toBeGreaterThan(0);
@@ -128,6 +138,7 @@ for (const id of STAGES) {
     );
     // V2 2.1: a finger landing 20 px beside a target (on the side away from its neighbours) still presses it
     if (id === 'slime') return; // drag merges: no single-target taps
+    if (kept) await enter(page, id); // fresh round, so every target can react again
     const missed: string[] = [];
     for (const tid of ids) {
       const ready = await page.evaluate(

@@ -96,6 +96,8 @@ export interface StageModule<S extends { phase: string; core: RoundCore }, A> {
   hud(state: S): HudView;
   /** Actions that solve the current puzzle (tutorial ghost hand + bots). */
   solution(state: S): A[];
+  /** The target an action presses, for the tutorial hand — needed when actions carry no `id` (택배 digits). */
+  targetOf?(action: A): number | null;
   hintAction: A;
   /** Dispatched when the child closes hint step 4: same kind of puzzle, new numbers. */
   retryAction: A;

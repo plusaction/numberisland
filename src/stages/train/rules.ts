@@ -147,7 +147,7 @@ export function stepTrain(state: TrainState, input: InputFrame<TrainAction>): Tr
   if (state.phase === 'done') return state;
   let s: TrainState = { ...state, core: { ...state.core, tick: state.core.tick + 1 } };
   for (const a of input.actions) {
-    if (a.t === 'hint' && s.phase === 'play') s = { ...s, core: takeHint(s.core) };
+    if (a.t === 'hint') s = { ...s, core: takeHint(s.core) }; // 💡 answers in every phase, not only 'play'
     if (a.t === 'retry' && s.phase === 'play' && s.core.puzzleHints >= 4) {
       const core = sameKindQuestion(s.core, preferTrain);
       const q = core.asked?.question;

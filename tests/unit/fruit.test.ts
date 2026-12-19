@@ -52,4 +52,13 @@ describe('[D64] 과일 가게 10상자', () => {
     expect(carry).toBeGreaterThan(0);
     expect(borrow).toBeGreaterThan(0);
   });
+
+  it('[V2 e2e] the 💡 opens while the order is still arriving (a press is never lost)', () => {
+    let s = initFruit('fr-hint', 'A1', { step: 1 });
+    for (let tick = 1; tick < 400 && s.phase !== 'arrive'; tick++) s = stepFruit(s, { tick, actions: [] });
+    expect(s.phase).toBe('arrive');
+    expect(s.core.asked).toBeTruthy();
+    const h = stepFruit(s, { tick: 999, actions: [{ t: 'hint' }] });
+    expect(h.core.puzzleHints).toBe(s.core.puzzleHints + 1);
+  });
 });

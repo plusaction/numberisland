@@ -57,6 +57,7 @@ export const parcelModule: StageModule<ParcelState, ParcelAction> = {
     return null;
   },
   solution: (s) => (s.puzzle ? deliverPlan(s.puzzle, s) : []),
+  targetOf,
   phases: PARCEL_PHASES,
   initialPhase: PARCEL_PHASES_INITIAL,
   hudKey: (s) =>

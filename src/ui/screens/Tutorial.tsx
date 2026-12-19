@@ -31,7 +31,9 @@ export function Tutorial({
     const plan = mod.solution(runtime.state) as { id?: number; from?: number; to?: number }[];
     const targets: number[] = [];
     for (const a of plan) {
-      if (a.from !== undefined && a.to !== undefined) targets.push(a.from, a.to);
+      const own = mod.targetOf?.(a as never);
+      if (own !== undefined && own !== null) targets.push(own);
+      else if (a.from !== undefined && a.to !== undefined) targets.push(a.from, a.to);
       else if (a.id !== undefined) targets.push(a.id);
     }
     let i = 0;

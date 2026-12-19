@@ -156,7 +156,7 @@ export function stepBubble(state: BubbleState, input: InputFrame<BubbleAction>):
   if (state.phase === 'done') return state;
   let s: BubbleState = { ...state, core: { ...state.core, tick: state.core.tick + 1 } };
   for (const a of input.actions) {
-    if (a.t === 'hint' && s.phase === 'play') s = { ...s, core: takeHint(s.core) };
+    if (a.t === 'hint') s = { ...s, core: takeHint(s.core) }; // 💡 answers in every phase, not only 'play'
     if (a.t === 'retry' && s.phase === 'play' && s.core.puzzleHints >= 4) {
       const core = sameKindQuestion(s.core, preferBubble);
       const q = core.asked?.question;

@@ -171,7 +171,8 @@ export function stepFruit(state: FruitState, input: InputFrame<FruitAction>): Fr
   let s: FruitState = { ...state, core: { ...state.core, tick: state.core.tick + 1 } };
   for (const a of input.actions) {
     const waiting = s.phase === 'pack' || s.phase === 'play';
-    if (a.t === 'hint' && waiting) s = { ...s, core: takeHint(s.core) };
+    // the 💡 works from the moment the order is on the board, even while the apples are still arriving
+    if (a.t === 'hint') s = { ...s, core: takeHint(s.core) };
     if (a.t === 'retry' && waiting && s.core.puzzleHints >= 4) {
       const core = sameKindQuestion(s.core, preferFruit);
       const q = core.asked?.question;
