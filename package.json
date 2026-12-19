@@ -25,7 +25,8 @@
     "size": "size-limit",
     "images:ingest": "tsx tools/ingest-images.ts",
     "shots": "playwright test -c playwright.visual.config.ts",
-    "fonts:subset": "node tools/subset-fonts.mjs"
+    "fonts:subset": "node tools/subset-fonts.mjs",
+    "sim:economy": "tsx tools/sim-economy.ts"
   },
   "dependencies": {
     "@fontsource/fredoka": "5.3.0",

@@ -16,10 +16,15 @@ export const BALANCE = {
   fishing: { reelWinds: 3, reelWindsPair: 5 },
   evolution: { stage2: 5, stage3: 12 },
   /** Coins ever earned that open the island decorations, in order (coins are never spent). */
-  decorAt: [30, 70, 120, 180, 260, 350, 460, 600, 760, 950] as const,
+  decorAt: [
+    30, 70, 120, 180, 260, 350, 460, 600, 760, 950,
+    // the rainbow island's ten (V2 R5 / D81): a long tail so there is still something ahead after a month
+    1300, 1800, 2500, 3400, 4500, 6000, 8000, 10500, 14000, 19000,
+  ] as const,
   eggs: { playsToHatch: 3 },
   trophies: { byStars: [1, 2, 3, 5] as const },
-  ranks: [0, 10, 30, 60, 100, 160, 240, 350] as const,
+  // eight ranks of the first weeks, then six more for the long run (V2 R5 / D81); a rank is never lost
+  ranks: [0, 10, 30, 60, 100, 160, 240, 350, 500, 700, 950, 1250, 1600, 2000] as const,
   orbs: { festivalAt: 8 },
   medals: { twoStarMaxHints: 2, threeStarMaxWrong: 1 },
   round: { puzzles: 8 },

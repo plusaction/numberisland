@@ -21,7 +21,7 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu';
-import { DECOR, type DecorId } from '../../domain/meta';
+import { DECOR, DECOR_PER_ISLAND, type DecorId } from '../../domain/meta';
 import { createRng } from '../../domain/rng/rng';
 import { ISLAND_STAGES, type IslandId, STAGE_GROUP, type StageId } from '../../domain/stage/types';
 import { Spring } from '../../engine/fx/juice';
@@ -678,8 +678,10 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     select: (id) => applySelection(id),
     setFruits,
     setMeta(meta) {
-      // decorations belong to the first island (the rainbow island has its own look)
-      DECOR.slice(0, islandId === 1 ? meta.decor : 0).forEach((id, i) => {
+      // each island shows its own ten: the first island DECOR[0..9], the rainbow island DECOR[10..19] (V2 R5)
+      const from = islandId === 1 ? 0 : DECOR_PER_ISLAND;
+      DECOR.slice(from, Math.min(from + DECOR_PER_ISLAND, Math.max(from, meta.decor))).forEach((id, k) => {
+        const i = from + k;
         if (decor.has(id)) return;
         const d = decorModel(id);
         const [deg, r] = DECOR_SPOT[id];

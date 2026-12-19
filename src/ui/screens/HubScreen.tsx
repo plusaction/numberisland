@@ -8,6 +8,7 @@ import { BALANCE } from '../../domain/balance';
 import { island2Progress, islandOpen } from '../../domain/islands';
 import {
   DECOR,
+  DECOR_PER_ISLAND,
   dailyCourse,
   dailyDone,
   dayKey,
@@ -215,10 +216,12 @@ export function HubScreen({
     const p = store.getState().profile;
     const id = DECOR[opened - 1];
     if (!p || !id) return;
-    say(fmt(ko.decor.fresh, { name: ko.decor.names[id] }));
+    // a rainbow-island decoration opened while on the first island: say where it went
+    const there = opened > DECOR_PER_ISLAND && island === 1;
+    say(fmt(there ? ko.decor.freshThere : ko.decor.fresh, { name: ko.decor.names[id] }));
     audio.play('star');
     store.getState().setProfile({ ...p, decorSeen: opened });
-  }, [opened, seen, quiet, store]);
+  }, [opened, seen, quiet, store, island]);
 
   if (!profile) return null;
   if (quiet) return null;
