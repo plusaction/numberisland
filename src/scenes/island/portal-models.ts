@@ -712,6 +712,33 @@ function elevator(g: Group) {
   part(g, roundedBox(0.18, 0.1, 0.02, 0.01), '#ffd84d', { at: [0.1, 1.74, -0.05] });
 }
 
+/** 💰 동전 시장: a striped market stall with a coin tray and a stack of big gold coins. */
+function coins(g: Group) {
+  part(g, roundedBox(0.95, 0.08, 0.7, 0.03), '#e9edf5', { at: [0, 0.04, 0] });
+  // counter
+  part(g, roundedBox(0.86, 0.42, 0.42, 0.06), '#ffb38a', { at: [0, 0.29, 0.02] });
+  part(g, roundedBox(0.9, 0.05, 0.46, 0.02), PALETTE.white, { at: [0, 0.52, 0.02] });
+  // posts and a striped awning
+  for (const x of [-0.4, 0.4])
+    part(g, roundedBox(0.05, 0.75, 0.05, 0.02), PALETTE.white, { at: [x, 0.88, -0.15] });
+  for (let i = 0; i < 5; i++)
+    part(g, roundedBox(0.19, 0.05, 0.5, 0.02), i % 2 ? PALETTE.white : '#ff8fa3', {
+      at: [-0.38 + i * 0.19, 1.3, 0.0],
+      rot: [0.35, 0, 0],
+    });
+  // coins: a stack and one standing up
+  for (let i = 0; i < 4; i++)
+    part(g, new CylinderGeometry(0.11, 0.11, 0.035, 20), GOLD, { at: [-0.2, 0.57 + i * 0.04, 0.05] });
+  part(g, new CylinderGeometry(0.15, 0.15, 0.04, 24), '#ffd84d', {
+    at: [0.15, 0.7, 0.05],
+    rot: [Math.PI / 2, 0, 0],
+  });
+  part(g, new CylinderGeometry(0.08, 0.08, 0.045, 18), '#e9edf5', {
+    at: [0.15, 0.7, 0.06],
+    rot: [Math.PI / 2, 0, 0],
+  });
+}
+
 const BUILD: Record<StageId, (g: Group) => void> = {
   bomb,
   zombie,
@@ -730,6 +757,7 @@ const BUILD: Record<StageId, (g: Group) => void> = {
   castle,
   rocket,
   elevator,
+  coins,
 };
 
 export function portalModel(stage: StageId): Group {

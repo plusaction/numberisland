@@ -6,6 +6,7 @@ import { BOMB_PHASES, BOMB_PHASES_INITIAL } from '../src/stages/bomb/rules';
 import { BUBBLE_PHASES, BUBBLE_PHASES_INITIAL } from '../src/stages/bubble/rules';
 import { CARD_PHASES, CARD_PHASES_INITIAL } from '../src/stages/cardbattle/rules';
 import { CASTLE_PHASES, CASTLE_PHASES_INITIAL } from '../src/stages/castle/rules';
+import { COINS_PHASES, COINS_PHASES_INITIAL } from '../src/stages/coins/rules';
 import { ELEVATOR_PHASES, ELEVATOR_PHASES_INITIAL } from '../src/stages/elevator/rules';
 import { ESCAPE_PHASES, ESCAPE_PHASES_INITIAL } from '../src/stages/escape/rules';
 import { FISHING_PHASES, FISHING_PHASES_INITIAL } from '../src/stages/fishing/rules';
@@ -31,6 +32,7 @@ const STAGES: [string, string, string, PhaseTable<string>][] = [
   ['castle', '🏰 블록 성 쌓기', CASTLE_PHASES_INITIAL, CASTLE_PHASES],
   ['rocket', '🚀 로켓 착륙', ROCKET_PHASES_INITIAL, ROCKET_PHASES],
   ['elevator', '🏢 숫자 엘리베이터', ELEVATOR_PHASES_INITIAL, ELEVATOR_PHASES],
+  ['coins', '💰 동전 시장', COINS_PHASES_INITIAL, COINS_PHASES],
   ['fishing', '③ 숫자 낚시', FISHING_PHASES_INITIAL, FISHING_PHASES],
   ['slime', '④ 슬라임 합체', SLIME_PHASES_INITIAL, SLIME_PHASES],
   ['escape', '⑤ 이상한 자물쇠 방탈출', ESCAPE_PHASES_INITIAL, ESCAPE_PHASES],

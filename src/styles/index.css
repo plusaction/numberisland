@@ -578,6 +578,11 @@
     box-shadow: 0 14px 30px -14px color-mix(in oklab, var(--color-ink) 60%, transparent);
     font-family: var(--font-display);
     font-size: 2rem;
+    /* a map name never breaks inside a word ("사탕 가 / 게"), and fits a phone */
+    word-break: keep-all;
+    text-align: center;
+    max-width: calc(100vw - 2rem);
+    width: max-content;
     pointer-events: none;
     animation: map-banner 3.4s ease forwards;
     z-index: 15;

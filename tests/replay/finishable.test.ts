@@ -5,6 +5,7 @@ import { bombModule } from '../../src/stages/bomb/index';
 import { bubbleModule } from '../../src/stages/bubble/index';
 import { cardModule } from '../../src/stages/cardbattle/index';
 import { castleModule } from '../../src/stages/castle/index';
+import { coinsModule } from '../../src/stages/coins/index';
 import { elevatorModule } from '../../src/stages/elevator/index';
 import { escapeModule } from '../../src/stages/escape/index';
 import { fishingModule } from '../../src/stages/fishing/index';
@@ -37,6 +38,7 @@ const MODULES = [
   ['castle', castleModule],
   ['rocket', rocketModule],
   ['elevator', elevatorModule],
+  ['coins', coinsModule],
 ] as const;
 
 for (const [name, mod] of MODULES) {

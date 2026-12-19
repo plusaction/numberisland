@@ -77,6 +77,7 @@ const ANGLES: Record<StageId, number> = {
   rocket: 225,
   // 구름 도시 (V2 7.3): four portals every 90°, the first one facing the boat landing
   elevator: 270,
+  coins: 0,
 };
 /** Where the boat waits in the sea, per island (between portals, so it never hides one). */
 const BOAT_ANGLE: Record<IslandId, number> = { 1: 117, 2: 247.5, 3: 225 };

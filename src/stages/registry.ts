@@ -23,5 +23,6 @@ export const STAGE_LOADERS: Partial<Record<StageId, () => Promise<AnyStageModule
   bee: () => import('./bee/index').then((m) => m.beeModule as AnyStageModule),
   castle: () => import('./castle/index').then((m) => m.castleModule as AnyStageModule),
   rocket: () => import('./rocket/index').then((m) => m.rocketModule as AnyStageModule),
+  coins: () => import('./coins/index').then((m) => m.coinsModule as AnyStageModule),
   elevator: () => import('./elevator/index').then((m) => m.elevatorModule as AnyStageModule),
 };

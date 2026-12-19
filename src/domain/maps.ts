@@ -140,6 +140,13 @@ export const MISSIONS: Record<StageId, readonly Check[]> = {
     (r) => done(r) && r.hintsUsed === 0,
     (r) => r.stars === 3,
   ],
+  coins: [
+    done,
+    (r) => cleanRight(r) >= 3,
+    (r) => stat(r, 'traded') >= 2,
+    (r) => done(r) && r.hintsUsed === 0,
+    (r) => r.stars === 3,
+  ],
   elevator: [
     done,
     (r) => cleanRight(r) >= 3,

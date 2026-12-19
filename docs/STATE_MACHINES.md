@@ -311,6 +311,26 @@ stateDiagram-v2
 | oops | — | 예 | play | wrong floor: a silly floor, the lift stays |
 | done | — | — | — | round over |
 
+### 💰 동전 시장 (`coins`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> paid
+  play --> oops
+  paid --> play
+  paid --> done
+  oops --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | paid, oops | coins on the tray, then pay |
+| paid | — | 예 | play, done | right tray: wrapped and rung up |
+| oops | — | 예 | play | wrong tray: counted out, handed back |
+| done | — | — | — | round over |
+
 ### ③ 숫자 낚시 (`fishing`)
 
 ```mermaid

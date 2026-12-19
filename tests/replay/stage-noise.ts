@@ -5,6 +5,7 @@ import { bombModule } from '../../src/stages/bomb/index';
 import { bubbleModule } from '../../src/stages/bubble/index';
 import { cardModule } from '../../src/stages/cardbattle/index';
 import { castleModule } from '../../src/stages/castle/index';
+import { coinsModule } from '../../src/stages/coins/index';
 import { elevatorModule } from '../../src/stages/elevator/index';
 import { escapeModule } from '../../src/stages/escape/index';
 import { fishingModule } from '../../src/stages/fishing/index';
@@ -59,6 +60,13 @@ export const noise: Record<string, (s: Any, r: Rand, m: Any) => Any[]> = {
       : r.chance(0.05)
         ? [{ t: 'hint' }]
         : [{ t: 'press', id: 300 + r.int(0, 7) }],
+  // coin keys 500.. and paying now and then
+  coins: (_s, r) =>
+    r.chance(0.15)
+      ? [{ t: 'pay' }]
+      : r.chance(0.05)
+        ? [{ t: 'hint' }]
+        : [{ t: 'coin', id: 500 + r.int(0, 7) }],
   zombie: (_s, r) => [
     r.chance(0.25) ? { t: 'aim', who: r.chance(0.5) ? 1 : 0 } : { t: 'card', id: r.int(0, 3) },
   ],
@@ -82,4 +90,5 @@ export const MODULES = [
   castleModule,
   rocketModule,
   elevatorModule,
+  coinsModule,
 ] as const;

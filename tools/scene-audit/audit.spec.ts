@@ -48,7 +48,7 @@ for (const vp of VPS)
             st.setProfile(p);
             st.go('hub');
             const two = ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'].includes(s);
-            st.sail(s === 'elevator' ? 3 : two ? 2 : 1);
+            st.sail(s === 'elevator' || s === 'coins' ? 3 : two ? 2 : 1);
             st.select(s);
             st.pickMap(s, m);
             st.go('intro');
