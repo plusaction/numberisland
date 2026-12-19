@@ -1,0 +1,20 @@
+{
+  "name": "숫자섬 탐험대",
+  "short_name": "숫자섬",
+  "description": "초등 1~2학년 덧셈·뺄셈을 3D 장난감 섬에서 놀며 익혀요. 인터넷 없이도 돼요.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#cdeefa",
+  "theme_color": "#ffd9a8",
+  "categories": ["education", "games", "kids"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

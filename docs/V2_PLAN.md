@@ -105,7 +105,7 @@
 - [x] R6 SOUND_LIST 양방향 검사, 16놀이 주스 체크(무지개 섬 스프링·히트스톱·흔들림), 로켓 전용 효과음.
 - [ ] R7 접근성: 16놀이·결과 화면 axe, 움직임 줄이기 e2e.
 - [x] R8 단계 ①~⑤를 `docs/CURRICULUM_VERIFY.md`에(단계② 받아올림, ③ A5 = D61 결정 명시).
-- [ ] R9 웹 매니페스트(설치), AUDIT.md 재작성.
+- [~] R9 웹 매니페스트(설치), AUDIT.md 재작성.
 
 ## 진행 메모 (세션마다 한 줄씩 아래에 추가)
 - 2026-12-18: 계획 확정, 가지 `v2` 생성, 자동 이어하기 예약 작업 설정.
@@ -128,3 +128,4 @@
 - 2026-12-19: R6 완료 — SOUND_LIST 양방향 검사(audio.test), 무지개 섬 7놀이에 공용 손맛 `juiceKit`(정답 멈칫+살짝 흔들, 오답 흔들), 16놀이 손맛 정적 검사(`tests/unit/juice.test.ts`), 로켓 전용 `rocket.thrust`/`rocket.land`.
 - 2026-12-19: R8 완료 — `docs/CURRICULUM_VERIFY.md`에 숫자 단계 ①~⑤ 표(원천·예시·교과 메모, ②③ 받아올림 = 2-1 내용을 D61로 둔 것 명시).
 - 2026-12-19: R4 완료 — check-score: 놀이별 항목은 16놀이 기준·배점 상한, 루브릭에 없는 태그/HUMAN 태그는 경고(점수 안 됨), e2e.json이 일부 파일만이면 'e2e OK' 아님. 원칙 번호를 루브릭 태그로 쓰던 테스트 이름 고침(원칙 P2 → `(원칙 P2)` + 알맞은 A6/S1/S2/S7/G7/P4).
+- 2026-12-19: R9 절반 — `public/manifest.webmanifest`(전체 화면, 아이콘 192/512/maskable/애플), index.html 연결, `tests/unit/manifest.test.ts`. AUDIT.md 재작성은 Phase 9 재검사 결과와 함께.
