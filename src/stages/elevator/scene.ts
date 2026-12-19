@@ -16,7 +16,15 @@ import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
-import { disposeTree, hitCylinder, hitId, mapDiorama, stageCamera } from '../_shared/diorama';
+import {
+  boxPoints,
+  disposeTree,
+  fitCameraToPoints,
+  hitCylinder,
+  hitId,
+  mapDiorama,
+  stageCamera,
+} from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
@@ -256,8 +264,16 @@ export function createElevatorScene(
       tower.position.set(0, 0, -2.4);
       panel.position.set(-0.5, 0, 2.6);
       flag.position.set(1.8, 0, -1.9);
-      world.camera.position.set(0, 11.5, 9.5);
-      world.camera.lookAt(0, 1.2, 0.4);
+      // the whole tower (roof too) under the goal bar, the keys above the big button (art review 3.4)
+      fitCameraToPoints(
+        world,
+        [
+          ...boxPoints({ x: -1.6, y: 0, z: -2.9 }, { x: 1.6, y: SHAFT_H + 1.1, z: -1.8 }),
+          ...boxPoints({ x: -1.9, y: 0, z: 1.9 }, { x: 1.9, y: 0.9, z: 3.4 }),
+        ],
+        34,
+        { top: 0.2, bottom: 0.26, side: 0.04 },
+      );
     } else {
       tower.position.set(-2.8, 0, -1.2);
       panel.position.set(1.9, 0, 1.6);

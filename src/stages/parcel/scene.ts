@@ -58,9 +58,10 @@ interface Pick {
 
 const placeTint = (i: number) => PLACE_COLORS[Math.min(i, PLACE_COLORS.length - 1)] ?? PLACE_COLORS[0];
 
-function crate(w: number, h: number, color: string, open: boolean): Group {
+function crate(w: number, h: number, color: string, open: boolean, rim?: string): Group {
   const g = new Group();
   const mat = toyMaterial(color, { finish: 'matte' });
+  const rimMat = rim ? toyMaterial(rim, { finish: 'satin' }) : mat;
   if (!open) {
     const box = new Mesh(roundedBox(w, h, w, 0.05), mat);
     box.position.y = h / 2;
@@ -79,7 +80,7 @@ function crate(w: number, h: number, color: string, open: boolean): Group {
     [w / 2, 0, 0.06, w],
     [-w / 2, 0, 0.06, w],
   ] as const) {
-    const wall = new Mesh(roundedBox(sx, h, sz, 0.02), mat);
+    const wall = new Mesh(roundedBox(sx, h, sz, 0.02), rimMat);
     wall.position.set(x, h / 2, z);
     g.add(wall);
   }
@@ -228,10 +229,11 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
         l.position.set(x, ROW_B, 0.12);
         content.add(l);
       }
-      // the answer box: an open crate lying on the shelf, its digit printed in front of it
+      // the answer box: a white open crate with walls in the column's place colour (art review: an empty
+      // box must read as "fill me" against the shelf), its digit printed in front of it
       const g = new Group();
       g.position.set(x, ROW_ANS, 0.12);
-      const c = crate(0.78, 0.22, look.box, true);
+      const c = crate(0.78, 0.22, '#ffffff', true, tint);
       c.rotation.x = Math.PI / 2;
       g.add(c);
       const label = new NumberLabel('', { size: 0.62, tint, placeColors: false });
