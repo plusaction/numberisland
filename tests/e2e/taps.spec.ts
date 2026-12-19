@@ -31,7 +31,7 @@ const STAGES = [
 
 interface StageHook {
   runtime: { screenPos(id: number): { x: number; y: number } | null; state: Record<string, unknown> };
-  info(): { acceptsInput: boolean };
+  info(): { acceptsInput: boolean; session?: string };
   targets(): number[];
   undo(): void;
 }
@@ -78,15 +78,22 @@ async function enter(page: Page, id: string) {
     st.go('intro');
   }, id);
   await page.getByTestId('go').click();
-  await page
-    .getByTestId('skip-tutorial')
-    .click({ timeout: 20_000 })
-    .catch(() => {});
-  await page.waitForFunction(
-    () => (globalThis as unknown as { __stage?: StageHook }).__stage?.info().acceptsInput,
-    null,
-    { timeout: 120_000 },
-  );
+  // the tutorial may start a beat after the stage first reports input: skip it whenever it shows, and only
+  // call the stage ready once it has taken input in the 'playing' session for two looks in a row
+  let calm = 0;
+  for (let k = 0; k < 240 && calm < 2; k++) {
+    const skip = page.getByTestId('skip-tutorial');
+    if (await skip.isVisible().catch(() => false)) await skip.click({ timeout: 2000 }).catch(() => {});
+    const ok = await page.evaluate(() => {
+      const i = (
+        globalThis as unknown as { __stage?: StageHook & { info(): { session?: string } } }
+      ).__stage?.info();
+      return !!i?.acceptsInput && i.session === 'playing';
+    });
+    calm = ok ? calm + 1 : 0;
+    await page.waitForTimeout(500);
+  }
+  expect(calm, `${id} never settled into play`).toBe(2);
 }
 
 test.describe.configure({ mode: 'serial' });
