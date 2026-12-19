@@ -3,7 +3,7 @@
 초등 1-2 ~ 2-2 덧셈·뺄셈을 3D 장난감 섬 허브 + 8개 스테이지로 익히는 오프라인 웹게임(PWA).
 전체 사양: `docs/SPEC.md`, 품질 루브릭: `docs/QUALITY96.md` (충돌 시 QUALITY96 우선).
 **큰 문서는 통째로 읽지 말고 필요한 § 만 grep/부분 읽기.** 진행 상황은 `docs/PROGRESS.md` 먼저.
-**v2.0 작업 중**: `docs/V2_PLAN.md`의 "이어서 하는 법"대로 가지 `v2`에서 다음 `[ ]`부터 진행(main에는 v2 기능 금지).
+**v2.0 완료(2026-12-19, main)**: 기록은 `docs/V2_PLAN.md`·`docs/AUDIT.md`·`docs/PROGRESS.md`. 남은 약점은 PROGRESS "다음 할 일".
 
 ## 불변 원칙 (위반 = 실패)
 - P1 네트워크 0: fetch/XHR/WebSocket/외부 CDN·폰트 금지. `tools/check-offline.mjs`가 빌드 검사.
