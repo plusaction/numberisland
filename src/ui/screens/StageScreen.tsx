@@ -214,6 +214,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         acceptsInput: mod.phases[rt.state.phase]?.input === true && !rt.locked,
         next: mod.phases[rt.state.phase]?.to ?? [],
         session: sessionRef.current,
+        calm: reducedMotion,
       }),
     };
     api.setController(rt);
