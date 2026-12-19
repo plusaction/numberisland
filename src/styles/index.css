@@ -17,6 +17,9 @@
   --color-lavender: #b9a6f2;
   --color-ones: #22a654;
   --color-tens: #2f6fe8;
+  /* hundreds and thousands: the same place colours as the 3D digits (PLACE_COLORS), never plain ink */
+  --color-hundreds: #8a46dc;
+  --color-thousands: #c98a00;
   --color-op-minus: #2f86d6; /* maths signs (D63): bright, never dark ink — same as SIGN_COLORS */
   --color-op-plus: #e8508a;
   --color-op-eq: #1f9f74;
@@ -286,6 +289,22 @@
   }
   .step-on.step-3 {
     background: color-mix(in oklab, var(--color-berry) 35%, white);
+  }
+  .step-4 .step-dots {
+    color: #6a4fc9;
+  }
+  .step-5 .step-dots {
+    color: var(--color-sun-deep);
+  }
+  .step-on.step-4 {
+    background: color-mix(in oklab, var(--color-lavender) 45%, white);
+  }
+  .step-on.step-5 {
+    background: color-mix(in oklab, var(--color-sun) 40%, white);
+  }
+  /* five keys (grade 2 terms): the examples stay off so the bar still fits a phone */
+  .step-picker:has(.step-5) .step-eg {
+    display: none;
   }
   .step-on .step-num {
     background: var(--color-sun);
@@ -558,12 +577,18 @@
     gap: 0.15rem;
     padding: 0.7rem 1.6rem 0.8rem;
     border-radius: var(--radius-panel);
-    background: color-mix(in oklab, var(--color-milk) 92%, transparent);
+    background: var(--color-milk);
     box-shadow: 0 14px 30px -14px color-mix(in oklab, var(--color-ink) 60%, transparent);
     font-family: var(--font-display);
     font-size: 2rem;
+    /* a map name never breaks inside a word ("사탕 가 / 게"), and fits a phone */
+    word-break: keep-all;
+    text-align: center;
+    max-width: calc(100vw - 2rem);
+    width: max-content;
     pointer-events: none;
-    animation: map-banner 3.4s ease forwards;
+    /* short and fully opaque, then gone fast: it never lingers half-see-through over the play (V2 art review) */
+    animation: map-banner 2.4s ease forwards;
     z-index: 15;
   }
   .map-banner small {
@@ -586,7 +611,7 @@
     20% {
       scale: 1;
     }
-    80% {
+    84% {
       opacity: 1;
       translate: -50% 0;
     }
@@ -871,6 +896,44 @@
     font-size: 1.15rem;
   }
   /* the round's big one: a ribbon riding on top of the goal box */
+  /* 👫 whose turn: ● 1P blue, ▲ 2P orange (shape + colour, P9) */
+  .seat-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.8rem;
+    border-radius: 999px;
+    border: 2px solid var(--color-ink);
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    color: var(--color-ink);
+  }
+  .stage-hud .seat-badge {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 50%;
+    translate: -50% 0;
+    white-space: nowrap;
+  }
+  .seat-1 {
+    background: color-mix(in oklab, var(--color-tens) 30%, white);
+  }
+  .seat-2 {
+    background: color-mix(in oklab, #ff9a3c 40%, white);
+  }
+  .duo-result {
+    display: grid;
+    justify-items: center;
+    gap: 0.4rem;
+    margin-top: 0.8rem;
+  }
+  .duo-key {
+    align-self: center;
+    padding: 0 0.9rem;
+  }
+  .finale-ribbon.bonus-ribbon {
+    background: #ffd84d;
+  }
   .finale-ribbon {
     position: absolute;
     bottom: calc(100% - 0.55rem);
@@ -1074,7 +1137,7 @@
     margin-top: 0.8rem;
     font-family: var(--font-sans);
     font-size: 0.85rem;
-    color: color-mix(in oklab, var(--color-ink) 55%, transparent);
+    color: color-mix(in oklab, var(--color-ink) 78%, white); /* axe: 4.5:1 on the sheet */
     text-align: right;
   }
   /* 💾 저장: label, then the file keys as soft chips; a small confirm card when a file is opened */
@@ -1115,6 +1178,134 @@
     margin-top: 0.5rem;
     font-size: 1.1rem;
     color: color-mix(in oklab, var(--color-ink) 80%, transparent);
+  }
+  /* 🔒 어른 메뉴: the door fills from the left while it is held (3 s); letting go empties it */
+  .parent-gate {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.2rem 1rem;
+    min-height: 3.2rem;
+    line-height: 1.1;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    background: color-mix(in oklab, var(--color-lavender) 22%, white);
+  }
+  .parent-gate::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: calc(var(--held, 0) * 100%);
+    background: color-mix(in oklab, var(--color-lavender) 70%, white);
+  }
+  .parent-gate > * {
+    position: relative;
+  }
+  .parent-gate small {
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+  }
+  /* the second lock: one product to type (SPEC §13) */
+  .parent-check {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .parent-check label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+  }
+  .parent-check input {
+    width: 5rem;
+    min-height: 2.8rem;
+    font: inherit;
+    font-size: 1.3rem;
+    text-align: center;
+    border-radius: 0.8rem;
+    border: 3px solid color-mix(in oklab, var(--color-lavender) 70%, white);
+    background: white;
+    color: var(--color-ink);
+  }
+  .parent-check-keys {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .parent-panel .parent-h {
+    margin-top: 1.1rem;
+    padding-top: 0.7rem;
+    border-top: 2px dashed color-mix(in oklab, var(--color-ink) 18%, transparent);
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+  }
+  .parent-report,
+  .parent-notebook,
+  .parent-empty {
+    margin-top: 0.4rem;
+    font-family: var(--font-sans);
+    font-size: 1.05rem;
+  }
+  .parent-sub {
+    margin-top: 0.6rem;
+    font-weight: 700;
+  }
+  .parent-week {
+    display: block;
+    width: 100%;
+    max-width: 16rem;
+    height: auto;
+    margin-top: 0.3rem;
+  }
+  .parent-week .pw-all {
+    fill: color-mix(in oklab, var(--color-sea) 22%, white);
+  }
+  .parent-week .pw-ok {
+    fill: var(--color-sea);
+  }
+  .parent-week .pw-day {
+    font-size: 11px;
+    fill: var(--color-ink);
+  }
+  .parent-skills,
+  .parent-slips {
+    margin-top: 0.5rem;
+    display: grid;
+    gap: 0.35rem;
+  }
+  .parent-skills li {
+    display: grid;
+    grid-template-columns: 1fr 5rem;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .ps-bar {
+    display: block;
+    height: 0.6rem;
+    border-radius: 99px;
+    background: color-mix(in oklab, var(--color-leaf) 18%, white);
+    overflow: hidden;
+  }
+  .ps-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--color-leaf);
+  }
+  .note-q {
+    margin-top: 0.5rem;
+    font-family: var(--font-num, var(--font-display));
+    font-size: 2rem;
+    text-align: center;
+  }
+  .save-keys .note-choice {
+    min-width: 4.5rem;
+    min-height: 3.2rem;
+    font-size: 1.6rem;
   }
   .hub-gear {
     margin-left: auto;
@@ -1444,6 +1635,12 @@
   }
   .d-tens {
     color: var(--color-tens);
+  }
+  .d-hundreds {
+    color: var(--color-hundreds);
+  }
+  .d-thousands {
+    color: var(--color-thousands);
   }
 }
 
@@ -2251,10 +2448,42 @@
   }
 }
 
+/* 🎉 island friend cheering next to the combo badge / finale ribbon (V2 5.4) */
+.cheer-friend {
+  width: 1.9em;
+  height: 1.9em;
+  vertical-align: middle;
+  margin-inline-end: 0.1em;
+  flex: none;
+  filter: drop-shadow(0 0 1.5px rgb(59 51 85 / 0.55)) drop-shadow(0 2px 0 rgb(0 0 0 / 0.15));
+  animation: cheer-hop 0.5s ease-in-out 3 alternate;
+}
+.finale-ribbon .cheer-friend {
+  width: 1.5em;
+  height: 1.5em;
+}
+@keyframes cheer-hop {
+  from {
+    transform: translateY(0) rotate(-6deg);
+  }
+  to {
+    transform: translateY(-0.25em) rotate(6deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cheer-friend {
+    animation: none;
+  }
+}
+
 /* combos (D65): 3 · 5 · 8 right answers in a row — a badge under the goal and a soft glowing frame */
 .combo-badge {
   margin: 0.4rem auto 0;
   width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  white-space: nowrap;
   padding: 0.3rem 1.1rem;
   border-radius: 999px;
   font-family: var(--font-display);
@@ -2342,4 +2571,23 @@
 .best-streak {
   background: linear-gradient(90deg, #ffb347, #ff7fa8);
   color: #fff;
+}
+
+/* V2 2.4: the number under the finger, big and just above it (phones) */
+.finger-preview {
+  position: absolute;
+  z-index: 40;
+  transform: translate(-50%, calc(-100% - 56px));
+  min-width: 4.5rem;
+  padding: 0.25rem 0.9rem;
+  border-radius: 1.2rem;
+  border: 4px solid var(--ink, #3b3355);
+  background: #fffaf0;
+  color: var(--ink, #3b3355);
+  font-size: 3rem;
+  font-weight: 900;
+  line-height: 1.1;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 6px 0 rgb(59 51 85 / 0.25);
 }

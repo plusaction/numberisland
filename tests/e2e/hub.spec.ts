@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors, startFresh, throughPlacement, url } from './helpers';
+import { collectErrors, openGrownUp, startFresh, throughPlacement, url } from './helpers';
 
 test('[G7] hub: 8 portals selectable by keyboard, info card + medals, intro and back', async ({
   page,
@@ -62,7 +62,7 @@ test('[P4] progress survives a reload (IndexedDB)', async ({ page }, info) => {
   await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
 });
 
-test('[P9] settings sheet: switches apply at once, are saved, and the island ignores keys meanwhile', async ({
+test('[G7] (원칙 P9) settings sheet: switches apply at once, are saved, and the island ignores keys meanwhile', async ({
   page,
 }, info) => {
   await startFresh(page, url(info, '/'));
@@ -210,7 +210,7 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
   await expect(page.getByTestId('feed')).toHaveAttribute('data-fed', '2', { timeout: 30_000 });
 });
 
-test('[P7] save file: download, open it back after changes, and undo the swap (nothing is lost)', async ({
+test('[P4] save file: download, open it back after changes, and undo the swap (nothing is lost)', async ({
   page,
 }, info) => {
   const errors = await collectErrors(page);
@@ -229,7 +229,7 @@ test('[P7] save file: download, open it back after changes, and undo the swap (n
   await setGems(12);
   // the gem icon replaces the old coin emoji in the hub
   await expect(page.getByTestId('coins').locator('svg.gem-icon')).toBeVisible();
-  await page.getByTestId('open-settings').click();
+  await openGrownUp(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('save-down').click(),
@@ -450,8 +450,7 @@ test('[D66] the grown-up switch "모든 섬 열기" opens the boat at once, with
   await throughPlacement(page);
   const boat = page.getByTestId('boat');
   await expect(boat).toHaveAttribute('data-open', 'false');
-  await page.getByTestId('open-settings').click();
-  await expect(page.getByTestId('settings')).toBeVisible({ timeout: 20_000 });
+  await openGrownUp(page);
   await page.getByTestId('set-all-islands').getByRole('button', { name: '켬' }).click();
   await page.getByTestId('settings-close').click();
   await expect(boat).toHaveAttribute('data-open', 'true', { timeout: 20_000 });
@@ -459,4 +458,126 @@ test('[D66] the grown-up switch "모든 섬 열기" opens the boat at once, with
   await page.getByTestId('boat-go').click();
   await page.getByTestId('boat-skip').click();
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'frog', { timeout: 30_000 });
+});
+
+test('[V2 6.1-6.4] grown-up menu: a 3-second hold opens it, report + notebook work, nothing earned changes', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  type P = { economy: { coins: number }; history: unknown[]; notebookDone: string[] };
+  type S = { __store: { getState(): { profile: P; setProfile(p: unknown): void } } };
+  // two slips and one right answer in the saved history (as rounds would leave them)
+  await page.evaluate(() => {
+    const st = (globalThis as unknown as S).__store.getState();
+    const at = new Date().toISOString();
+    const row = (qid: string, correct: boolean, answer: number, given: number | null, mis?: string) => ({
+      qid,
+      skill: 'ADD_CARRY',
+      level: 'A2',
+      correct,
+      hints: 0,
+      ms: 2000,
+      given,
+      answer,
+      at,
+      stage: 'fishing',
+      ...(mis ? { misconception: mis } : {}),
+    });
+    st.setProfile({
+      ...st.profile,
+      economy: { ...st.profile.economy, coins: 33 },
+      history: [
+        row('A2:ADD_CARRY|EXPR|5,7|+|||||', false, 12, 11, 'OFF_BY_ONE'),
+        row('A2:ADD_CARRY|EXPR|8,6|+|||||', false, 14, 4, 'CARRY_FORGOTTEN'),
+        row('A2:ADD_CARRY|EXPR|9,9|+|||||', true, 18, 18),
+      ],
+    });
+  });
+  // a short press does not open the door
+  await page.getByTestId('open-settings').click();
+  const gate = page.getByTestId('parent-gate');
+  await gate.click();
+  await expect(page.getByTestId('parent')).toHaveCount(0);
+  await expect(page.getByTestId('set-all-islands')).toHaveCount(0);
+  // the hold alone is not enough: a wrong product only brings another one (nothing opens, nothing lost)
+  const box = await gate.boundingBox();
+  if (!box) throw new Error('no gate');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.getByTestId('parent-check').waitFor({ timeout: 10_000 });
+  await page.mouse.up();
+  await page.getByTestId('parent-answer').fill('1');
+  await page.getByTestId('parent-ok').click();
+  await expect(page.getByTestId('parent-wrong')).toBeVisible();
+  await expect(page.getByTestId('parent')).toHaveCount(0);
+  await page.getByRole('button', { name: '취소' }).click();
+  await page.getByTestId('settings-close').click();
+  await openGrownUp(page);
+  await expect(page.getByTestId('parent-report')).toContainText('푼 문제 3개');
+  await expect(page.getByTestId('parent-week').locator('rect')).toHaveCount(14);
+  await expect(page.getByTestId('parent-report')).toContainText('1 차이');
+  const nb = page.getByTestId('parent-notebook');
+  await expect(nb).toHaveAttribute('data-left', '2');
+  await page.getByTestId('note-go').click();
+  // newest slip first: 8 + 6; a wrong pick only says "think again"
+  await expect(page.getByTestId('note-q')).toHaveText('8 + 6 = □');
+  await page.locator('[data-testid=note-choice][data-value="4"]').click();
+  await expect(page.getByTestId('note-say')).toHaveText('다시 생각해 볼까?');
+  await page.locator('[data-testid=note-choice][data-value="14"]').click();
+  await expect(page.getByTestId('note-say')).toContainText('맞았어');
+  await page.getByTestId('note-next').click();
+  await expect(page.getByTestId('note-q')).toHaveText('7 + 5 = □');
+  await page.locator('[data-testid=note-choice][data-value="12"]').click();
+  await page.getByTestId('note-next').click();
+  await expect(page.getByTestId('note-finished')).toBeVisible();
+  const after = await page.evaluate(() => (globalThis as unknown as S).__store.getState().profile);
+  expect(after.notebookDone).toHaveLength(2);
+  expect(after.economy.coins).toBe(33);
+  // term and daily reminder are grown-up switches
+  await page.getByTestId('note-stop').click();
+  await page.getByTestId('set-limit').getByRole('button', { name: '20분' }).click();
+  await expect(page.getByTestId('parent-today')).toContainText('오늘 논 시간');
+  await page.getByTestId('parent-back').click();
+  await expect(page.getByTestId('parent-gate')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('[V2 R2] three hard rounds → "한 단계 쉽게?" offer; yes lowers the step, no keeps it', async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  type St = {
+    profile: { settings: { numberStep: number } };
+    setProfile(p: unknown): void;
+  };
+  type S = { __store: { getState(): St; setState(p: unknown): void } };
+  const offer = async (step: number) =>
+    page.evaluate((n) => {
+      const g = (globalThis as unknown as S).__store;
+      const p = g.getState().profile;
+      g.getState().setProfile({ ...p, settings: { ...p.settings, numberStep: n } });
+      g.setState({ lowRuns: 3 });
+    }, step);
+  const step = () =>
+    page.evaluate(() => (globalThis as unknown as S).__store.getState().profile.settings.numberStep);
+  await offer(3);
+  await expect(page.getByTestId('step-down')).toBeVisible();
+  await page.getByTestId('step-down-no').click();
+  await expect(page.getByTestId('step-down')).toHaveCount(0);
+  expect(await step()).toBe(3);
+  await offer(3);
+  await page.getByTestId('step-down-yes').click();
+  await expect(page.getByTestId('step-down')).toHaveCount(0);
+  expect(await step()).toBe(2);
+  await expect(page.getByTestId('number-step')).toHaveAttribute('data-step', '2');
+  // step ① has nothing easier: no offer
+  await offer(1);
+  await expect(page.getByTestId('step-down')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

@@ -8,7 +8,8 @@ export function setHaptics(on: boolean) {
   enabled = on;
 }
 
-const PATTERNS = { tap: 8, good: 22, oops: [12, 60, 12] } as const;
+/** One feel per meaning, the same in every stage (V2 2.5). */
+const PATTERNS = { tap: 8, good: 22, oops: [12, 60, 12], combo: [10, 40, 10, 40, 24] } as const;
 
 export function buzz(kind: keyof typeof PATTERNS = 'tap') {
   if (!enabled) return;

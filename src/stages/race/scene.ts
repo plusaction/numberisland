@@ -51,6 +51,9 @@ import {
 
 /** World units per track square. */
 const SEG = 9;
+/** An arch nearer than this (world units ahead of the kart) no longer shows its number. */
+const ARCH_NEAR = 5;
+const ARCH_NEAR_WIDE = 10;
 const STEP = 1.2;
 const PLANKS = 64;
 const LANE = 2.9;
@@ -302,6 +305,8 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
   // only the big pieces throw shadows (a hundred little fans in the shadow pass cost more than they show)
   for (const m of [tierMesh, roofMesh, ...boards]) m.castShadow = true;
   for (const m of [planksA, planksB, kerbA, kerbB, dashes, trees, clouds, ...side]) m.frustumCulled = false;
+  clouds.name = 'race-clouds';
+  for (const f of fans) f.name = 'race-fans';
   root.add(planksA, planksB, kerbA, kerbB, dashes, trees, clouds, lines, ...side);
   let cheer = 0; // the crowd jumps on a boost and at the finish
 
@@ -646,12 +651,24 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       // arches for the next three squares; the last square wears the finish gate instead
       const next = Math.max(1, Math.floor(me.vis / SEG - 0.4) + 1);
       for (const a of arches) a.g.visible = false;
+      // wide screens see less height: a near arch's beam is already above the top edge, so number the one after
+      const wide = world.camera.aspect > 1.2;
+      const near = wide ? ARCH_NEAR_WIDE : ARCH_NEAR;
+      const numbered = next * SEG - me.vis > near ? next : next + 1;
       for (let n = next; n < next + arches.length; n++) {
         // each square keeps its own arch (slot by n), so colours never jump as the pool is re-used
         const slot = arches[n % arches.length];
         if (!slot || n >= length) continue;
         slot.g.visible = true;
         slot.label.set(n);
+        // only the next arch wears its number: the far ones are a few pixels tall and stack on top of each
+        // other into an unreadable blob (V2 audit)
+        // … and an arch the kart is about to drive under hides its number (it would fill the top of the
+        // screen for a moment, under the HUD): the next one along shows it instead (V2 3.2)
+        slot.label.visible = n === numbered;
+        // … and on wide screens it hangs under the beam: the chase camera's top edge cuts the beam at the start
+        // (only there: on tall screens a nearer beam would cover a hanging number)
+        slot.label.position.y = wide ? 3.0 : 3.8;
         onRoad(slot.g, n * SEG, 0);
         slot.g.rotation.x = 0;
       }
@@ -659,8 +676,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       gate.rotation.x = 0;
       onRoad(gantry, 7, 0);
       gantry.rotation.x = 0;
-      // the start lights sit ahead of the line and are gone as soon as the karts roll under them
-      gantry.visible = state.phase === 'start' || me.vis < 3.5;
+      // the start lights sit ahead of the line and go once the lights are done — the first question's arch
+      // number behind them must not be hidden (scene audit: "1" behind the bulbs on phones)
+      gantry.visible = state.phase === 'start';
       const lit = state.phase === 'start' ? Math.floor((1 - state.phaseLeft / START_TICKS) * 3.6) : 4;
       bulbs.forEach((b, i) => {
         b.material = lit >= 3 ? green : i <= lit ? red : dark;
@@ -775,13 +793,15 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       const sh = shake.update(dt);
       // portrait screens: back off so all three lanes stay in view
       const tall = world.camera.aspect < 1 ? 1.5 : 1;
+      // wide screens: a step further back, so the arches ahead fit under the top bar (scene audit, desktop)
+      const back = world.camera.aspect > 1.2 ? 1.3 : 1;
       const fin = state.phase === 'finish' && !reduced ? ease((1 - state.phaseLeft / FINISH_TICKS) * 1.3) : 0;
       const orbit = fin * 2.5;
       const pull = reduced ? 0 : fast * 0.9;
       world.camera.position.set(
-        Math.sin(orbit) * (CAM.z * tall + pull) + sh.x,
+        Math.sin(orbit) * (CAM.z * tall * back + pull) + sh.x,
         (CAM.y - fin * 2.2) * tall + sh.y - (reduced ? 0 : Math.atan(slope(me.vis)) * 1.2),
-        Math.cos(orbit) * (CAM.z * tall + pull),
+        Math.cos(orbit) * (CAM.z * tall * back + pull),
       );
       world.camera.lookAt(0, AIM_Y + fin * 3.4, -5 * Math.cos(orbit));
     },

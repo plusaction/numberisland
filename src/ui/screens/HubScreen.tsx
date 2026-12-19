@@ -5,9 +5,10 @@ import { useWorld } from '../../app/WorldHost';
 import type { GameStore } from '../../application/stores/game';
 import { stageBadges } from '../../domain/badges';
 import { BALANCE } from '../../domain/balance';
-import { island2Progress, islandOpen } from '../../domain/islands';
+import { boatRoutes, islandOpen, islandProgress } from '../../domain/islands';
 import {
   DECOR,
+  DECOR_PER_ISLAND,
   dailyCourse,
   dailyDone,
   dayKey,
@@ -19,7 +20,7 @@ import {
 } from '../../domain/meta';
 import type { Profile } from '../../domain/profile';
 import { rankFor, recommendedStage } from '../../domain/progression/progression';
-import { restDue } from '../../domain/rest';
+import { dayDone, restDue } from '../../domain/rest';
 import { STAGE_SKILLS } from '../../domain/stage/catalog';
 import {
   ISLAND_STAGES,
@@ -29,6 +30,7 @@ import {
   STAGE_GROUP,
   STAGE_IDS,
   STAGE_PLAYERS,
+  STAGE_STEP_CAP,
   type StageId,
 } from '../../domain/stage/types';
 import { fmt, ko } from '../../i18n/ko';
@@ -47,6 +49,8 @@ import { MapRow } from '../hud/MapRow';
 
 /** When play (or the last rest reminder) started in this visit — the reminder is per sitting, not saved. */
 let restSince = performance.now();
+/** The day the daily-play reminder was last shown (once a day, per visit). */
+let dayShown = '';
 
 /** What the island shows of the profile: star pennants, open decorations, how big the friend is. */
 function islandMeta(p: Profile): IslandMeta {
@@ -59,6 +63,7 @@ function islandMeta(p: Profile): IslandMeta {
 const ORDERS: Record<IslandId, StageId[]> = {
   1: ['bomb', 'zombie', 'fishing', 'slime', 'escape', 'pizza', 'cardbattle', 'race'],
   2: ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'],
+  3: ['elevator', 'coins', 'kangaroo', 'parcel'],
 };
 
 export function HubScreen({
@@ -77,6 +82,11 @@ export function HubScreen({
   const api = useWorld();
   const profile = useStore(store, (s) => s.profile);
   const selected = useStore(store, (s) => s.selected);
+  const easier = useStore(
+    store,
+    (s) => s.lowRuns >= BALANCE.adapt.easierAfterRounds && (s.profile?.settings.numberStep ?? 1) > 1,
+  );
+  const players2 = useStore(store, (st) => st.players);
   const island = islandOf(selected);
   const ORDER = ORDERS[island];
   /** The boat is crossing to this island (the crossing picture is on screen). */
@@ -90,9 +100,15 @@ export function HubScreen({
   // while the settings sheet is open the island ignores keys and taps
   const gearRef = useRef<HTMLButtonElement | null>(null);
   // back on the island after a while of play: suggest resting the eyes (never blocks, nothing counts down)
-  const [rest, setRest] = useState(() =>
-    restDue(performance.now(), restSince, store.getState().profile?.settings.restMinutes ?? 0),
-  );
+  const [rest, setRest] = useState<false | 'eyes' | 'day'>(() => {
+    const p = store.getState().profile;
+    const now = new Date().toISOString();
+    if (p && dayShown !== now.slice(0, 10) && dayDone(p.dailyPlayMs, p.settings.dailyLimitMinutes, now)) {
+      dayShown = now.slice(0, 10);
+      return 'day';
+    }
+    return restDue(performance.now(), restSince, p?.settings.restMinutes ?? 0) ? 'eyes' : false;
+  });
   const sheetRef = useRef(false);
   sheetRef.current = settingsOpen || quiet || trip !== null;
   /** A short cheer line over the island (fed, grew, new decoration). */
@@ -120,12 +136,14 @@ export function HubScreen({
   const feedRef = useRef(feed);
   feedRef.current = feed;
   /** The boat: sail to the other island when it is open, else say how it opens (no pressure, no timer). */
-  const boat = () => {
+  const boat = (pick?: IslandId) => {
     const p = store.getState().profile;
     if (!p || sheetRef.current) return;
-    const to: IslandId = islandOf(store.getState().selected) === 1 ? 2 : 1;
+    const here = islandOf(store.getState().selected);
+    // the 3D boat and the B key take the first route; each top-bar key names its own island
+    const to: IslandId = pick ?? boatRoutes(p, here)[0]?.to ?? (here === 1 ? 2 : 1);
     if (!islandOpen(p, to)) {
-      const prog = island2Progress(p);
+      const prog = islandProgress(p, to);
       say(
         `${ko.islands.locked} · ${fmt(ko.islands.left, { names: prog.left.map((s) => ko.stages[s].name).join(', ') })}`,
       );
@@ -201,10 +219,12 @@ export function HubScreen({
     const p = store.getState().profile;
     const id = DECOR[opened - 1];
     if (!p || !id) return;
-    say(fmt(ko.decor.fresh, { name: ko.decor.names[id] }));
+    // a rainbow-island decoration opened while on the first island: say where it went
+    const there = opened > DECOR_PER_ISLAND && island === 1;
+    say(fmt(there ? ko.decor.freshThere : ko.decor.fresh, { name: ko.decor.names[id] }));
     audio.play('star');
     store.getState().setProfile({ ...p, decorSeen: opened });
-  }, [opened, seen, quiet, store]);
+  }, [opened, seen, quiet, store, island]);
 
   if (!profile) return null;
   if (quiet) return null;
@@ -277,7 +297,9 @@ export function HubScreen({
         </button>
       </header>
       <aside className="hub-meta" aria-label={ko.daily.title}>
-        <IslandPill profile={profile} island={island} onClick={boat} />
+        {boatRoutes(profile, island).map((r, i) => (
+          <IslandPill key={r.to} profile={profile} to={r.to} first={i === 0} onClick={() => boat(r.to)} />
+        ))}
         <button
           type="button"
           className="pill meta-pill"
@@ -329,10 +351,31 @@ export function HubScreen({
           {note.text}
         </p>
       )}
+      {!rest && easier && (
+        // V2 R2: a few hard rounds in a row → a friendly offer, never a forced drop
+        <div className="rest-card card" role="status" data-testid="step-down">
+          <p className="stage-name">{ko.easier.title}</p>
+          <p className="mt-1 text-xl">
+            {fmt(ko.easier.body, { a: profile.settings.numberStep, b: profile.settings.numberStep - 1 })}
+          </p>
+          <div className="mt-3 flex justify-center gap-3">
+            <Button
+              tone="primary"
+              data-testid="step-down-yes"
+              onClick={() => store.getState().answerEasier(true)}
+            >
+              {ko.easier.yes}
+            </Button>
+            <Button data-testid="step-down-no" onClick={() => store.getState().answerEasier(false)}>
+              {ko.easier.no}
+            </Button>
+          </div>
+        </div>
+      )}
       {rest && (
-        <div className="rest-card card" role="status" data-testid="rest">
-          <p className="stage-name">{ko.rest.title}</p>
-          <p className="mt-1 text-xl">{ko.rest.body}</p>
+        <div className="rest-card card" role="status" data-testid="rest" data-kind={rest}>
+          <p className="stage-name">{rest === 'day' ? ko.rest.dayTitle : ko.rest.title}</p>
+          <p className="mt-1 text-xl">{rest === 'day' ? ko.rest.dayBody : ko.rest.body}</p>
           <Button
             tone="primary"
             className="mt-3"
@@ -342,8 +385,29 @@ export function HubScreen({
               setRest(false);
             }}
           >
-            {ko.rest.ok}
+            {rest === 'day' ? ko.rest.dayOk : ko.rest.ok}
           </Button>
+        </div>
+      )}
+      {island === 2 && !trip && !profile.island3Seen && islandOpen(profile, 3) && (
+        <div className="rest-card card" role="status" data-testid="boat-ready-3">
+          <p className="stage-name">⛵ {ko.islands.ready}</p>
+          <p className="mt-1 text-xl">{ko.islands.readyBody3}</p>
+          <div className="mt-3 flex justify-center gap-3">
+            <Button
+              tone="primary"
+              data-testid="boat-go-3"
+              onClick={() => {
+                store.getState().setProfile({ ...profile, island3Seen: true });
+                setTrip(3);
+              }}
+            >
+              {ko.islands.go}
+            </Button>
+            <Button onClick={() => store.getState().setProfile({ ...profile, island3Seen: true })}>
+              {ko.islands.later}
+            </Button>
+          </div>
         </div>
       )}
       {island === 1 && !trip && !profile.island2Seen && islandOpen(profile, 2) && (
@@ -399,6 +463,12 @@ export function HubScreen({
           <SpeakButton text={name} />
         </div>
         {rec === selected && <p className="ribbon">{ko.hub.recommended}</p>}
+        {/* the island is on ④/⑤ but this stage is built for up to ③: say so instead of surprising the child */}
+        {playable && profile && profile.settings.numberStep > STAGE_STEP_CAP[selected] && (
+          <p className="tag step-cap" data-testid="step-cap">
+            {fmt(ko.hub.stepCap, { n: STAGE_STEP_CAP[selected] })}
+          </p>
+        )}
         {/* phones: the card stays short so the picked portal shows above it */}
         <div className="mt-2 flex flex-wrap gap-2 max-sm:hidden">
           {STAGE_SKILLS[selected].slice(0, 3).map((k) => (
@@ -453,6 +523,27 @@ export function HubScreen({
             <Button tone="sea" onClick={random}>
               {ko.hub.random}
             </Button>
+            {/* 👫 번갈아 하기: two children share the screen and take the puzzles in turn (V2 Phase 8) */}
+            <button
+              type="button"
+              className={`seg-btn duo-key ${players2 === 2 ? 'seg-on' : ''}`}
+              aria-pressed={players2 === 2}
+              data-testid="duo"
+              aria-label={ko.hub.duo}
+              title={ko.hub.duo}
+              onClick={() => {
+                store.getState().setPlayers(players2 === 2 ? 1 : 2);
+                audio.play('ui.tap');
+              }}
+            >
+              {/* phones: the two-children icon alone, so the row never runs off the card (art review 3.4) */}
+              <span aria-hidden="true" className="sm:hidden text-2xl">
+                {ko.hub.duo.split(' ')[0]}
+              </span>
+              <span aria-hidden="true" className="max-sm:hidden">
+                {ko.hub.duo}
+              </span>
+            </button>
           </div>
         ) : (
           <p className="mt-4 text-2xl font-bold" data-testid="soon">
@@ -481,24 +572,37 @@ export function HubScreen({
 }
 
 /** The top-bar boat key: where it goes, or how many first-island games are done until it can (D64). */
-function IslandPill({ profile, island, onClick }: { profile: Profile; island: IslandId; onClick(): void }) {
-  const to: IslandId = island === 1 ? 2 : 1;
+function IslandPill({
+  profile,
+  to,
+  first,
+  onClick,
+}: {
+  profile: Profile;
+  to: IslandId;
+  /** The first route keeps the plain `boat` test id (the 3D boat and the B key go there too). */
+  first: boolean;
+  onClick(): void;
+}) {
   const open = islandOpen(profile, to);
-  const prog = island2Progress(profile);
+  const prog = islandProgress(profile, to);
   return (
     <button
       type="button"
       className={`pill meta-pill island-pill${open ? ' island-open' : ''}`}
-      data-testid="boat"
+      data-testid={first ? 'boat' : `boat-${to}`}
+      data-to={to}
       data-open={open}
       data-done={prog.done}
       onClick={onClick}
     >
       <span aria-hidden="true">{open ? '⛵' : '🔒'}</span>
-      <span className="island-name">{to === 2 ? ko.islands.to2 : ko.islands.to1}</span>
+      <span className="island-name">
+        {to === 3 ? ko.islands.to3 : to === 2 ? ko.islands.to2 : ko.islands.to1}
+      </span>
       {!open && (
         <span className="daily-dots" aria-hidden="true">
-          {ISLAND_STAGES[1].map((s) => (
+          {ISLAND_STAGES[(to - 1) as IslandId].map((s) => (
             <span key={s} className={profile.stageStats[s].plays > 0 ? 'daily-dot daily-on' : 'daily-dot'} />
           ))}
         </span>

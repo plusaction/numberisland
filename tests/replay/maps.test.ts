@@ -6,10 +6,14 @@ import { bombModule } from '../../src/stages/bomb/index';
 import { bubbleModule } from '../../src/stages/bubble/index';
 import { cardModule } from '../../src/stages/cardbattle/index';
 import { castleModule } from '../../src/stages/castle/index';
+import { coinsModule } from '../../src/stages/coins/index';
+import { elevatorModule } from '../../src/stages/elevator/index';
 import { escapeModule } from '../../src/stages/escape/index';
 import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { fruitModule } from '../../src/stages/fruit/index';
+import { kangarooModule } from '../../src/stages/kangaroo/index';
+import { parcelModule } from '../../src/stages/parcel/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
 import { rocketModule } from '../../src/stages/rocket/index';
@@ -35,6 +39,10 @@ const MODULES = [
   ['bee', beeModule],
   ['castle', castleModule],
   ['rocket', rocketModule],
+  ['elevator', elevatorModule],
+  ['coins', coinsModule],
+  ['kangaroo', kangarooModule],
+  ['parcel', parcelModule],
 ] as const;
 
 function playOut(mod: unknown, seed: string, step: 1 | 2 | 3): RoundResult {

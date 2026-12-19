@@ -4,6 +4,7 @@
  * spot. The beam leans to the heavier side and swings on a spring. A picked weight flies onto the spot;
  * the right one swings the beam flat with a "같다!" sparkle, a wrong one tips it and the weight hops back.
  */
+
 import { CylinderGeometry, Group, Mesh, RingGeometry, Vector3 } from 'three/webgpu';
 import { ball, disc, roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -21,6 +22,7 @@ import {
   stageCamera,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
+import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { dressScale, SCALE_LOOKS, SCALE_MOODS } from './maps';
@@ -132,7 +134,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
     boost = tall ? 1.5 : 1.25;
     applyBoost();
   };
-  const env = startStageMap(world, root, ctx, SCALE_MOODS);
+  const env = startStageMap(world, root, ctx, SCALE_MOODS, { radius: 7.2, seed: 'scale' });
   const look = SCALE_LOOKS[env.map] as (typeof SCALE_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.2, undefined, 'sea')); // in the rainbow island's sea (D67)
   dressScale(env.map, root, env.life);
@@ -238,10 +240,13 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
     wasPlaced = null;
   };
 
+  const juice = juiceKit(ctx, world.camera);
+
   return {
-    sync(state, _prev, dt) {
+    sync(state, prev, dt) {
       env.update(dt);
-      t += dt;
+      // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
+      t += juice.step(state, prev, dt);
       const p = state.puzzle;
       if (p !== puzzleRef) {
         puzzleRef = p;

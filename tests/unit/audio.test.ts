@@ -11,6 +11,20 @@ describe('[F4] 사운드 레시피', () => {
       expect(doc.includes(id), `${id} documented`).toBe(true);
     }
   });
+  it('SOUND_LIST lists only real recipes (both ways: every recipe is listed, every listed id exists)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const doc = readFileSync('docs/SOUND_LIST.md', 'utf8');
+    const sec = doc.split('## 효과음')[1]?.split('\n## ')[0] ?? '';
+    const ids = new Set<string>(Object.keys(SFX));
+    const listed: string[] = [];
+    for (const line of sec.split('\n')) {
+      const m = line.match(/^\|\s*([^|]+?)\s*\|/);
+      if (!m?.[1] || m[1] === 'ID' || m[1].startsWith('---')) continue;
+      for (const id of m[1].split('/').map((x) => x.trim().replace(/`/g, ''))) listed.push(id);
+    }
+    expect(listed.length).toBeGreaterThan(20);
+    expect(listed.filter((id) => !ids.has(id))).toEqual([]);
+  });
   it('every mode has its own song: deterministic per seed, in range, full loop, and not a copy of another', () => {
     const sigs = new Set<string>();
     for (const id of Object.keys(SONGS) as BgmId[]) {

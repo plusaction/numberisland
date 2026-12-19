@@ -6,7 +6,7 @@ import type { LevelId, SkillId } from './edu/types';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 9;
+export const PROFILE_VERSION = 11;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -87,6 +87,10 @@ export interface Profile {
   lastIsland: IslandId;
   /** The "the boat is ready!" card for the rainbow island has been shown (it shows once). */
   island2Seen: boolean;
+  /** The same card for the toy-town cloud island (V2 7.3). */
+  island3Seen: boolean;
+  /** Wrong-answer notebook (V2 6.3): questions answered right again from the notebook (newest 200). */
+  notebookDone: string[];
   version: number;
 }
 
@@ -137,6 +141,8 @@ export function defaultProfile(id: string, nickname: string, now: string): Profi
     stamps: [],
     lastIsland: 1,
     island2Seen: false,
+    island3Seen: false,
+    notebookDone: [],
     version: PROFILE_VERSION,
   };
 }
@@ -161,6 +167,17 @@ export function fitProfileToTerm(p: Profile): Profile {
   const best = clampLevel(p.adaptive.best, settings);
   if (level === p.adaptive.level && best === p.adaptive.best) return p;
   return { ...p, adaptive: { ...p.adaptive, level, best, recent: [], streak: 0, wrongStreak: 0 } };
+}
+
+/**
+ * Count play time for today's total (the grown-up menu shows it; nothing is ever blocked by it).
+ * A new day starts the count again.
+ */
+export function addPlayTime(p: Profile, ms: number, nowIso: string): Profile {
+  const date = nowIso.slice(0, 10);
+  const add = Math.max(0, Math.round(ms));
+  const base = p.dailyPlayMs.date === date ? p.dailyPlayMs.ms : 0;
+  return { ...p, dailyPlayMs: { date, ms: base + add } };
 }
 
 /** Every stage starts with its first map open. */

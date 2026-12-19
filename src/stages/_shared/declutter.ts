@@ -21,6 +21,10 @@ export interface Tag {
 
 interface Proj {
   tag: Tag;
+  /** Characters on the badge ("12" = 2): a longer number is a wider badge. */
+  chars: number;
+  /** How much the badge is grown on screen (keepReadable). */
+  boost: number;
   x: number;
   y: number;
   h: number;
@@ -38,7 +42,8 @@ const b = new Vector3();
 export function clearLift(dx: number, dy: number, h: number, widthRatio = 1.4): number {
   if (Math.abs(dx) >= h * widthRatio * 0.95) return 0;
   if (dy <= -h) return 0;
-  const need = h * 1.02 - dy;
+  // the badge plate is ~1.3× the digit height: clear most of it, not just the digits (scene audit overlaps)
+  const need = h * 1.2 - dy;
   return need > 0 ? need / h : 0;
 }
 
@@ -49,12 +54,17 @@ export function declutter(tags: readonly Tag[], camera: Camera, aspect: number, 
       tag.lift = 0;
       continue;
     }
+    // a NumberLabel may be grown on screen to stay readable (V2 3.1): measure the size it is drawn at
+    const label = tag.o as Object3D & { fit?: Object3D; value?: string };
+    const boost = label.fit?.scale.x ?? 1;
     a.copy(tag.base).project(camera);
     b.copy(tag.base)
-      .setY(tag.base.y + tag.size)
+      .setY(tag.base.y + tag.size * boost)
       .project(camera);
     ps.push({
       tag,
+      chars: Math.max(1, String(label.value ?? '').length),
+      boost,
       x: a.x * aspect,
       y: a.y,
       h: Math.abs(b.y - a.y),
@@ -71,13 +81,15 @@ export function declutter(tags: readonly Tag[], camera: Camera, aspect: number, 
       const h = Math.max(front.h, back.h);
       const frontY = front.y + front.want * front.h;
       const backY = back.y + back.want * back.h;
-      const up = clearLift(back.x - front.x, backY - frontY, h);
+      // badge width ≈ 0.6 h per digit + the plate's rim; two badges clear when apart by half of each
+      const width = Math.max(front.chars, back.chars) * 0.6 + 0.5;
+      const up = clearLift(back.x - front.x, backY - frontY, h, width);
       if (up > 0) back.want += up;
     }
   }
-  const k = 1 - Math.exp(-dt * 10);
+  const k = 1 - Math.exp(-dt * 16); // quick enough to keep up with a fish swimming past
   for (const p of ps) {
-    const want = Math.min(1.3, p.want) * p.tag.size;
+    const want = Math.min(1.6, p.want) * p.tag.size * p.boost;
     p.tag.lift += (want - p.tag.lift) * k;
     if (p.tag.place) p.tag.place(p.tag.lift);
     else p.tag.o.position.set(p.tag.base.x, p.tag.base.y + p.tag.lift, p.tag.base.z);

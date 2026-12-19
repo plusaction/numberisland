@@ -7,7 +7,8 @@
  * sentence shows what that car would really need (7 + 5 = 12) and the child tries again (P2, no timer).
  */
 
-import type { Question, SkillId } from '../../domain/edu/types';
+import { tagMistake } from '../../domain/edu/distractors';
+import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
 import type { InputFrame, StageRules } from '../../domain/stage/types';
@@ -53,7 +54,7 @@ export interface TrainState {
   /** The car on the hook (during go / clunk). */
   hooked: number | null;
   /** Wrong try: the number picked and the jump it would really need from the car before the gap. */
-  lastWrong: { value: number; made: number } | null;
+  lastWrong: { value: number; made: number; slip?: MisconceptionTag } | null;
 }
 
 export type TrainAction = { t: 'hook'; id: number } | { t: 'hint' } | { t: 'retry' };
@@ -146,7 +147,7 @@ export function stepTrain(state: TrainState, input: InputFrame<TrainAction>): Tr
   if (state.phase === 'done') return state;
   let s: TrainState = { ...state, core: { ...state.core, tick: state.core.tick + 1 } };
   for (const a of input.actions) {
-    if (a.t === 'hint' && s.phase === 'play') s = { ...s, core: takeHint(s.core) };
+    if (a.t === 'hint') s = { ...s, core: takeHint(s.core) }; // 💡 answers in every phase, not only 'play'
     if (a.t === 'retry' && s.phase === 'play' && s.core.puzzleHints >= 4) {
       const core = sameKindQuestion(s.core, preferTrain);
       const q = core.asked?.question;
@@ -168,13 +169,15 @@ export function stepTrain(state: TrainState, input: InputFrame<TrainAction>): Tr
           hooked: c.id,
         };
       } else {
+        // V2 R3: name the slip (1 off, 10 off, digits swapped…) for the cue line and the grown-up report
+        const slip = tagMistake(c.value, answerOf(p), s.core.asked?.question);
         s = {
           ...s,
-          core: recordAttempt(s.core, false, c.value),
+          core: recordAttempt(s.core, false, c.value, slip),
           phase: 'clunk',
           phaseLeft: CLUNK_TICKS,
           hooked: c.id,
-          lastWrong: { value: c.value, made: Math.abs(c.value - fromOf(p)) },
+          lastWrong: { value: c.value, made: Math.abs(c.value - fromOf(p)), ...(slip ? { slip } : {}) },
         };
       }
     }

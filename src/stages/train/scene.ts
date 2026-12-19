@@ -4,6 +4,7 @@
  * cars wait on a siding in front. The picked car hops onto the flatbed; the right one makes the engine toot
  * and the whole train roll away (a new one rolls in), a wrong one clunks back to the siding.
  */
+
 import { BoxGeometry, CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -21,6 +22,7 @@ import {
   stageCamera,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
+import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { dressTrain, TRAIN_LOOKS, TRAIN_MOODS } from './maps';
@@ -124,7 +126,7 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
   root.name = 'stage-train';
   world.scene.add(root);
   stageCamera(world, 12.5, 7, 40, 0.8);
-  const env = startStageMap(world, root, ctx, TRAIN_MOODS);
+  const env = startStageMap(world, root, ctx, TRAIN_MOODS, { radius: 7.6, seed: 'train' });
   const look = TRAIN_LOOKS[env.map] as (typeof TRAIN_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.6, undefined, 'sea'));
   dressTrain(env.map, root, env.life);
@@ -223,10 +225,13 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
     applyBoost();
   };
 
+  const juice = juiceKit(ctx, world.camera);
+
   return {
-    sync(state, _prev, dt) {
+    sync(state, prev, dt) {
       env.update(dt);
-      t += dt;
+      // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
+      t += juice.step(state, prev, dt);
       const p = state.puzzle;
       if (p !== puzzleRef) {
         const first = puzzleRef === null;
@@ -255,6 +260,7 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
       if (phase !== lastPhase) {
         if (phase === 'go') {
           audio.play('pizza.box', { delay: HOP });
+          audio.play('train.toot', { delay: HOP + 0.5 }); // the whistle as it sets off (V2 5.1)
           audio.play('tada', { delay: HOP + 0.2 });
           tmp.copy(gapSlot).setY(1.6);
           celebrate(world, tmp, state.core.streak, false);

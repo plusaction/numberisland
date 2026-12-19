@@ -5,6 +5,7 @@
  * front hold more bars (10) and singles (1): tap a crate to put one on, tap the bars or the singles to take
  * one off. Ten singles click into a bar; taking a single from an empty column breaks a bar into ten.
  */
+
 import { CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
 import { roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -22,6 +23,7 @@ import {
   stageCamera,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
+import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { CASTLE_LOOKS, CASTLE_MOODS, dressCastle } from './maps';
@@ -113,7 +115,7 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
   root.name = 'stage-castle';
   world.scene.add(root);
   stageCamera(world, 12, 7, 40, 1.2);
-  const env = startStageMap(world, root, ctx, CASTLE_MOODS);
+  const env = startStageMap(world, root, ctx, CASTLE_MOODS, { radius: 7.4, seed: 'castle' });
   const look = CASTLE_LOOKS[env.map] as (typeof CASTLE_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.4, undefined, 'sea'));
   dressCastle(env.map, root, env.life);
@@ -190,6 +192,9 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
     proxyAt(TAKE_TEN, 1.9, 3.0, TENS_X0 + 4 * TEN_GAP, 1.5, BUILD_Z),
     proxyAt(TAKE_ONE, 0.5, 3.0, ONES_X, 1.5, BUILD_Z),
   ];
+  // the crates squash under the finger (V2 2.2)
+  (proxies[0] as Mesh).userData.press = tenCrate.g;
+  (proxies[1] as Mesh).userData.press = oneCrate.g;
 
   let shownTens = -1;
   let shownOnes = -1;
@@ -221,10 +226,13 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
     );
   };
 
+  const juice = juiceKit(ctx, world.camera);
+
   return {
-    sync(state, _prev, dt) {
+    sync(state, prev, dt) {
       env.update(dt);
-      t += dt;
+      // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
+      t += juice.step(state, prev, dt);
       fitView();
       const p = state.puzzle;
       if (!p) return;
@@ -280,6 +288,9 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
           tmp.set(0, 3.2, WALL_Z + 0.6);
           celebrate(world, tmp, state.core.streak, false);
           world.particles.emit('sparkle', tmp.set(4.2, 6, WALL_Z), 40);
+          // the flag gets its fireworks (V2 5.1)
+          audio.play('firework', { delay: 0.35 });
+          world.particles.emit('confetti', tmp.set(4.2, 6.4, WALL_Z), 90);
         } else if (phase === 'tumble') audio.play('wrong.boing');
         lastPhase = phase;
       }

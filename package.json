@@ -1,7 +1,7 @@
 {
   "name": "numberisland",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,8 @@
     "boundaries": "depcruise src --config .dependency-cruiser.cjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "audit:scenes": "playwright test -c tools/scene-audit/playwright.config.ts --trace off",
+    "audit:report": "tsx tools/scene-audit/report.ts",
     "check:offline": "node tools/check-offline.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm boundaries && pnpm test && pnpm build && pnpm check:offline && pnpm size",
     "check:score": "tsx tools/score/check-score.ts",
@@ -23,7 +25,9 @@
     "size": "size-limit",
     "images:ingest": "tsx tools/ingest-images.ts",
     "shots": "playwright test -c playwright.visual.config.ts",
-    "fonts:subset": "node tools/subset-fonts.mjs"
+    "fonts:subset": "node tools/subset-fonts.mjs",
+    "sim:economy": "tsx tools/sim-economy.ts",
+    "latency:doc": "node tools/latency-doc.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "5.3.0",

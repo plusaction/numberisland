@@ -16,13 +16,25 @@ export const BALANCE = {
   fishing: { reelWinds: 3, reelWindsPair: 5 },
   evolution: { stage2: 5, stage3: 12 },
   /** Coins ever earned that open the island decorations, in order (coins are never spent). */
-  decorAt: [30, 70, 120, 180, 260, 350, 460, 600, 760, 950] as const,
+  decorAt: [
+    30, 70, 120, 180, 260, 350, 460, 600, 760, 950,
+    // the rainbow island's ten (V2 R5 / D81): a long tail so there is still something ahead after a month
+    1300, 1800, 2500, 3400, 4500, 6000, 8000, 10500, 14000, 19000,
+  ] as const,
   eggs: { playsToHatch: 3 },
   trophies: { byStars: [1, 2, 3, 5] as const },
-  ranks: [0, 10, 30, 60, 100, 160, 240, 350] as const,
+  // eight ranks of the first weeks, then six more for the long run (V2 R5 / D81); a rank is never lost
+  ranks: [0, 10, 30, 60, 100, 160, 240, 350, 500, 700, 950, 1250, 1600, 2000] as const,
   orbs: { festivalAt: 8 },
   medals: { twoStarMaxHints: 2, threeStarMaxWrong: 1 },
   round: { puzzles: 8 },
+  /**
+   * V2 R2 — adapting inside the number step: after this many puzzles in a row missed on the first try, the
+   * next ones are the step's gentlest shape (no carrying, plain + / −, the smallest numbers of the step) until
+   * a first-try right. After `easierAfterRounds` rounds in a row ending with ≤ `easierMaxStars` stars, the
+   * island offers "한 단계 쉽게 해 볼까?" once (a suggestion only: the child or grown-up can say no).
+   */
+  adapt: { gentleAfterMisses: 2, easierAfterRounds: 3, easierMaxStars: 1 },
   /** Right answers in a row that light up a combo (badge, glow, rising chime). A miss quietly starts over. */
   combo: { steps: [3, 5, 8] as const },
   /** Frog: this many right jumps in a row turn the frog golden for the rest of the streak (never random). */
@@ -33,6 +45,11 @@ export const BALANCE = {
   cards: { rounds: 5, perfectBonus: 1 },
   /** The last puzzle of a round is the "big one": same maths, extra coins for solving it. */
   finaleBonus: 3,
+  /**
+   * V2 5.3: one bonus puzzle at a fixed place in every long round (the 4th — never random, announced on screen):
+   * solving it (any try) adds these coins. Rounds shorter than `minPuzzles` have none.
+   */
+  bonus: { at: 3, coins: 2, minPuzzles: 6 },
   /** Slime: coins for making the target in the fewest merges ("깔끔!"). */
   slimeNeatBonus: 1,
   /** Fishing: coins for also catching the second pair when the pond holds one (optional). */
@@ -59,6 +76,11 @@ export const BALANCE = {
     fuelSeconds: 6,
     /** Ticks a boost takes to cover its square(s). */
     boostTicks: 45,
+    /**
+     * D79 (V2 R1): thinking is never a race against the clock. After this many seconds on one question the
+     * rivals only keep the child's own pace (gaps frozen, their seeded boosts/slips paused) until it is answered.
+     */
+    thinkFreeSeconds: 4,
     /** Rivals' cruising speed (squares / s) by hub difficulty. */
     rival: { easy: 0.14, normal: 0.19, hard: 0.25 },
   },

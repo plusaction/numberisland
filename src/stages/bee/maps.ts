@@ -149,8 +149,9 @@ export function dressBee(map: number, root: Group, life: Life) {
       sway(life, flowers, 0.04, 0.7);
       flutter(life, {
         count: 5,
-        center: [0, 0, -4],
-        radius: 6,
+        // behind the honeycomb: a butterfly in front of it covered a number (scene audit)
+        center: [0, 0, -5.5],
+        radius: 4,
         height: [1.4, 3.4],
         colors: ['#ffb3d9', '#ffffff', '#b9a6f2'],
       });
@@ -194,8 +195,9 @@ export function dressBee(map: number, root: Group, life: Life) {
       });
       flutter(life, {
         count: 4,
-        center: [0, 0, -4],
-        radius: 6,
+        // behind the honeycomb: a butterfly in front of it covered a number (scene audit)
+        center: [0, 0, -5.5],
+        radius: 4,
         height: [1.2, 3],
         colors: ['#ffffff', '#ffe08a'],
       });
@@ -235,8 +237,9 @@ export function dressBee(map: number, root: Group, life: Life) {
       });
       flutter(life, {
         count: 4,
-        center: [0, 0, -4],
-        radius: 6,
+        // behind the honeycomb: a butterfly in front of it covered a number (scene audit)
+        center: [0, 0, -5.5],
+        radius: 4,
         height: [1.4, 3.4],
         colors: ['#7fc8ff', '#ff9fc5'],
       });

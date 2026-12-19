@@ -12,6 +12,11 @@
     <meta name="color-scheme" content="only light" />
     <meta name="darkreader-lock" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <!-- installable (V2 R9): home-screen icon + full screen; the service worker (sw.js) keeps it offline -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <title>숫자섬 탐험대</title>
     <!-- boot splash: painted from the HTML alone, before the game's scripts arrive (React replaces it) -->
     <style>

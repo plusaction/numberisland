@@ -62,7 +62,7 @@ describe('[G7] 낚싯줄 감기: 정답 뒤 감아야 올라옴, 시간 제한 �
   });
 });
 
-describe('[P2] 황금 물고기: 정해진 규칙(3연속 정답마다), 코인은 늘기만', () => {
+describe('[A6] (원칙 P2) 황금 물고기: 정해진 규칙(3연속 정답마다), 코인은 늘기만', () => {
   it('golden exactly on streaks 3, 6, 9 …', () => {
     expect([1, 2, 3, 4, 5, 6, 9].map(isGoldenCatch)).toEqual([false, false, true, false, false, true, true]);
   });

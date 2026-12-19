@@ -51,7 +51,8 @@ export interface HudView {
   /** Ask the HUD to suggest undo (slime dead end). */
   stuck?: boolean;
   /** Wrong-try feedback to show (changes identity per try). */
-  wrong: { value: number; made?: number; tag?: string } | null;
+  /** `slip`: the named slip behind a built answer (V2 R3) — the made-vs-target picture stays, a cue line joins. */
+  wrong: { value: number; made?: number; tag?: string; slip?: string } | null;
   /** Something good just happened (praise toast). */
   success: boolean;
   canUndo?: boolean;
@@ -95,6 +96,8 @@ export interface StageModule<S extends { phase: string; core: RoundCore }, A> {
   hud(state: S): HudView;
   /** Actions that solve the current puzzle (tutorial ghost hand + bots). */
   solution(state: S): A[];
+  /** The target an action presses, for the tutorial hand — needed when actions carry no `id` (택배 digits). */
+  targetOf?(action: A): number | null;
   hintAction: A;
   /** Dispatched when the child closes hint step 4: same kind of puzzle, new numbers. */
   retryAction: A;

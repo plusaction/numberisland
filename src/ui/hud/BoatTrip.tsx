@@ -5,6 +5,7 @@
  * fade. Nothing counts down.
  */
 import { useEffect, useRef, useState } from 'react';
+import type { IslandId } from '../../domain/stage/types';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
 
@@ -16,7 +17,7 @@ export function BoatTrip({
   reducedMotion,
   onDone,
 }: {
-  to: 1 | 2;
+  to: IslandId;
   reducedMotion: boolean;
   onDone(): void;
 }) {
@@ -77,7 +78,14 @@ export function BoatTrip({
           <polygon points="58,8 58,62 100,62" fill="#ffffff" stroke="#c9dbe6" strokeWidth="2" />
           <polygon points="54,14 54,62 22,62" fill="#ffe7f0" stroke="#c9dbe6" strokeWidth="2" />
           <rect x="54" y="6" width="5" height="60" rx="2" fill="#c98a5c" />
-          <rect x="56" y="2" width="16" height="9" rx="2" fill={to === 2 ? '#4fc3ff' : '#ff7fa8'} />
+          <rect
+            x="56"
+            y="2"
+            width="16"
+            height="9"
+            rx="2"
+            fill={to === 3 ? '#ffd84d' : to === 2 ? '#4fc3ff' : '#ff7fa8'}
+          />
           <path d="M10 64 H110 L96 88 Q60 96 24 88 Z" fill="#ff8a5c" />
           <rect x="14" y="68" width="92" height="5" rx="2" fill="#ffd23f" />
           <rect x="18" y="76" width="84" height="5" rx="2" fill="#4fc3ff" />

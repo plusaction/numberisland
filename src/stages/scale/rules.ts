@@ -5,7 +5,8 @@
  * other way or not far enough, the weight hops back off and the child tries again — nothing is lost (P2).
  */
 
-import type { Question, SkillId } from '../../domain/edu/types';
+import { tagMistake } from '../../domain/edu/distractors';
+import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
 import type { InputFrame, StageRules } from '../../domain/stage/types';
@@ -51,7 +52,7 @@ export interface ScaleState {
   phaseLeft: number;
   /** The weight on the empty spot right now (while the scale settles). */
   placed: number | null;
-  lastWrong: { value: number; made: number } | null;
+  lastWrong: { value: number; made: number; slip?: MisconceptionTag } | null;
 }
 
 export type ScaleAction = { t: 'put'; id: number } | { t: 'hint' } | { t: 'retry' };
@@ -138,7 +139,7 @@ export function stepScale(state: ScaleState, input: InputFrame<ScaleAction>): Sc
   if (state.phase === 'done') return state;
   let s: ScaleState = { ...state, core: { ...state.core, tick: state.core.tick + 1 } };
   for (const a of input.actions) {
-    if (a.t === 'hint' && s.phase === 'play') s = { ...s, core: takeHint(s.core) };
+    if (a.t === 'hint') s = { ...s, core: takeHint(s.core) }; // 💡 answers in every phase, not only 'play'
     if (a.t === 'retry' && s.phase === 'play' && s.core.puzzleHints >= 4) {
       const core = sameKindQuestion(s.core, preferScale);
       const q = core.asked?.question;
@@ -162,13 +163,15 @@ export function stepScale(state: ScaleState, input: InputFrame<ScaleAction>): Sc
           placed: w.id,
         };
       } else {
+        // V2 R3: name the slip (1 off, 10 off, digits swapped…) for the cue line and the grown-up report
+        const slip = tagMistake(made, leftValue(p), s.core.asked?.question);
         s = {
           ...s,
-          core: recordAttempt(s.core, false, made),
+          core: recordAttempt(s.core, false, made, slip),
           phase: 'tip',
           phaseLeft: TIP_TICKS,
           placed: w.id,
-          lastWrong: { value: w.value, made },
+          lastWrong: { value: w.value, made, ...(slip ? { slip } : {}) },
         };
       }
     }

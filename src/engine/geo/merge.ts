@@ -4,10 +4,24 @@
  * Only position/normal are kept (materials are procedural), so mixed primitive types merge cleanly.
  */
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { type BufferGeometry, type Group, InstancedMesh, type Material, Matrix4, Mesh } from 'three/webgpu';
+import {
+  type BufferGeometry,
+  Float32BufferAttribute,
+  type Group,
+  InstancedMesh,
+  type Material,
+  Matrix4,
+  Mesh,
+  type MeshStandardNodeMaterial,
+} from 'three/webgpu';
+import { toyVertexMaterial } from '../tsl/materials';
 import { isShared } from './shapes';
 
-export function mergeStatic(root: Group): { before: number; after: number } {
+/**
+ * `colors`: toy parts of different colours but the same look share one vertex-coloured mesh (V2 4.4) —
+ * one draw call per look instead of one per colour.
+ */
+export function mergeStatic(root: Group, opts: { colors?: boolean } = {}): { before: number; after: number } {
   root.updateMatrixWorld(true);
   const inv = new Matrix4().copy(root.matrixWorld).invert();
   const byMat = new Map<Material, { geos: BufferGeometry[]; cast: boolean; receive: boolean }>();
@@ -19,11 +33,21 @@ export function mergeStatic(root: Group): { before: number; after: number } {
     for (const name of Object.keys(g.attributes))
       if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
     g.applyMatrix4(new Matrix4().multiplyMatrices(inv, o.matrixWorld));
-    const slot = byMat.get(o.material) ?? { geos: [], cast: false, receive: false };
+    let mat: Material = o.material;
+    const look = mat.userData.toyLook as string | undefined;
+    if (opts.colors && look !== undefined && !mat.transparent) {
+      const c = (mat as MeshStandardNodeMaterial).color;
+      const n = g.getAttribute('position').count;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+      g.setAttribute('color', new Float32BufferAttribute(col, 3));
+      mat = toyVertexMaterial(look);
+    }
+    const slot = byMat.get(mat) ?? { geos: [], cast: false, receive: false };
     slot.geos.push(g);
     slot.cast ||= o.castShadow;
     slot.receive ||= o.receiveShadow;
-    byMat.set(o.material, slot);
+    byMat.set(mat, slot);
     victims.push(o);
   });
   for (const v of victims) {

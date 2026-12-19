@@ -232,6 +232,7 @@ export interface GlowOpts {
 export function glow(life: Life, o: GlowOpts): Living {
   const n = life.n(o.count);
   const mesh = instanced(ball(o.size ?? 0.06, 6), new MeshBasicNodeMaterial({ color: o.color }), n);
+  mesh.name = 'particles-glow'; // drifting specks: never counted as covering a number (scene audit)
   life.group.add(mesh);
   const rng = createRng(o.seed ?? 'glow');
   const ph = Array.from({ length: n }, () => [rng.float() * 6.28, rng.float() * 6.28, 0.4 + rng.float()]);
@@ -281,6 +282,7 @@ export function fall(life: Life, o: FallOpts): Living {
         ? toyMaterial('#ffffff', { roughness: 0.05, rimStrength: 0.6 })
         : toyMaterial('#ffffff', { finish: o.kind === 'snow' ? 'matte' : 'satin' });
   const mesh = instanced(geo, mat, n, o.colors);
+  mesh.name = 'particles-fall'; // drifting specks: never counted as covering a number (scene audit)
   life.group.add(mesh);
   const rng = createRng(o.seed ?? `fall-${o.kind}`);
   const pts = Array.from({ length: n }, () => [rng.float(), rng.float(), rng.float(), rng.float() * 6.28]);

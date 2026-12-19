@@ -2,6 +2,8 @@
 import {
   CylinderGeometry,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
   type Object3D,
@@ -9,9 +11,15 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { releaseTree } from '../../engine/geo/release';
-import { disc, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
+import { ball, disc, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
-import { sandMaterial, tableMaterial, waterMaterial, woodMaterial } from '../../engine/tsl/materials';
+import {
+  sandMaterial,
+  tableMaterial,
+  toyMaterial,
+  waterMaterial,
+  woodMaterial,
+} from '../../engine/tsl/materials';
 import { WAVES_SEA } from '../../engine/water/waves';
 import { capLightness, type RenderWorld } from '../../engine/world';
 
@@ -122,7 +130,10 @@ export function fitCameraToPoints(world: RenderWorld, pts: readonly P3[], pitchD
 /** The rainbow island's pink-white sand (its hub beach). */
 const BEACH = '#ffe0ef';
 
-export type DioramaFloor = 'table' | 'sea';
+/** 'cloud': the cloud city's games float on a soft cloud sea (V2 art review — the brown table read as dirt). */
+export type DioramaFloor = 'table' | 'sea' | 'cloud';
+
+const CLOUD_PUFFS = 26;
 
 function floorOf(floor: DioramaFloor): Mesh[] {
   if (floor === 'table') {
@@ -130,6 +141,24 @@ function floorOf(floor: DioramaFloor): Mesh[] {
     table.position.y = -1.3;
     table.receiveShadow = true;
     return [table];
+  }
+  if (floor === 'cloud') {
+    const sheet = new Mesh(disc(34, 0.3, 64), toyMaterial('#eef2ff', { finish: 'matte' }));
+    sheet.position.y = -1.5;
+    sheet.receiveShadow = true;
+    // a ring of big soft puffs around the play top, rising out of the cloud sheet
+    const puffs = new InstancedMesh(ball(1, 14), toyMaterial('#ffffff', { finish: 'matte' }), CLOUD_PUFFS);
+    const m = new Matrix4();
+    for (let i = 0; i < CLOUD_PUFFS; i++) {
+      const a = (i / CLOUD_PUFFS) * Math.PI * 2 + (i % 3) * 0.07;
+      const r = 9.5 + (i % 4) * 1.6;
+      const s = 1.3 + ((i * 7) % 5) * 0.25;
+      m.makeScale(s * 1.4, s * 0.7, s);
+      m.setPosition(Math.cos(a) * r, -1.4 + (i % 2) * 0.25, Math.sin(a) * r);
+      puffs.setMatrixAt(i, m);
+    }
+    puffs.receiveShadow = true;
+    return [sheet, puffs];
   }
   // the hub's sea (no live mirror here: one less full render per frame), flat to the horizon beyond r 22
   const mat = waterMaterial('#0b5f86', '#2fb4cc', 22, WAVES_SEA, true);
@@ -147,7 +176,7 @@ function floorOf(floor: DioramaFloor): Mesh[] {
  */
 export const SEA_GROUND_MAX_L = 0.8;
 const groundTone = (color: string, floor: DioramaFloor) =>
-  floor === 'sea' ? capLightness(color, SEA_GROUND_MAX_L, 0.35) : color;
+  floor !== 'table' ? capLightness(color, SEA_GROUND_MAX_L, 0.35) : color;
 
 export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: DioramaFloor = 'table'): Group {
   const g = new Group();
@@ -157,7 +186,11 @@ export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: Dio
   g.add(base);
   const rim = new Mesh(
     disc(radius + 0.25, 0.4, 96),
-    floor === 'sea' ? sandMaterial(BEACH) : woodMaterial('#9a6a48'),
+    floor === 'sea'
+      ? sandMaterial(BEACH)
+      : floor === 'cloud'
+        ? sandMaterial('#ffffff')
+        : woodMaterial('#9a6a48'),
   );
   rim.position.y = -0.95;
   rim.castShadow = true;
@@ -208,7 +241,15 @@ export function mapDiorama(
   });
   g.add(base);
   // in the sea the rim is a sandy beach; on the table it is wood
-  const rim = top(radius + 0.25, 0.4, floor === 'sea' ? sandMaterial(BEACH) : woodMaterial(rimColor));
+  const rim = top(
+    radius + 0.25,
+    0.4,
+    floor === 'sea'
+      ? sandMaterial(BEACH)
+      : floor === 'cloud'
+        ? sandMaterial('#ffffff')
+        : woodMaterial(rimColor),
+  );
   rim.position.y = -0.95;
   rim.castShadow = true;
   g.add(rim);

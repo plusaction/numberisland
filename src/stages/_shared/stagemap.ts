@@ -2,10 +2,12 @@
  * Per-stage map setup (D62): applies the map's mood (sky, sun, fog), owns its living things, and puts the
  * island's mood back when the stage ends. Scenes call `env.update(dt)` every frame and `env.dispose()`.
  */
+
 import type { Fog, Group } from 'three/webgpu';
 import { clampMap } from '../../domain/maps';
 import { type Point3, SightFade } from '../../engine/fx/occlusion';
 import { Life } from '../../engine/life/life';
+import { rainbowDress } from '../../engine/rainbow/dress';
 import type { Mood, RenderWorld } from '../../engine/world';
 import { framedPoints } from './diorama';
 import type { StageCtx } from './module';
@@ -25,8 +27,20 @@ export function startStageMap(
   root: Group,
   ctx: StageCtx,
   moods: readonly Mood[],
+  /** Rainbow-island stages: the shared dress around the island (V2 Phase 4), given the island top's radius. */
+  rainbow?: { radius: number; seed: string },
 ): StageMapEnv {
   const map = clampMap(ctx.map ?? 0);
+  const dress = rainbow
+    ? rainbowDress({
+        radius: rainbow.radius,
+        low: world.tier === 'low',
+        calm: ctx.reducedMotion,
+        seed: `${rainbow.seed}:${map}`,
+        emit: (at, n) => world.particles.emit('sparkle', at, n),
+      })
+    : null;
+  if (dress) root.add(dress.group);
   const mood = moods[map];
   if (mood) world.setMood(mood);
   const life = new Life({ low: world.tier === 'low', calm: ctx.reducedMotion });
@@ -38,6 +52,7 @@ export function startStageMap(
     life,
     update: (dt) => {
       life.update(dt);
+      dress?.update(dt);
       // the play area is never in the fog (D69): a camera pulled far back to fit a wide layout used to
       // see everything through a milky haze. The map's own fog only starts past the play area.
       const fog = world.scene.fog as Fog | null;
@@ -51,6 +66,7 @@ export function startStageMap(
     },
     dispose: () => {
       fade?.dispose();
+      dress?.dispose();
       world.clearMood();
     },
   };

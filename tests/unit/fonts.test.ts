@@ -16,7 +16,7 @@ function files(dir: string): string[] {
   });
 }
 
-describe('[P4] 글꼴 서브셋', () => {
+describe('[S1] (원칙 P1·P4) 글꼴 서브셋', () => {
   it('covers every non-emoji character in ko.ts', () => {
     const text = readFileSync('src/i18n/ko.ts', 'utf8');
     const missing = [...new Set(text)].filter((c) => shown(c) && !covered.has(c));

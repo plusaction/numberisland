@@ -23,6 +23,45 @@
 | C4 | C | 3-1 | [선행·도전] (세 자리) ± (세 자리) | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW | ≤1998 | some | column, blocks | ⭐ 선행(교과 초과) | 3-1 "덧셈과 뺄셈" 단원 내용(교과 초과 선행). 부모가 끌 수 있음 | 757 + 200 = 957<br>401 + 816 = 1217<br>484 − 324 = 160<br>674 − 638 = 36 |
 | C5 | C | 2-2 | 혼합 세 수, 문장제, 반복 덧셈·뛰어 세기(2~9) | THREE_TERM, WORD, REPEATED_ADD, SKIP_COUNT | ≤999 | some | numberline, dots, column | 🟠 assumed | 2-2 "곱셈구구" 단원과 연계한 뛰어 세기·반복 덧셈으로 가정 | 28 + 29 + 79 = 136<br>574 + 47 = 621<br>7 + 7 + 7 + 7 = 28<br>24, 30, 36, 42, □ → 48 |
 
+## 숫자 단계 ①~⑤ (섬에서 고르는 하나의 난이도, D61·D78)
+
+> 놀이는 모두 섬에서 고른 단계의 모양으로만 문제를 냅니다(자릿수가 단계를 벗어나지 않음). 받아올림·내림은 두 번 연속 맞히면 절반쯤 섞이고, 틀리면 다시 빠집니다. 두 번 연속 첫 시도 오답이면 같은 단계의 가장 쉬운 모양(D80). ④⑤는 진도보다 높은 레벨을 쓰지 않습니다(7.5). 진도 설정이 1학년이면 ③까지, 2-1이면 ④, 2-2면 ⑤까지 보입니다.
+
+| 단계 | 진도 | 받아올림 없음: 원천 | 예시 | 받아올림·내림: 원천 | 예시 | 교과 메모 |
+|---|---|---|---|---|---|---|
+| ① 한 자리 | 1-1~ | L0_1 ADD_NOCARRY, L0_1 SUB_NOBORROW, L0_1 MISSING_TERM, L0_1 COMPOSE_10, L0_1 COMPARE_EXPR, A6 THREE_TERM | 3 + 2 = 5<br>9 − 8 = 1<br>0 + □ = 7 | A2 ADD_CARRY, A2 COMPOSE_10 | 8 + 5 = 13<br>3 + □ = 10 | 1-1 9 이내 + / −. 받아올림은 1-2 "(몇)+(몇)=(십몇)"(A2) — 잘 맞히면 섞임 |
+| ② 두 자리와 한 자리 | 1-2~ | A3 ADD_NOCARRY, A3 SUB_NOBORROW | 22 + 6 = 28<br>87 − 4 = 83 | A3 ADD_CARRY, A3 SUB_BORROW, A2 SUB_BORROW | 55 + 9 = 64<br>41 − 7 = 34<br>11 − 2 = 9 | 받아올림 없는 (두 자리)±(한 자리)는 1-2. **받아올림 있는 27+5·32−8은 2-1 내용** — D61: 단계 안에서 잘 맞히면 섞고, 틀리면 빠짐 |
+| ③ 두 자리끼리 | 1-2~ | A4 ADD_NOCARRY, A4 SUB_NOBORROW, A4 MISSING_TERM | 41 + 21 = 62<br>78 − 77 = 1<br>44 − □ = 13 | A5 ADD_CARRY, A5 SUB_BORROW | 15 + 68 = 83<br>32 − 16 = 16 | 받아올림 없는 (두 자리)±(두 자리)는 1-2 "덧셈과 뺄셈(1)". **받아올림 있는 38+24(A5)는 2-1** — D61로 ③ 안에 둠(진도 1-2라도 잘 맞히면 나옴) |
+| ④ 세 자리 | 2-1~ | B1 ADD_NOCARRY, B1 SUB_NOBORROW, C3 ADD_NOCARRY, C3 SUB_NOBORROW | 100 + 400 = 500<br>700 − 100 = 600<br>71 + 706 = 777 | B2 ADD_CARRY, B3 SUB_BORROW, B4 MISSING_TERM, C3 ADD_CARRY, C3 SUB_BORROW | 23 + 99 = 122<br>192 − 63 = 129<br>179 − □ = 117 | 진도 2-1부터 열림(D78). 2-1: 받아올림 없음 = 세 자리 수의 몇십·몇백 뛰어 세기(B1), 받아올림 = 합이 세 자리인 (두 자리)+(두 자리)(B2)와 그 뺄셈·□(B3·B4). **(세 자리)±(두 자리)(C3, 교과 근거 약함)는 진도 2-2일 때만** 섞임(7.5) |
+| ⑤ 네 자리 | 2-2 | C2 ADD_NOCARRY, C2 SUB_NOBORROW | 2100 + 200 = 2300<br>5590 − 560 = 5030 | C2 ADD_CARRY, C2 SUB_BORROW | 500 + 6500 = 7000<br>2400 − 700 = 1700 | 진도 2-2에서만 열림(D78). 2-2 "네 자리 수"의 몇백·몇십 덧셈·뺄셈(C2, 가정) |
+
+### 놀이별 단계 상한
+
+> 섬에서 ④⑤를 골라도 상한이 ③인 놀이는 ③으로 냅니다. "기록하는 스킬"은 숙달도와 오늘의 추천에 쓰입니다.
+
+| 놀이 | 상한 | 기록하는 스킬 |
+|---|---|---|
+| 폭탄 해체반 | ⑤ | ADD_CARRY, SUB_BORROW, PLACE_VALUE, THREE_TERM |
+| 좀비 숫자 막기 | ③ | SUB_NOBORROW, SUB_BORROW, ADD_NOCARRY |
+| 숫자 낚시 | ⑤ | ADD_CARRY, SUB_BORROW, MISSING_TERM |
+| 슬라임 합체 | ⑤ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, COMPOSE_10 |
+| 이상한 자물쇠 방탈출 | ③ | MISSING_TERM, ADD_CARRY, THREE_TERM |
+| 피자 가게 둘이서 | ③ | ADD_CARRY, SUB_BORROW, RELATION |
+| 숫자 카드 배틀 | ⑤ | ADD_CARRY, SUB_NOBORROW, COMPARE_EXPR |
+| 정답 달리기 레이스 | ⑤ | ADD_CARRY, SUB_BORROW, SKIP_COUNT |
+| 개구리 징검다리 | ③ | SKIP_COUNT, COMPOSE_10, MISSING_TERM |
+| 시소 저울 | ③ | RELATION, MISSING_TERM, ADD_CARRY |
+| 과일 가게 10상자 | ③ | PLACE_VALUE, ADD_CARRY, SUB_BORROW |
+| 비눗방울 공방 | ③ | COMPARE_EXPR, ADD_NOCARRY, SUB_NOBORROW |
+| 무지개 기차 | ③ | SKIP_COUNT, PLACE_VALUE |
+| 꿀벌 꽃길 | ③ | THREE_TERM, COMPOSE_10, ADD_CARRY |
+| 블록 성 쌓기 | ③ | PLACE_VALUE, MISSING_TERM |
+| 로켓 착륙 | ⑤ | SUB_NOBORROW, SUB_BORROW, THREE_TERM |
+| 숫자 엘리베이터 | ⑤ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW, MISSING_TERM |
+| 동전 시장 | ⑤ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW, MISSING_TERM |
+| 캥거루 뛰어 세기 | ⑤ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW, MISSING_TERM |
+| 택배 배달 | ⑤ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW |
+
 ## 사람 확인 (E2b)
 
 | 날짜 | 확인자 | 교과서(출판사/연도) | 일치하지 않는 레벨 | 메모 |

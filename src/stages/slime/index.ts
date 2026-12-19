@@ -66,7 +66,9 @@ export const slimeModule: StageModule<SlimeState, SlimeAction> = {
   },
   solution: (s) => {
     const m = nextGoodMove(s);
-    return m ? [m] : [];
+    // a dead end (no merge can reach the target any more): the way out is the undo the HUD suggests (V2 1.1)
+    if (!m) return s.undo.length > 0 ? [{ t: 'undo' as const }] : [];
+    return [m];
   },
   phases: SLIME_PHASES,
   initialPhase: SLIME_PHASES_INITIAL,

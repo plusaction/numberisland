@@ -147,6 +147,7 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
       const c = card(TINTS[i % TINTS.length] as string, v);
       root.add(c.group);
       const proxy = hitSphere(0.95, i);
+      proxy.userData.press = c.group; // the card squashes under the finger (V2 2.2)
       root.add(proxy);
       proxies.push(proxy);
       mine.push({ card: c, spring: new Spring(0, 200, 10), proxy });
@@ -266,6 +267,9 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
         g.position.lerpVectors(tmp2, tmp, k);
         g.rotation.set(-0.28, Math.PI * (1 - flip) + (1 - k) * Math.PI * 2, 0);
         g.scale.setScalar(BOT_SCALE + (1 - BOT_SCALE) * grow);
+        // a face-down card shows no number: the label (a camera-facing sprite) would peek past the card's
+        // edge at some angles and give the monster's hand away (V2 audit)
+        v.card.label.visible = Math.cos(g.rotation.y) > 0.2;
       });
       // results pop over each pair
       const showResults = reveal >= 0.3;

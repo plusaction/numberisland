@@ -22,10 +22,10 @@ describe('[D69] graphics audit rules', () => {
   });
 
   it('two overlapping number badges: the back one rises just clear, apart they stay put', () => {
-    expect(clearLift(0, 0, 1)).toBeCloseTo(1.02);
-    expect(clearLift(0, 0.5, 1)).toBeCloseTo(0.52);
+    expect(clearLift(0, 0, 1)).toBeCloseTo(1.2);
+    expect(clearLift(0, 0.5, 1)).toBeCloseTo(0.7);
     expect(clearLift(2, 0, 1)).toBe(0); // side by side
-    expect(clearLift(0, 1.2, 1)).toBe(0); // already above
+    expect(clearLift(0, 1.25, 1)).toBe(0); // already above
     expect(clearLift(0, -1.2, 1)).toBe(0); // well below
   });
 

@@ -280,6 +280,7 @@ export function createFishingScene(
       // (tall enough to cover the badge when it floats up over a neighbour's)
       const proxy = hitCylinder(0.85, 3.0, f.id);
       proxy.position.y = 0.8;
+      proxy.userData.label = label; // V2 2.4: the finger preview reads the floating badge
       // the number badge is NOT a child of the turning fish: it follows the fish but never rotates,
       // so "70" can never read "07" when the fish swims the other way
       g.add(model.group, proxy);

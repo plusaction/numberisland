@@ -100,14 +100,14 @@ export function bestPlay(hand: readonly number[], target: number): Play {
   return plays(hand).reduce((a, b) => (distance(target, b.result) < distance(target, a.result) ? b : a));
 }
 
-/** Questions that make a good duel: two positive operands, a target 2..99. */
+/** Questions that make a good duel: two positive operands, a target from 2 (the island step sizes it). */
 export function preferCards(q: Question): boolean {
   return (
     q.form === 'EXPR' &&
     q.operands.length === 2 &&
-    q.operands.every((v) => v > 0 && v <= 99) &&
+    q.operands.every((v) => v > 0 && v <= 9999) &&
     q.answer >= 2 &&
-    q.answer <= 99
+    q.answer <= 9999
   );
 }
 

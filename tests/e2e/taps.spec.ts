@@ -23,11 +23,15 @@ const STAGES = [
   'bee',
   'castle',
   'rocket',
+  'elevator',
+  'coins',
+  'kangaroo',
+  'parcel',
 ] as const;
 
 interface StageHook {
   runtime: { screenPos(id: number): { x: number; y: number } | null; state: Record<string, unknown> };
-  info(): { acceptsInput: boolean };
+  info(): { acceptsInput: boolean; session?: string };
   targets(): number[];
   undo(): void;
 }
@@ -49,6 +53,49 @@ async function signature(page: Page) {
   });
 }
 
+/** Takes input now, or within a few seconds (a banner, a tutorial that started a beat late). */
+async function ready(page: Page) {
+  return page
+    .waitForFunction(
+      () => (globalThis as unknown as { __stage: StageHook }).__stage.info().acceptsInput,
+      null,
+      {
+        timeout: 8_000,
+      },
+    )
+    .then(() => true)
+    .catch(() => false);
+}
+
+/** Hub → this stage's intro → play, past the tutorial, until it takes input. */
+async function enter(page: Page, id: string) {
+  await page.evaluate((s) => {
+    const st = (
+      globalThis as unknown as { __store: { getState(): { go(x: string): void; select(x: string): void } } }
+    ).__store.getState();
+    st.go('hub');
+    st.select(s);
+    st.go('intro');
+  }, id);
+  await page.getByTestId('go').click();
+  // the tutorial may start a beat after the stage first reports input: skip it whenever it shows, and only
+  // call the stage ready once it has taken input in the 'playing' session for two looks in a row
+  let calm = 0;
+  for (let k = 0; k < 240 && calm < 2; k++) {
+    const skip = page.getByTestId('skip-tutorial');
+    if (await skip.isVisible().catch(() => false)) await skip.click({ timeout: 2000 }).catch(() => {});
+    const ok = await page.evaluate(() => {
+      const i = (
+        globalThis as unknown as { __stage?: StageHook & { info(): { session?: string } } }
+      ).__stage?.info();
+      return !!i?.acceptsInput && i.session === 'playing';
+    });
+    calm = ok ? calm + 1 : 0;
+    await page.waitForTimeout(500);
+  }
+  expect(calm, `${id} never settled into play`).toBe(2);
+}
+
 test.describe.configure({ mode: 'serial' });
 for (const id of STAGES) {
   test(`[${id}] every target reacts to a real tap`, async ({ page }, info) => {
@@ -56,39 +103,26 @@ for (const id of STAGES) {
     await page.setViewportSize({ width: 390, height: 844 });
     await startFresh(page, url(info, '/?tier=low'));
     await throughPlacement(page);
-    await page.evaluate((s) => {
-      const st = (
-        globalThis as unknown as { __store: { getState(): { go(x: string): void; select(x: string): void } } }
-      ).__store.getState();
-      st.go('hub');
-      st.select(s);
-      st.go('intro');
-    }, id);
-    await page.getByTestId('go').click();
-    await page
-      .getByTestId('skip-tutorial')
-      .click({ timeout: 20_000 })
-      .catch(() => {});
-    await page.waitForFunction(
-      () => (globalThis as unknown as { __stage?: StageHook }).__stage?.info().acceptsInput,
-      null,
-      { timeout: 120_000 },
-    );
+    await enter(page, id);
     const ids = await page.evaluate(() =>
       (globalThis as unknown as { __stage: StageHook }).__stage.targets(),
     );
     expect(ids.length).toBeGreaterThan(0);
     const dead: string[] = [];
     let tried = 0;
+    let fingerShown = 0;
+    let kept = false; // a tap the stage cannot take back (escape: a found clue stays found)
     for (const tid of ids) {
-      const ready = await page.evaluate(
-        () => (globalThis as unknown as { __stage: StageHook }).__stage.info().acceptsInput,
-      );
-      if (!ready) break;
+      if (!(await ready(page))) break;
       const at = await spot(page, tid);
       if (!at || at.x < 0 || at.y < 0 || at.x > 390 || at.y > 844) continue;
       const before = await signature(page);
-      await page.mouse.click(at.x, at.y);
+      // a press held like a finger: the number shows above it (V2 2.4), and goes when the finger lifts
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      if (await page.getByTestId('finger-preview').isVisible()) fingerShown++;
+      await page.mouse.up();
+      await expect(page.getByTestId('finger-preview')).toHaveCount(0);
       await page.waitForTimeout(350);
       if (id === 'slime') {
         const other = ids.find((o) => o !== tid);
@@ -99,11 +133,80 @@ for (const id of STAGES) {
         }
       }
       tried++;
-      if ((await signature(page)) === before) dead.push(`#${tid}@${Math.round(at.x)},${Math.round(at.y)}`);
+      let same = (await signature(page)) === before;
+      if (same) {
+        // already chosen (parcel: the box the cursor is in) — choose another first, then this one again
+        const other = ids.find((o) => Math.abs(o - tid) === 1) ?? ids.find((o) => o !== tid); // a sibling (next box)
+        const q = other === undefined ? null : await spot(page, other);
+        if (q) {
+          await page.mouse.click(q.x, q.y);
+          await page.waitForTimeout(350);
+          const mid = await signature(page);
+          await page.mouse.click(at.x, at.y);
+          await page.waitForTimeout(350);
+          same = (await signature(page)) === mid;
+          kept = true; // two taps in: start the near-tap pass from a fresh round
+        }
+      }
+      if (same) dead.push(`#${tid}@${Math.round(at.x)},${Math.round(at.y)}`);
+      else {
+        await page.evaluate(() => (globalThis as unknown as { __stage: StageHook }).__stage.undo());
+        await page.waitForTimeout(150);
+        if ((await signature(page)) !== before) kept = true;
+      }
+      await page.waitForTimeout(150);
+    }
+    if (tried === 0)
+      console.info(
+        `[taps:${id}] nothing tried`,
+        JSON.stringify(await Promise.all(ids.map(async (t) => ({ t, at: await spot(page, t) })))),
+        await page.evaluate(() =>
+          JSON.stringify((globalThis as unknown as { __stage: StageHook }).__stage.info()),
+        ),
+      );
+    expect(tried).toBeGreaterThan(0);
+    expect(dead, 'targets that did not react to a tap').toEqual([]);
+    // V2 0.4 / 2.2: pointerdown → the frame where the pressed toy squashes (logged for docs/V2_LATENCY.md)
+    const press = await page.evaluate(
+      () =>
+        (globalThis as unknown as { __stage: { runtime: { pressMs?: number[] } } }).__stage.runtime.pressMs ??
+        [],
+    );
+    const ps = press.slice().sort((a, b) => a - b);
+    console.info(`[finger:${id}:${info.project.name}] shown ${fingerShown}/${tried}`);
+    console.info(
+      `[press:${id}:${info.project.name}] n ${ps.length} median ${ps.length ? (ps[Math.floor(ps.length / 2)] as number).toFixed(0) : '-'} ms max ${ps.length ? (ps[ps.length - 1] as number).toFixed(0) : '-'} ms`,
+    );
+    // V2 2.1: a finger landing 20 px beside a target (on the side away from its neighbours) still presses it
+    if (id === 'slime') return; // drag merges: no single-target taps
+    if (kept) await enter(page, id); // fresh round, so every target can react again
+    const missed: string[] = [];
+    for (const tid of ids) {
+      if (!(await ready(page))) break;
+      const spots = (await Promise.all(ids.map(async (o) => ({ o, at: await spot(page, o) })))).filter(
+        (x): x is { o: number; at: { x: number; y: number } } => !!x.at,
+      );
+      const me = spots.find((x) => x.o === tid);
+      if (!me) continue;
+      // the offset direction whose point stays nearest to this target
+      let near: { x: number; y: number } | null = null;
+      for (let k = 0; k < 8 && !near; k++) {
+        const a = (k * Math.PI) / 4;
+        const p = { x: me.at.x + Math.cos(a) * 20, y: me.at.y + Math.sin(a) * 20 };
+        const closest = spots.reduce((b, x) =>
+          Math.hypot(x.at.x - p.x, x.at.y - p.y) < Math.hypot(b.at.x - p.x, b.at.y - p.y) ? x : b,
+        );
+        if (closest.o === tid && p.x > 0 && p.y > 0 && p.x < 390 && p.y < 844) near = p;
+      }
+      if (!near) continue;
+      const before = await signature(page);
+      await page.mouse.click(near.x, near.y);
+      await page.waitForTimeout(350);
+      if ((await signature(page)) === before)
+        missed.push(`#${tid}@${Math.round(near.x)},${Math.round(near.y)}`);
       else await page.evaluate(() => (globalThis as unknown as { __stage: StageHook }).__stage.undo());
       await page.waitForTimeout(150);
     }
-    expect(tried).toBeGreaterThan(0);
-    expect(dead, 'targets that did not react to a tap').toEqual([]);
+    expect(missed, 'targets that did not react to a tap just beside them').toEqual([]);
   });
 }

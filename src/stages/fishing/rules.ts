@@ -327,7 +327,7 @@ export function stepFishing(state: FishingState, input: InputFrame<FishingAction
       continue;
     }
     if (s.bonus === 1 && (a.t === 'hint' || a.t === 'retry')) continue;
-    if (a.t === 'hint' && s.phase === 'play') s = { ...s, core: takeHint(s.core) };
+    if (a.t === 'hint') s = { ...s, core: takeHint(s.core) }; // 💡 answers in every phase, not only 'play'
     if (a.t === 'undo' && s.phase === 'play' && s.picked.length > 0)
       s = { ...s, picked: s.picked.slice(0, -1) };
     if (a.t === 'retry' && s.phase === 'play' && s.core.puzzleHints >= 4) s = retryPuzzle(s);

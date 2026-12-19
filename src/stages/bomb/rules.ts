@@ -252,7 +252,7 @@ export function stepBomb(state: BombState, input: InputFrame<BombAction>): BombS
   if (state.phase === 'done') return state;
   let s: BombState = { ...state, core: { ...state.core, tick: state.core.tick + 1 } };
   for (const a of input.actions) {
-    if (a.t === 'hint' && s.phase === 'play') s = { ...s, core: takeHint(s.core) };
+    if (a.t === 'hint') s = { ...s, core: takeHint(s.core) }; // 💡 answers in every phase, not only 'play'
     if (a.t === 'undo' && s.phase === 'play' && s.cut.length > 0) s = { ...s, cut: s.cut.slice(0, -1) };
     if (a.t === 'retry' && s.phase === 'play' && s.core.puzzleHints >= 4) {
       const step = s.core.easyStep;

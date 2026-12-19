@@ -291,6 +291,86 @@ stateDiagram-v2
 | hover | — | 예 | play | wrong: it stops in mid-air, shows where it is, floats back up |
 | done | — | — | — | round over |
 
+### 🏢 숫자 엘리베이터 (`elevator`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> arrive
+  play --> oops
+  arrive --> play
+  arrive --> done
+  oops --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | arrive, oops | ride with the place keys, ring the bell |
+| arrive | — | 예 | play, done | right floor: doors open, friend hops out |
+| oops | — | 예 | play | wrong floor: a silly floor, the lift stays |
+| done | — | — | — | round over |
+
+### 💰 동전 시장 (`coins`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> paid
+  play --> oops
+  paid --> play
+  paid --> done
+  oops --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | paid, oops | coins on the tray, then pay |
+| paid | — | 예 | play, done | right tray: wrapped and rung up |
+| oops | — | 예 | play | wrong tray: counted out, handed back |
+| done | — | — | — | round over |
+
+### 🦘 캥거루 뛰어 세기 (`kangaroo`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> land
+  play --> oops
+  land --> play
+  land --> done
+  oops --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | land, oops | hop along the line, then "여기!" |
+| land | — | 예 | play, done | right spot: cheer, the baby waves |
+| oops | — | 예 | play | wrong spot: reads the number, stays there |
+| done | — | — | — | round over |
+
+### 📦 택배 배달 (`parcel`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> sent
+  play --> oops
+  sent --> play
+  sent --> done
+  oops --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | sent, oops | fill the boxes ones first, then "배달!" |
+| sent | — | 예 | play, done | right: the truck drives off |
+| oops | — | 예 | play | wrong: honk, the parcels stay to fix |
+| done | — | — | — | round over |
+
 ### ③ 숫자 낚시 (`fishing`)
 
 ```mermaid

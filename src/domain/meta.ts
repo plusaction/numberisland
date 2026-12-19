@@ -20,7 +20,20 @@ export const DECOR = [
   'kite',
   'lighthouse',
   'rainbow',
+  // the rainbow island's own ten (V2 R5 / D81): they open further on, as the gems keep growing
+  'lollipops',
+  'seesaw',
+  'bubbler',
+  'flowerArch',
+  'drum',
+  'slide',
+  'starLamp',
+  'carousel',
+  'skyBalloon',
+  'ferris',
 ] as const;
+/** The first island shows the first ten; the rainbow island the rest. */
+export const DECOR_PER_ISLAND = 10;
 export type DecorId = (typeof DECOR)[number];
 
 /** How many decorations the coins ever earned have opened (coins only ever grow). */

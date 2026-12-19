@@ -22,18 +22,26 @@ export const STAGE_IDS = [
   'bee',
   'castle',
   'rocket',
+  // 장난감 도시 구름섬 (V2 7.3): three- and four-digit numbers
+  'elevator',
+  'coins',
+  'kangaroo',
+  'parcel',
 ] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
-export type IslandId = 1 | 2;
+export type IslandId = 1 | 2 | 3;
+export const ISLAND_IDS: readonly IslandId[] = [1, 2, 3];
 /** Which stages live on which island (the hub shows one island at a time; the boat goes between them). */
 export const ISLAND_STAGES: Record<IslandId, readonly StageId[]> = {
   1: ['bomb', 'zombie', 'fishing', 'slime', 'escape', 'pizza', 'cardbattle', 'race'],
   2: ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'],
+  3: ['elevator', 'coins', 'kangaroo', 'parcel'],
 };
-export const islandOf = (s: StageId): IslandId => (ISLAND_STAGES[2].includes(s) ? 2 : 1);
+export const islandOf = (s: StageId): IslandId =>
+  ISLAND_STAGES[3].includes(s) ? 3 : ISLAND_STAGES[2].includes(s) ? 2 : 1;
 
-export type StageGroup = 'block' | 'collect' | 'together' | 'rainbow';
+export type StageGroup = 'block' | 'collect' | 'together' | 'rainbow' | 'city';
 export const STAGE_GROUP: Record<StageId, StageGroup> = {
   bomb: 'block',
   zombie: 'block',
@@ -51,24 +59,33 @@ export const STAGE_GROUP: Record<StageId, StageGroup> = {
   bee: 'rainbow',
   castle: 'rainbow',
   rocket: 'rainbow',
+  elevator: 'city',
+  coins: 'city',
+  kangaroo: 'city',
+  parcel: 'city',
 };
+/** Every stage can be played alone or by two children taking turns (👫 번갈아 하기, V2 Phase 8). */
 export const STAGE_PLAYERS: Record<StageId, 1 | 2 | 'both'> = {
-  bomb: 1,
-  zombie: 1,
-  fishing: 1,
-  slime: 1,
-  escape: 1,
+  bomb: 'both',
+  zombie: 'both',
+  fishing: 'both',
+  slime: 'both',
+  escape: 'both',
   pizza: 'both',
   cardbattle: 'both',
   race: 'both',
-  frog: 1,
-  scale: 1,
-  fruit: 1,
-  bubble: 1,
-  train: 1,
-  bee: 1,
-  castle: 1,
-  rocket: 1,
+  frog: 'both',
+  scale: 'both',
+  fruit: 'both',
+  bubble: 'both',
+  train: 'both',
+  bee: 'both',
+  castle: 'both',
+  rocket: 'both',
+  elevator: 'both',
+  coins: 'both',
+  kangaroo: 'both',
+  parcel: 'both',
 };
 /** Implemented stages (others show "준비 중" in the hub). */
 export const PLAYABLE: readonly StageId[] = [
@@ -88,6 +105,10 @@ export const PLAYABLE: readonly StageId[] = [
   'bee',
   'castle',
   'rocket',
+  'elevator',
+  'coins',
+  'kangaroo',
+  'parcel',
 ];
 
 /** One simulation tick of semantic input (already resolved from pointer/keys/pad by the scene). */
@@ -142,3 +163,32 @@ export interface StageRules<S, A> {
   isDone(state: S): boolean;
   summary(state: S): RoundResult;
 }
+
+/**
+ * The highest number step each stage plays (V2 7.2). Stages whose pieces are tens and ones (fruit boxes,
+ * castle rods), whose path is a two-digit number line (frog, train), whose code lock has two digits (escape)
+ * or whose decoys are built for two-digit sums (bubble, scale, bee, pizza, zombie) keep their ③ shape when
+ * the island is on ④/⑤. The rest play three- and four-digit numbers too.
+ */
+export const STAGE_STEP_CAP: Record<StageId, 3 | 5> = {
+  fishing: 5,
+  bomb: 5,
+  slime: 5,
+  escape: 3,
+  cardbattle: 5,
+  pizza: 3,
+  race: 5,
+  zombie: 3,
+  frog: 3,
+  scale: 3,
+  fruit: 3,
+  bubble: 3,
+  train: 3,
+  bee: 3,
+  castle: 3,
+  rocket: 5,
+  elevator: 5,
+  coins: 5,
+  kangaroo: 5,
+  parcel: 5,
+};

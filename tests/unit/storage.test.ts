@@ -64,6 +64,8 @@ describe('[P4] 데이터 안정성', () => {
       'migrated to v7',
       'migrated to v8',
       'migrated to v9',
+      'migrated to v10',
+      'migrated to v11',
     ]);
     expect(profile.economy).toEqual({ coins: 321, snacks: 17 });
     expect(profile.trophies.total).toBe(12);
@@ -89,6 +91,8 @@ describe('[P4] 데이터 안정성', () => {
       'migrated to v7',
       'migrated to v8',
       'migrated to v9',
+      'migrated to v10',
+      'migrated to v11',
     ]);
     expect(profile.settings.numberStep).toBe(1);
     expect(profile.settings.haptics).toBe(true);
@@ -103,7 +107,14 @@ describe('[P4] 데이터 안정성', () => {
     p.version = 5;
     p.economy = { coins: 50, snacks: 2 };
     const { profile, repaired } = parseProfile(p, now);
-    expect(repaired).toEqual(['migrated to v6', 'migrated to v7', 'migrated to v8', 'migrated to v9']);
+    expect(repaired).toEqual([
+      'migrated to v6',
+      'migrated to v7',
+      'migrated to v8',
+      'migrated to v9',
+      'migrated to v10',
+      'migrated to v11',
+    ]);
     expect(profile.maps.fishing).toBe(1);
     expect(profile.maps.race).toBe(1);
     expect(profile.economy.coins).toBe(50);
@@ -123,7 +134,13 @@ describe('[P4] 데이터 안정성', () => {
     maps.fishing = 3;
     p.economy = { coins: 70, snacks: 1 };
     const { profile, repaired } = parseProfile(p, now);
-    expect(repaired).toEqual(['migrated to v7', 'migrated to v8', 'migrated to v9']);
+    expect(repaired).toEqual([
+      'migrated to v7',
+      'migrated to v8',
+      'migrated to v9',
+      'migrated to v10',
+      'migrated to v11',
+    ]);
     expect(profile.lastIsland).toBe(1);
     expect(profile.island2Seen).toBe(false);
     expect(profile.maps.frog).toBe(1);
@@ -139,7 +156,7 @@ describe('[P4] 데이터 안정성', () => {
     delete set.allIslands;
     set.numberStep = 3;
     const { profile, repaired } = parseProfile(p, now);
-    expect(repaired).toEqual(['migrated to v8', 'migrated to v9']);
+    expect(repaired).toEqual(['migrated to v8', 'migrated to v9', 'migrated to v10', 'migrated to v11']);
     expect(profile.settings.allIslands).toBe(false);
     expect(profile.settings.numberStep).toBe(3);
   });
@@ -158,7 +175,7 @@ describe('[P4] 데이터 안정성', () => {
     } as never;
     (p.maps as Record<string, number>).frog = 4;
     const { profile, repaired } = parseProfile(p, now);
-    expect(repaired).toEqual(['migrated to v9']);
+    expect(repaired).toEqual(['migrated to v9', 'migrated to v10', 'migrated to v11']);
     expect(profile.stageStats.bubble).toEqual({ stars: 0, plays: 0, bestCorrect: 0 });
     expect(profile.tutorialSeen.rocket).toBe(false);
     expect(profile.maps.castle).toBe(1);
@@ -166,12 +183,39 @@ describe('[P4] 데이터 안정성', () => {
     expect(profile.maps.frog).toBe(4);
   });
 
+  it('[V2 6.5] migrates v9 → v10: the wrong-answer notebook starts empty, everything else kept', () => {
+    const p = defaultProfile('n', '별', now) as unknown as Record<string, unknown>;
+    p.version = 9;
+    delete p.notebookDone;
+    (p.economy as { coins: number }).coins = 77;
+    const { profile, repaired } = parseProfile(p, now);
+    expect(repaired).toEqual(['migrated to v10', 'migrated to v11']);
+    expect(profile.notebookDone).toEqual([]);
+    expect(profile.economy.coins).toBe(77);
+  });
+
+  it('[V2 7.3] migrates v10 → v11: the cloud island stages get empty records, earned progress stays', () => {
+    const p = defaultProfile('m', '바다', now) as unknown as Record<string, unknown>;
+    p.version = 10;
+    delete p.island3Seen;
+    const stats = p.stageStats as Record<string, unknown>;
+    delete stats.elevator;
+    (stats.frog as { plays: number }).plays = 4;
+    (p.economy as { coins: number }).coins = 321;
+    const { profile, repaired } = parseProfile(p, now);
+    expect(repaired).toEqual(['migrated to v11']);
+    expect(profile.island3Seen).toBe(false);
+    expect(profile.stageStats.elevator).toEqual({ stars: 0, plays: 0, bestCorrect: 0 });
+    expect(profile.stageStats.frog.plays).toBe(4);
+    expect(profile.economy.coins).toBe(321);
+  });
+
   it('migrates v0 drafts and refuses newer versions', () => {
     const p = defaultProfile('m', '바다', now) as unknown as Record<string, unknown>;
     delete p.firsts;
     p.version = 0;
     const { profile, repaired } = parseProfile(p, now);
-    expect(profile.version).toBe(9);
+    expect(profile.version).toBe(11);
     expect(profile.bombEasyStep).toBe(1);
     expect(repaired).toContain('migrated to v1');
     expect(repaired).toContain('migrated to v2');

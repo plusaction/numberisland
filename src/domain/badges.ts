@@ -27,6 +27,10 @@ const SPECIAL: Record<StageId, string | null> = {
   bee: null,
   castle: null,
   rocket: null,
+  elevator: null,
+  coins: null,
+  kangaroo: null,
+  parcel: null,
 };
 
 /** Badges this round deserves (whether or not they are already owned). */

@@ -44,6 +44,10 @@ for (const stage of [
   'bee',
   'castle',
   'rocket',
+  'elevator',
+  'coins',
+  'kangaroo',
+  'parcel',
 ] as const) {
   test(`[A1:${stage}] [G2:${stage}] round → result with stars, new thing, next goal`, async ({
     page,
@@ -320,4 +324,114 @@ test('[fishing] tapping a fish puts its number into the goal sentence (user repo
   // one more box now shows that number (the ? / □ it filled), and it is visible once it has landed
   await expect.poll(() => same.count(), { timeout: 10_000 }).toBeGreaterThan(before);
   await expect(same.last()).toBeVisible({ timeout: 3_000 });
+});
+
+test('[V2 1.3] closing the tab mid-round keeps the gems earned so far (P2)', async ({ page }, info) => {
+  test.setTimeout(240_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  const coins = () =>
+    page.evaluate(
+      () =>
+        (
+          globalThis as unknown as { __store: { getState(): { profile: { economy: { coins: number } } } } }
+        ).__store.getState().profile.economy.coins,
+    );
+  const before = await coins();
+  await page.evaluate(() => {
+    // biome-ignore lint/suspicious/noExplicitAny: test hook
+    const st = (globalThis as any).__store.getState();
+    const p = structuredClone(st.profile);
+    p.tutorialSeen.bubble = true;
+    p.settings.allIslands = true;
+    st.setProfile(p);
+    st.sail(2);
+    st.select('bubble');
+    st.go('intro');
+  });
+  await page.getByTestId('go').click();
+  await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', 'bubble', { timeout: 30_000 });
+  // two right answers, then the page is hidden (tab closed / phone locked) and reloaded
+  for (let k = 0; k < 2; k++) {
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              (globalThis as unknown as { __stage: { info(): { acceptsInput: boolean } } }).__stage.info()
+                .acceptsInput,
+          ),
+        { timeout: 30_000 },
+      )
+      .toBe(true);
+    await page.evaluate(() =>
+      (globalThis as unknown as { __stage: { solveOne(): void } }).__stage.solveOne(),
+    );
+  }
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (globalThis as unknown as { __stage: { runtime: { state: { core: { coins: number } } } } }).__stage
+            .runtime.state.core.coins,
+      ),
+    )
+    .toBeGreaterThan(0);
+  const earned = await page.evaluate(
+    () =>
+      (globalThis as unknown as { __stage: { runtime: { state: { core: { coins: number } } } } }).__stage
+        .runtime.state.core.coins,
+  );
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(coins).toBe(before + earned);
+  // wait for the save to reach IndexedDB, then reload
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+  expect(await coins()).toBe(before + earned);
+});
+
+test('[V2 8] 👫 둘이 번갈아: whose turn shows, turns swap, the result praises both', async ({
+  page,
+}, info) => {
+  test.setTimeout(300_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  await page.getByTestId('duo').click();
+  await expect(page.getByTestId('duo')).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => {
+    // biome-ignore lint/suspicious/noExplicitAny: test hook
+    const st = (globalThis as any).__store.getState();
+    const p = structuredClone(st.profile);
+    p.tutorialSeen.bubble = true;
+    p.settings.allIslands = true;
+    st.setProfile(p);
+    st.sail(2);
+    st.select('bubble');
+    st.go('intro');
+  });
+  await page.getByTestId('go').click();
+  await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', 'bubble', { timeout: 30_000 });
+  const seat = page.getByTestId('seat');
+  await expect(seat).toHaveAttribute('data-seat', '1');
+  type H = { __stage: { info(): { acceptsInput: boolean }; solveOne(): void } };
+  const ready = () => page.evaluate(() => (globalThis as unknown as H).__stage.info().acceptsInput);
+  for (let k = 0; k < 40; k++) {
+    if (await page.getByTestId('result').isVisible()) break;
+    if (!(await ready())) {
+      await page.waitForTimeout(150);
+      continue;
+    }
+    await page.evaluate(() => (globalThis as unknown as H).__stage.solveOne());
+    if (k === 0) await expect(seat).toHaveAttribute('data-seat', '2', { timeout: 20_000 });
+    await page.waitForTimeout(300);
+  }
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 });
+  const duo = page.getByTestId('duo-result');
+  await expect(duo).toBeVisible();
+  await expect(duo.locator('[data-seat="1"]')).toContainText('1P');
+  await expect(duo.locator('[data-seat="2"]')).toContainText('2P');
 });

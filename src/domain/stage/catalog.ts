@@ -19,4 +19,8 @@ export const STAGE_SKILLS: Record<StageId, readonly SkillId[]> = {
   bee: ['THREE_TERM', 'COMPOSE_10', 'ADD_CARRY'],
   castle: ['PLACE_VALUE', 'MISSING_TERM'],
   rocket: ['SUB_NOBORROW', 'SUB_BORROW', 'THREE_TERM'],
+  coins: ['ADD_NOCARRY', 'ADD_CARRY', 'SUB_NOBORROW', 'SUB_BORROW', 'MISSING_TERM'],
+  parcel: ['ADD_NOCARRY', 'ADD_CARRY', 'SUB_NOBORROW', 'SUB_BORROW'],
+  kangaroo: ['ADD_NOCARRY', 'ADD_CARRY', 'SUB_NOBORROW', 'SUB_BORROW', 'MISSING_TERM'],
+  elevator: ['ADD_NOCARRY', 'ADD_CARRY', 'SUB_NOBORROW', 'SUB_BORROW', 'MISSING_TERM'],
 };

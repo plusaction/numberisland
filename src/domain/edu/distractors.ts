@@ -12,7 +12,7 @@ import {
   subBorrowReversed,
 } from './arith';
 import type { Core } from './core';
-import type { Choice, MisconceptionTag, Op } from './types';
+import type { Choice, MisconceptionTag, Op, Question } from './types';
 
 interface Candidate {
   value: number;
@@ -139,6 +139,12 @@ function mistakesFor(core: Core): Candidate[] {
   }
 }
 
+/** The biggest number of the level's own length: up to 100 → 100 (1-2 counts to 100), else 999, 9999… */
+export function numberCeil(max: number): number {
+  if (max <= 100) return 100;
+  return 10 ** String(Math.floor(max)).length - 1;
+}
+
 function tagForDiff(diff: number): MisconceptionTag | undefined {
   if (diff === 1) return 'OFF_BY_ONE';
   if (diff === 10) return 'OFF_BY_TEN';
@@ -178,9 +184,12 @@ export function buildChoices(
   }
 
   // Numeric 4-choice
-  // Plausible range: digit questions stay 0–9, others ≤ 1.5× the level ceiling.
+  // Plausible range: digit questions stay 0–9, others ≤ 1.5× the level ceiling — and never into a longer
+  // number than the level's own (a 1-2 child sees nothing past 100, a 2-1 child nothing past 999).
   const digitQuestion = core.form === 'PLACE' && core.target !== undefined;
-  const cap = digitQuestion ? 9 : Math.max(Math.ceil(level.max * 1.5), answer + 10, 12);
+  const cap = digitQuestion
+    ? 9
+    : Math.max(Math.min(Math.ceil(level.max * 1.5), numberCeil(level.max)), answer, 12);
   // Plausible distractors only: bounded, and not absurdly small for big answers (no "0" for 110).
   const floor = answer >= 100 ? Math.floor(answer / 10) : 0;
   const isValid = (v: number) => Number.isInteger(v) && v >= floor && v <= cap && v !== answer;
@@ -215,11 +224,46 @@ export function buildChoices(
   for (let i = 0; i < 200 && picked.length < 3; i++) {
     add({ value: answer + rng.int(-spread, spread) });
   }
-  for (let v = 0; picked.length < 3; v++) add({ value: answer + v + 2 });
+  // last resort, nearest numbers first on both sides (the ceiling may leave no room above)
+  for (let v = 2; picked.length < 3 && v < 10_000; v++) {
+    add({ value: answer + v });
+    add({ value: answer - v });
+  }
   for (const p of picked) if (p.tag) misconceptionMap[p.value] = p.tag;
   const choices: Choice[] = rng.shuffle([
     { value: answer },
     ...picked.map((p) => (p.tag ? { value: p.value, tag: p.tag } : { value: p.value })),
   ]);
   return { choices, misconceptionMap };
+}
+
+/**
+ * Name the slip behind a wrong number the child made (V2 R3), for stages where the answer is built rather than
+ * picked from the question's own choices (a frog's landing pad, a pan's total, a tower's height…). The
+ * question's own map wins when the stage's right value is the question's answer; then the sum's typical slips
+ * (carry forgotten, borrow reversed, + / − swapped, a digit in the wrong place); then the plain distance:
+ * one off → OFF_BY_ONE, ten off → OFF_BY_TEN, digits swapped or ×10 → PLACE_SHIFT.
+ */
+export function tagMistake(
+  given: number,
+  right: number,
+  q?: Pick<Question, 'operands' | 'ops' | 'answer' | 'form' | 'misconceptionMap'>,
+): MisconceptionTag | undefined {
+  if (given === right) return undefined;
+  if (q && q.answer === right) {
+    const own = q.misconceptionMap[given];
+    if (own) return own;
+    const [a, b] = q.operands;
+    const op = q.ops[0];
+    if (q.form === 'EXPR' && q.operands.length === 2 && a !== undefined && b !== undefined && op) {
+      const hit = arithmeticMistakes(a, b, op).find((c) => c.value === given && c.tag);
+      if (hit?.tag) return hit.tag;
+    }
+  }
+  const d = Math.abs(given - right);
+  if (d === 1) return 'OFF_BY_ONE';
+  if (d === 10) return 'OFF_BY_TEN';
+  if (right >= 10 && given !== right && given === reverseDigits(right)) return 'PLACE_SHIFT';
+  if (right > 0 && (given === right * 10 || given * 10 === right)) return 'PLACE_SHIFT';
+  return undefined;
 }

@@ -10,7 +10,7 @@ async function violations(page: Page) {
     .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`);
 }
 
-test('[P9] no serious accessibility violations: welcome, island, settings, stage', async ({ page }, info) => {
+test('[S2] no serious accessibility violations: welcome, island, settings, stage', async ({ page }, info) => {
   test.setTimeout(240_000);
   await startFresh(page, url(info, '/'));
   expect(await violations(page), 'welcome').toEqual([]);
@@ -60,4 +60,97 @@ test('[S2] a crashing screen shows the friendly retry card, not a blank page', a
   });
   await expect(page.getByTestId('ui-crash')).toBeVisible();
   await expect(page.getByRole('button', { name: '다시 해 볼까?' })).toBeVisible();
+});
+
+import { ISLAND_STAGES } from '../../src/domain/stage/types';
+
+type Hook = {
+  __store: {
+    getState(): {
+      profile: { settings: Record<string, unknown>; tutorialSeen: Record<string, boolean> };
+      setProfile(p: unknown): void;
+      sail(i: number): void;
+      select(s: string): void;
+      go(s: string): void;
+    };
+  };
+  __stage: { info(): { acceptsInput: boolean; calm: boolean; phase: string }; solveOne(): void };
+};
+
+/** Open a stage on any island straight from the island screen (tutorials marked seen). */
+async function openStage(page: Page, stage: string, island: number) {
+  await page.evaluate(
+    ([s, i]) => {
+      const st = (globalThis as unknown as Hook).__store.getState();
+      const p = structuredClone(st.profile);
+      p.settings.allIslands = true;
+      p.tutorialSeen[s as string] = true;
+      st.setProfile(p);
+      st.sail(i as number);
+      st.select(s as string);
+      st.go('intro');
+    },
+    [stage, island] as const,
+  );
+  await page.getByTestId('go').click();
+  await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', stage, { timeout: 30_000 });
+}
+
+/** V2 R7: every stage (all three islands) and the result screen pass axe; one run per renderer is enough. */
+test('[V2 R7] axe: all stages and the result screen', async ({ page }, info) => {
+  test.skip(info.project.name !== 'webgl', 'one renderer is enough for the DOM checks');
+  test.setTimeout(900_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  const found: string[] = [];
+  for (const island of [1, 2, 3] as const) {
+    for (const stage of ISLAND_STAGES[island]) {
+      await openStage(page, stage, island);
+      await page.waitForTimeout(2200); // past the intro cut
+      for (const v of await violations(page)) found.push(`${stage}: ${v}`);
+      await page.getByTestId('exit').click();
+      await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+    }
+  }
+  // the result screen: play one round of bubble by the solution
+  await openStage(page, 'bubble', 2);
+  for (let k = 0; k < 40; k++) {
+    if (await page.getByTestId('result').isVisible()) break;
+    const ready = await page.evaluate(() => (globalThis as unknown as Hook).__stage?.info().acceptsInput);
+    if (ready) await page.evaluate(() => (globalThis as unknown as Hook).__stage.solveOne());
+    await page.waitForTimeout(400);
+  }
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(1500);
+  for (const v of await violations(page)) found.push(`result: ${v}`);
+  expect(found).toEqual([]);
+});
+
+/** V2 R7: "움직임 줄이기" — the system setting reaches the stage (no shake, calm life) and no CSS loops run. */
+test('[V2 R7] reduced motion: system setting calms the stage and the screen', async ({ page }, info) => {
+  test.skip(info.project.name !== 'webgl', 'one renderer is enough');
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  const loops = () =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => {
+          const t = a.effect?.getComputedTiming();
+          return (
+            a.playState === 'running' &&
+            t &&
+            t.iterations === Number.POSITIVE_INFINITY &&
+            Number(t.duration) > 50
+          );
+        })
+        .map((a) => (a as CSSAnimation).animationName ?? 'anim'),
+    );
+  expect(await loops(), 'island').toEqual([]);
+  await openStage(page, 'fishing', 1);
+  await page.waitForTimeout(2200);
+  expect(await page.evaluate(() => (globalThis as unknown as Hook).__stage.info().calm)).toBe(true);
+  expect(await loops(), 'stage').toEqual([]);
 });

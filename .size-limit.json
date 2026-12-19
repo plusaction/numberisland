@@ -1,6 +1,6 @@
 [
   {
-    "name": "initial JS (gzip): app + react + three (index.html preloads)",
+    "name": "initial JS (gzip): app + react + three (index.html preloads; v2.0 D87 +15 kB: island 3, steps ④⑤, watchdog, finger preview)",
     "path": [
       "dist/assets/index-*.js",
       "dist/assets/vendor-react-*.js",
@@ -8,7 +8,7 @@
       "dist/assets/rolldown-runtime-*.js",
       "dist/assets/rng-*.js"
     ],
-    "limit": "395 kB",
+    "limit": "410 kB",
     "gzip": true
   },
   {
@@ -24,9 +24,9 @@
     "gzip": true
   },
   {
-    "name": "fonts: all woff2 incl. Fredoka (D52; +4 kB for the five new rainbow games D70)",
+    "name": "fonts: all woff2 incl. Fredoka (D52; +4 kB rainbow games D70; +6 kB v2.0 grown-up menu & island 3, D87)",
     "path": "dist/assets/*.woff2",
-    "limit": "224 kB",
+    "limit": "230 kB",
     "gzip": false
   },
   {

@@ -2,11 +2,14 @@
  * Island decorations (D40): ten little toys that appear on the island, in a fixed order, as the child's
  * coins grow. Procedural and cheap (a handful of meshes each); a few of them move.
  */
-import { ConeGeometry, CylinderGeometry, Group, Mesh, TorusGeometry } from 'three/webgpu';
+import { ConeGeometry, CylinderGeometry, Group, Mesh, type Object3D, TorusGeometry } from 'three/webgpu';
 import type { DecorId } from '../../domain/meta';
+import { mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial, woodMaterial } from '../../engine/tsl/materials';
+// the rainbow island's own ten (V2 R5) live in decor-rainbow.ts
+import { rainbowDecor } from './decor-rainbow';
 
 export interface Decor {
   group: Group;
@@ -26,6 +29,17 @@ export const DECOR_SPOT: Record<DecorId, readonly [number, number]> = {
   kite: [215, 5.6],
   lighthouse: [15, 6.1],
   rainbow: [0, 0],
+  // the rainbow island: portals stand every 45° (0°, 45° …) at r 4.7, the boat at 247.5° — these sit between
+  lollipops: [22.5, 3.0],
+  seesaw: [112.5, 2.8],
+  bubbler: [292.5, 2.9],
+  flowerArch: [67.5, 3.0],
+  drum: [157.5, 2.9],
+  slide: [202.5, 3.0],
+  starLamp: [337.5, 2.8],
+  carousel: [67.5, 6.0],
+  skyBalloon: [160, 5.2],
+  ferris: [22.5, 6.1],
 };
 
 /** How much room each one takes on the ground (for the friend's stroll); 0 = out of reach / in the sky. */
@@ -40,6 +54,16 @@ export const DECOR_SIZE: Record<DecorId, number> = {
   kite: 0.3,
   lighthouse: 0.6,
   rainbow: 0,
+  lollipops: 0.6,
+  seesaw: 0.8,
+  bubbler: 0.5,
+  flowerArch: 0.8,
+  drum: 0.5,
+  slide: 0.8,
+  starLamp: 0.35,
+  carousel: 0.95,
+  skyBalloon: 0,
+  ferris: 0.9,
 };
 
 const post = (h: number, color = '#8a5a3c') => {
@@ -49,7 +73,7 @@ const post = (h: number, color = '#8a5a3c') => {
   return m;
 };
 
-export function decorModel(id: DecorId): Decor {
+function buildDecor(id: DecorId): Decor {
   const g = new Group();
   switch (id) {
     case 'flags': {
@@ -216,5 +240,40 @@ export function decorModel(id: DecorId): Decor {
       g.position.y = 0.2;
       return { group: g };
     }
+    default:
+      return rainbowDecor(id, g);
   }
+}
+
+/**
+ * A decoration with its still parts batched per material (V2 4.4: one island had ~300 separate meshes).
+ * The moving parts are found by running the idle motion at two moments and seeing which transforms change;
+ * those (and everything under them) stay separate, the rest is merged.
+ */
+export function decorModel(id: DecorId): Decor {
+  const d = buildDecor(id);
+  const moving = new Set<Object3D>();
+  if (d.update) {
+    const before = new Map<Object3D, string>();
+    const sig = (o: Object3D) =>
+      `${o.position.toArray().join()}|${o.quaternion.toArray().join()}|${o.scale.toArray().join()}|${o.visible}`;
+    d.update(0.37);
+    d.group.traverse((o) => {
+      before.set(o, sig(o));
+    });
+    d.update(1.91);
+    d.group.traverse((o) => {
+      if (o !== d.group && before.get(o) !== sig(o)) moving.add(o);
+    });
+    d.update(0);
+  }
+  const still = (o: Object3D): boolean => {
+    for (let p: Object3D | null = o; p && p !== d.group; p = p.parent) if (moving.has(p)) return false;
+    return true;
+  };
+  d.group.traverse((o) => {
+    if (o instanceof Mesh && still(o)) o.userData.static = true;
+  });
+  mergeStatic(d.group, { colors: true });
+  return d;
 }

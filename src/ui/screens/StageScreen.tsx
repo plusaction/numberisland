@@ -5,23 +5,38 @@ import { useStore } from 'zustand';
 import { useWorld } from '../../app/WorldHost';
 import { SESSION, type SessionEvent, type SessionState, sessionFlags } from '../../application/machines';
 import { currentMap, type GameStore } from '../../application/stores/game';
+import { stageFixes, WATCH_START, watch } from '../../application/usecases/watchdog';
+import { BALANCE } from '../../domain/balance';
 import { comboHit } from '../../domain/combo';
+import { stageStep } from '../../domain/edu/steps';
+import type { MisconceptionTag } from '../../domain/edu/types';
 import { next } from '../../domain/fsm';
-import { applyPartialRound, applyRoundResult } from '../../domain/progression/progression';
+import { addPlayTime } from '../../domain/profile';
+import {
+  applyPartialRound,
+  applyRoundResult,
+  bankCoins,
+  unbanked,
+} from '../../domain/progression/progression';
 import { createRng } from '../../domain/rng/rng';
 import { pickPraise, praiseCategory } from '../../domain/scoring/praise';
-import { PLAYABLE } from '../../domain/stage/types';
+import { type DuoLog, emptyDuo, logPuzzle, type Seat, seatOf, tally } from '../../domain/stage/turns';
+import { PLAYABLE, STAGE_STEP_CAP } from '../../domain/stage/types';
+import { auditLabels } from '../../engine/numbers/label-audit';
 import { fmt, ko, PRAISE_POOL_SIZES, praiseText } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
 import { buzz } from '../../infra/platform/haptics';
 import { stopSpeaking } from '../../infra/tts/tts';
 import type { HudView } from '../../stages/_shared/module';
+import { isBonus } from '../../stages/_shared/round';
 import { createStageRuntime, type StageRuntime } from '../../stages/_shared/runtime';
 import { type AnyStageModule, STAGE_LOADERS } from '../../stages/registry';
 import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { FeedbackOverlay } from '../hints/FeedbackOverlay';
 import { HintBody, HintPanel, PairHint } from '../hints/HintPanel';
+import { CheerFriend, cheerWho } from '../hud/CheerFriend';
+import { FingerPreview } from '../hud/FingerPreview';
 import { RaceBar, RoomCut, SayBubble, StepGuide } from '../hud/StageGuide';
 import { ChoiceCross } from '../question/ChoiceCross';
 import { flyToGoal } from '../question/flyToGoal';
@@ -50,6 +65,14 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
   /** combo step just reached (3 · 5 · 8 in a row, D65): badge + edge glow for a moment */
   const [combo, setCombo] = useState<{ n: number; level: number } | null>(null);
   const [finale, setFinale] = useState(false);
+  /** The announced bonus puzzle is on (V2 5.3) — same ribbon place as the finale. */
+  const [bonus, setBonus] = useState(false);
+  // 👫 번갈아 하기: whose turn it is, and the finished puzzles with their misses (V2 Phase 8)
+  const players = useStore(store, (st) => st.players);
+  const [seat, setSeat] = useState<Seat>(1);
+  const duoRef = useRef<DuoLog>(emptyDuo());
+  const duoIdx = useRef(0);
+  const duoMiss = useRef(0);
   const sessionRef = useRef<SessionState>(SESSION.initial);
   // one explicit state for the sitting (tutorial / playing / hint / finished) instead of loose flags
   const [session, send] = useReducer(
@@ -57,6 +80,8 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     SESSION.initial,
   );
   const rtRef = useRef<StageRuntime<unknown, unknown> | null>(null);
+  /** Gems of the running round already saved when the page was hidden (V2 1.3). */
+  const bankedRef = useRef(0);
   const praiseHistory = useRef<string[]>([]);
   const togglesRef = useRef<HTMLDivElement | null>(null);
   /** The toggle key just pressed (flash + burst); `n` restarts the burst on every press. */
@@ -67,6 +92,14 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     return () => window.clearTimeout(t);
   }, [pop]);
   const anchor = mod?.toggleAnchor;
+  // time spent in stages adds to today's play time (the grown-up menu shows it; nothing is ever blocked)
+  useEffect(() => {
+    const t0 = performance.now();
+    return () => {
+      const p = store.getState().profile;
+      if (p) store.getState().setProfile(addPlayTime(p, performance.now() - t0, new Date().toISOString()));
+    };
+  }, [store]);
 
   // toggle keys that belong to a 3D spot (card battle: under the hand) follow it on screen
   useEffect(() => {
@@ -105,7 +138,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     const mapIdx = currentMap(st, selected);
     // the island's one number step decides the numbers in every stage (D61)
     const init = mod.rules.init(seed, profile.adaptive.level, {
-      step: profile.settings.numberStep,
+      step: stageStep(profile.settings.numberStep, STAGE_STEP_CAP[mod.id]),
       term: profile.settings.term,
       day: today(),
       adaptive: profile.adaptive,
@@ -118,9 +151,16 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       (final) => {
         send('round.done');
         const result = { ...mod.rules.summary(final), map: mapIdx };
+        if (store.getState().players === 2) {
+          let log = duoRef.current;
+          for (let i = 0; i < final.core.puzzles; i++)
+            log = logPuzzle(log, i, i === duoIdx.current ? duoMiss.current : 0);
+          store.getState().setDuo(tally(log));
+        } else store.getState().setDuo(null);
+        // gems banked when the page was hidden are already saved: add only the rest (V2 1.3)
         const outcome = applyRoundResult(
           store.getState().profile ?? profile,
-          result,
+          unbanked(result, bankedRef.current),
           new Date().toISOString(),
           PLAYABLE,
           new Date().getTimezoneOffset(),
@@ -132,6 +172,20 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       },
     );
     rtRef.current = rt as StageRuntime<unknown, unknown>;
+    bankedRef.current = 0;
+    duoRef.current = emptyDuo();
+    duoIdx.current = 0;
+    duoMiss.current = 0;
+    // the page is being hidden (tab switched, closed, phone locked): put this round's gems away now (V2 1.3)
+    const bank = () => {
+      if (!document.hidden || rt.state.phase === 'done') return;
+      const earned = (mod.rules.summary(rt.state) as { coins: number }).coins;
+      const p = store.getState().profile;
+      if (!p || earned <= bankedRef.current) return;
+      store.getState().setProfile(bankCoins(p, earned - bankedRef.current));
+      bankedRef.current = earned;
+    };
+    document.addEventListener('visibilitychange', bank);
     // test/automation hook (e2e plays rounds through the same action path as a child)
     (globalThis as { __stage?: unknown }).__stage = {
       runtime: rt,
@@ -143,6 +197,16 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       undo: () => {
         if (mod.undoAction) rt.dispatch(mod.undoAction);
       },
+      // v2 scene audit (V2_PLAN 0.1): every visible number's screen box, digit height and occlusion,
+      // plus where each tappable target sits — read-only, for tools/scene-audit and tests
+      audit: () => {
+        const r = api.world.renderer.domElement.getBoundingClientRect();
+        return {
+          labels: auditLabels(api.world.scene, api.world.camera, r),
+          targets: (mod.keyboard?.targets(rt.state) ?? []).map((id) => ({ id, at: rt.screenPos(id) })),
+          canvas: { left: r.left, top: r.top, width: r.width, height: r.height },
+        };
+      },
       // for coding agents and tests: where the stage is and whether it takes input right now
       info: () => ({
         stage: mod.id,
@@ -150,6 +214,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         acceptsInput: mod.phases[rt.state.phase]?.input === true && !rt.locked,
         next: mod.phases[rt.state.phase]?.to ?? [],
         session: sessionRef.current,
+        calm: reducedMotion,
       }),
     };
     api.setController(rt);
@@ -167,6 +232,13 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     const update = (s: typeof init) => {
       // re-render the HUD only when something it shows changed (state changes every tick)
       const c = s.core;
+      if (c.index !== duoIdx.current) {
+        if (c.index > duoIdx.current)
+          duoRef.current = logPuzzle(duoRef.current, duoIdx.current, duoMiss.current);
+        duoIdx.current = c.index;
+        duoMiss.current = 0;
+      }
+      duoMiss.current = Math.max(duoMiss.current, c.puzzleWrong);
       const sig = `${s.phase}|${c.asked?.question.key ?? ''}|${c.index}|${c.coins}|${c.correct}|${c.wrong}|${c.puzzleHints}|${mod.hudKey(s)}`;
       const pickedNow = mod.picks?.(s)?.length ?? 0;
       const flying = pickedNow > lastPicks && !reducedMotion;
@@ -175,6 +247,8 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         setFlyHold(flying);
         setHud(mod.hud(s));
         setFinale(!!mod.finale?.(s));
+        setBonus(isBonus(c) && !c.highlights.includes('bonus') && s.phase !== 'done');
+        setSeat(seatOf(Math.min(c.index, Math.max(0, c.puzzles - 1))));
       }
       // a picked number flies from the 3D thing into its ? box (bomb wires)
       const picks = mod.picks?.(s);
@@ -190,7 +264,12 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       if (c.puzzleHints > lastHints) send('hint.open'); // keyboard H / pad X opens the panel too
       lastHints = c.puzzleHints;
       // a little buzz for a miss (two soft taps) — never a punishment, just the "boing" felt in the hand
-      if (s.core.wrong > lastWrong) buzz('oops');
+      if (s.core.wrong > lastWrong) {
+        buzz('oops');
+        // real-time stages hold the world while a hint is read: a miss closes the panel so the funny
+        // miss (race banana slip) plays out instead of freezing half-way (chaos bot V2 0.2)
+        if (mod.realtime && sessionRef.current === 'hint') send('hint.close');
+      }
       lastWrong = s.core.wrong;
       if (s.core.correct > lastCorrect) {
         lastCorrect = s.core.correct;
@@ -211,6 +290,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         const level = comboHit(lastStreak, s.core.streak);
         if (level > 0) {
           audio.play('combo', { delay: 0.25, pitch: 1 + (level - 1) * 0.12 });
+          buzz('combo');
           setCombo({ n: s.core.streak, level });
           window.clearTimeout(comboTimer);
           comboTimer = window.setTimeout(() => setCombo(null), 1600);
@@ -227,6 +307,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       else exitRef.current();
     });
     return () => {
+      document.removeEventListener('visibilitychange', bank);
       offKeys();
       unsub();
       window.clearTimeout(praiseTimer);
@@ -251,7 +332,13 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         .getState()
         .finishRound(
           result,
-          applyRoundResult(p, result, new Date().toISOString(), PLAYABLE, new Date().getTimezoneOffset()),
+          applyRoundResult(
+            p,
+            unbanked(result, bankedRef.current),
+            new Date().toISOString(),
+            PLAYABLE,
+            new Date().getTimezoneOffset(),
+          ),
         );
       return;
     }
@@ -259,7 +346,13 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     if (rt && mod && p && rt.state.phase !== 'done') {
       store
         .getState()
-        .setProfile(applyPartialRound(p, mod.rules.summary(rt.state), new Date().toISOString()));
+        .setProfile(
+          applyPartialRound(
+            p,
+            unbanked(mod.rules.summary(rt.state), bankedRef.current),
+            new Date().toISOString(),
+          ),
+        );
     }
     store.getState().go('hub');
   };
@@ -289,6 +382,42 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     rt.locked = flags.inputLocked;
     rt.paused = flags.simPaused;
   }, [flags.inputLocked, flags.simPaused]);
+  // V2 1.2 watchdog: once a second, the runtime and the screen must agree with the session table; a mismatch
+  // that lasts (a lock left on, a hint session with no panel…) is put right so taps work again
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    if (!mod) return;
+    let counts = WATCH_START;
+    const id = window.setInterval(() => {
+      const rt = rtRef.current;
+      if (!rt) return;
+      const session = sessionRef.current;
+      const seen = stageFixes({
+        session,
+        realtime: !!mod.realtime,
+        locked: rt.locked,
+        paused: rt.paused,
+        hintPanelShown: !!document.querySelector('[data-testid="hint-panel"]'),
+        tutorialShown: !!document.querySelector('[data-testid="tutorial"]'),
+      });
+      const r = watch(counts, seen);
+      counts = r.counts;
+      const want = sessionFlags(session, !!mod.realtime);
+      for (const fix of r.apply) {
+        if (fix === 'sync-lock') rt.locked = want.inputLocked;
+        else if (fix === 'sync-pause') rt.paused = want.simPaused;
+        else if (fix === 'close-hint') sendRef.current('hint.close');
+        else sendRef.current('tutorial.done');
+        const g = globalThis as { __watchdog?: string[] };
+        g.__watchdog = g.__watchdog ?? [];
+        const log = g.__watchdog;
+        log.push(`${mod.id}:${fix}`);
+        console.warn('[watchdog]', mod.id, fix);
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [mod]);
 
   if (!mod || !hud) return null;
   const q = hud.question;
@@ -325,6 +454,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       data-puzzle={core.index}
       data-phase={(rtRef.current?.state as { phase?: string } | undefined)?.phase}
     >
+      <FingerPreview />
       <header className="hud-top">
         <Button onClick={exit} aria-label={ko.stageHud.exit} data-testid="exit">
           ✕ <span className="hide-narrow ml-1 text-xl">{ko.stageHud.exit}</span>
@@ -373,7 +503,18 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       <section className="hud-goal card" data-testid="goal" aria-live="polite">
         {finale && (
           <p className="finale-ribbon" data-testid="finale">
+            <CheerFriend who={cheerWho(selected, 2)} />
             {selected === 'cardbattle' ? ko.stageHud.matchPoint : ko.stageHud.finale}
+          </p>
+        )}
+        {players === 2 && (
+          <p className={`seat-badge seat-${seat}`} data-testid="seat" data-seat={seat}>
+            <span aria-hidden="true">{seat === 1 ? '●' : '▲'}</span> {fmt(ko.stageHud.seat, { n: seat })}
+          </p>
+        )}
+        {bonus && !finale && (
+          <p className="finale-ribbon bonus-ribbon" data-testid="bonus">
+            {fmt(ko.stageHud.bonus, { n: BALANCE.bonus.coins })}
           </p>
         )}
         <GoalTiles goal={hud.goal} hideNew={flyHold} />
@@ -420,6 +561,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
               exit={{ opacity: 0 }}
               transition={{ type: 'spring', stiffness: 420, damping: 12 }}
             >
+              <CheerFriend who={cheerWho(selected, combo.level)} />
               <span aria-hidden="true">{'★'.repeat(combo.level)}</span>{' '}
               {fmt(ko.stageHud.combo, { n: combo.n })}
             </motion.p>
@@ -489,6 +631,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
           q={q}
           given={hud.wrong.value}
           {...(hud.wrong.tag ? { tag: hud.wrong.tag } : {})}
+          {...(hud.wrong.slip ? { slip: hud.wrong.slip as MisconceptionTag } : {})}
           {...(hud.wrong.made !== undefined && hud.target !== undefined
             ? { made: hud.wrong.made, target: hud.target }
             : {})}

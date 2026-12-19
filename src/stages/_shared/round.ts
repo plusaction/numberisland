@@ -4,7 +4,13 @@
  */
 import { BALANCE } from '../../domain/balance';
 import type { TermSetting } from '../../domain/curriculum/curriculum';
-import { type CarryPolicy, CURRICULUM, levelIndex, levelSpec } from '../../domain/curriculum/curriculum';
+import {
+  type CarryPolicy,
+  CURRICULUM,
+  levelIndex,
+  levelSpec,
+  termRank,
+} from '../../domain/curriculum/curriculum';
 import {
   type AdaptiveState,
   clampLevel,
@@ -25,6 +31,7 @@ import {
   fitsStep,
   type NumberStep,
   STEP_SOURCES,
+  type StepSource,
   stepShift,
 } from '../../domain/edu/steps';
 import type { LevelId, Question, SkillId } from '../../domain/edu/types';
@@ -44,7 +51,8 @@ export interface RoundOptions {
   /** Hub "쉽게" step (1–5) for stages that stage a fixed easy ladder (bomb); 0/undefined = adaptive. */
   easyStep?: number;
   /**
-   * The island's number step (① one-digit, ② two-digit with one-digit, ③ two-digit with two-digit, D61):
+   * The island's number step (① one-digit, ② two-digit with one-digit, ③ two-digit with two-digit, D61;
+   * ④ three-digit and ⑤ four-digit for grade 2, V2 7.1):
    * when set, every question has that shape and `shift` only tunes non-number feel. Unset = the older
    * adaptive-level path (kept for replays and tests).
    */
@@ -76,6 +84,8 @@ export interface RoundCore {
   correct: number;
   coins: number;
   streak: number;
+  /** Puzzles in a row missed on the first try (V2 R2): two or more → the step's gentlest questions. */
+  missRun: number;
   highlights: string[];
   done: boolean;
 }
@@ -111,6 +121,7 @@ export function initRound(
     correct: 0,
     coins: 0,
     streak: 0,
+    missRun: 0,
     highlights: [],
     done: false,
   };
@@ -172,7 +183,7 @@ export function stageLevel(
  * first so review and practice still follow the child. Falls back to the other half, then to any shape-fit.
  */
 export function stepQuestion(
-  core: Pick<RoundCore, 'streak' | 'stage'>,
+  core: Pick<RoundCore, 'streak' | 'stage'> & Partial<Pick<RoundCore, 'missRun' | 'term'>>,
   step: NumberStep,
   rng: Rng,
   avoid: readonly string[],
@@ -181,10 +192,15 @@ export function stepQuestion(
   prefer?: (q: Question) => boolean,
   keep?: (q: Question) => boolean,
 ): Question {
-  const src = STEP_SOURCES[step];
-  const carryOn = core.streak >= CARRY_AFTER_STREAK && rng.chance(0.5);
+  const src = step >= 4 ? sourcesForTerm(STEP_SOURCES[step], core.term) : STEP_SOURCES[step];
   const ok = (q: Question) =>
     usable.includes(q.skill) && fitsStep(q, step) && (!prefer || prefer(q)) && (!keep || keep(q));
+  // V2 R2: two first-try misses in a row → the gentlest question of the same step (smallest numbers)
+  if ((core.missRun ?? 0) >= BALANCE.adapt.gentleAfterMisses) {
+    const soft = gentleQuestion(src.easy, step, rng, avoid, usable, ok);
+    if (soft) return soft;
+  }
+  const carryOn = core.streak >= CARRY_AFTER_STREAK && rng.chance(0.5);
   const tiers = carryOn ? [src.carry, src.easy] : [src.easy, src.carry];
   for (const tier of tiers) {
     const cands = tier.filter((x) => usable.includes(x.skill));
@@ -207,6 +223,52 @@ export function stepQuestion(
   }
   throw new Error(`no step-${step} question for ${core.stage}`);
 }
+
+/**
+ * 7.5: a grade-2 step's sources without the levels above the grown-up's term (no term → all of them).
+ * ①~③ keep their sources whatever the term (D61: carrying within a step comes from A3/A5 on its own).
+ */
+export function sourcesForTerm(
+  src: (typeof STEP_SOURCES)[NumberStep],
+  term: TermSetting | undefined,
+): (typeof STEP_SOURCES)[NumberStep] {
+  if (!term) return src;
+  // a step never reads below its own term (④ = 2-1, ⑤ = 2-2), e.g. a saved step after the term was lowered
+  const top = Math.max(termRank(term), termRank(src === STEP_SOURCES[5] ? '2-2' : '2-1'));
+  const fits = (x: StepSource) => termRank(levelSpec(x.level).term) <= top;
+  return { easy: src.easy.filter(fits), carry: src.carry.filter(fits) };
+}
+
+const PLAIN_SKILLS: readonly SkillId[] = ['ADD_NOCARRY', 'SUB_NOBORROW'];
+const GENTLE_TRIES = 8;
+
+/**
+ * The gentlest question of a step (V2 R2): plain + / − without carrying where the stage has them (else any
+ * easy source), the one with the smallest numbers among a few seeded tries. Never leaves the step's shape.
+ */
+export function gentleQuestion(
+  easy: readonly StepSource[],
+  step: NumberStep,
+  rng: Rng,
+  avoid: readonly string[],
+  usable: readonly SkillId[],
+  ok: (q: Question) => boolean,
+): Question | null {
+  const own = easy.filter((x) => usable.includes(x.skill));
+  const plain = own.filter((x) => PLAIN_SKILLS.includes(x.skill));
+  const pool = plain.length ? plain : own;
+  let best: Question | null = null;
+  for (let i = 0; i < GENTLE_TRIES * 3 && pool.length; i++) {
+    const c = rng.pick(pool);
+    const q = generateQuestion({ level: c.level, skill: c.skill, rng, avoid, forceSkill: c.force ?? false });
+    if (q.skill !== c.skill || !ok(q) || !fitsStep(q, step)) continue;
+    if (!best || size(q) < size(best)) best = q;
+    if (i >= GENTLE_TRIES && best) break;
+  }
+  return best;
+}
+
+const size = (q: Question) => Math.max(...q.operands, q.result);
 
 /**
  * Pick the next question for a stage: the adaptive engine chooses level/skill, then the stage keeps only
@@ -326,6 +388,7 @@ export function recordAttempt(
       puzzleWrong: core.puzzleWrong + 1,
       wrong: core.wrong + 1,
       streak: 0,
+      missRun: first ? core.missRun + 1 : core.missRun,
       answers: first ? [...core.answers, rec] : core.answers,
     };
   }
@@ -355,13 +418,20 @@ export function recordAttempt(
   const streak = core.streak + 1;
   const highlights = [...core.highlights];
   if (q.tags.includes('SIX_SEVEN')) highlights.push('sixSeven');
+  // the announced bonus puzzle (always the same place in the round): extra coins once (V2 5.3)
+  const bonus = isBonus(core) && !highlights.includes('bonus');
+  if (bonus) highlights.push('bonus');
   return {
     ...core,
     session,
     answers,
     correct: core.correct + 1,
-    coins: core.coins + coinsForAnswer(true, core.puzzleHints + core.hintCarry),
+    coins:
+      core.coins +
+      coinsForAnswer(true, core.puzzleHints + core.hintCarry) +
+      (bonus ? BALANCE.bonus.coins : 0),
     streak,
+    missRun: core.puzzleWrong === 0 ? 0 : core.missRun,
     highlights,
   };
 }
@@ -370,6 +440,10 @@ export function takeHint(core: RoundCore): RoundCore {
   if (!core.asked || core.puzzleHints >= 4) return core;
   return { ...core, puzzleHints: core.puzzleHints + 1, hintsUsed: core.hintsUsed + 1 };
 }
+
+/** The bonus puzzle: a fixed place in long rounds (the 4th), shown with a ribbon — never chance (V2 5.3). */
+export const isBonus = (core: Pick<RoundCore, 'index' | 'puzzles'>) =>
+  core.puzzles >= BALANCE.bonus.minPuzzles && core.index === BALANCE.bonus.at;
 
 /** The last puzzle of a round — the "big one" (same maths; the stage dresses it up). */
 export const isFinale = (core: RoundCore) => core.puzzles > 1 && core.index === core.puzzles - 1;

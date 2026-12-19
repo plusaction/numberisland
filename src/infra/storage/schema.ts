@@ -22,7 +22,7 @@ const settings = v.object({
   restMinutes: v.picklist([0, 10, 15, 20, 30]),
   dailyLimitMinutes: nonNeg,
   shakeIntensity: prob,
-  numberStep: v.picklist([1, 2, 3]),
+  numberStep: v.picklist([1, 2, 3, 4, 5]),
   haptics: v.boolean(),
   allIslands: v.boolean(),
 });
@@ -91,8 +91,10 @@ export const ProfileSchema = v.object({
   friendFed: nonNeg,
   decorSeen: nonNeg,
   stamps: v.array(v.pipe(v.string(), v.maxLength(10))),
-  lastIsland: v.picklist([1, 2]),
+  lastIsland: v.picklist([1, 2, 3]),
   island2Seen: v.boolean(),
+  island3Seen: v.boolean(),
+  notebookDone: v.array(v.pipe(v.string(), v.maxLength(80))),
   version: v.literal(PROFILE_VERSION),
 });
 
@@ -131,6 +133,17 @@ const MIGRATIONS: ((p: Raw) => Raw)[] = [
     tutorialSeen: fillStages(p.tutorialSeen, () => false),
     maps: fillStages(p.maps, () => 1),
     version: 9,
+  }),
+  // v9 → v10 (V2 6.3): the wrong-answer notebook starts empty
+  (p) => ({ ...p, notebookDone: [], version: 10 }),
+  // v10 → v11 (V2 7.3): the toy-town cloud island — its stages get empty records, its boat card is unseen
+  (p) => ({
+    ...p,
+    stageStats: fillStages(p.stageStats, () => ({ stars: 0, plays: 0, bestCorrect: 0 })),
+    tutorialSeen: fillStages(p.tutorialSeen, () => false),
+    maps: fillStages(p.maps, () => 1),
+    island3Seen: false,
+    version: 11,
   }),
 ];
 
