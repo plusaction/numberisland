@@ -25,7 +25,7 @@ describe('[V2 R3] 만든 답의 실수 이름', () => {
 
   // seven rainbow stages that build a number (bubble compares two sides — no number to name)
   const RAINBOW = ['frog', 'scale', 'fruit', 'train', 'bee', 'castle', 'rocket'];
-  for (const mod of MODULES as Any[]) {
+  for (const mod of MODULES as readonly Any[]) {
     if (!RAINBOW.includes(mod.id)) continue;
     it(`${mod.id}: random taps leave named slips in the record, each a known tag, never on a right answer`, () => {
       let tagged = 0;

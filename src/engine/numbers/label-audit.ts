@@ -46,6 +46,11 @@ function solid(o: Object3D): boolean {
   return list.some((m) => m.visible !== false && !(m.transparent && (m.opacity ?? 1) < 0.6));
 }
 
+function descends(o: Object3D, root: Object3D): boolean {
+  for (let p: Object3D | null = o; p; p = p.parent) if (p === root) return true;
+  return false;
+}
+
 const v = new Vector3();
 const right = new Vector3();
 const up = new Vector3();
@@ -85,6 +90,7 @@ export function auditLabels(
     let y1 = Number.NEGATIVE_INFINITY;
     let glyphPx = Number.POSITIVE_INFINITY;
     let behind = false;
+    let worldH = 0;
     const sprites: Object3D[] = [];
     label.traverse((c) => {
       if (c !== label) sprites.push(c);
@@ -93,6 +99,7 @@ export function auditLabels(
       if (!(s instanceof Sprite) || !s.visible) continue;
       s.getWorldPosition(pos);
       s.getWorldScale(scale);
+      worldH = Math.max(worldH, scale.y);
       const c = toScreen(pos, camera, left, top, width, height);
       if (c.z > 1) behind = true;
       const a = toScreen(
@@ -119,8 +126,13 @@ export function auditLabels(
     label.getWorldPosition(pos);
     const dist = pos.distanceTo(camPos);
     ray.set(camPos, pos.clone().sub(camPos).normalize());
-    ray.far = Math.max(0, dist - 0.05);
-    const hit = ray.intersectObjects(solids, false)[0];
+    // a hit just behind the label's own depth is the face it is printed on, not a cover (V2 3.2)
+    ray.far = Math.max(0, dist - Math.max(0.05, worldH * 0.6));
+    // the object a label belongs to (its parent group: a card, a crate) never hides it — the label sits on it
+    const home = label.parent;
+    const hit = ray
+      .intersectObjects(solids, false)
+      .find((h) => !home || home === scene || !descends(h.object, home));
     const text = (label as { value?: string }).value ?? '';
     const rect: LabelRect = {
       text,
