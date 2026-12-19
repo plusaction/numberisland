@@ -502,6 +502,18 @@ test('[V2 6.1-6.4] grown-up menu: a 3-second hold opens it, report + notebook wo
   await gate.click();
   await expect(page.getByTestId('parent')).toHaveCount(0);
   await expect(page.getByTestId('set-all-islands')).toHaveCount(0);
+  // the hold alone is not enough: a wrong product only brings another one (nothing opens, nothing lost)
+  const box = await gate.boundingBox();
+  if (!box) throw new Error('no gate');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.getByTestId('parent-check').waitFor({ timeout: 10_000 });
+  await page.mouse.up();
+  await page.getByTestId('parent-answer').fill('1');
+  await page.getByTestId('parent-ok').click();
+  await expect(page.getByTestId('parent-wrong')).toBeVisible();
+  await expect(page.getByTestId('parent')).toHaveCount(0);
+  await page.getByRole('button', { name: '취소' }).click();
   await page.getByTestId('settings-close').click();
   await openGrownUp(page);
   await expect(page.getByTestId('parent-report')).toContainText('푼 문제 3개');

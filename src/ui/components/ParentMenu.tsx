@@ -17,6 +17,7 @@ import {
 } from '../../domain/edu/report';
 import { maxStepForTerm } from '../../domain/edu/steps';
 import { MISCONCEPTIONS, type MisconceptionTag } from '../../domain/edu/types';
+import { gateCheck } from '../../domain/parent-gate';
 import { fitProfileToTerm, type Settings } from '../../domain/profile';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
@@ -24,8 +25,71 @@ import { Seg } from './Seg';
 
 export const GATE_HOLD_MS = 3000;
 
-/** A key that has to be held for 3 seconds (pointer, Space or Enter); letting go early starts again. */
+/**
+ * Two locks (SPEC §13): a key held for 3 seconds (pointer, Space or Enter; letting go early starts again),
+ * then one product to type. A wrong answer only brings a new product — no lock-out, nothing lost.
+ */
 export function ParentGate({ onOpen }: { onOpen(): void }) {
+  const [ask, setAsk] = useState<{ a: number; b: number } | null>(null);
+  const [wrong, setWrong] = useState(false);
+  const [typed, setTyped] = useState('');
+  const s = ko.parent;
+  if (ask)
+    return (
+      <form
+        className="parent-check"
+        data-testid="parent-check"
+        data-a={ask.a}
+        data-b={ask.b}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (Number(typed) === ask.a * ask.b) {
+            audio.play('star');
+            setAsk(null);
+            onOpen();
+            return;
+          }
+          setWrong(true);
+          setTyped('');
+          setAsk(gateCheck(`gate-${performance.now()}`));
+        }}
+      >
+        <label>
+          <span>{fmt(s.check, { a: ask.a, b: ask.b })}</span>
+          <input
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={4}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))}
+            data-testid="parent-answer"
+            // biome-ignore lint/a11y/noAutofocus: the field is the only thing on this step
+            autoFocus
+          />
+        </label>
+        {wrong && <small data-testid="parent-wrong">{s.checkAgain}</small>}
+        <div className="parent-check-keys">
+          <button type="submit" className="seg-btn" data-testid="parent-ok">
+            {s.checkOk}
+          </button>
+          <button
+            type="button"
+            className="seg-btn"
+            onClick={() => {
+              setAsk(null);
+              setWrong(false);
+            }}
+          >
+            {s.checkCancel}
+          </button>
+        </div>
+      </form>
+    );
+  return <GateHold onDone={() => setAsk(gateCheck(`gate-${performance.now()}`))} />;
+}
+
+/** The first lock: held for 3 seconds; letting go early starts again. */
+function GateHold({ onDone: onOpen }: { onDone(): void }) {
   const s = ko.parent;
   const [held, setHeld] = useState(0);
   const start = useRef(0);

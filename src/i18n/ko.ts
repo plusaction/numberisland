@@ -251,8 +251,13 @@ export const ko = {
   /** Grown-up menu (V2 6.x): behind a 3-second hold so a child does not open it by chance. */
   parent: {
     gate: '🔒 어른 메뉴',
-    hold: '3초 꾹 누르기',
+    hold: '꾹 누르기',
     holding: '계속 누르고 있어요…',
+    // the second lock (SPEC §13): a sum no first/second grader can do in their head
+    check: '어른 확인: {a} × {b} = ?',
+    checkOk: '확인',
+    checkAgain: '다른 문제로 다시!',
+    checkCancel: '취소',
     title: '어른 메뉴',
     back: '설정으로',
     report: '📊 학습 리포트',

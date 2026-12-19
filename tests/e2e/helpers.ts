@@ -66,7 +66,7 @@ export async function throughPlacement(page: Page) {
   await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
 }
 
-/** Open ⚙ and hold the grown-up door for its 3 seconds (V2 6.1), ending on the grown-up page. */
+/** Open ⚙, hold the grown-up door for its 3 seconds and answer its product (V2 6.1, SPEC §13). */
 export async function openGrownUp(page: Page) {
   if (!(await page.getByTestId('settings').isVisible())) await page.getByTestId('open-settings').click();
   const gate = page.getByTestId('parent-gate');
@@ -75,6 +75,12 @@ export async function openGrownUp(page: Page) {
   if (!box) throw new Error('grown-up door not on screen');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await page.getByTestId('parent').waitFor({ timeout: 10_000 });
+  const check = page.getByTestId('parent-check');
+  await check.waitFor({ timeout: 10_000 });
   await page.mouse.up();
+  const a = Number(await check.getAttribute('data-a'));
+  const b = Number(await check.getAttribute('data-b'));
+  await page.getByTestId('parent-answer').fill(String(a * b));
+  await page.getByTestId('parent-ok').click();
+  await page.getByTestId('parent').waitFor({ timeout: 10_000 });
 }
