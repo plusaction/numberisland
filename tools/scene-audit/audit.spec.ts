@@ -48,7 +48,7 @@ for (const vp of VPS)
             st.setProfile(p);
             st.go('hub');
             const two = ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'].includes(s);
-            st.sail(['elevator', 'coins', 'kangaroo'].includes(s) ? 3 : two ? 2 : 1);
+            st.sail(['elevator', 'coins', 'kangaroo', 'parcel'].includes(s) ? 3 : two ? 2 : 1);
             st.select(s);
             st.pickMap(s, m);
             st.go('intro');
@@ -74,7 +74,8 @@ for (const vp of VPS)
             });
             if (ok && k > 4) break;
           }
-          await page.waitForTimeout(900);
+          // the scene's own roll-ins (a train arriving) run on frame time, slow in the software renderer
+          await page.waitForTimeout(moment === 'later' ? 2400 : 900);
           const data = await page.evaluate((hudSel) => {
             // biome-ignore lint/suspicious/noExplicitAny: test hook
             const s = (globalThis as any).__stage;

@@ -63,7 +63,7 @@ function islandMeta(p: Profile): IslandMeta {
 const ORDERS: Record<IslandId, StageId[]> = {
   1: ['bomb', 'zombie', 'fishing', 'slime', 'escape', 'pizza', 'cardbattle', 'race'],
   2: ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'],
-  3: ['elevator', 'coins', 'kangaroo'],
+  3: ['elevator', 'coins', 'kangaroo', 'parcel'],
 };
 
 export function HubScreen({

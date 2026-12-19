@@ -41,7 +41,8 @@ export function keepReadable(
     if (depth <= 0.01) return;
     o.getWorldScale(ws);
     const glyphPx = (o.size * ws.y * viewH) / (2 * depth * tanHalf);
-    const want = readableBoost(glyphPx, minPx);
+    // aim a little above the bar: the eased grow and pixel rounding must still land on or over it
+    const want = readableBoost(glyphPx, minPx * 1.05);
     const cur = o.fit.scale.x;
     const next = Math.abs(want - cur) < 0.01 ? want : cur + (want - cur) * k;
     o.fit.scale.setScalar(next);

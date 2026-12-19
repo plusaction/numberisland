@@ -26,6 +26,7 @@ export const STAGE_IDS = [
   'elevator',
   'coins',
   'kangaroo',
+  'parcel',
 ] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
@@ -35,7 +36,7 @@ export const ISLAND_IDS: readonly IslandId[] = [1, 2, 3];
 export const ISLAND_STAGES: Record<IslandId, readonly StageId[]> = {
   1: ['bomb', 'zombie', 'fishing', 'slime', 'escape', 'pizza', 'cardbattle', 'race'],
   2: ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'],
-  3: ['elevator', 'coins', 'kangaroo'],
+  3: ['elevator', 'coins', 'kangaroo', 'parcel'],
 };
 export const islandOf = (s: StageId): IslandId =>
   ISLAND_STAGES[3].includes(s) ? 3 : ISLAND_STAGES[2].includes(s) ? 2 : 1;
@@ -61,6 +62,7 @@ export const STAGE_GROUP: Record<StageId, StageGroup> = {
   elevator: 'city',
   coins: 'city',
   kangaroo: 'city',
+  parcel: 'city',
 };
 /** Every stage can be played alone or by two children taking turns (👫 번갈아 하기, V2 Phase 8). */
 export const STAGE_PLAYERS: Record<StageId, 1 | 2 | 'both'> = {
@@ -83,6 +85,7 @@ export const STAGE_PLAYERS: Record<StageId, 1 | 2 | 'both'> = {
   elevator: 'both',
   coins: 'both',
   kangaroo: 'both',
+  parcel: 'both',
 };
 /** Implemented stages (others show "준비 중" in the hub). */
 export const PLAYABLE: readonly StageId[] = [
@@ -105,6 +108,7 @@ export const PLAYABLE: readonly StageId[] = [
   'elevator',
   'coins',
   'kangaroo',
+  'parcel',
 ];
 
 /** One simulation tick of semantic input (already resolved from pointer/keys/pad by the scene). */
@@ -186,4 +190,5 @@ export const STAGE_STEP_CAP: Record<StageId, 3 | 5> = {
   elevator: 5,
   coins: 5,
   kangaroo: 5,
+  parcel: 5,
 };

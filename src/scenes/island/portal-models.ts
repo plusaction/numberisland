@@ -761,6 +761,30 @@ function kangarooPortal(g: Group) {
   g.add(roo);
 }
 
+/** 📦 택배 배달: a toy delivery van with a parcel box on the back and two parcels waiting beside it. */
+function parcelPortal(g: Group) {
+  part(g, roundedBox(1.0, 0.08, 0.66, 0.03), '#e9edf5', { at: [0, 0.04, 0] });
+  // the van: cargo box, cab, windscreen, wheels
+  part(g, roundedBox(0.52, 0.42, 0.4, 0.06), PALETTE.white, { at: [-0.12, 0.38, -0.05] });
+  part(g, roundedBox(0.26, 0.3, 0.38, 0.06), '#7fc8ff', { at: [0.27, 0.32, -0.05] });
+  part(g, roundedBox(0.04, 0.14, 0.3, 0.02), '#dff6ff', { at: [0.4, 0.38, -0.05] });
+  part(g, roundedBox(0.2, 0.2, 0.02, 0.02), '#ffb36b', { at: [-0.12, 0.4, 0.15] });
+  for (const x of [-0.24, 0.24])
+    for (const z of [-0.24, 0.14])
+      part(g, new CylinderGeometry(0.08, 0.08, 0.06, 14), '#c9d2e3', {
+        at: [x, 0.16, z],
+        rot: [Math.PI / 2, 0, 0],
+      });
+  // parcels with a ribbon
+  for (const [x, z, s, c] of [
+    [0.3, 0.24, 0.16, '#ffd27a'],
+    [0.08, 0.26, 0.12, '#ff9fb8'],
+  ] as const) {
+    part(g, roundedBox(s, s, s, 0.02), c, { at: [x, 0.08 + s / 2, z] });
+    part(g, roundedBox(s + 0.01, 0.025, s * 0.3, 0.008), PALETTE.white, { at: [x, 0.08 + s / 2, z] });
+  }
+}
+
 const BUILD: Record<StageId, (g: Group) => void> = {
   bomb,
   zombie,
@@ -781,6 +805,7 @@ const BUILD: Record<StageId, (g: Group) => void> = {
   elevator,
   coins,
   kangaroo: kangarooPortal,
+  parcel: parcelPortal,
 };
 
 export function portalModel(stage: StageId): Group {

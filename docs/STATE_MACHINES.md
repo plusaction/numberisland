@@ -351,6 +351,26 @@ stateDiagram-v2
 | oops | — | 예 | play | wrong spot: reads the number, stays there |
 | done | — | — | — | round over |
 
+### 📦 택배 배달 (`parcel`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> sent
+  play --> oops
+  sent --> play
+  sent --> done
+  oops --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | sent, oops | fill the boxes ones first, then "배달!" |
+| sent | — | 예 | play, done | right: the truck drives off |
+| oops | — | 예 | play | wrong: honk, the parcels stay to fix |
+| done | — | — | — | round over |
+
 ### ③ 숫자 낚시 (`fishing`)
 
 ```mermaid

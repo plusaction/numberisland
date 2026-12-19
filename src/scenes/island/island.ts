@@ -79,6 +79,7 @@ const ANGLES: Record<StageId, number> = {
   elevator: 270,
   coins: 0,
   kangaroo: 90,
+  parcel: 180,
 };
 /** Where the boat waits in the sea, per island (between portals, so it never hides one). */
 const BOAT_ANGLE: Record<IslandId, number> = { 1: 117, 2: 247.5, 3: 225 };

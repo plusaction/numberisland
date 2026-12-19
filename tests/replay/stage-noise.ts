@@ -12,6 +12,7 @@ import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { fruitModule } from '../../src/stages/fruit/index';
 import { kangarooModule } from '../../src/stages/kangaroo/index';
+import { parcelModule } from '../../src/stages/parcel/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
 import { rocketModule } from '../../src/stages/rocket/index';
@@ -75,6 +76,15 @@ export const noise: Record<string, (s: Any, r: Rand, m: Any) => Any[]> = {
       : r.chance(0.05)
         ? [{ t: 'hint' }]
         : [{ t: 'hop', id: 700 + r.int(0, 7) }],
+  // digit parcels, a box or a circle now and then, and "배달!"
+  parcel: (_s, r) =>
+    r.chance(0.12)
+      ? [{ t: 'send' }]
+      : r.chance(0.1)
+        ? [{ t: 'box', i: r.int(0, 2) }]
+        : r.chance(0.08)
+          ? [{ t: 'mark', i: r.int(1, 2) }]
+          : [{ t: 'digit', d: r.int(0, 9) }],
   zombie: (_s, r) => [
     r.chance(0.25) ? { t: 'aim', who: r.chance(0.5) ? 1 : 0 } : { t: 'card', id: r.int(0, 3) },
   ],
@@ -100,4 +110,5 @@ export const MODULES = [
   elevatorModule,
   coinsModule,
   kangarooModule,
+  parcelModule,
 ] as const;

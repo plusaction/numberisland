@@ -18,6 +18,8 @@ export interface LabelRect {
   occluded: boolean;
   /** Name of the first thing in the way (for the defect table). */
   occluder?: string;
+  /** Where the covering hit is (world), and the instance when the cover is an instanced mesh. */
+  occluderAt?: number[];
 }
 
 /** Shown, including every parent. */
@@ -40,6 +42,8 @@ interface MaybeMat {
 /** Things that do not hide a number: other labels, sprites, see-through or invisible surfaces. */
 function solid(o: Object3D): boolean {
   if (o instanceof Sprite || isLabel(o) || !shownDeep(o)) return false;
+  // confetti and sparkles fly past for a moment; they never cover a number for good
+  for (let p: Object3D | null = o; p; p = p.parent) if (p.name.startsWith('particles')) return false;
   const mats = (o as { material?: MaybeMat | MaybeMat[] }).material;
   const list = Array.isArray(mats) ? mats : mats ? [mats] : [];
   if (list.length === 0) return false;
@@ -132,7 +136,8 @@ export function auditLabels(
     const home = label.parent;
     const hit = ray
       .intersectObjects(solids, false)
-      .find((h) => !home || home === scene || !descends(h.object, home));
+      // a degenerate instance (a hidden, zero-size one) can report a hit at NaN: not a real cover
+      .find((h) => Number.isFinite(h.distance) && (!home || home === scene || !descends(h.object, home)));
     const text = (label as { value?: string }).value ?? '';
     const rect: LabelRect = {
       text,
@@ -143,7 +148,16 @@ export function auditLabels(
       glyphPx: Number.isFinite(glyphPx) ? glyphPx : y1 - y0,
       occluded: !!hit,
     };
-    if (hit) rect.occluder = hit.object.name || hit.object.parent?.name || hit.object.type;
+    if (hit) {
+      const geo = (hit.object as { geometry?: { type?: string } }).geometry?.type ?? '';
+      rect.occluder = `${hit.object.name || hit.object.parent?.name || hit.object.type}${geo ? `:${geo}` : ''}`;
+      rect.occluderAt = [
+        hit.point.x,
+        hit.point.y,
+        hit.point.z,
+        ...(hit.instanceId !== undefined ? [hit.instanceId] : []),
+      ];
+    }
     out.push(rect);
   }
   return out;

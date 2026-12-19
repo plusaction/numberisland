@@ -51,6 +51,8 @@ import {
 
 /** World units per track square. */
 const SEG = 9;
+/** An arch nearer than this (world units ahead of the kart) no longer shows its number. */
+const ARCH_NEAR = 5;
 const STEP = 1.2;
 const PLANKS = 64;
 const LANE = 2.9;
@@ -302,6 +304,8 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
   // only the big pieces throw shadows (a hundred little fans in the shadow pass cost more than they show)
   for (const m of [tierMesh, roofMesh, ...boards]) m.castShadow = true;
   for (const m of [planksA, planksB, kerbA, kerbB, dashes, trees, clouds, ...side]) m.frustumCulled = false;
+  clouds.name = 'race-clouds';
+  for (const f of fans) f.name = 'race-fans';
   root.add(planksA, planksB, kerbA, kerbB, dashes, trees, clouds, lines, ...side);
   let cheer = 0; // the crowd jumps on a boost and at the finish
 
@@ -646,6 +650,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       // arches for the next three squares; the last square wears the finish gate instead
       const next = Math.max(1, Math.floor(me.vis / SEG - 0.4) + 1);
       for (const a of arches) a.g.visible = false;
+      const numbered = next * SEG - me.vis > ARCH_NEAR ? next : next + 1;
       for (let n = next; n < next + arches.length; n++) {
         // each square keeps its own arch (slot by n), so colours never jump as the pool is re-used
         const slot = arches[n % arches.length];
@@ -654,7 +659,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         slot.label.set(n);
         // only the next arch wears its number: the far ones are a few pixels tall and stack on top of each
         // other into an unreadable blob (V2 audit)
-        slot.label.visible = n === next;
+        // … and an arch the kart is about to drive under hides its number (it would fill the top of the
+        // screen for a moment, under the HUD): the next one along shows it instead (V2 3.2)
+        slot.label.visible = n === numbered;
         onRoad(slot.g, n * SEG, 0);
         slot.g.rotation.x = 0;
       }
