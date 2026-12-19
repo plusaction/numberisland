@@ -29,6 +29,7 @@ import {
   uniform,
   vec2,
   vec3,
+  vertexColor,
 } from 'three/tsl';
 import {
   BackSide,
@@ -136,11 +137,30 @@ export function toyMaterial(
     const rough = opts.roughness ?? (finish === 'plastic' ? 0.3 : finish === 'satin' ? 0.5 : 0.8);
     const m = new MeshStandardNodeMaterial({ roughness: rough, metalness: 0 });
     m.userData.lowColor = new Color(hex).getHex();
+    // same look, any colour: `mergeStatic(…, { colors: true })` may bake this colour into vertices (V2 4.4)
+    m.userData.toyLook = `${rough}|${opts.rimStrength ?? 0}`;
     // the colour is a material uniform, not a shader constant: one compiled shader serves every colour
     m.color.set(hex);
     const base = materialColor;
     m.colorNode = base;
     if (opts.rimStrength) m.emissiveNode = base.mul(rim(2.5).mul(opts.rimStrength).add(0.05));
+    return m;
+  });
+}
+
+/**
+ * The toy look with the colour per vertex (V2 4.4): static toy parts of many colours but one look merge
+ * into a single mesh — one draw call instead of one per colour. `look` = `toyMaterial`'s `userData.toyLook`.
+ */
+export function toyVertexMaterial(look: string): MeshStandardNodeMaterial {
+  return shared(`toyv|${look}`, () => {
+    const [rough = 0.3, rimS = 0] = look.split('|').map(Number);
+    const m = new MeshStandardNodeMaterial({ roughness: rough, metalness: 0, vertexColors: true });
+    if (rimS) m.emissiveNode = vertexColor().mul(rim(2.5).mul(rimS).add(0.05));
+    const low = new MeshLambertNodeMaterial({ vertexColors: true });
+    low.userData.shared = true;
+    low.userData.isLow = true;
+    m.userData.lowMaterial = low;
     return m;
   });
 }

@@ -2,8 +2,9 @@
  * Island decorations (D40): ten little toys that appear on the island, in a fixed order, as the child's
  * coins grow. Procedural and cheap (a handful of meshes each); a few of them move.
  */
-import { ConeGeometry, CylinderGeometry, Group, Mesh, TorusGeometry } from 'three/webgpu';
+import { ConeGeometry, CylinderGeometry, Group, Mesh, type Object3D, TorusGeometry } from 'three/webgpu';
 import type { DecorId } from '../../domain/meta';
+import { mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial, woodMaterial } from '../../engine/tsl/materials';
@@ -72,7 +73,7 @@ const post = (h: number, color = '#8a5a3c') => {
   return m;
 };
 
-export function decorModel(id: DecorId): Decor {
+function buildDecor(id: DecorId): Decor {
   const g = new Group();
   switch (id) {
     case 'flags': {
@@ -242,4 +243,37 @@ export function decorModel(id: DecorId): Decor {
     default:
       return rainbowDecor(id, g);
   }
+}
+
+/**
+ * A decoration with its still parts batched per material (V2 4.4: one island had ~300 separate meshes).
+ * The moving parts are found by running the idle motion at two moments and seeing which transforms change;
+ * those (and everything under them) stay separate, the rest is merged.
+ */
+export function decorModel(id: DecorId): Decor {
+  const d = buildDecor(id);
+  const moving = new Set<Object3D>();
+  if (d.update) {
+    const before = new Map<Object3D, string>();
+    const sig = (o: Object3D) =>
+      `${o.position.toArray().join()}|${o.quaternion.toArray().join()}|${o.scale.toArray().join()}|${o.visible}`;
+    d.update(0.37);
+    d.group.traverse((o) => {
+      before.set(o, sig(o));
+    });
+    d.update(1.91);
+    d.group.traverse((o) => {
+      if (o !== d.group && before.get(o) !== sig(o)) moving.add(o);
+    });
+    d.update(0);
+  }
+  const still = (o: Object3D): boolean => {
+    for (let p: Object3D | null = o; p && p !== d.group; p = p.parent) if (moving.has(p)) return false;
+    return true;
+  };
+  d.group.traverse((o) => {
+    if (o instanceof Mesh && still(o)) o.userData.static = true;
+  });
+  mergeStatic(d.group, { colors: true });
+  return d;
 }

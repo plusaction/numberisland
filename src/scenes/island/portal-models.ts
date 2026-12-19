@@ -178,7 +178,7 @@ function fishing(g: Group) {
       scale: [1.2, 0.5, 0.25],
     });
   }
-  mergeStatic(f);
+  mergeStatic(f, { colors: true });
   f.position.set(0.08, 0.72, 0);
   f.rotation.set(0, -0.5, 0.55);
   g.add(f);
@@ -350,7 +350,7 @@ function cards(g: Group) {
       part(c, new TorusGeometry(0.085, 0.028, 8, 20), ink, { at: [0, 0.02, 0.03] });
     }
     for (const s of [-1, 1]) part(c, ball(0.03, 8), ink, { at: [s * 0.12, s * -0.2, 0.03] });
-    mergeStatic(c);
+    mergeStatic(c, { colors: true });
     c.position.set(k * 0.36, 0.52 - Math.abs(k) * 0.05, k === 0 ? 0.06 : 0);
     c.rotation.set(-0.15, -k * 0.25, -k * 0.3);
     g.add(c);
@@ -435,7 +435,7 @@ function race(g: Group) {
     part(k, new ConeGeometry(0.045, 0.2, 8), '#ff9a3d', { at: [x, 0.2, -0.53], rot: [-Math.PI / 2, 0, 0] });
     part(k, new ConeGeometry(0.025, 0.12, 8), PALETTE.sun, { at: [x, 0.2, -0.5], rot: [-Math.PI / 2, 0, 0] });
   }
-  mergeStatic(k);
+  mergeStatic(k, { colors: true });
   k.position.set(-0.05, 0.06, 0.08);
   k.rotation.set(-0.12, Math.PI / 2 - 0.45, 0); // three-quarter view, nose slightly up: a wheelie off the line
   g.add(k);
@@ -446,7 +446,7 @@ function race(g: Group) {
   });
   const flag = new Group();
   chequer(flag, 4, 3, 0.085, [0, 0, 0], 0.015);
-  mergeStatic(flag);
+  mergeStatic(flag, { colors: true });
   flag.position.set(0.85, 0.66, 0.5);
   flag.rotation.set(0, 0.35, -0.12);
   g.add(flag);
@@ -714,6 +714,6 @@ export function portalModel(stage: StageId): Group {
   const g = new Group();
   BUILD[stage](g);
   // everything static of one material becomes one mesh (animated / special-material parts are left alone)
-  mergeStatic(g);
+  mergeStatic(g, { colors: true });
   return g;
 }

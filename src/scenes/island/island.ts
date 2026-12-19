@@ -526,6 +526,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         puff.position.set(k * 0.42 - 0.63, k === 1 || k === 2 ? 0.2 : 0, 0);
         c.add(puff);
       }
+      mergeStatic(markStatic(c), { colors: true }); // one mesh per bank (V2 4.4)
       c.scale.setScalar(5 + (i % 3) * 1.2);
       const r = CLOUD_R + (i % 3) * 4;
       const y = 4 + (i % 2) * 3;
@@ -558,6 +559,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         cloud.add(puff);
       }
       sheep.add(cloud);
+      mergeStatic(markStatic(sheep), { colors: true }); // 11 parts → one mesh per material (V2 4.4)
       root.add(sheep);
       inTheWay.push(sheep);
       friends2.push({ o: sheep, r: 7.4, y: 0.9, speed: 0.12, ph: i * Math.PI, flap: [] });
@@ -570,7 +572,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       body.scale.set(1, 0.9, 1.4);
       const beak = new Mesh(ball(0.04, 6), toyMaterial('#ff9a3c'));
       beak.position.set(0, 0, 0.2);
-      bird.add(body, beak);
+      bird.add(markStatic(body), markStatic(beak));
       const flap: Object3D[] = [];
       for (const sx of [-1, 1]) {
         const wing = new Group();
@@ -582,6 +584,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         bird.add(wing);
         flap.push(wing);
       }
+      mergeStatic(bird, { colors: true });
       root.add(bird);
       inTheWay.push(bird);
       friends2.push({
@@ -594,7 +597,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       });
     }
   }
-  const batch = mergeStatic(root);
+  const batch = mergeStatic(root, { colors: true });
   root.userData.batch = batch;
   // every portal and the tree stay in clear view; anything floating in the near foreground fades too (D69)
   const sight = inTheWay.length
