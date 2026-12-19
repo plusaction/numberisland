@@ -526,6 +526,15 @@ export const ko = {
     read: '읽어 주기',
     correct: '정답!',
     tryAgain: '다시 해 보자!',
+    /** V2 R3: a built answer's slip, under the made-vs-target picture (≤ 12 letters). */
+    slipCue: {
+      CARRY_FORGOTTEN: '받아올림 봐요!',
+      BORROW_REVERSED: '받아내림 봐요!',
+      OP_CONFUSED: '+ − 를 봐요!',
+      PLACE_SHIFT: '자리를 봐요!',
+      OFF_BY_TEN: '딱 10 차이!',
+      OFF_BY_ONE: '딱 1 차이!',
+    },
   },
   hint: {
     button: '힌트',

@@ -7,7 +7,8 @@
  * up and the child tries again. No timer, no countdown — it is a landing, not a launch (expectation ethics).
  */
 
-import type { Question, SkillId } from '../../domain/edu/types';
+import { tagMistake } from '../../domain/edu/distractors';
+import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
 import type { InputFrame, StageRules } from '../../domain/stage/types';
@@ -49,7 +50,7 @@ export interface RocketState {
   phaseLeft: number;
   /** The card being flown (during land / hover). */
   picked: number | null;
-  lastWrong: { value: number; made: number } | null;
+  lastWrong: { value: number; made: number; slip?: MisconceptionTag } | null;
 }
 
 export type RocketAction = { t: 'card'; id: number } | { t: 'hint' } | { t: 'retry' };
@@ -133,13 +134,15 @@ export function stepRocket(state: RocketState, input: InputFrame<RocketAction>):
         };
       } else {
         const at = p.from - c.value;
+        // V2 R3: name the slip (1 off, 10 off, digits swapped…) for the cue line and the grown-up report
+        const slip = tagMistake(c.value, answerOf(p), s.core.asked?.question);
         s = {
           ...s,
-          core: recordAttempt(s.core, false, c.value),
+          core: recordAttempt(s.core, false, c.value, slip),
           phase: 'hover',
           phaseLeft: HOVER_TICKS,
           picked: c.id,
-          lastWrong: { value: c.value, made: at },
+          lastWrong: { value: c.value, made: at, ...(slip ? { slip } : {}) },
         };
       }
     }

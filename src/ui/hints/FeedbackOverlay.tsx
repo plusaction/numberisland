@@ -28,12 +28,15 @@ export function FeedbackOverlay({
   tag,
   made,
   target,
+  slip,
 }: {
   q: Question;
   given: number;
   tag?: string;
   made?: number;
   target?: number;
+  /** A built answer's named slip (V2 R3): one short cue under the made-vs-target picture. */
+  slip?: MisconceptionTag;
 }) {
   const reduce = useReducedMotion();
   const fb = feedbackFor(tag as MisconceptionTag | undefined, Math.max(q.answer, ...q.operands));
@@ -85,6 +88,11 @@ export function FeedbackOverlay({
       animate={{ y: 0, opacity: 1 }}
     >
       <div className="max-w-md">{body}</div>
+      {slip && made !== undefined && !tag && (
+        <p className="slip-cue mt-2 text-center text-xl font-extrabold" data-testid="slip" data-slip={slip}>
+          {ko.question.slipCue[slip]}
+        </p>
+      )}
       <p className="mt-2 text-center text-2xl font-extrabold">{ko.question.tryAgain}</p>
     </motion.div>
   );

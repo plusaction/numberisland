@@ -12,7 +12,7 @@ import {
   subBorrowReversed,
 } from './arith';
 import type { Core } from './core';
-import type { Choice, MisconceptionTag, Op } from './types';
+import type { Choice, MisconceptionTag, Op, Question } from './types';
 
 interface Candidate {
   value: number;
@@ -222,4 +222,35 @@ export function buildChoices(
     ...picked.map((p) => (p.tag ? { value: p.value, tag: p.tag } : { value: p.value })),
   ]);
   return { choices, misconceptionMap };
+}
+
+/**
+ * Name the slip behind a wrong number the child made (V2 R3), for stages where the answer is built rather than
+ * picked from the question's own choices (a frog's landing pad, a pan's total, a tower's height…). The
+ * question's own map wins when the stage's right value is the question's answer; then the sum's typical slips
+ * (carry forgotten, borrow reversed, + / − swapped, a digit in the wrong place); then the plain distance:
+ * one off → OFF_BY_ONE, ten off → OFF_BY_TEN, digits swapped or ×10 → PLACE_SHIFT.
+ */
+export function tagMistake(
+  given: number,
+  right: number,
+  q?: Pick<Question, 'operands' | 'ops' | 'answer' | 'form' | 'misconceptionMap'>,
+): MisconceptionTag | undefined {
+  if (given === right) return undefined;
+  if (q && q.answer === right) {
+    const own = q.misconceptionMap[given];
+    if (own) return own;
+    const [a, b] = q.operands;
+    const op = q.ops[0];
+    if (q.form === 'EXPR' && q.operands.length === 2 && a !== undefined && b !== undefined && op) {
+      const hit = arithmeticMistakes(a, b, op).find((c) => c.value === given && c.tag);
+      if (hit?.tag) return hit.tag;
+    }
+  }
+  const d = Math.abs(given - right);
+  if (d === 1) return 'OFF_BY_ONE';
+  if (d === 10) return 'OFF_BY_TEN';
+  if (right >= 10 && given !== right && given === reverseDigits(right)) return 'PLACE_SHIFT';
+  if (right > 0 && (given === right * 10 || given * 10 === right)) return 'PLACE_SHIFT';
+  return undefined;
 }

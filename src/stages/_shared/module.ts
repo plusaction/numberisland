@@ -51,7 +51,8 @@ export interface HudView {
   /** Ask the HUD to suggest undo (slime dead end). */
   stuck?: boolean;
   /** Wrong-try feedback to show (changes identity per try). */
-  wrong: { value: number; made?: number; tag?: string } | null;
+  /** `slip`: the named slip behind a built answer (V2 R3) — the made-vs-target picture stays, a cue line joins. */
+  wrong: { value: number; made?: number; tag?: string; slip?: string } | null;
   /** Something good just happened (praise toast). */
   success: boolean;
   canUndo?: boolean;

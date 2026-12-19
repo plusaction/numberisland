@@ -7,7 +7,8 @@
  */
 
 import { levelSpec } from '../../domain/curriculum/curriculum';
-import type { Question, SkillId } from '../../domain/edu/types';
+import { tagMistake } from '../../domain/edu/distractors';
+import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
 import type { InputFrame, StageRules } from '../../domain/stage/types';
@@ -69,7 +70,7 @@ export interface FrogState {
   phaseLeft: number;
   /** The card the frog jumped with this time (shown in the sentence while it hops). */
   jumped: number | null;
-  lastWrong: { value: number; made: number } | null;
+  lastWrong: { value: number; made: number; slip?: MisconceptionTag } | null;
 }
 
 export type FrogAction = { t: 'jump'; id: number } | { t: 'hint' } | { t: 'retry' };
@@ -187,13 +188,15 @@ export function stepFrog(state: FrogState, input: InputFrame<FrogAction>): FrogS
           jumped: card.id,
         };
       } else {
+        // V2 R3: name the slip (1 off, 10 off, digits swapped…) for the cue line and the grown-up report
+        const slip = tagMistake(at, p.target, s.core.asked?.question);
         s = {
           ...s,
-          core: recordAttempt(s.core, false, given),
+          core: recordAttempt(s.core, false, given, slip),
           phase: 'oops',
           phaseLeft: OOPS_TICKS,
           jumped: card.id,
-          lastWrong: { value: card.value, made: at },
+          lastWrong: { value: card.value, made: at, ...(slip ? { slip } : {}) },
         };
       }
     }

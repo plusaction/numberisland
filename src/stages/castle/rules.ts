@@ -8,7 +8,8 @@
  * the child keeps building from there — nothing is taken away (P2, no timer).
  */
 
-import type { Question, SkillId } from '../../domain/edu/types';
+import { tagMistake } from '../../domain/edu/distractors';
+import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { InputFrame, StageRules } from '../../domain/stage/types';
 import {
@@ -50,7 +51,7 @@ export interface CastleState {
   ones: number;
   /** The last block move: 'bundle' when ten singles clicked into a bar, 'break' when a bar broke into ten. */
   lastMove: { id: number; kind: 'plain' | 'bundle' | 'break' | 'none'; n: number } | null;
-  lastWrong: { value: number; made: number } | null;
+  lastWrong: { value: number; made: number; slip?: MisconceptionTag } | null;
 }
 
 export type CastleAction = { t: 'block'; id: number } | { t: 'check' } | { t: 'hint' } | { t: 'retry' };
@@ -172,12 +173,14 @@ export function stepCastle(state: CastleState, input: InputFrame<CastleAction>):
           phaseLeft: RAISE_TICKS,
         };
       } else {
+        // V2 R3: name the slip (1 off, 10 off, digits swapped…) for the cue line and the grown-up report
+        const slip = tagMistake(v, p.target, s.core.asked?.question);
         s = {
           ...s,
-          core: recordAttempt(s.core, false, Math.abs(v - p.start)),
+          core: recordAttempt(s.core, false, Math.abs(v - p.start), slip),
           phase: 'tumble',
           phaseLeft: TUMBLE_TICKS,
-          lastWrong: { value: v, made: v },
+          lastWrong: { value: v, made: v, ...(slip ? { slip } : {}) },
         };
       }
     }

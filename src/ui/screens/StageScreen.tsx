@@ -9,6 +9,7 @@ import { stageFixes, WATCH_START, watch } from '../../application/usecases/watch
 import { BALANCE } from '../../domain/balance';
 import { comboHit } from '../../domain/combo';
 import { stageStep } from '../../domain/edu/steps';
+import type { MisconceptionTag } from '../../domain/edu/types';
 import { next } from '../../domain/fsm';
 import { addPlayTime } from '../../domain/profile';
 import {
@@ -619,6 +620,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
           q={q}
           given={hud.wrong.value}
           {...(hud.wrong.tag ? { tag: hud.wrong.tag } : {})}
+          {...(hud.wrong.slip ? { slip: hud.wrong.slip as MisconceptionTag } : {})}
           {...(hud.wrong.made !== undefined && hud.target !== undefined
             ? { made: hud.wrong.made, target: hud.target }
             : {})}
