@@ -1,7 +1,8 @@
 /**
- * 💰 동전 시장 — pure rules (V2 7.4, place value + change C3). A market stall: a sum to pay or change to give.
+ * 💰 동전 시장 — pure rules (V2 7.4, + / − with coins). A market stall: a sum to pay, or money taken out.
  * "🍭 245원 + 🍪 130원 = ?" → put coins on the tray (1000 · 100 · 10 · 1) until it holds the total, then
- * "냈어요!". For "500 − 347" the tray is the change; for "245 + ? = 400" it is what is still missing.
+ * "냈어요!". For "164 − 59" the tray starts as the purse (164) and 59 is taken out; for "245 + ? = 400" the
+ * tray is what is still missing. (Not a real change sum: the numbers come from the island's number step.)
  * Ten coins of one kind are swapped by the shopkeeper for one coin of the next (받아올림), and taking a coin
  * that is not there breaks a bigger one into ten (받아내림) — the tray always shows the number in coins.
  * A wrong tray: the shopkeeper counts it out loud ("어? 365원이네!") and hands it back — nothing is lost (P2).
@@ -123,8 +124,8 @@ export function puzzleFromQuestion(q: Question): CoinPuzzle {
 
 /**
  * What is on the tray when the puzzle starts: the first price already paid in coins for a total ("245 and
- * then 130 more" — adding the second number makes ten coins swap, the carry seen), the wallet for change
- * (taking 347 out of 500 breaks big coins, the borrow seen), and an empty tray for "what is missing".
+ * then 130 more" — adding the second number makes ten coins swap, the carry seen), the purse for a take-away
+ * (taking 59 out of 164 breaks a big coin, the borrow seen), and an empty tray for "what is missing".
  */
 export const startTray = (p: CoinPuzzle): number[] =>
   p.kind === 'missing' ? p.coins.map(() => 0) : trayOf(p, p.a);

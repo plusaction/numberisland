@@ -4,7 +4,13 @@
  */
 import { BALANCE } from '../../domain/balance';
 import type { TermSetting } from '../../domain/curriculum/curriculum';
-import { type CarryPolicy, CURRICULUM, levelIndex, levelSpec } from '../../domain/curriculum/curriculum';
+import {
+  type CarryPolicy,
+  CURRICULUM,
+  levelIndex,
+  levelSpec,
+  termRank,
+} from '../../domain/curriculum/curriculum';
 import {
   type AdaptiveState,
   clampLevel,
@@ -45,7 +51,8 @@ export interface RoundOptions {
   /** Hub "쉽게" step (1–5) for stages that stage a fixed easy ladder (bomb); 0/undefined = adaptive. */
   easyStep?: number;
   /**
-   * The island's number step (① one-digit, ② two-digit with one-digit, ③ two-digit with two-digit, D61):
+   * The island's number step (① one-digit, ② two-digit with one-digit, ③ two-digit with two-digit, D61;
+   * ④ three-digit and ⑤ four-digit for grade 2, V2 7.1):
    * when set, every question has that shape and `shift` only tunes non-number feel. Unset = the older
    * adaptive-level path (kept for replays and tests).
    */
@@ -176,7 +183,7 @@ export function stageLevel(
  * first so review and practice still follow the child. Falls back to the other half, then to any shape-fit.
  */
 export function stepQuestion(
-  core: Pick<RoundCore, 'streak' | 'stage'> & Partial<Pick<RoundCore, 'missRun'>>,
+  core: Pick<RoundCore, 'streak' | 'stage'> & Partial<Pick<RoundCore, 'missRun' | 'term'>>,
   step: NumberStep,
   rng: Rng,
   avoid: readonly string[],
@@ -185,7 +192,7 @@ export function stepQuestion(
   prefer?: (q: Question) => boolean,
   keep?: (q: Question) => boolean,
 ): Question {
-  const src = STEP_SOURCES[step];
+  const src = step >= 4 ? sourcesForTerm(STEP_SOURCES[step], core.term) : STEP_SOURCES[step];
   const ok = (q: Question) =>
     usable.includes(q.skill) && fitsStep(q, step) && (!prefer || prefer(q)) && (!keep || keep(q));
   // V2 R2: two first-try misses in a row → the gentlest question of the same step (smallest numbers)
@@ -215,6 +222,21 @@ export function stepQuestion(
     }
   }
   throw new Error(`no step-${step} question for ${core.stage}`);
+}
+
+/**
+ * 7.5: a grade-2 step's sources without the levels above the grown-up's term (no term → all of them).
+ * ①~③ keep their sources whatever the term (D61: carrying within a step comes from A3/A5 on its own).
+ */
+export function sourcesForTerm(
+  src: (typeof STEP_SOURCES)[NumberStep],
+  term: TermSetting | undefined,
+): (typeof STEP_SOURCES)[NumberStep] {
+  if (!term) return src;
+  // a step never reads below its own term (④ = 2-1, ⑤ = 2-2), e.g. a saved step after the term was lowered
+  const top = Math.max(termRank(term), termRank(src === STEP_SOURCES[5] ? '2-2' : '2-1'));
+  const fits = (x: StepSource) => termRank(levelSpec(x.level).term) <= top;
+  return { easy: src.easy.filter(fits), carry: src.carry.filter(fits) };
 }
 
 const PLAIN_SKILLS: readonly SkillId[] = ['ADD_NOCARRY', 'SUB_NOBORROW'];

@@ -673,7 +673,7 @@ export const ko = {
     hopRound: '딱 떨어지는 수!',
     parcelSend: '📦 배달!',
     parcelSent: '부릉부릉! 배달 완료!',
-    parcelErase: '빼기',
+    parcelErase: '지우기',
     liftArrive: '띵동! 딱 맞는 층!',
     moveOn: '다음으로 ▶',
     secondPair: '다른 짝도 있어! 찾아볼래?',

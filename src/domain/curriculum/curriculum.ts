@@ -181,6 +181,9 @@ export const CURRICULUM: readonly LevelSpec[] = [
     representations: ['blocks', 'numberline'],
     placeDigits: 3,
     skipSteps: [1, 10, 100],
+    // step ④'s no-carry ± (V2 7.5): tens/hundreds jumps on a three-digit number (340 + 50, 600 − 100)
+    add: { a: [100, 900], b: [10, 100], minResult: 110, maxResult: 990, multipleOf: 100, multipleOfAlt: 10 },
+    sub: { a: [110, 990], b: [10, 100], minResult: 100, maxResult: 980, multipleOf: 100, multipleOfAlt: 10 },
     challenge: false,
     verified: 'confirmed',
     evidence: '2-1 "세 자리 수" 단원(백·십·일, 뛰어 세기, 크기 비교)',

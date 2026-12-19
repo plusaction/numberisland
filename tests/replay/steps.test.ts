@@ -134,3 +134,30 @@ describe('[V2 7.1] 진도와 단계', () => {
     expect(stageStep(2, STAGE_STEP_CAP.fruit)).toBe(2);
   });
 });
+
+import { createRng } from '../../src/domain/rng/rng';
+import { stepQuestion } from '../../src/stages/_shared/round';
+
+/** V2 7.5 (curriculum check): ④ at term 2-1 stays in 2-1 — no C3 (three-digit − two-digit borrowing). */
+describe('[V2 7.5] 단계 ④는 2-1 범위', () => {
+  const usable = ['ADD_NOCARRY', 'ADD_CARRY', 'SUB_NOBORROW', 'SUB_BORROW', 'MISSING_TERM'] as const;
+  const ask = (seed: number, streak: number, term: '2-1' | '2-2') =>
+    stepQuestion({ streak, stage: 'fishing', term }, 4, createRng(`t-${seed}`), [], usable);
+  it('2-1: no C-band level; the first question has no carrying; carrying joins on a roll', () => {
+    let carried = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const first = ask(seed, 0, '2-1');
+      expect(first.level.startsWith('C'), first.id).toBe(false);
+      expect(['ADD_NOCARRY', 'SUB_NOBORROW']).toContain(first.skill);
+      expect(fitsStep(first, 4)).toBe(true);
+      const later = ask(seed, 5, '2-1');
+      expect(later.level.startsWith('C'), later.id).toBe(false);
+      if (later.skill !== first.skill && !['ADD_NOCARRY', 'SUB_NOBORROW'].includes(later.skill)) carried++;
+    }
+    expect(carried).toBeGreaterThan(40);
+  });
+  it('2-2: C3 joins in', () => {
+    const levels = new Set(Array.from({ length: 200 }, (_, s) => ask(s, 5, '2-2').level));
+    expect(levels.has('C3')).toBe(true);
+  });
+});

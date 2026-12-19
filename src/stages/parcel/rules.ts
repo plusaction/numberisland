@@ -2,8 +2,8 @@
  * 📦 택배 배달 — pure rules (V2 7.4, column addition and subtraction). The sum is written the long way on a
  * parcel shelf: the first number on top, the second under it with its sign, a line, and an empty box for each
  * answer digit. The child fills the boxes with digit parcels, ones first (the box to fill glows; any box can
- * be picked), and may tap the little circle over a column to note a carry ("1" — 받아올림) or a borrow ("10"
- * — 받아내림). Then "배달!": the truck checks the whole number. A wrong number: the truck honks, the parcels
+ * be picked), and may tap the little circle over a column to note a carry ("1" — 받아올림) or a borrow ("-1"
+ * on the column that lends — 받아내림). Then "배달!": the truck checks the whole number. A wrong number: the truck honks, the parcels
  * stay so the child can fix one box (the slip is named — a forgotten carry is CARRY_FORGOTTEN); nothing lost.
  * A right number with every needed carry noted counts for the third map's mission.
  */
