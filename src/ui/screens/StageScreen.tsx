@@ -264,7 +264,12 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       if (c.puzzleHints > lastHints) send('hint.open'); // keyboard H / pad X opens the panel too
       lastHints = c.puzzleHints;
       // a little buzz for a miss (two soft taps) — never a punishment, just the "boing" felt in the hand
-      if (s.core.wrong > lastWrong) buzz('oops');
+      if (s.core.wrong > lastWrong) {
+        buzz('oops');
+        // real-time stages hold the world while a hint is read: a miss closes the panel so the funny
+        // miss (race banana slip) plays out instead of freezing half-way (chaos bot V2 0.2)
+        if (mod.realtime && sessionRef.current === 'hint') send('hint.close');
+      }
       lastWrong = s.core.wrong;
       if (s.core.correct > lastCorrect) {
         lastCorrect = s.core.correct;
