@@ -103,7 +103,17 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
         .find((h) => h.object.userData.hit !== undefined && shown(h.object))?.object ?? null
     );
   };
-  const onProxy = (x: number, y: number): boolean => proxyAt(x, y) !== null;
+  /**
+   * Does the press land on the hit shape of something that can be chosen right now? Then the scene had its
+   * say (a drag start, a cursor…). A shape that is not a target now (fruit's crate key during picking) does
+   * not stop the magnet from finding the target just beside it.
+   */
+  const onTarget = (x: number, y: number): boolean => {
+    const hit = proxyAt(x, y);
+    if (!hit) return false;
+    const ids = mod.keyboard?.targets(state);
+    return !ids || ids.includes(hit.userData.hit as number);
+  };
   /**
    * V2 2.2 — every toy answers the finger at once: the thing a press lands on squashes a little and springs
    * back (≈ 0.16 s), in the same frame as the press, whatever the stage does next. The pulse is put on after
@@ -231,7 +241,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
         rt.dispatch(a);
       };
       scene.pointer(p, state, emit);
-      if (emitted || p.type === 'move' || onProxy(p.x, p.y)) return;
+      if (emitted || p.type === 'move' || onTarget(p.x, p.y)) return;
       // V2 2.1 magnet: a finger that lands just beside a target still means that target — the nearest
       // tappable thing within MAGNET_PX on screen gets the press (small toys, small fingers)
       const near = nearestTarget(p.x, p.y);
