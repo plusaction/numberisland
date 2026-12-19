@@ -576,7 +576,10 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
       const sh = shake.update(dt);
       world.camera.position.set(L.camX + sh.x, CAM.y + sh.y, CAM.z);
       // portrait: look lower so the yard sits in the upper half and the cards below it
-      world.camera.lookAt(L.camX, narrow ? -0.9 : CAM.lookY, narrow ? 1.2 : 0);
+      // tablets in portrait: aim a little higher so the near zombie's balloon clears the top bar (scene audit);
+      // phones keep the lower aim — their speech bubble sits where the balloon would go
+      const aimY = !narrow ? CAM.lookY : world.camera.aspect < 0.6 ? -0.9 : -0.45;
+      world.camera.lookAt(L.camX, aimY, narrow ? 1.2 : 0);
     },
     pointer(p: PointerInfo, state, emit) {
       if (p.type !== 'down' || state.phase !== 'play') return;

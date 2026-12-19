@@ -322,8 +322,10 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
     }
     const beam = new Mesh(roundedBox(LANE * 3 + 1.4, 0.4, 0.3, 0.14), toyMaterial(c));
     beam.position.y = 3.8;
+    // the number hangs just under the beam: on wide screens the chase camera's top edge cuts the beam itself
+    // when the arch is near (scene audit: "1" off screen at the start on desktop)
     const label = new NumberLabel(1, { size: 0.7, placeColors: true });
-    label.position.set(0, 3.8, 0.3);
+    label.position.set(0, 3.05, 0.3);
     g.add(beam, label);
     root.add(g);
     return { g, label };
