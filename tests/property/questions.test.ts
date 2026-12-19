@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CURRICULUM } from '../../src/domain/curriculum/curriculum';
 import { evaluate, hasBorrow, hasCarry, partials } from '../../src/domain/edu/arith';
+import { numberCeil } from '../../src/domain/edu/distractors';
 import { generateQuestion } from '../../src/domain/edu/generate';
 import { MISCONCEPTIONS, type Question } from '../../src/domain/edu/types';
 import { createRng } from '../../src/domain/rng/rng';
@@ -70,9 +71,13 @@ describe('[E1] 정답·범위 무결성 — 전 레벨 × 1만 문항', () => {
           expect(values.filter((v) => v === q.answer)).toHaveLength(1);
           for (const v of values) {
             expect(v).toBeGreaterThanOrEqual(0);
-            // plausible: digit questions 0–9, otherwise ≤ 1.5× level ceiling (or just above the answer)
+            // plausible: digit questions 0–9, otherwise ≤ 1.5× level ceiling and never a longer number than
+            // the level's own (nothing past 100 for a 1-2 level — reviewer finding, V2 9.3)
             if (q.form === 'PLACE' && q.target !== undefined) expect(v).toBeLessThanOrEqual(9);
-            else expect(v).toBeLessThanOrEqual(Math.max(Math.ceil(level.max * 1.5), q.answer + 10, 12));
+            else
+              expect(v).toBeLessThanOrEqual(
+                Math.max(Math.min(Math.ceil(level.max * 1.5), numberCeil(level.max)), 12),
+              );
           }
           // the unknown is never drawn in the visual
           if (

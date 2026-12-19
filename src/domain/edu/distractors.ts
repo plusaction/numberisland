@@ -139,6 +139,12 @@ function mistakesFor(core: Core): Candidate[] {
   }
 }
 
+/** The biggest number of the level's own length: up to 100 → 100 (1-2 counts to 100), else 999, 9999… */
+export function numberCeil(max: number): number {
+  if (max <= 100) return 100;
+  return 10 ** String(Math.floor(max)).length - 1;
+}
+
 function tagForDiff(diff: number): MisconceptionTag | undefined {
   if (diff === 1) return 'OFF_BY_ONE';
   if (diff === 10) return 'OFF_BY_TEN';
@@ -178,9 +184,12 @@ export function buildChoices(
   }
 
   // Numeric 4-choice
-  // Plausible range: digit questions stay 0–9, others ≤ 1.5× the level ceiling.
+  // Plausible range: digit questions stay 0–9, others ≤ 1.5× the level ceiling — and never into a longer
+  // number than the level's own (a 1-2 child sees nothing past 100, a 2-1 child nothing past 999).
   const digitQuestion = core.form === 'PLACE' && core.target !== undefined;
-  const cap = digitQuestion ? 9 : Math.max(Math.ceil(level.max * 1.5), answer + 10, 12);
+  const cap = digitQuestion
+    ? 9
+    : Math.max(Math.min(Math.ceil(level.max * 1.5), numberCeil(level.max)), answer, 12);
   // Plausible distractors only: bounded, and not absurdly small for big answers (no "0" for 110).
   const floor = answer >= 100 ? Math.floor(answer / 10) : 0;
   const isValid = (v: number) => Number.isInteger(v) && v >= floor && v <= cap && v !== answer;
@@ -215,7 +224,11 @@ export function buildChoices(
   for (let i = 0; i < 200 && picked.length < 3; i++) {
     add({ value: answer + rng.int(-spread, spread) });
   }
-  for (let v = 0; picked.length < 3; v++) add({ value: answer + v + 2 });
+  // last resort, nearest numbers first on both sides (the ceiling may leave no room above)
+  for (let v = 2; picked.length < 3 && v < 10_000; v++) {
+    add({ value: answer + v });
+    add({ value: answer - v });
+  }
   for (const p of picked) if (p.tag) misconceptionMap[p.value] = p.tag;
   const choices: Choice[] = rng.shuffle([
     { value: answer },
