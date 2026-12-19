@@ -91,8 +91,9 @@ export const ProfileSchema = v.object({
   friendFed: nonNeg,
   decorSeen: nonNeg,
   stamps: v.array(v.pipe(v.string(), v.maxLength(10))),
-  lastIsland: v.picklist([1, 2]),
+  lastIsland: v.picklist([1, 2, 3]),
   island2Seen: v.boolean(),
+  island3Seen: v.boolean(),
   notebookDone: v.array(v.pipe(v.string(), v.maxLength(80))),
   version: v.literal(PROFILE_VERSION),
 });
@@ -135,6 +136,15 @@ const MIGRATIONS: ((p: Raw) => Raw)[] = [
   }),
   // v9 → v10 (V2 6.3): the wrong-answer notebook starts empty
   (p) => ({ ...p, notebookDone: [], version: 10 }),
+  // v10 → v11 (V2 7.3): the toy-town cloud island — its stages get empty records, its boat card is unseen
+  (p) => ({
+    ...p,
+    stageStats: fillStages(p.stageStats, () => ({ stars: 0, plays: 0, bestCorrect: 0 })),
+    tutorialSeen: fillStages(p.tutorialSeen, () => false),
+    maps: fillStages(p.maps, () => 1),
+    island3Seen: false,
+    version: 11,
+  }),
 ];
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */

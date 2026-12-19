@@ -68,7 +68,7 @@ async function enter(page: Page, stage: string, step: number) {
       const two = ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'].includes(
         s as string,
       );
-      st.sail(two ? 2 : 1);
+      st.sail(s === 'elevator' ? 3 : two ? 2 : 1);
       st.select(s);
       st.go('intro');
     },

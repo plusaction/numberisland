@@ -7,11 +7,12 @@ const now = '2026-01-01T00:00:00.000Z';
 
 describe('[D64] 두 번째 섬', () => {
   it('every stage lives on exactly one island', () => {
-    const all = [...ISLAND_STAGES[1], ...ISLAND_STAGES[2]];
+    const all = [...ISLAND_STAGES[1], ...ISLAND_STAGES[2], ...ISLAND_STAGES[3]];
     expect(new Set(all).size).toBe(all.length);
     expect([...all].sort()).toEqual([...STAGE_IDS].sort());
     for (const s of ISLAND_STAGES[2]) expect(islandOf(s)).toBe(2);
     for (const s of ISLAND_STAGES[1]) expect(islandOf(s)).toBe(1);
+    for (const s of ISLAND_STAGES[3]) expect(islandOf(s)).toBe(3);
   });
 
   it('opens only after each first-island game is played once, and never closes again', () => {

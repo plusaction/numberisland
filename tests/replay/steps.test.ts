@@ -5,6 +5,7 @@ import { bombModule } from '../../src/stages/bomb/index';
 import { bubbleModule } from '../../src/stages/bubble/index';
 import { cardModule } from '../../src/stages/cardbattle/index';
 import { castleModule } from '../../src/stages/castle/index';
+import { elevatorModule } from '../../src/stages/elevator/index';
 import { escapeModule } from '../../src/stages/escape/index';
 import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
@@ -35,6 +36,7 @@ const MODULES = [
   ['bee', beeModule],
   ['castle', castleModule],
   ['rocket', rocketModule],
+  ['elevator', elevatorModule],
 ] as const;
 
 type Q = { operands: number[]; result: number; answer: number; skill: string; ops: string[] };

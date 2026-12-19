@@ -6,7 +6,7 @@ import type { LevelId, SkillId } from './edu/types';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 10;
+export const PROFILE_VERSION = 11;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -87,6 +87,8 @@ export interface Profile {
   lastIsland: IslandId;
   /** The "the boat is ready!" card for the rainbow island has been shown (it shows once). */
   island2Seen: boolean;
+  /** The same card for the toy-town cloud island (V2 7.3). */
+  island3Seen: boolean;
   /** Wrong-answer notebook (V2 6.3): questions answered right again from the notebook (newest 200). */
   notebookDone: string[];
   version: number;
@@ -139,6 +141,7 @@ export function defaultProfile(id: string, nickname: string, now: string): Profi
     stamps: [],
     lastIsland: 1,
     island2Seen: false,
+    island3Seen: false,
     notebookDone: [],
     version: PROFILE_VERSION,
   };

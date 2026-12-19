@@ -42,6 +42,7 @@ import { WAVES_SEA } from '../../engine/water/waves';
 import { type RenderWorld, SKIES } from '../../engine/world';
 import type { ActionSnapshot } from '../../infra/input/input';
 import type { PointerInfo, SceneController } from '../common/controller';
+import { type CityIsland, cityIsland } from './city-island';
 import { DECOR_SIZE, DECOR_SPOT, type Decor, decorModel } from './decor';
 import { createFriend } from './friend';
 import { portalModel } from './portal-models';
@@ -53,6 +54,7 @@ const ZONE_COLOR = {
   collect: PALETTE.sky,
   together: PALETTE.lavender,
   rainbow: '#ffc4e1',
+  city: '#ffe08a',
 } as const;
 /** Portal angles: block (left), collect (front-right), together (back). */
 const ANGLES: Record<StageId, number> = {
@@ -73,9 +75,11 @@ const ANGLES: Record<StageId, number> = {
   bee: 135,
   castle: 180,
   rocket: 225,
+  // 구름 도시 (V2 7.3): four portals every 90°, the first one facing the boat landing
+  elevator: 270,
 };
 /** Where the boat waits in the sea, per island (between portals, so it never hides one). */
-const BOAT_ANGLE: Record<IslandId, number> = { 1: 117, 2: 247.5 };
+const BOAT_ANGLE: Record<IslandId, number> = { 1: 117, 2: 247.5, 3: 225 };
 /** Move angle `a` (radians) to 16° beside the nearest portal angle when it lies within 14° of it. */
 export function clearOfPortals(a: number, portalAngles: readonly number[]): number {
   const near = (14 * Math.PI) / 180;
@@ -94,6 +98,7 @@ const BOAT_R = 8.15;
 const LOOK: Record<IslandId, { sand: string; grass: string; crown: string; houses: boolean }> = {
   1: { sand: PALETTE.sand, grass: '#7cc96f', crown: '#5fb86c', houses: true },
   2: { sand: '#ffe0ef', grass: '#9fe3c4', crown: '#ffb3d1', houses: false },
+  3: { sand: '#f3f0ff', grass: '#bfe6a8', crown: '#ffd27a', houses: false },
 };
 
 export interface IslandOptions {
@@ -157,7 +162,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   /** The rainbow island's own rainbow (the first island earns its rainbow as a decoration). */
   let decorBow: Decor | null = null;
   const look = LOOK[islandId];
-  const rng = createRng(islandId === 1 ? 'island' : 'island-2');
+  const rng = createRng(islandId === 1 ? 'island' : `island-${islandId}`);
   const root = new Group();
   root.name = 'island';
   world.scene.add(root);
@@ -275,7 +280,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const crown = new Group();
   crown.position.y = 2.25;
   {
-    const treeRng = createRng(islandId === 1 ? 'island-tree' : 'island-2-tree');
+    const treeRng = createRng(islandId === 1 ? 'island-tree' : `island-${islandId}-tree`);
     const shade = (dl: number) => `#${new Color(look.crown).offsetHSL(0, 0, dl).getHexString()}`;
     const balls: [number, number, number, number, number][] = [
       // x, y, z, radius, lightness shift
@@ -445,7 +450,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     const sail = new Mesh(sailGeo, toyMaterial(PALETTE.white, { finish: 'satin' }));
     const flag = new Mesh(
       roundedBox(0.3, 0.18, 0.02, 0.01),
-      toyMaterial(islandId === 1 ? '#ff7fa8' : '#4fc3ff'),
+      toyMaterial(islandId === 1 ? '#ff7fa8' : islandId === 2 ? '#4fc3ff' : '#ffd84d'),
     );
     flag.position.set(0.17, 1.66, 0);
     for (const m of [hull, deck, mast, sail, flag]) {
@@ -479,6 +484,17 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   /** Balloons, sheep and birds that drift into the view toward a portal turn see-through (D68). */
   const inTheWay: Object3D[] = [];
   let land: RainbowIsland | null = null;
+  let city: CityIsland | null = null;
+  if (islandId === 3) {
+    // the toy town on a cloud (V2 7.3)
+    city = cityIsland({
+      portalDegs: ISLAND_STAGES[3].map((id) => ANGLES[id]),
+      boatDeg: BOAT_ANGLE[3],
+      calm: opts.reducedMotion,
+    });
+    root.add(city.group);
+    obstacles.push(...city.obstacles);
+  }
   if (islandId === 2) {
     // the island's own landscape: ring path, waterfall pond + rainbow bridge, candy trees (V2 4.2)
     land = rainbowIsland({
@@ -693,7 +709,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     setFruits,
     setMeta(meta) {
       // each island shows its own ten: the first island DECOR[0..9], the rainbow island DECOR[10..19] (V2 R5)
-      const from = islandId === 1 ? 0 : DECOR_PER_ISLAND;
+      const from = (islandId - 1) * DECOR_PER_ISLAND;
       DECOR.slice(from, Math.min(from + DECOR_PER_ISLAND, Math.max(from, meta.decor))).forEach((id, k) => {
         const i = from + k;
         if (decor.has(id)) return;
@@ -751,6 +767,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       }
       crown.scale.setScalar(1 + Math.sin(t * 1.3) * 0.015);
       land?.update(dt);
+      city?.update(dt);
       if (!opts.reducedMotion) {
         boat.position.y = -0.35 + Math.sin(t * 1.4) * 0.06;
         boat.rotation.x = Math.sin(t * 1.1) * 0.05;

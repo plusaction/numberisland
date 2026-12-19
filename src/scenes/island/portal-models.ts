@@ -691,6 +691,27 @@ function rocket(g: Group) {
   g.add(r);
 }
 
+/** 🏢 숫자 엘리베이터: a little toy tower with lift doors, a floor display and ▲▼ buttons. */
+function elevator(g: Group) {
+  part(g, roundedBox(0.9, 0.08, 0.7, 0.03), '#e9edf5', { at: [0, 0.04, 0] });
+  part(g, roundedBox(0.66, 1.15, 0.5, 0.06), '#7fd3f0', { at: [0, 0.65, -0.05] });
+  // floors (stripes) and windows up the tower
+  for (let i = 0; i < 3; i++)
+    part(g, roundedBox(0.7, 0.04, 0.54, 0.015), PALETTE.white, { at: [0, 0.42 + i * 0.32, -0.05] });
+  // lift doors with a gap, a frame and the floor display above them
+  part(g, roundedBox(0.44, 0.56, 0.04, 0.02), '#ffd84d', { at: [0, 0.4, 0.21] });
+  part(g, roundedBox(0.19, 0.5, 0.03, 0.015), '#e9edf5', { at: [-0.1, 0.38, 0.235] });
+  part(g, roundedBox(0.19, 0.5, 0.03, 0.015), '#e9edf5', { at: [0.1, 0.38, 0.235] });
+  part(g, roundedBox(0.3, 0.12, 0.03, 0.02), '#ff8fa3', { at: [0, 0.78, 0.22] });
+  // ▲▼ buttons beside the doors
+  part(g, new ConeGeometry(0.05, 0.08, 3), '#8ee6a8', { at: [0.29, 0.5, 0.22], rot: [Math.PI / 2, 0, 0] });
+  part(g, new ConeGeometry(0.05, 0.08, 3), '#ff8fa3', { at: [0.29, 0.36, 0.22], rot: [-Math.PI / 2, 0, 0] });
+  // roof with a little flag
+  part(g, new ConeGeometry(0.46, 0.3, 4), '#9f8cff', { at: [0, 1.38, -0.05], rot: [0, Math.PI / 4, 0] });
+  part(g, roundedBox(0.03, 0.3, 0.03, 0.01), PALETTE.white, { at: [0, 1.65, -0.05] });
+  part(g, roundedBox(0.18, 0.1, 0.02, 0.01), '#ffd84d', { at: [0.1, 1.74, -0.05] });
+}
+
 const BUILD: Record<StageId, (g: Group) => void> = {
   bomb,
   zombie,
@@ -708,6 +729,7 @@ const BUILD: Record<StageId, (g: Group) => void> = {
   bee,
   castle,
   rocket,
+  elevator,
 };
 
 export function portalModel(stage: StageId): Group {

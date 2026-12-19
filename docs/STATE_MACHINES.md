@@ -291,6 +291,26 @@ stateDiagram-v2
 | hover | — | 예 | play | wrong: it stops in mid-air, shows where it is, floats back up |
 | done | — | — | — | round over |
 
+### 🏢 숫자 엘리베이터 (`elevator`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> arrive
+  play --> oops
+  arrive --> play
+  arrive --> done
+  oops --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | arrive, oops | ride with the place keys, ring the bell |
+| arrive | — | 예 | play, done | right floor: doors open, friend hops out |
+| oops | — | 예 | play | wrong floor: a silly floor, the lift stays |
+| done | — | — | — | round over |
+
 ### ③ 숫자 낚시 (`fishing`)
 
 ```mermaid

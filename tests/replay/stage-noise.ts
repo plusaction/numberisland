@@ -5,6 +5,7 @@ import { bombModule } from '../../src/stages/bomb/index';
 import { bubbleModule } from '../../src/stages/bubble/index';
 import { cardModule } from '../../src/stages/cardbattle/index';
 import { castleModule } from '../../src/stages/castle/index';
+import { elevatorModule } from '../../src/stages/elevator/index';
 import { escapeModule } from '../../src/stages/escape/index';
 import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
@@ -51,6 +52,13 @@ export const noise: Record<string, (s: Any, r: Rand, m: Any) => Any[]> = {
     r.chance(0.15) ? [{ t: 'check' }] : r.chance(0.05) ? [{ t: 'hint' }] : [{ t: 'block', id: r.int(0, 3) }],
   bee: (_s, r) =>
     r.chance(0.1) ? [{ t: 'hint' }] : r.chance(0.1) ? [{ t: 'undo' }] : [{ t: 'tap', id: r.int(0, 5) }],
+  // a child mashing the lift keys: a ▲/▼ key now and then the bell (ids 300.. and 399)
+  elevator: (_s, r) =>
+    r.chance(0.15)
+      ? [{ t: 'press', id: 399 }]
+      : r.chance(0.05)
+        ? [{ t: 'hint' }]
+        : [{ t: 'press', id: 300 + r.int(0, 7) }],
   zombie: (_s, r) => [
     r.chance(0.25) ? { t: 'aim', who: r.chance(0.5) ? 1 : 0 } : { t: 'card', id: r.int(0, 3) },
   ],
@@ -73,4 +81,5 @@ export const MODULES = [
   beeModule,
   castleModule,
   rocketModule,
+  elevatorModule,
 ] as const;

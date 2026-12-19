@@ -5,7 +5,7 @@ import { useWorld } from '../../app/WorldHost';
 import type { GameStore } from '../../application/stores/game';
 import { stageBadges } from '../../domain/badges';
 import { BALANCE } from '../../domain/balance';
-import { island2Progress, islandOpen } from '../../domain/islands';
+import { boatRoutes, islandOpen, islandProgress } from '../../domain/islands';
 import {
   DECOR,
   DECOR_PER_ISLAND,
@@ -63,6 +63,7 @@ function islandMeta(p: Profile): IslandMeta {
 const ORDERS: Record<IslandId, StageId[]> = {
   1: ['bomb', 'zombie', 'fishing', 'slime', 'escape', 'pizza', 'cardbattle', 'race'],
   2: ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'],
+  3: ['elevator'],
 };
 
 export function HubScreen({
@@ -135,12 +136,14 @@ export function HubScreen({
   const feedRef = useRef(feed);
   feedRef.current = feed;
   /** The boat: sail to the other island when it is open, else say how it opens (no pressure, no timer). */
-  const boat = () => {
+  const boat = (pick?: IslandId) => {
     const p = store.getState().profile;
     if (!p || sheetRef.current) return;
-    const to: IslandId = islandOf(store.getState().selected) === 1 ? 2 : 1;
+    const here = islandOf(store.getState().selected);
+    // the 3D boat and the B key take the first route; each top-bar key names its own island
+    const to: IslandId = pick ?? boatRoutes(p, here)[0]?.to ?? (here === 1 ? 2 : 1);
     if (!islandOpen(p, to)) {
-      const prog = island2Progress(p);
+      const prog = islandProgress(p, to);
       say(
         `${ko.islands.locked} · ${fmt(ko.islands.left, { names: prog.left.map((s) => ko.stages[s].name).join(', ') })}`,
       );
@@ -294,7 +297,9 @@ export function HubScreen({
         </button>
       </header>
       <aside className="hub-meta" aria-label={ko.daily.title}>
-        <IslandPill profile={profile} island={island} onClick={boat} />
+        {boatRoutes(profile, island).map((r, i) => (
+          <IslandPill key={r.to} profile={profile} to={r.to} first={i === 0} onClick={() => boat(r.to)} />
+        ))}
         <button
           type="button"
           className="pill meta-pill"
@@ -382,6 +387,27 @@ export function HubScreen({
           >
             {rest === 'day' ? ko.rest.dayOk : ko.rest.ok}
           </Button>
+        </div>
+      )}
+      {island === 2 && !trip && !profile.island3Seen && islandOpen(profile, 3) && (
+        <div className="rest-card card" role="status" data-testid="boat-ready-3">
+          <p className="stage-name">⛵ {ko.islands.ready}</p>
+          <p className="mt-1 text-xl">{ko.islands.readyBody3}</p>
+          <div className="mt-3 flex justify-center gap-3">
+            <Button
+              tone="primary"
+              data-testid="boat-go-3"
+              onClick={() => {
+                store.getState().setProfile({ ...profile, island3Seen: true });
+                setTrip(3);
+              }}
+            >
+              {ko.islands.go}
+            </Button>
+            <Button onClick={() => store.getState().setProfile({ ...profile, island3Seen: true })}>
+              {ko.islands.later}
+            </Button>
+          </div>
         </div>
       )}
       {island === 1 && !trip && !profile.island2Seen && islandOpen(profile, 2) && (
@@ -538,24 +564,37 @@ export function HubScreen({
 }
 
 /** The top-bar boat key: where it goes, or how many first-island games are done until it can (D64). */
-function IslandPill({ profile, island, onClick }: { profile: Profile; island: IslandId; onClick(): void }) {
-  const to: IslandId = island === 1 ? 2 : 1;
+function IslandPill({
+  profile,
+  to,
+  first,
+  onClick,
+}: {
+  profile: Profile;
+  to: IslandId;
+  /** The first route keeps the plain `boat` test id (the 3D boat and the B key go there too). */
+  first: boolean;
+  onClick(): void;
+}) {
   const open = islandOpen(profile, to);
-  const prog = island2Progress(profile);
+  const prog = islandProgress(profile, to);
   return (
     <button
       type="button"
       className={`pill meta-pill island-pill${open ? ' island-open' : ''}`}
-      data-testid="boat"
+      data-testid={first ? 'boat' : `boat-${to}`}
+      data-to={to}
       data-open={open}
       data-done={prog.done}
       onClick={onClick}
     >
       <span aria-hidden="true">{open ? '⛵' : '🔒'}</span>
-      <span className="island-name">{to === 2 ? ko.islands.to2 : ko.islands.to1}</span>
+      <span className="island-name">
+        {to === 3 ? ko.islands.to3 : to === 2 ? ko.islands.to2 : ko.islands.to1}
+      </span>
       {!open && (
         <span className="daily-dots" aria-hidden="true">
-          {ISLAND_STAGES[1].map((s) => (
+          {ISLAND_STAGES[(to - 1) as IslandId].map((s) => (
             <span key={s} className={profile.stageStats[s].plays > 0 ? 'daily-dot daily-on' : 'daily-dot'} />
           ))}
         </span>
