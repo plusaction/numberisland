@@ -72,7 +72,10 @@ export function cityIsland(o: { portalDegs: readonly number[]; boatDeg: number; 
     let y = 0;
     for (let f = 0; f < floors; f++) {
       const h = 0.42 + rng.float() * 0.12;
-      const block = new Mesh(roundedBox(w, h, w, 0.06), toyMaterial(rng.pick(BLOCKS)));
+      const block = new Mesh(
+        roundedBox(w, h, w, 0.06),
+        toyMaterial(rng.pick(BLOCKS), { finish: 'satin', rimStrength: 0.35 }),
+      );
       block.position.y = y + h / 2;
       block.rotation.y = (rng.float() - 0.5) * 0.25;
       b.add(block);

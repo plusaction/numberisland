@@ -5,6 +5,9 @@
  */
 import { useRef } from 'react';
 
+/** Digit colour by place: ones · tens · hundreds · thousands (V2 art review: big numbers had ink hundreds). */
+const PLACE_CLASS = ['d-ones', 'd-tens', 'd-hundreds', 'd-thousands'];
+
 type Token =
   | { kind: 'icon'; text: string }
   | { kind: 'num'; text: string }
@@ -43,7 +46,7 @@ function Digits({ text }: { text: string }) {
         const place = digits.length - 1 - i;
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: digits of one number, fixed order
-          <span key={i} className={place === 0 ? 'd-ones' : place === 1 ? 'd-tens' : ''}>
+          <span key={i} className={PLACE_CLASS[place] ?? 'd-thousands'}>
             {d}
           </span>
         );

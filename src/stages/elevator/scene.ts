@@ -11,6 +11,7 @@ import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { duck } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
+import { placeColor } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
@@ -80,7 +81,7 @@ export function createElevatorScene(
   const juice = juiceKit(ctx, world.camera);
   const env = startStageMap(world, root, ctx, ELEVATOR_MOODS);
   const look = ELEVATOR_LOOKS[env.map] as (typeof ELEVATOR_LOOKS)[number];
-  root.add(mapDiorama(look.shape, look.ground, 7));
+  root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
   dressElevator(env.map, root, env.life);
 
   // ── the tower: back wall, two side pillars, a glass shaft with floor bars sliding past
@@ -219,7 +220,12 @@ export function createElevatorScene(
       arrow.rotation.x = up ? -Math.PI / 2 : Math.PI / 2;
       arrow.position.set(0, 0.27, up ? -0.22 : 0.22);
       g.add(base, arrow);
-      const label = new NumberLabel(`${up ? '+' : '-'}${Math.abs(k.step)}`, { size: 0.3, placeColors: true });
+      // one colour per key: the place it moves ("+10" all blue), not a two-colour "1 0" (V2 art review)
+      const label = new NumberLabel(`${up ? '+' : '-'}${Math.abs(k.step)}`, {
+        size: 0.38,
+        tint: placeColor(Math.abs(k.step)),
+        placeColors: false,
+      });
       label.position.set(0, 0.5, 0.12);
       g.add(label);
       const proxy = hitCylinder(0.5, 0.9, k.id);

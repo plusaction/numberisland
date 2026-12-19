@@ -17,6 +17,9 @@
   --color-lavender: #b9a6f2;
   --color-ones: #22a654;
   --color-tens: #2f6fe8;
+  /* hundreds and thousands: the same place colours as the 3D digits (PLACE_COLORS), never plain ink */
+  --color-hundreds: #8a46dc;
+  --color-thousands: #c98a00;
   --color-op-minus: #2f86d6; /* maths signs (D63): bright, never dark ink — same as SIGN_COLORS */
   --color-op-plus: #e8508a;
   --color-op-eq: #1f9f74;
@@ -1603,6 +1606,12 @@
   }
   .d-tens {
     color: var(--color-tens);
+  }
+  .d-hundreds {
+    color: var(--color-hundreds);
+  }
+  .d-thousands {
+    color: var(--color-thousands);
   }
 }
 

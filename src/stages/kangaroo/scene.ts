@@ -12,6 +12,7 @@ import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { kangaroo } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
+import { placeColor } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
@@ -39,7 +40,13 @@ import {
   MAX_TRAIL,
 } from './rules';
 
-const SIZE_COLOR: Record<number, string> = { 1: '#ff8fbf', 10: '#ffb36b', 100: '#7fc8ff', 1000: '#c49bff' };
+/** Hop sizes wear their place colour (1 green · 10 blue · 100 purple · 1000 gold), like every digit (V2 art review). */
+const SIZE_COLOR: Record<number, string> = {
+  1: placeColor(1),
+  10: placeColor(10),
+  100: placeColor(100),
+  1000: placeColor(1000),
+};
 /** Width of the number line on the table (narrower on a tall phone screen, so it can come closer). */
 const WIDE = 8.4;
 const NARROW = 5.6;
@@ -72,7 +79,7 @@ export function createKangarooScene(
   const juice = juiceKit(ctx, world.camera);
   const env = startStageMap(world, root, ctx, KANGAROO_MOODS);
   const look = KANGAROO_LOOKS[env.map] as (typeof KANGAROO_LOOKS)[number];
-  root.add(mapDiorama(look.shape, look.ground, 7));
+  root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
   dressKangaroo(env.map, root, env.life);
 
   // ── the number line
@@ -240,8 +247,9 @@ export function createKangarooScene(
       dot.position.set(fwd ? -0.33 : 0.33, 0.22, 0.2);
       g.add(body, nose, dot);
       const label = new NumberLabel(`${fwd ? '+' : '-'}${Math.abs(k.step)}`, {
-        size: 0.28,
-        placeColors: true,
+        size: 0.34,
+        tint: placeColor(k.step),
+        placeColors: false,
       });
       label.position.set(0, 0.42, 0.05);
       g.add(label);
@@ -328,7 +336,7 @@ export function createKangarooScene(
         if (kv) kv.pulse = 1;
         hopLabel.set(`${state.spot > prev.spot ? '+' : '-'}${size}`);
         hopLabel.visible = true;
-        hopLabel.position.set((clampX(hopFrom) + clampX(hopTo)) / 2, 0.7 + hopH * 0.6, LINE_Z);
+        hopLabel.position.set((clampX(hopFrom) + clampX(hopTo)) / 2, 1.25 + hopH * 0.5, LINE_Z); // over the tick numbers
         if (isRound(state.spot)) {
           star.visible = true;
           starT = 0;
@@ -366,6 +374,8 @@ export function createKangarooScene(
       roo.scale.set(ROO * ks.x, ROO * ks.y, ROO * ks.z);
       joey.position.y = 0.42 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 2.4)) * 0.04 + joy * 0.1);
       spotLabel.set(state.spot);
+      // standing on the start stone: one number is enough (the one over its head)
+      startLabel.visible = Math.abs(shownX - xOf(p.start)) > 0.5;
       spotLabel.position.set(shownX, 1.85 + lift + joy, LINE_Z + 0.1);
       if (star.visible) {
         starT += vdt;

@@ -100,7 +100,7 @@ export const ko = {
     collect: '모으고 맞추기',
     together: '같이 하기',
     rainbow: '무지개 섬',
-    city: '장난감 도시',
+    city: '구름 도시',
   },
   /** The two islands and the boat between them (D64). */
   islands: {

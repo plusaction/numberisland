@@ -96,7 +96,7 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
   const juice = juiceKit(ctx, world.camera);
   const env = startStageMap(world, root, ctx, PARCEL_MOODS);
   const look = PARCEL_LOOKS[env.map] as (typeof PARCEL_LOOKS)[number];
-  root.add(mapDiorama(look.shape, look.ground, 7));
+  root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
   dressParcel(env.map, root, env.life);
 
   // ── the slanted shelf: everything on it lives in its plane (x right, y up the slope)
@@ -156,10 +156,14 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
     picks.set(id, { id, group: g, pulse: 0 });
   };
   const ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+  // the parcels' digits take the colour of the box they go into (ones green, tens blue …)
+  const digitLabels: NumberLabel[] = [];
+  let tintCol = -1;
   ORDER.forEach((d, k) => {
     const g = crate(0.62, 0.42, '#e8b07a', false);
-    const label = new NumberLabel(d, { size: 0.36, placeColors: true });
-    label.position.set(0, 0.72, 0.05);
+    const label = new NumberLabel(d, { size: 0.4, tint: placeTint(0), placeColors: false });
+    label.position.set(0, 0.7, 0);
+    digitLabels.push(label);
     g.add(label);
     const row = k < 5 ? 0 : 1;
     addPick(DIGIT_ID + d, g, ((k % 5) - 2) * 0.95, row === 0 ? -0.35 : 0.65);
@@ -317,6 +321,10 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
       marks.forEach((m, i) => {
         m.label.visible = !!state.marks[i];
       });
+      if (tintCol !== state.cursor) {
+        tintCol = state.cursor;
+        for (const l of digitLabels) l.setTint(placeTint(state.cursor));
+      }
       const cur = boxes.get(state.cursor);
       frame.visible = state.phase === 'play' && !!cur;
       if (cur) {

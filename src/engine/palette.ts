@@ -17,6 +17,10 @@ export const PALETTE = {
 
 /** Place-value colors + shapes (global rule, SPEC §7.3): ones/tens/hundreds/thousands. */
 export const PLACE_COLORS = ['#22a654', '#2f6fe8', '#8a46dc', '#d99a00'] as const;
+/** The place colour of a power of ten (1 → ones green, 10 → tens blue, 100 → purple, 1000 → gold). */
+export const placeColor = (unit: number): string =>
+  PLACE_COLORS[Math.max(0, Math.min(3, Math.round(Math.log10(Math.max(1, Math.abs(unit))))))] ??
+  PLACE_COLORS[0];
 export const PLACE_MARKS = ['●', '▬', '★', '◆'] as const;
 
 /**

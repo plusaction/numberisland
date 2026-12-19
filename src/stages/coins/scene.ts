@@ -11,6 +11,7 @@ import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { cat } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
+import { placeColor } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
@@ -40,7 +41,8 @@ import {
 } from './rules';
 
 /** Coin colours per kind (each also carries its number, so colour is never the only cue). */
-const COIN_COLOR: Record<number, string> = { 1000: '#9fd8ff', 100: '#ffd84d', 10: '#ffb36b', 1: '#e9edf5' };
+/** Coins wear a light tint of their place colour (1 green · 10 blue · 100 purple · 1000 gold, V2 art review). */
+const COIN_COLOR: Record<number, string> = { 1000: '#ffd84d', 100: '#c9a6ff', 10: '#9fc2ff', 1: '#9fe6b4' };
 const COIN_R: Record<number, number> = { 1000: 0.34, 100: 0.3, 10: 0.26, 1: 0.22 };
 
 interface KeyView {
@@ -77,7 +79,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const juice = juiceKit(ctx, world.camera);
   const env = startStageMap(world, root, ctx, COINS_MOODS);
   const look = COINS_LOOKS[env.map] as (typeof COINS_LOOKS)[number];
-  root.add(mapDiorama(look.shape, look.ground, 7));
+  root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
   dressCoins(env.map, root, env.life);
 
   // ── the stall: counter, posts, a striped awning, the cat behind the counter
@@ -203,8 +205,9 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         g.add(plate);
       }
       const label = new NumberLabel(`${put ? '+' : '-'}${k.coin}`, {
-        size: put ? 0.28 : 0.24,
-        placeColors: true,
+        size: put ? 0.34 : 0.3,
+        tint: placeColor(k.coin),
+        placeColors: false,
       });
       label.position.set(0, put ? 0.45 : 0.38, 0.05);
       g.add(label);
