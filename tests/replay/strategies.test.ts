@@ -9,6 +9,8 @@ import { elevatorModule } from '../../src/stages/elevator/index';
 import { BELL_ID, keys as liftKeys, ridePlan, TOP_FLOOR } from '../../src/stages/elevator/rules';
 import { kangarooModule } from '../../src/stages/kangaroo/index';
 import { hopKeys, hopPlan, LINE_END } from '../../src/stages/kangaroo/rules';
+import { parcelModule } from '../../src/stages/parcel/index';
+import { deliverPlan } from '../../src/stages/parcel/rules';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { COUNT_MAX, countable, solvePizza } from '../../src/stages/pizza/rules';
 import { raceModule } from '../../src/stages/race/index';
@@ -142,6 +144,15 @@ const CASES: Case[] = [
         countable(s.order) && s.order.answer <= COUNT_MAX
           ? [...Array.from({ length: s.order.answer }, () => ({ t: 'add' })), { t: 'packed' }]
           : solvePizza(s),
+    },
+  },
+  {
+    stage: 'parcel',
+    mod: parcelModule,
+    a: { name: '올림·내림을 동그라미에 표시하며', plan: (s) => deliverPlan(s.puzzle, s) },
+    b: {
+      name: '표시 없이 머릿속으로 기억하며',
+      plan: (s) => deliverPlan(s.puzzle, s).filter((a: Any) => a.t !== 'mark'),
     },
   },
   {
