@@ -226,7 +226,7 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
     );
   };
 
-  const juice = juiceKit(ctx, world.camera);
+  const juice = juiceKit(ctx, world.camera, { squash: [wall, banner] });
 
   return {
     sync(state, prev, dt) {

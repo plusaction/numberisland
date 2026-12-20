@@ -225,7 +225,7 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
     applyBoost();
   };
 
-  const juice = juiceKit(ctx, world.camera);
+  const juice = juiceKit(ctx, world.camera, { squash: [train] });
 
   return {
     sync(state, prev, dt) {

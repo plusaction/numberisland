@@ -194,7 +194,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     );
   };
 
-  const juice = juiceKit(ctx, world.camera);
+  const juice = juiceKit(ctx, world.camera, { squash: [rocket.g] });
 
   return {
     sync(state, prev, dt) {

@@ -221,7 +221,7 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
     applyBoost();
   };
 
-  const juice = juiceKit(ctx, world.camera);
+  const juice = juiceKit(ctx, world.camera, { squash: [bee.g] });
 
   return {
     sync(state, prev, dt) {

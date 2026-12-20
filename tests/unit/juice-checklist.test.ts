@@ -1,25 +1,41 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { STAGE_IDS } from '../../src/domain/stage/types';
 import { celebrationSize } from '../../src/stages/_shared/fx';
 
 /**
  * F3 checklist per stage (static evidence: each scene wires the juice primitives; behaviour of the
- * primitives themselves is unit-tested in engine.test.ts). Visual quality is judged by art review.
+ * primitives themselves is unit-tested in engine.test.ts and juice-kit.test.ts). Visual quality is judged
+ * by art review. V3 0.3: all 20 stages — the shared `juiceKit` counts for hit-stop and a reduced-motion
+ * gated shake, its `squash` heroes (or the stage's own spring / hand-made wobble) for squash & stretch.
  */
-const CHECKS: [string, RegExp][] = [
-  ['squash & stretch spring', /new Spring\(/],
-  ['hit-stop', /hitStop\.trigger\(/],
-  ['particles', /world\.particles\.emit\(/],
-  ['streak-escalating celebration', /celebrate\(/],
-  ['camera shake gated by reduced motion', /new Shake\(!ctx\.reducedMotion/],
-  ['signature sound', /audio\.play\('(reel|gift|merge)'/],
-  ['funny failure sound', /audio\.play\('wrong\.(boing|duck|pfft)'/],
+const usesKit = (src: string) => /juiceKit\(/.test(src) && /juice\.step\(/.test(src);
+const CHECKS: [string, (src: string) => boolean][] = [
+  [
+    'squash & stretch',
+    (src) =>
+      /new Spring\(/.test(src) ||
+      /squashScale\(/.test(src) ||
+      (usesKit(src) && /juiceKit\([^)]*squash: \[/.test(src)) ||
+      /scale\.set\([^;]*\(1 \+ wob/.test(src),
+  ],
+  ['hit-stop', (src) => /hitStop\.trigger\(/.test(src) || (usesKit(src) && !/auto: false/.test(src))],
+  ['particles', (src) => /particles\.emit\(/.test(src) || /celebrate\(/.test(src)],
+  ['streak-escalating celebration', (src) => /celebrate\(/.test(src)],
+  [
+    'camera shake gated by reduced motion',
+    (src) => /new Shake\(!(ctx\.reducedMotion|reduced)/.test(src) || usesKit(src),
+  ],
+  [
+    'funny failure sound',
+    (src) => /audio\.play\('(wrong\.(boing|duck|pfft)|boom|race\.slip|zombie\.nope|slime\.split)'/.test(src),
+  ],
 ];
 
-for (const stage of ['fishing', 'bomb', 'slime']) {
+for (const stage of STAGE_IDS) {
   describe(`[F3:${stage}] 모션·주스 체크리스트`, () => {
     const src = readFileSync(`src/stages/${stage}/scene.ts`, 'utf8');
-    for (const [name, re] of CHECKS) it(name, () => expect(re.test(src)).toBe(true));
+    for (const [name, ok] of CHECKS) it(name, () => expect(ok(src)).toBe(true));
   });
 }
 

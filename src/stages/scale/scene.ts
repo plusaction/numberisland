@@ -240,7 +240,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
     wasPlaced = null;
   };
 
-  const juice = juiceKit(ctx, world.camera);
+  const juice = juiceKit(ctx, world.camera, { squash: [leftG, rightG] });
 
   return {
     sync(state, prev, dt) {

@@ -301,7 +301,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     applyBoost();
   };
 
-  const juice = juiceKit(ctx, world.camera);
+  const juice = juiceKit(ctx, world.camera, { squash: [customer] });
 
   return {
     sync(state, prev, dt) {

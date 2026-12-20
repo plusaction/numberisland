@@ -24,6 +24,7 @@ import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
 import { disposeTree, hitCylinder, hitId, mapDiorama, stageCamera } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
+import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { dressFrog, FROG_LOOKS, FROG_MOODS } from './maps';
@@ -121,6 +122,8 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   let wasGolden = false;
   const spring = new Spring(0, 260, 12);
   const hitStop = new HitStop();
+  // the splash comes when the frog lands, not when the card is played: the camera wobble is timed here
+  const juice = juiceKit(ctx, world.camera, { auto: false });
 
   // target marker: a pink ring round the pad + a little flag
   const target = new Group();
@@ -254,6 +257,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   return {
     sync(state, prev, dt) {
       env.update(dt);
+      juice.step(state, prev, dt);
       const vdt = hitStop.filter(dt);
       t += vdt;
       const p = state.puzzle;
@@ -337,6 +341,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
             audio.play('wrong.boing', { delay: 0.55 });
             world.particles.emit('droplet', tmp, 24);
             hitStop.trigger(60);
+            juice.wobble();
           }
         }
         // a wrong pad: after a moment the frog paddles back to the start (low in the water)
