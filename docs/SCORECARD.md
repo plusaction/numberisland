@@ -3,17 +3,17 @@
 ## 최종 인수 보고 (자동 섹션)
 
 <!-- AUTO:START -->
-> 자동 생성 `pnpm check:score` (2026-12-19, GPU 없음 → F6·S3/S5 일부는 HUMAN)
+> 자동 생성 `pnpm check:score` (2026-12-20, GPU 없음 → F6·S3/S5 일부는 HUMAN)
 > **점수 부풀림 방지**: 증거(통과한 태그 테스트·파일)가 없으면 0점. REVIEW 항목은 리뷰어 판정 전 0점. HUMAN 항목은 `docs/HUMAN_INPUT.md` 입력 전 0점.
 
 | 축 | 비-HUMAN 점수 / 만점 | HUMAN 입력 | 확정 점수 | 에이전트 게이트 | 96 달성 |
 |---|---|---|---|---|---|
 | E 교육성 | 55 / 85 | 0 | 55 | ❌ | ❌ |
 | G 게임성 | 12.5 / 75 | 0 | 12.5 | ❌ | ❌ |
-| F 흥미성 | 17.3 / 67 | 0 | 17.3 | ❌ | ❌ |
+| F 흥미성 | 17.5 / 67 | 0 | 17.5 | ❌ | ❌ |
 | P 지속성 | 36 / 67 | 0 | 36 | ❌ | ❌ |
-| A 성취감·기대감 | 19 / 70 | 0 | 19 | ❌ | ❌ |
-| S 안전·접근성·엔지니어링 | 57 / 100 | 0 | 57 | ❌ | ❌ |
+| A 성취감·기대감 | 14 / 70 | 0 | 14 | ❌ | ❌ |
+| S 안전·접근성·엔지니어링 | 45 / 100 | 0 | 45 | ❌ | ❌ |
 
 | ID | 항목 | 종류 | 배점 | 자동 증거 | 리뷰어 | 확정 | 근거 |
 |---|---|---|---|---|---|---|---|
@@ -21,24 +21,24 @@
 | E2a | 교과 정렬 문서화 | AUTO | 5 | 5 | 4 | 4 | 테스트 1개 통과 + docs/CURRICULUM_VERIFY.md / 리뷰어: M1 리뷰: 생성 예시 열이 오해 소지 |
 | E2b | 교과 정렬 사람 확인 | HUMAN | 5 | — | — | 0 | HUMAN 입력 없음 → 0 |
 | E3 | 오개념 기반 오답·피드백 | AUTO | 12 | 12 | 7 | 7 | 테스트 3개 통과 / 리뷰어: M4 리뷰: 조각 합 기준 태그, 슬라임 피드백 없음 |
-| E4 | 힌트 4단계 | AUTO | 10 | 10 | 3 | 3 | 테스트 25개 통과 / 리뷰어: M4 리뷰: 스테이지 힌트가 정답 노출, 재도전 숫자 동일 |
+| E4 | 힌트 4단계 | AUTO | 10 | 10 | 3 | 3 | 테스트 23개 통과 / 리뷰어: M4 리뷰: 스테이지 힌트가 정답 노출, 재도전 숫자 동일 |
 | E5 | 적응 엔진 수렴 | AUTO | 15 | 15 | 10 | 10 | 테스트 13개 통과 / 리뷰어: M4 재리뷰: shift 수정 확인, 강등 미검증 |
 | E6 | 표현 다양성 | AUTO | 8 | 8 | 6 | 6 | 테스트 1개 통과 / 리뷰어: M1 리뷰: 시각 사양이 정답 누설, 렌더 없음 |
 | E7 | 문제 다양성 | AUTO | 10 | 10 | 6 | 6 | 테스트 4개 통과 / 리뷰어: M1 리뷰: A2 자체 면제, 교환법칙 중복 계산 |
 | E8 | 부모 리포트·오답노트 | AUTO | 10 | 10 | — | 10 | 테스트 7개 통과 |
 | E9 | 학습 효과 관찰 | HUMAN | 10 | — | — | 0 | HUMAN 입력 없음 → 0 |
 | G1 | 규칙 결정성·해결 가능성 | AUTO | 15 | 15 | 5 | 5 | 테스트 52개 통과, 스테이지 20/20 (fishing, bomb, slime, escape, cardbattle, pizza, race, zombie, frog, scale, fruit, bubble, train, bee, castle, rocket, elevator, coins, kangaroo, parcel) / 리뷰어: M4 재리뷰: 범위 단언 추가 |
-| G2 | 입력 반응 ≤100ms | AUTO | 10 | 10 | 0 | 0 | 테스트 40개 통과, 스테이지 20/20 (fishing, bomb, slime, escape, cardbattle, pizza, race, zombie, frog, scale, fruit, bubble, train, bee, castle, rocket, elevator, coins, kangaroo, parcel) / 리뷰어: M4 리뷰: 측정이 항상 1틱 |
-| G3 | 의미 있는 선택 | AUTO | 12 | 1.8 | 1 | 1 | 테스트 12개 통과, 스테이지 3/20 (fishing, bomb, slime) / 리뷰어: M4 리뷰: 전략 A/B가 탭 순서만 다름 |
-| G4 | 난이도 곡선 | AUTO | 12 | 1.8 | 1.5 | 1.5 | 테스트 3개 통과, 스테이지 3/20 (fishing, bomb, slime) / 리뷰어: M4 재리뷰: N=12, 레벨 곡선 없음 |
+| G2 | 입력 반응 ≤100ms | AUTO | 10 | 0 | 0 | 0 | 증거 없음 / 리뷰어: M4 리뷰: 측정이 항상 1틱 |
+| G3 | 의미 있는 선택 | AUTO | 12 | 6 | 1 | 1 | 테스트 19개 통과, 스테이지 10/20 (fishing, bomb, slime, kangaroo, elevator, coins, castle, pizza, parcel, race) / 리뷰어: M4 리뷰: 전략 A/B가 탭 순서만 다름 |
+| G4 | 난이도 곡선 | AUTO | 12 | 12 | 1.5 | 1.5 | 테스트 23개 통과, 스테이지 20/20 (fishing, bomb, slime, escape, cardbattle, pizza, race, zombie, frog, scale, fruit, bubble, train, bee, castle, rocket, elevator, coins, kangaroo, parcel) / 리뷰어: M4 재리뷰: N=12, 레벨 곡선 없음 |
 | G5 | 스테이지 개성 | REVIEW | 8 | 8 | 2 | 2 | 리뷰어 판정 필요 / 리뷰어: M4 리뷰: 3/8, 낚시·폭탄 조작 유사 |
 | G6 | 2P·협동 완성도 | AUTO | 10 | 0 | — | 0 | 증거 없음 |
-| G7 | 조작 편의 | AUTO | 8 | 8 | 3 | 3 | 테스트 21개 통과 / 리뷰어: M4 리뷰: H 힌트 미표시, Esc 없음, 터치·패드 e2e 없음 |
+| G7 | 조작 편의 | AUTO | 8 | 8 | 3 | 3 | 테스트 7개 통과 / 리뷰어: M4 리뷰: H 힌트 미표시, Esc 없음, 터치·패드 e2e 없음 |
 | G8 | 한 판 더 | HUMAN | 15 | — | — | 0 | HUMAN 입력 없음 → 0 |
 | G9 | 막힘 없음 | HUMAN | 10 | — | — | 0 | HUMAN 입력 없음 → 0 |
 | F1 | 아트 일관성 | REVIEW | 15 | 15 | 9 | 9 | 리뷰어 판정 필요 / 리뷰어: M4 아트 리뷰: 회백색 표면, 이모지 혼용, 숫자 크기/색 규칙 불일치 |
 | F2 | 캐릭터 구별성 | AUTO | 10 | 0 | — | 0 | 증거 없음 |
-| F3 | 모션·주스 | AUTO | 12 | 1.8 | 2 | 1.8 | 테스트 68개 통과, 스테이지 3/20 (fishing, bomb, slime) / 리뷰어: M4 리뷰: 정규식 증거만 |
+| F3 | 모션·주스 | AUTO | 12 | 12 | 2 | 2 | 테스트 171개 통과, 스테이지 20/20 (bomb, zombie, fishing, slime, escape, pizza, cardbattle, race, frog, scale, fruit, bubble, train, bee, castle, rocket, elevator, coins, kangaroo, parcel) / 리뷰어: M4 리뷰: 정규식 증거만 |
 | F4 | 사운드 | AUTO | 12 | 12 | 4 | 4 | 테스트 4개 통과 / 리뷰어: M2 리뷰: 동시재생 클리핑·TTS·iOS unlock 미검증 |
 | F5 | 유머·시그니처 순간 | REVIEW | 10 | 10 | 2.5 | 2.5 | 리뷰어 판정 필요 / 리뷰어: M4 리뷰: 3/8, 스틸로 확인 불가 |
 | F6 | 렌더 품질·성능 | HUMAN | 10 | — | — | 0 | HUMAN 입력 없음 → 0 |
@@ -48,12 +48,12 @@
 | P1 | 콘텐츠 볼륨 | AUTO | 15 | 0 | — | 0 | 증거 없음 |
 | P2 | 진행 경제 | AUTO | 12 | 12 | — | 12 | 테스트 1개 통과 |
 | P3 | 일일 루프 | AUTO | 12 | 12 | — | 12 | 테스트 2개 통과 |
-| P4 | 데이터 안정성 | AUTO | 10 | 10 | 4 | 4 | 테스트 21개 통과 / 리뷰어: M2 리뷰: 최상위 키 단위 복구로 데이터 손실 |
+| P4 | 데이터 안정성 | AUTO | 10 | 10 | 4 | 4 | 테스트 17개 통과 / 리뷰어: M2 리뷰: 최상위 키 단위 복구로 데이터 손실 |
 | P5 | 건강 장치 | AUTO | 8 | 8 | — | 8 | 테스트 2개 통과 |
 | P6 | 장기 목표 구조 | AUTO | 10 | 0 | — | 0 | 증거 없음 |
 | P7 | 재방문 의사 | HUMAN | 20 | — | — | 0 | HUMAN 입력 없음 → 0 |
 | P8 | 질리지 않음 | HUMAN | 13 | — | — | 0 | HUMAN 입력 없음 → 0 |
-| A1 | 결과 화면 3요소 | AUTO | 15 | 15 | 5 | 5 | 테스트 40개 통과, 스테이지 20/20 (fishing, bomb, slime, escape, cardbattle, pizza, race, zombie, frog, scale, fruit, bubble, train, bee, castle, rocket, elevator, coins, kangaroo, parcel) / 리뷰어: M4 재리뷰: 저별/미클리어 경로 미검사 |
+| A1 | 결과 화면 3요소 | AUTO | 15 | 0 | 5 | 0 | 증거 없음 / 리뷰어: M4 재리뷰: 저별/미클리어 경로 미검사 |
 | A2 | 성장 가시화 | AUTO | 12 | 0 | — | 0 | 증거 없음 |
 | A3 | 세리머니 | AUTO | 12 | 0 | — | 0 | 증거 없음 |
 | A4 | 칭찬 시스템 | AUTO | 8 | 8 | 6 | 6 | 테스트 6개 통과 / 리뷰어: M1 리뷰: finish/streak 풀이 8 미만 |
@@ -61,13 +61,13 @@
 | A6 | 윤리 규칙 준수 | AUTO | 8 | 8 | — | 8 | 테스트 4개 통과 |
 | A7 | 아이가 말하는 성취 | HUMAN | 15 | — | — | 0 | HUMAN 입력 없음 → 0 |
 | A8 | 기대 표현 | HUMAN | 15 | — | — | 0 | HUMAN 입력 없음 → 0 |
-| S1 | 네트워크 0 | AUTO | 12 | 12 | 8 | 8 | check-offline OK, CSP OK / 리뷰어: M2 리뷰: check-offline 우회 다수, 원격 TTS 음성 |
-| S2 | 접근성 | AUTO | 15 | 15 | — | 15 | 테스트 24개 통과 |
-| S3 | 폴백 신뢰성 | AUTO | 15 | 10 | 4 | 4 | 테스트 4개 통과 / 리뷰어: M2 리뷰: 복구 후 숫자 사라짐, 약한 단언 / GPU 부분 5점 HUMAN(미입력) |
-| S4 | 테스트·타입 | AUTO | 15 | 12.5 | 10 | 10 | tsc OK, 경계 OK, 단위/속성 OK (602), domain 커버리지 93.3%, 리플레이 있음, e2e 부분 실행(빠진 파일 1) / 리뷰어: M4 리뷰: domain 커버리지 87.9% |
+| S1 | 네트워크 0 | AUTO | 12 | 0 | 8 | 0 | check-offline FAIL/빌드 없음, CSP OK / 리뷰어: M2 리뷰: check-offline 우회 다수, 원격 TTS 음성 |
+| S2 | 접근성 | AUTO | 15 | 15 | — | 15 | 테스트 20개 통과 |
+| S3 | 폴백 신뢰성 | AUTO | 15 | 0 | 4 | 0 | 증거 없음 / 리뷰어: M2 리뷰: 복구 후 숫자 사라짐, 약한 단언 / GPU 부분 5점 HUMAN(미입력) |
+| S4 | 테스트·타입 | AUTO | 15 | 12.5 | 10 | 10 | tsc OK, 경계 OK, 단위/속성 OK (732), domain 커버리지 93.3%, 리플레이 있음, e2e 없음/실패 / 리뷰어: M4 리뷰: domain 커버리지 87.9% |
 | S5 | 성능·메모리 | AUTO | 13 | 0 | — | 0 | 증거 없음 / GPU 부분 4점 HUMAN(미입력) |
 | S6 | 적대적 감사 | REVIEW | 10 | 10 | — | 0 | 파일 docs/AUDIT.md — 리뷰어 판정 필요 |
-| S7 | PWA·배포 | AUTO | 10 | 10 | — | 10 | 테스트 3개 통과 |
+| S7 | PWA·배포 | AUTO | 10 | 10 | — | 10 | 테스트 1개 통과 |
 | S8 | 부모 게이트·데이터 보호 | AUTO | 10 | 10 | — | 10 | 테스트 1개 통과 |
 <!-- AUTO:END -->
 
