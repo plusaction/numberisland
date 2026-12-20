@@ -152,25 +152,33 @@ export function rainbowIsland(o: {
   );
   stream.scale.x = 2.8; // wide and shallow, a ribbon of water rather than a pipe
   fall.add(stream);
-  const streakMat = toyMaterial('#ffffff', { finish: 'satin' });
-  const streaks: Mesh[] = [];
-  for (let i = 0; i < 5; i++) {
-    const s = new Mesh(ball(0.05, 8), streakMat);
-    s.scale.set(1, 1.8, 1);
-    s.userData.k = i / 5;
-    s.userData.x = ((i % 3) - 1) * 0.11;
-    fall.add(s);
-    streaks.push(s);
-  }
-  const splash: Mesh[] = [];
-  const foam = toyMaterial('#ffffff', { finish: 'matte' });
-  for (let i = 0; i < 6; i++) {
-    const f = new Mesh(ball(0.085 + (i % 2) * 0.03, 10), foam);
-    const fa = (i / 6) * Math.PI * 2;
-    f.position.set(Math.cos(fa) * 0.2, 0.26, landZ + Math.sin(fa) * 0.12);
-    fall.add(f);
-    splash.push(f);
-  }
+  // the bubbles sliding down the stream and the foam where it lands: one instanced mesh, one draw (V3 1.4)
+  const STREAKS = 5;
+  const FOAM = 6;
+  const bubbles = new InstancedMesh(ball(1, 10), toyMaterial('#ffffff', { finish: 'satin' }), STREAKS + FOAM);
+  const bub = new Object3D();
+  const placeBubbles = (time: number) => {
+    for (let i = 0; i < STREAKS; i++) {
+      const k = (i / STREAKS + time * 0.7) % 1;
+      path.getPoint(0.15 + k * 0.85, bub.position);
+      bub.position.x = bub.position.x * stream.scale.x + ((i % 3) - 1) * 0.11;
+      bub.position.y += 0.06;
+      bub.scale.set(0.05, 0.09, 0.05);
+      bub.updateMatrix();
+      bubbles.setMatrixAt(i, bub.matrix);
+    }
+    for (let i = 0; i < FOAM; i++) {
+      const fa = (i / FOAM) * Math.PI * 2;
+      bub.position.set(Math.cos(fa) * 0.2, 0.26, landZ + Math.sin(fa) * 0.12);
+      const r = 0.085 + (i % 2) * 0.03;
+      bub.scale.setScalar(r * (0.8 + Math.abs(Math.sin(time * 5 + i * 1.7)) * 0.5));
+      bub.updateMatrix();
+      bubbles.setMatrixAt(STREAKS + i, bub.matrix);
+    }
+    bubbles.instanceMatrix.needsUpdate = true;
+  };
+  placeBubbles(0);
+  fall.add(bubbles);
   const ripple = new Mesh(new TorusGeometry(0.26, 0.018, 6, 32), toyMaterial('#ffffff', { finish: 'satin' }));
   ripple.rotation.x = Math.PI / 2;
   ripple.position.set(0, 0.3, landZ);
@@ -290,15 +298,7 @@ export function rainbowIsland(o: {
       dress.update(dt);
       if (o.calm) return;
       t += dt;
-      for (const s of streaks) {
-        const k = ((s.userData.k as number) + t * 0.7) % 1;
-        path.getPoint(0.15 + k * 0.85, s.position);
-        s.position.x = s.position.x * stream.scale.x + (s.userData.x as number);
-        s.position.y += 0.06;
-      }
-      splash.forEach((f, i) => {
-        f.scale.setScalar(0.8 + Math.abs(Math.sin(t * 5 + i * 1.7)) * 0.5);
-      });
+      placeBubbles(t);
       // the ring spreads out from where the water lands and fades back in
       const rk = (t * 0.6) % 1;
       ripple.scale.setScalar(0.7 + rk * 0.9);

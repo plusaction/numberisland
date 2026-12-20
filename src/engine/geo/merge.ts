@@ -7,12 +7,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   type BufferGeometry,
   Float32BufferAttribute,
-  type Group,
   InstancedMesh,
   type Material,
   Matrix4,
   Mesh,
   type MeshStandardNodeMaterial,
+  type Object3D,
 } from 'three/webgpu';
 import { toyVertexMaterial } from '../tsl/materials';
 import { isShared } from './shapes';
@@ -27,7 +27,10 @@ import { isShared } from './shapes';
  */
 const noRaycast = () => {};
 
-export function mergeStatic(root: Group, opts: { colors?: boolean } = {}): { before: number; after: number } {
+export function mergeStatic(
+  root: Object3D,
+  opts: { colors?: boolean } = {},
+): { before: number; after: number } {
   root.updateMatrixWorld(true);
   const inv = new Matrix4().copy(root.matrixWorld).invert();
   const byMat = new Map<Material, { geos: BufferGeometry[]; cast: boolean; receive: boolean }>();

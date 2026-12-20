@@ -90,6 +90,7 @@ Vite 8.3 + TS 6.0 strict + React 19.3(Compiler) + Tailwind 4.3, Biome, Vitest 5,
 1. **사람 할 일**: `docs/PLAYTEST.md` v2.0 관찰(폰·태블릿), `pnpm bench` 결과를 `docs/HUMAN_INPUT.md`에(섬2 드로우콜 예산 4.4는 실기기에서만 확인).
 2. 재채점 남은 약점: E5 적응 수렴 시뮬을 단계 경로로, G6 2인(패드·터치 분할), P1 도감·키링, A2/A5 주간 비교·내일 예고, S5 입·퇴장 20회 누수 e2e.
 3. v3.0 계획 확정: `docs/V3_PLAN.md`(가지 `v3`에서 진행).
+4. v3 1.4 드로우콜(2026-12-20): 허브 높음 133/137/104(≤160 ✓), 낮음 69/76/61(섬2 +6). 놀이 화면 높음 낚시 193·경주 209는 예산 초과 → V3 1.6.
 
 ## 결정 / 막힌 점
 - TS 7 대신 6.0.3 (dependency-cruiser 호환) — DECISIONS D2

@@ -3,11 +3,15 @@
  * Selection by tap/click (big hit proxies), arrow keys, or gamepad; camera dollies to the selection.
  */
 
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { reflector } from 'three/tsl';
 import {
+  type BufferGeometry,
+  type Camera,
   Color,
   CylinderGeometry,
   ExtrudeGeometry,
+  Float32BufferAttribute,
   Group,
   InstancedMesh,
   Matrix4,
@@ -24,8 +28,10 @@ import {
 import { DECOR, DECOR_PER_ISLAND, type DecorId } from '../../domain/meta';
 import { createRng } from '../../domain/rng/rng';
 import { ISLAND_STAGES, type IslandId, STAGE_GROUP, type StageId } from '../../domain/stage/types';
+import { ContactShadows } from '../../engine/fx/contact-shadows';
 import { Spring } from '../../engine/fx/juice';
 import { SightFade } from '../../engine/fx/occlusion';
+import { MIRROR_LAYER, mirrorBig, pruneShadowCasters } from '../../engine/geo/budget';
 import { createMeadow } from '../../engine/geo/meadow';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { releaseTree } from '../../engine/geo/release';
@@ -33,6 +39,7 @@ import { ball, blob, capsule, disc, ring, roundedBox, waterPlane, waterRing } fr
 import { PALETTE } from '../../engine/palette';
 import {
   grassMaterial,
+  grassVertexMaterial,
   lawnMaterial,
   sandMaterial,
   toyMaterial,
@@ -106,6 +113,9 @@ export function clearOfPortals(a: number, portalAngles: readonly number[]): numb
   return a;
 }
 const WING_V = 0.35;
+/** Draw budget (V3 1.4): the least size (world radius) that still casts a shadow / shows in the sea mirror. */
+const SHADOW_MIN_R = 0.45;
+const MIRROR_MIN_R = 1.0;
 /** The rainbow over the island: its size and how far behind the island's centre it stands. */
 const BOW_SCALE = 0.62;
 const BOW_BACK = 4.4;
@@ -204,16 +214,46 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const mirror = rich ? reflector({ resolutionScale: 0.4, bounces: false }) : undefined;
   const sea = new Mesh(waterPlane(22, 96), waterMaterial('#0b5f86', '#2fb4cc', 22, WAVES_SEA, true, mirror));
   if (mirror) {
+    // the mirror only sees the island's big shapes (V3 1.4): at 0.4 resolution under the swell small props do
+    // not show, and each one cost a draw in the mirror pass. Its camera is a clone of the main one made on the
+    // first frame; it is put on the mirror layer, and the lights join that layer so it is still lit.
+    const base = mirror.reflector as unknown as {
+      getVirtualCamera(c: Camera): Camera;
+      updateBefore(frame: unknown): unknown;
+    };
+    const getCam = base.getVirtualCamera.bind(base);
+    base.getVirtualCamera = (c) => {
+      const v = getCam(c);
+      v.layers.set(MIRROR_LAYER);
+      return v;
+    };
+    // the sun's shadow map is drawn once per camera per frame: the mirror's camera would draw it all again.
+    // It reuses the map the main view draws (the mirror is blurry and wavy; nobody sees a frame's lag).
+    const renderMirror = base.updateBefore.bind(base);
+    base.updateBefore = (frame) => {
+      const sh = world.sun.shadow;
+      const auto = sh.autoUpdate;
+      sh.autoUpdate = false;
+      try {
+        return renderMirror(frame);
+      } finally {
+        sh.autoUpdate = auto;
+      }
+    };
+    world.sun.layers.enable(MIRROR_LAYER);
+    world.hemi.layers.enable(MIRROR_LAYER);
     // the mirror plane is the target's XY plane: lay it flat on the water
     mirror.target.rotateX(-Math.PI / 2);
     sea.add(mirror.target);
   }
   sea.position.y = -0.55;
   sea.receiveShadow = true;
+  sea.userData.noMirror = true; // the mirror is the water: it never shows the water itself
   root.add(sea);
   // far sea to the horizon: same material (flat beyond the wave radius), 1/40 of the vertices
   const farSea = new Mesh(waterRing(22, 140), sea.material);
   farSea.position.y = sea.position.y;
+  farSea.userData.noMirror = true;
   root.add(farSea);
   const base = new Mesh(disc(7.2, 1.4, 96), sandMaterial(look.sand));
   base.position.y = -0.7;
@@ -322,15 +362,33 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       [0.3, -0.28, 0.68, 0.56, 0.04],
       [0.08, 0.72, 0.05, 0.62, 0.06],
     ];
+    // all leaf balls are one vertex-coloured mesh: one draw (and one shadow, one mirror draw) instead of seven
+    // (V3 1.4)
+    const parts: BufferGeometry[] = [];
+    const c = new Color();
     balls.forEach(([x, y, z, r, dl], i) => {
       // the first ball keeps the island's own random stream, so the rest of the island stays where it was
-      const geo = i === 0 ? blob(r, rng, 0.15) : blob(r, treeRng, 0.16, 3);
-      const m = new Mesh(geo, grassMaterial(shade(dl)));
-      m.position.set(x, y, z);
+      const src = i === 0 ? blob(r, rng, 0.15) : blob(r, treeRng, 0.16, 3);
+      const geo = (src.index ? src.toNonIndexed() : src.clone()) as BufferGeometry;
+      src.dispose();
+      for (const name of Object.keys(geo.attributes))
+        if (name !== 'position' && name !== 'normal') geo.deleteAttribute(name);
+      geo.translate(x, y, z);
+      c.set(shade(dl));
+      const n = geo.getAttribute('position').count;
+      const col = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) col.set([c.r, c.g, c.b], k * 3);
+      geo.setAttribute('color', new Float32BufferAttribute(col, 3));
+      parts.push(geo);
+    });
+    const leaves = mergeGeometries(parts, false);
+    for (const g of parts) g.dispose();
+    if (leaves) {
+      const m = new Mesh(leaves, grassVertexMaterial());
       m.castShadow = true;
       m.receiveShadow = true;
       crown.add(m);
-    });
+    }
   }
   tree.add(crown);
   // fruits: one instanced draw call for up to 14 fruits
@@ -539,7 +597,10 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     root.add(bow.group);
     decorBow = bow;
     const colors = ['#ff7fa8', '#ffd23f', '#4fc3ff', '#7ee08a', '#c49bff'];
+    // the low tier keeps fewer floating friends (V3 1.4 draw budget)
+    const lowTier = world.governor.tier === 'low';
     for (let i = 0; i < 7; i++) {
+      if (lowTier && i % 2) continue;
       // between portals (22.5° + k·45°), skipping the boat's gap
       const gaps = [22.5, 67.5, 112.5, 157.5, 202.5, 292.5, 337.5];
       const a = ((gaps[i] as number) * Math.PI) / 180;
@@ -549,9 +610,14 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         toyMaterial(colors[i % colors.length] as string, { rimStrength: 0.4 }),
       );
       orb.scale.set(1, 1.15, 1);
-      const str = new Mesh(new CylinderGeometry(0.01, 0.01, 1.1, 4), toyMaterial(PALETTE.white));
+      // the string has the balloon's look in white, so the two merge into one mesh (V3 1.4: was two draws)
+      const str = new Mesh(
+        new CylinderGeometry(0.01, 0.01, 1.1, 4),
+        toyMaterial(PALETTE.white, { rimStrength: 0.4 }),
+      );
       str.position.y = -0.8;
       b.add(orb, str);
+      mergeStatic(markStatic(b), { colors: true });
       const y = 2.6 + (i % 3) * 0.5;
       // over the sand rim (r 7.2), well outside the portal ring (r 4.7), so a balloon never stands on a portal
       b.position.set(Math.cos(a) * 7.0, y, Math.sin(a) * 7.0);
@@ -561,6 +627,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     }
     // cloud banks far out over the sea (D68): well outside the camera's orbit (r ≤ 13), so one can never come
     // between the camera and the island — they only ever show behind it, low on the horizon
+    // all seven banks are one mesh (V3 1.4: was one draw each) that bobs as a whole, slowly
+    const banks = new Group();
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2 + 0.2;
       const c = new Group();
@@ -572,15 +640,16 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         puff.position.set(k * 0.42 - 0.63, k === 1 || k === 2 ? 0.2 : 0, 0);
         c.add(puff);
       }
-      mergeStatic(markStatic(c), { colors: true }); // one mesh per bank (V2 4.4)
       c.scale.setScalar(5 + (i % 3) * 1.2);
       const r = CLOUD_R + (i % 3) * 4;
       const y = 4 + (i % 2) * 3;
       c.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
       c.lookAt(0, y, 0);
-      root.add(c);
-      floaters.push({ o: c, y, ph: i * 2.1 });
+      banks.add(c);
     }
+    mergeStatic(markStatic(banks), { colors: true });
+    root.add(banks);
+    floaters.push({ o: banks, y: 0, ph: 0 });
     // island friends (D65): two fluffy cloud sheep riding little clouds round the shore, three rainbow birds
     for (let i = 0; i < 2; i++) {
       const sheep = new Group();
@@ -613,7 +682,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     // rainbow birds (V3 1.3): round body with eyes, rounded wings held up in a soft V, and a fan of rainbow
     // tail feathers, so from the side they read as birds, not little planes
     const birdColors = ['#ff7fa8', '#ffd23f', '#4fc3ff'];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (lowTier ? 2 : 3); i++) {
       const bird = new Group();
       const mat = toyMaterial(birdColors[i] as string);
       const body = new Mesh(ball(0.15, 12), mat);
@@ -669,6 +738,9 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   }
   const batch = mergeStatic(root, { colors: true });
   root.userData.batch = batch;
+  // draw budget (V3 1.4): small props cast no shadow, the sea mirror sees only big shapes
+  pruneShadowCasters(root, SHADOW_MIN_R);
+  if (mirror) mirrorBig(root, MIRROR_MIN_R);
   // every portal and the tree stay in clear view; anything floating in the near foreground fades too (D69)
   // …and so does anything that drifts behind a HUD pill, a button or the stage card on screen (V3 1.3): a bird
   // over the rank bar or a balloon on the card's corner read as part of the UI. Fully hidden, not a ghost.
@@ -743,6 +815,22 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const friendHit = new Vector3();
   friend.group.position.set(3.9, 0.25, 5.0);
   root.add(friend.group);
+  pruneShadowCasters(friend.group, SHADOW_MIN_R);
+  // low tier (V3 1.4): no sun shadow map (its pass cost as many draws as the island), soft discs instead
+  const contact = new ContactShadows(12);
+  contact.add(new Vector3(0, 0, 0), 1.8, 0.27);
+  for (const p of portals.values()) contact.add(p.pos, 0.62, 0.31);
+  contact.add(friend.group, 0.55, 0.27);
+  root.add(contact.mesh);
+  let lowShadows: boolean | null = null;
+  const shadowTier = () => {
+    const low = world.governor.tier === 'low';
+    if (low === lowShadows) return;
+    lowShadows = low;
+    world.sun.castShadow = !low;
+    contact.mesh.visible = low;
+  };
+  shadowTier();
   // swaying meadow over the lawn (V3 1.2): clear of the tree, portals, their stepping stones, houses, bushes
   // and (islands 2·3) the ring path round the portals
   const meadowRng = createRng(`meadow-${islandId}`);
@@ -832,6 +920,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
           d.group.rotateY(Math.PI);
         }
         root.add(d.group);
+        pruneShadowCasters(d.group, SHADOW_MIN_R);
+        if (mirror) mirrorBig(d.group, MIRROR_MIN_R);
         decor.set(id, d);
         const dr = DECOR_SIZE[id];
         if (dr) obstacles.push({ x: d.group.position.x, z: d.group.position.z, r: dr, interesting: true });
@@ -852,6 +942,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     },
     update(dt: number, input: ActionSnapshot) {
       t += dt;
+      shadowTier();
+      if (lowShadows) contact.update();
       void input; // navigation keys are handled immediately by the hub UI (no frame latency)
       target();
       const k = 1 - Math.exp(-dt * 3.2);
@@ -1035,6 +1127,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     },
     dispose() {
       if (grade && world.currentGrade === grade) world.setGrade(null);
+      world.sun.castShadow = true;
       land?.dispose();
       releaseTree(root);
       mirror?.dispose();

@@ -261,6 +261,19 @@ export function grassMaterial(hex: ColorRepresentation): MeshStandardNodeMateria
 }
 
 /**
+ * `grassMaterial` coloured per vertex (V3 1.4): several leaf balls of close shades merged into one mesh draw
+ * once instead of once per shade.
+ */
+export function grassVertexMaterial(): MeshStandardNodeMaterial {
+  return shared('grass|vertex', () => {
+    const m = grassMaterial('#ffffff').clone();
+    m.vertexColors = true;
+    m.userData = { ...m.userData, shared: true, lowColor: 0x7cc96f };
+    return m;
+  });
+}
+
+/**
  * The island lawn (D66): the grass colour broken up at five scales — sunny patches, mid mottling, clumps,
  * blade speckle and a very fine grain — sampled in flat xz so close-up views stay crisp instead of blurry.
  * Same one-shader-per-colour trick as `grassMaterial`.

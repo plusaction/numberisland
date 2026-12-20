@@ -343,8 +343,16 @@ export class RenderWorld {
       this.gradedLights = { sunI, hemi: this.hemi.intensity };
       // never below the mood floor (D69) unless the light was already lower
       this.sun.intensity = Math.max(sunI * g.sun, Math.min(sunI, MOOD_FLOOR.sunI));
-      this.hemi.intensity *= g.hemi;
+      this.hemi.intensity *= this.gradeHemi(g);
     }
+  }
+
+  /**
+   * The grade's sky-fill cut is there to offset the mirror light of the environment map; the low tier has none,
+   * and cutting the fill there only made the picture dim.
+   */
+  private gradeHemi(g: Grade): number {
+    return this.scene.environment ? g.hemi : 1;
   }
 
   /** The grade laid over the light now (a scene only takes off its own). */
@@ -371,7 +379,7 @@ export class RenderWorld {
     // night and dusk maps stay readable (D69, "no dark"): a floor on the light and on the sky's lightness
     const g = this.grade;
     this.sun.intensity = Math.max(MOOD_FLOOR.sunI, (m.sunI ?? b.sunI) * (g?.sun ?? 1));
-    this.hemi.intensity = Math.max(MOOD_FLOOR.hemi, m.hemi ?? b.hemi) * (g?.hemi ?? 1);
+    this.hemi.intensity = Math.max(MOOD_FLOOR.hemi, m.hemi ?? b.hemi) * (g ? this.gradeHemi(g) : 1);
     fog.near = (m.fogNear ?? b.near) * (g?.fog ?? 1);
     fog.far = (m.fogFar ?? b.far) * (g?.fog ?? 1);
     const top = liftLightness(m.sky.top, MOOD_FLOOR.skyTop);

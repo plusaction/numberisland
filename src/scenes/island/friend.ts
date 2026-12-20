@@ -7,6 +7,7 @@ import { ConeGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
 const FORWARD = new Vector3(0, 0, 1);
 
 import { Spring } from '../../engine/fx/juice';
+import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
 import { jellyMaterial, toyMaterial } from '../../engine/tsl/materials';
@@ -39,6 +40,9 @@ export function createFriend(): Friend {
     o.quaternion.setFromUnitVectors(FORWARD, n);
   };
   const eyes: { group: Group; pupil: Mesh; shine: Mesh }[] = [];
+  const cheeks: Mesh[] = [];
+  const horns: Mesh[] = [];
+  const feet = new Group();
   for (const x of [-0.36, 0.36]) {
     const eye = new Group();
     const white = new Mesh(ball(0.17, 24), toyMaterial(PALETTE.white));
@@ -53,6 +57,7 @@ export function createFriend(): Friend {
     face.add(eye);
     eyes.push({ group: eye, pupil, shine });
     const cheek = new Mesh(ball(0.085, 12), toyMaterial('#ff9fb8', { finish: 'matte' }));
+    cheeks.push(cheek);
     cheek.scale.set(1, 0.6, 0.3);
     const cheekHold = new Group();
     cheekHold.add(cheek);
@@ -72,11 +77,18 @@ export function createFriend(): Friend {
     horn.rotation.z = -x * 0.8;
     horn.castShadow = true;
     body.add(horn);
+    horns.push(horn);
     const foot = new Mesh(ball(0.17, 16), toyMaterial('#7d5fd6'));
     foot.position.set(x * 0.9, 0.1, 0.18);
     foot.scale.set(1, 0.55, 1.2);
-    g.add(foot);
+    feet.add(foot);
   }
+  // the parts that never move on their own become one mesh per look (V3 1.4): cheeks, mouth and horns ride
+  // on the body, the feet on the ground — the eyes blink and the pupils look round, so they stay apart
+  for (const o of [mouth, ...cheeks, ...horns]) markStatic(o);
+  mergeStatic(body, { colors: true });
+  mergeStatic(markStatic(feet), { colors: true });
+  g.add(feet);
   g.add(body);
   const squash = new Spring(0, 170, 9);
   let jumpT = 1;
