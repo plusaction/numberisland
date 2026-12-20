@@ -8,6 +8,7 @@
  *  ⑤ 무지개 화원 — a rainbow arch behind, petals drifting
  */
 import { CylinderGeometry, Group, Mesh, type Object3D, TorusGeometry } from 'three/webgpu';
+import { bakeParts } from '../../engine/geo/merge';
 import { ball } from '../../engine/geo/shapes';
 import { snail, tree } from '../../engine/life/critters';
 import { critters, fall, flutter, glow, type Life, spin, sway } from '../../engine/life/life';
@@ -60,8 +61,8 @@ function sunflower(): Group {
   const mid = new Mesh(ball(0.32, 12), toyMaterial('#c98a3c', { finish: 'matte' }));
   mid.scale.z = 0.5;
   head.add(mid);
-  g.add(head);
-  return g;
+  g.add(bakeParts(head));
+  return bakeParts(g);
 }
 
 function tulip(color: string): Group {
@@ -72,7 +73,7 @@ function tulip(color: string): Group {
   cup.scale.set(1, 1.3, 1);
   cup.position.y = 0.9;
   g.add(stem, cup);
-  return g;
+  return bakeParts(g);
 }
 
 function pinwheel(): Group {
@@ -90,8 +91,8 @@ function pinwheel(): Group {
     blade.rotation.z = a;
     wheel.add(blade);
   });
-  g.add(wheel);
-  return Object.assign(g, { userData: { wheel } });
+  g.add(bakeParts(wheel));
+  return Object.assign(bakeParts(g), { userData: { wheel } });
 }
 
 function clover(): Group {
@@ -103,7 +104,7 @@ function clover(): Group {
     leaf.position.set(Math.cos(a) * 0.14, 0.12, Math.sin(a) * 0.14);
     g.add(leaf);
   }
-  return g;
+  return bakeParts(g);
 }
 
 function mushroom(): Group {
@@ -123,7 +124,7 @@ function mushroom(): Group {
     dot.position.set(x, 0.6, z);
     g.add(dot);
   }
-  return g;
+  return bakeParts(g);
 }
 
 function rainbow(): Group {

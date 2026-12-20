@@ -14,6 +14,7 @@
  */
 import { CylinderGeometry, Group, InstancedMesh, Mesh, Object3D, Vector3 } from 'three/webgpu';
 import { HitStop, Shake, Spring } from '../../engine/fx/juice';
+import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
@@ -87,6 +88,9 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
   dressPizza(env.map, root, env.life);
   const reduced = ctx.reducedMotion;
 
+  // every piece of the shop that never moves goes in `shell`, merged by look at the end (V3 1.6)
+  const shell = new Group();
+  root.add(shell);
   // ── shop shell: tiled floor, back wall, side wall with the door, awning, string lights, rating stars
   const floor = new Mesh(roundedBox(11, 0.3, 7.2, 0.12), toyMaterial(look.floor, { finish: 'satin' }));
   floor.position.set(0, 0.15, -0.3);
@@ -96,7 +100,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
   back.receiveShadow = true;
   const wainscot = new Mesh(roundedBox(11, 1.0, 0.36, 0.08), toyMaterial(look.wainscot, { finish: 'satin' }));
   wainscot.position.set(0, 0.8, WALL_Z - 0.05);
-  root.add(floor, back, wainscot);
+  shell.add(floor, back, wainscot);
   for (let i = 0; i < 11; i++) {
     const stripe = new Mesh(
       roundedBox(0.98, 0.6, 0.5, 0.12),
@@ -105,7 +109,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
     stripe.position.set(-5 + i, 4.3, WALL_Z + 0.25);
     stripe.rotation.x = 0.35;
     stripe.castShadow = true;
-    root.add(stripe);
+    shell.add(stripe);
   }
   const bulbs: Mesh[] = [];
   const bulbColors = [PALETTE.sun, PALETTE.berry, '#2fb4cc', '#7ee08a'];
@@ -120,7 +124,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const sign = pizzaModel(0.9);
   sign.rotation.x = Math.PI / 2;
   sign.position.set(0.2, 2.75, WALL_Z + 0.12);
-  root.add(sign);
+  shell.add(sign);
   const starsOff: NumberLabel[] = [];
   const starsOn: NumberLabel[] = [];
   for (let i = 0; i < 5; i++) {
@@ -138,7 +142,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
     const post = new Mesh(roundedBox(0.3, 3.0, 0.3, 0.08), doorWood);
     post.position.set(-5.5, 1.8, z);
     post.castShadow = true;
-    root.add(post);
+    shell.add(post);
   }
   const lintel = new Mesh(roundedBox(0.36, 0.34, 2.3, 0.08), doorWood);
   lintel.position.set(-5.5, 3.3, 1.0);
@@ -162,7 +166,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
   mat.receiveShadow = true;
   const bell = new Mesh(new CylinderGeometry(0.06, 0.16, 0.2, 14), metalMaterial('#f2b632'));
   bell.position.set(-5.3, 3.0, 1.0);
-  root.add(lintel, wallA, wallTop, leaf, mat, bell);
+  shell.add(lintel, wallA, wallTop, leaf, mat, bell);
   const carpet = new Mesh(roundedBox(3.6, 0.04, 1.1, 0.03), toyMaterial('#d8304a', { finish: 'matte' }));
   carpet.position.set(-5.4, 0.32, 1.0);
   carpet.visible = false;
@@ -228,14 +232,14 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
   belt.position.set(0.25, 1.0, -1.3);
   const beltLegs = new Mesh(roundedBox(4.2, 0.7, 0.6, 0.05), toyMaterial('#9aa3b5', { finish: 'satin' }));
   beltLegs.position.set(0.25, 0.6, -1.3);
-  root.add(belt, beltLegs);
+  shell.add(belt, beltLegs);
   const SLATS = 10;
   const slats = new InstancedMesh(roundedBox(0.12, 0.04, 0.86, 0.02), toyMaterial('#c8cede'), SLATS);
   root.add(slats);
   const packTable = new Mesh(roundedBox(1.9, 0.9, 1.6, 0.08), woodMaterial('#c98a5c'));
   packTable.position.set(PACK.x, 0.75, PACK.z);
   packTable.castShadow = packTable.receiveShadow = true;
-  root.add(packTable);
+  shell.add(packTable);
 
   // ── front counter with the work area, and the key board in front
   const counter = new Mesh(roundedBox(6.2, 0.85, 1.7, 0.1), woodMaterial('#d79a62'));
@@ -244,7 +248,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const counterTop = new Mesh(roundedBox(6.4, 0.08, 1.8, 0.04), toyMaterial('#fff7ea', { finish: 'satin' }));
   counterTop.position.set(-0.2, COUNTER.top + 0.0, COUNTER.z);
   counterTop.receiveShadow = true;
-  root.add(counter, counterTop);
+  shell.add(counter, counterTop);
   const pileA = new NumberPile(1.15);
   const pileB = new NumberPile(1.15);
   // the numeral floats just above its pile
@@ -269,7 +273,8 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const board = new Mesh(roundedBox(5.6, 0.3, 1.4, 0.1), woodMaterial('#a86f45'));
   board.position.set(0, 0.45, KEY_Z);
   board.receiveShadow = true;
-  root.add(board);
+  shell.add(board);
+  mergeStatic(markStatic(shell), { colors: true }); // ~45 draws → ~10
   const keys: { group: Group; top: Mesh; label: NumberLabel; spring: Spring; proxy: Mesh }[] = [];
   const keyTop = toyMaterial(COLORS.cheese);
   const keyTopDim = toyMaterial('#d9d2c4', { finish: 'matte' });

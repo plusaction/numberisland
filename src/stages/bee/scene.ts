@@ -6,6 +6,7 @@
  */
 
 import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
+import { bakeParts } from '../../engine/geo/merge';
 import { ball, ring } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { toyMaterial } from '../../engine/tsl/materials';
@@ -45,6 +46,7 @@ function hiveModel() {
   door.scale.set(1, 0.8, 0.4);
   door.position.set(0, 0.62, 1.25);
   g.add(door);
+  bakeParts(g); // four tiers + door: 5 draws → 1
   const label = new NumberLabel('', { size: 0.9, placeColors: true });
   label.position.set(0, 1.85, 1.3);
   g.add(label);
@@ -60,11 +62,11 @@ function flowerModel(color: string, value: number) {
   leaf.position.set(0.2, 0.35, 0);
   leaf.rotation.z = 0.5;
   g.add(stem, leaf);
+  bakeParts(g);
   // the head tilts toward the child; its petals open wider when the bee visits
   const head = new Group();
   head.position.y = 1.05;
   head.rotation.x = 0.9;
-  const petals: Mesh[] = [];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const p = new Mesh(ball(0.3, 12), toyMaterial(color));
@@ -73,11 +75,11 @@ function flowerModel(color: string, value: number) {
     p.rotation.y = -a;
     p.castShadow = true;
     head.add(p);
-    petals.push(p);
   }
   const mid = new Mesh(ball(0.3, 14), toyMaterial('#fff2b0'));
   mid.scale.set(1, 0.45, 1);
   head.add(mid);
+  bakeParts(head); // six petals + middle open together (the head scales): 7 draws → 1
   g.add(head);
   const label = new NumberLabel(value, { size: 0.62, placeColors: true });
   label.position.set(0, 1.45, 0.45);
@@ -87,7 +89,7 @@ function flowerModel(color: string, value: number) {
   halo.position.y = 0.04;
   halo.visible = false;
   g.add(halo);
-  return { g, head, petals, label, halo };
+  return { g, head, label, halo };
 }
 
 function beeModel() {

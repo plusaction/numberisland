@@ -3,22 +3,12 @@
  * toy plastic, faces with two eyes. Original, generic animals (P3). Front faces +Z.
  */
 import { ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
-import { markStatic, mergeStatic } from '../geo/merge';
+import { bakeParts } from '../geo/merge';
 import { ball, capsule, disc, roundedBox } from '../geo/shapes';
 import { toyMaterial } from '../tsl/materials';
 
 const eyeWhite = () => toyMaterial('#ffffff', { finish: 'satin' });
 const eyeDark = () => toyMaterial('#2a2440', { finish: 'satin' });
-
-/**
- * A toy animal never bends: its direct parts merge by look into one or two vertex-coloured meshes
- * (a frog was 8 draw calls, now 2 — V3 1.6). Sub-groups (a kangaroo's feet and joey) stay movable.
- */
-function bake(g: Group): Group {
-  for (const c of g.children) if (c instanceof Mesh) markStatic(c);
-  mergeStatic(g, { colors: true });
-  return g;
-}
 
 function eyes(g: Group, y: number, z: number, gap: number, r = 0.05) {
   for (const sx of [-1, 1]) {
@@ -49,7 +39,7 @@ export function frog(scale = 1, color = '#5fcf6a'): Group {
   g.traverse((o) => {
     o.castShadow = true;
   });
-  return bake(g);
+  return bakeParts(g);
 }
 
 export function duck(scale = 1, color = '#ffd84a'): Group {
@@ -68,7 +58,7 @@ export function duck(scale = 1, color = '#ffd84a'): Group {
   g.add(body, head, beak, tail);
   eyes(g, 0.39, 0.3, 0.06, 0.03);
   g.scale.setScalar(scale);
-  return bake(g);
+  return bakeParts(g);
 }
 
 export function penguin(scale = 1): Group {
@@ -96,7 +86,7 @@ export function penguin(scale = 1): Group {
   g.traverse((o) => {
     o.castShadow = true;
   });
-  return bake(g);
+  return bakeParts(g);
 }
 
 export function crab(scale = 1): Group {
@@ -121,7 +111,7 @@ export function crab(scale = 1): Group {
   }
   eyes(g, 0.32, 0.1, 0.07, 0.035);
   g.scale.setScalar(scale);
-  return bake(g);
+  return bakeParts(g);
 }
 
 export function cat(scale = 1, color = '#ffb36b'): Group {
@@ -148,7 +138,7 @@ export function cat(scale = 1, color = '#ffb36b'): Group {
     g.add(lid);
   }
   g.scale.setScalar(scale);
-  return bake(g);
+  return bakeParts(g);
 }
 
 export function snail(scale = 1): Group {
@@ -171,7 +161,7 @@ export function snail(scale = 1): Group {
     g.add(st, tip);
   }
   g.scale.setScalar(scale);
-  return bake(g);
+  return bakeParts(g);
 }
 
 export function squirrel(scale = 1): Group {
@@ -189,7 +179,7 @@ export function squirrel(scale = 1): Group {
   g.add(body, head, tail, nut);
   eyes(g, 0.5, 0.17, 0.06, 0.03);
   g.scale.setScalar(scale);
-  return bake(g);
+  return bakeParts(g);
 }
 
 export function snowman(scale = 1): Group {
@@ -216,7 +206,7 @@ export function snowman(scale = 1): Group {
   g.traverse((o) => {
     o.castShadow = true;
   });
-  return bake(g);
+  return bakeParts(g);
 }
 
 /** A self-lit toadstool for caves and night maps (glows in every tier). */
@@ -279,7 +269,7 @@ export function tree(kind: 'round' | 'pine', crown: string, scale = 1, snow = fa
   g.traverse((o) => {
     o.castShadow = true;
   });
-  return bake(g);
+  return bakeParts(g);
 }
 
 /**
@@ -337,5 +327,5 @@ export function kangaroo(scale = 1, color = '#f0a868'): Group {
   g.userData.joey = joey;
   g.userData.legs = legs;
   g.scale.setScalar(scale);
-  return bake(g);
+  return bakeParts(g);
 }

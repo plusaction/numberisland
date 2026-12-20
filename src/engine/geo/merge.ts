@@ -92,3 +92,14 @@ export function markStatic<
   });
   return o;
 }
+
+/**
+ * Bake a toy model: its direct mesh children never move on their own, so they merge by look into one or
+ * two vertex-coloured meshes (V3 1.6). Sub-groups (a head that tilts, a wheel that spins) stay movable —
+ * bake those separately. Meshes added after the call are untouched.
+ */
+export function bakeParts<T extends Object3D>(g: T): T {
+  for (const c of g.children) if (c instanceof Mesh && !(c instanceof InstancedMesh)) markStatic(c);
+  mergeStatic(g, { colors: true });
+  return g;
+}

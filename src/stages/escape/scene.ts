@@ -10,6 +10,7 @@
  */
 import { Color, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
 import { HitStop, Shake, Spring } from '../../engine/fx/juice';
+import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, disc, gemGeo, roundedBox, starGeo } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { GEM_COLORS, PALETTE } from '../../engine/palette';
@@ -209,7 +210,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   hallR.position.set(HALL_W / 2 + 0.12, 0.3 + HALL_H / 2, hallZ);
   const hallEnd = new Mesh(roundedBox(HALL_W + 0.5, HALL_H, 0.24, 0.06), hallWallMat());
   hallEnd.position.set(0, 0.3 + HALL_H / 2, farZ - 0.12);
-  hall.add(hallFloor, rug, hallL, hallR, hallEnd);
+  hall.add(...[hallFloor, rug, hallL, hallR, hallEnd].map(markStatic));
   // open-topped like the room itself (a roof would sit lower than the lintel and hide the passage when seen
   // from the room); little framed pictures between the lamps make it a lived-in hallway
   const artMats = ['#ffd6e7', '#d6ecff', '#e3ffd6'].map((c) => toyMaterial(c, { finish: 'matte' }));
@@ -222,7 +223,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         artMats[(i + (side > 0 ? 1 : 0)) % 3] as ReturnType<typeof toyMaterial>,
       );
       art.position.copy(fr.position).setX(side * (HALL_W / 2 - 0.05));
-      hall.add(fr, art);
+      hall.add(markStatic(fr), markStatic(art));
     }
   // wall lamps: dark until the door opens, then on one after another (nearest first)
   // bulbs: dull glass when off, unlit warm light when on (reads as glowing in every tier)
@@ -243,7 +244,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
       shade.position.set(side * (HALL_W / 2 - 0.26), 2.5, z);
       const bulb = new Mesh(ball(0.085, 12), lampOff);
       bulb.position.set(side * (HALL_W / 2 - 0.26), 2.42, z);
-      hall.add(plate, arm, shade, bulb);
+      hall.add(markStatic(plate), markStatic(arm), markStatic(shade), bulb);
       lamps.push(bulb);
     }
   // the friend's paw prints (they were carried this way), left–right along the rug
@@ -261,7 +262,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
     }
     paw.position.set(i % 2 ? 0.22 : -0.22, 0.35, WALL_Z - 0.9 - i * 0.62);
     paw.rotation.y = i % 2 ? -0.12 : 0.12;
-    hall.add(paw);
+    hall.add(markStatic(paw));
   }
   // far end: the next door, ajar and glowing, with a bouncing arrow over it
   const farFrame = new Mesh(roundedBox(1.9, 2.75, 0.2, 0.06), woodMaterial('#8a5a3c'));
@@ -284,7 +285,9 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   head.position.y = -0.08;
   arrow.add(shaft, head);
   arrow.position.set(0, 0.3 + 2.95, farZ + 0.3);
-  hall.add(farFrame, farGlow, arrow);
+  hall.add(markStatic(farFrame), farGlow, arrow);
+  // walls, rug, pictures, lamp brackets and paw prints never move: ~45 draws → ~8 (V3 1.6)
+  mergeStatic(hall, { colors: true });
   // the little guide star that zips ahead along the paw prints
   const guide = new Mesh(starGeo(0.18, 0.08), toyMaterial('#ffd23f', { rimStrength: 1 }));
   guide.visible = false;

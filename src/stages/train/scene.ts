@@ -6,6 +6,7 @@
  */
 
 import { BoxGeometry, CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
+import { bakeParts } from '../../engine/geo/merge';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { toyMaterial } from '../../engine/tsl/materials';
@@ -69,6 +70,7 @@ function carModel(color: string, value: number | null) {
     // front edge would cut the top of the badge)
     label.position.set(0, 0.95, 1.05);
   }
+  bakeParts(g); // chassis + four wheels + box: 6 draws → 1 (V3 1.6)
   g.add(label);
   return { g, label };
 }
@@ -91,7 +93,9 @@ function engineModel(color: string) {
   const nose = new Mesh(ball(0.22, 12), toyMaterial('#ffd23f'));
   nose.position.set(1.05, 0.98, 0);
   for (const c of [chassis, boiler, cab, roof, chimney]) c.castShadow = true;
-  g.add(boiler, cab, roof, chimney, nose);
+  g.add(boiler, cab, roof, nose);
+  bakeParts(g); // the chimney puffs (scales), so it stays its own mesh
+  g.add(chimney);
   return { g, chimney };
 }
 
@@ -110,7 +114,7 @@ function track(length: number, rail: string, sleeper: string) {
     s.receiveShadow = true;
     g.add(s);
   }
-  return g;
+  return bakeParts(g); // rails + sleepers: ~24 draws → 1
 }
 
 interface SidingCar {
