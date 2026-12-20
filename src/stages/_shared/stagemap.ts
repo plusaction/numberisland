@@ -8,7 +8,7 @@ import { clampMap } from '../../domain/maps';
 import { type Point3, SightFade } from '../../engine/fx/occlusion';
 import { Life } from '../../engine/life/life';
 import { rainbowDress } from '../../engine/rainbow/dress';
-import type { Grade, Mood, RenderWorld } from '../../engine/world';
+import { type Mood, OPEN_SKY_GRADE, type RenderWorld } from '../../engine/world';
 import { framedPoints } from './diorama';
 import type { StageCtx } from './module';
 
@@ -77,11 +77,3 @@ export function startStageMap(
     },
   };
 }
-
-/**
- * The open-sky stages' look: a touch less exposure and sun (a strong sun pushes pastels into the tone curve's
- * white shoulder), much less flat sky fill and mirror light (those lift every shadow towards white), fog
- * pushed out so the sea or cloud stays coloured to the horizon. The sun never drops below the mood floor, so
- * nothing gets dark (D69). The horizon leans well towards the sky's top colour.
- */
-const OPEN_SKY_GRADE: Grade = { exposure: 0.92, sun: 0.78, hemi: 0.6, env: 0.55, fog: 2.2, sky: 0.75 };

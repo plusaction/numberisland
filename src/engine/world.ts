@@ -107,6 +107,21 @@ export interface Grade {
   sky: number;
 }
 
+/**
+ * The open-sky look (V3 4.6, D88) for the rainbow island and the cloud city: a touch less exposure and sun (a
+ * strong sun pushes pastels into the tone curve's white shoulder), much less flat sky fill and mirror light
+ * (those lift every shadow towards white), fog pushed out so the sea or cloud stays coloured to the horizon.
+ * The sun never drops below the mood floor, so nothing gets dark (D69). The horizon leans towards the sky top.
+ */
+export const OPEN_SKY_GRADE: Readonly<Grade> = {
+  exposure: 0.92,
+  sun: 0.78,
+  hemi: 0.6,
+  env: 0.55,
+  fog: 2.2,
+  sky: 0.75,
+};
+
 /** A stage map's light: sky gradient, and optionally sun colour/strength, sky-light strength and fog range. */
 export interface Mood {
   sky: SkyPreset;
@@ -305,16 +320,36 @@ export class RenderWorld {
     far: number;
   } | null = null;
   private grade: Grade | null = null;
+  private gradedLights: { sunI: number; hemi: number } | null = null;
   private baseExposure = -1;
   /**
-   * Lay a grade over the light (null: back to plain). Exposure and mirror light change now; sky fill and fog
-   * follow the next `setMood` (a stage sets its grade, then its mood; `clearMood` restores the island's).
+   * Lay a grade over the light (null: back to plain). Exposure and mirror light change now; sun, sky fill,
+   * fog and horizon follow the next `setMood` (a stage sets its grade, then its mood; `clearMood` restores
+   * the island's). `lightsNow` (a hub, which has no mood) scales the sun and sky fill at once instead.
    */
-  setGrade(g: Grade | null) {
+  setGrade(g: Grade | null, lightsNow = false) {
+    // a grade that scaled the lights directly (a hub) gives them back first, so a mood captures plain values
+    if (this.gradedLights) {
+      this.sun.intensity = this.gradedLights.sunI;
+      this.hemi.intensity = this.gradedLights.hemi;
+      this.gradedLights = null;
+    }
     this.grade = g;
     if (this.baseExposure < 0) this.baseExposure = this.renderer.toneMappingExposure;
     this.renderer.toneMappingExposure = this.baseExposure * (g?.exposure ?? 1);
     if (this.scene.environment) this.scene.environmentIntensity = ENV_INTENSITY * (g?.env ?? 1);
+    if (g && lightsNow) {
+      const sunI = this.sun.intensity;
+      this.gradedLights = { sunI, hemi: this.hemi.intensity };
+      // never below the mood floor (D69) unless the light was already lower
+      this.sun.intensity = Math.max(sunI * g.sun, Math.min(sunI, MOOD_FLOOR.sunI));
+      this.hemi.intensity *= g.hemi;
+    }
+  }
+
+  /** The grade laid over the light now (a scene only takes off its own). */
+  get currentGrade(): Grade | null {
+    return this.grade;
   }
 
   /**

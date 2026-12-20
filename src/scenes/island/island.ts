@@ -40,7 +40,7 @@ import {
   woodMaterial,
 } from '../../engine/tsl/materials';
 import { WAVES_SEA } from '../../engine/water/waves';
-import { type RenderWorld, SKIES } from '../../engine/world';
+import { type Grade, OPEN_SKY_GRADE, type RenderWorld, SKIES } from '../../engine/world';
 import type { ActionSnapshot } from '../../infra/input/input';
 import type { PointerInfo, SceneController } from '../common/controller';
 import { type CityIsland, cityIsland } from './city-island';
@@ -173,6 +173,10 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   world.setGround(0.25, 6.6);
   const hour = new Date().getHours();
   world.setSky(hour >= 19 || hour < 6 ? SKIES.night : hour >= 17 ? SKIES.sunset : SKIES.day);
+  // the pastel islands (rainbow, cloud city) take the open-sky look their stages have (V3 4.6), so they do not
+  // wash out to white; an own copy, so leaving takes off only this hub's grade, never a stage's
+  const grade: Grade | null = islandId === 1 ? null : { ...OPEN_SKY_GRADE };
+  if (grade) world.setGrade(grade, true);
 
   // ground
   // sea: Gerstner swell + sky reflection + sun glints; shallow turquoise near the beach
@@ -944,6 +948,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       }
     },
     dispose() {
+      if (grade && world.currentGrade === grade) world.setGrade(null);
       land?.dispose();
       releaseTree(root);
       mirror?.dispose();
