@@ -1,8 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { startFresh, throughPlacement } from '../e2e/helpers';
+import { STAGE_IDS } from '../../src/domain/stage/types';
+import { startFresh, throughPlacement } from './helpers';
 
-/** Enter and leave every stage several times: scene graph, GPU geometry/texture counts and heap must plateau. */
-test('no growth across repeated stage visits', async ({ page }) => {
+/**
+ * [S5] Enter and leave every stage (all 20) several times: scene graph, GPU geometry/texture counts and the JS
+ * heap must plateau (V3 6.1). The counts do not depend on the GPU, so this runs once (WebGL2 project); the
+ * first round warms the caches and the later rounds are compared with it.
+ */
+test('[S5] 놀이 20개 입·퇴장 반복 — 장면·지오메트리·텍스처·힙이 늘지 않음', async ({ page }, info) => {
+  test.skip(info.project.name !== 'webgl', 'counts are GPU independent: one renderer is enough');
+  test.setTimeout(1_200_000);
   await startFresh(page, '/?renderer=webgl&tier=low');
   await throughPlacement(page);
   const snap = () =>
@@ -27,7 +34,7 @@ test('no growth across repeated stage visits', async ({ page }) => {
     });
   const rows: unknown[] = [await snap()];
   for (let round = 0; round < Number(process.env.ROUNDS ?? 3); round++) {
-    for (const stage of ['fishing', 'bomb', 'slime'] as const) {
+    for (const stage of STAGE_IDS) {
       await page.evaluate((s) => {
         const st = (
           globalThis as { __store?: { getState(): { select(s: string): void; go(s: string): void } } }

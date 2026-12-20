@@ -23,6 +23,7 @@ import {
 } from 'three/webgpu';
 import type { Rng } from '../../domain/rng/rng';
 import { createRng } from '../../domain/rng/rng';
+import { releaseTree } from '../geo/release';
 import { disc } from '../geo/shapes';
 import { sandMaterial, toyMaterial } from '../tsl/materials';
 
@@ -179,11 +180,9 @@ export function rainbowDress(o: RainbowDressOptions): RainbowDress {
       }
     },
     dispose() {
-      group.removeFromParent();
-      stemGeo.dispose();
-      headGeo.dispose();
-      stems.dispose();
-      heads.dispose();
+      // everything the dress built (foam band, islets, rainbow arcs, flower instances): leaving a rainbow
+      // stage used to keep ~7 geometries alive each visit (V3 6.1 leak test)
+      releaseTree(group);
     },
   };
 }
