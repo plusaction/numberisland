@@ -18,6 +18,7 @@ import {
   mix,
   normalLocal,
   normalView,
+  normalViewGeometry,
   positionLocal,
   positionViewDirection,
   positionWorld,
@@ -310,7 +311,10 @@ export function meadowMaterial(): MeshStandardNodeMaterial {
       .mul(bend)
       .mul(meadowWind);
     m.positionNode = positionLocal.add(vec3(sway.mul(0.07), float(0), sway.mul(0.04)));
-    m.colorNode = materialColor.mul(mix(float(0.82), float(1.1), h));
+    m.colorNode = materialColor.mul(mix(float(0.58), float(1.02), h));
+    // the blades' normals point mostly up on both faces; double-sided lighting would flip them down on the back
+    // face, which turned half the meadow near-black (V3 1.3 art review) — keep the geometry normal as is
+    m.normalNode = normalViewGeometry;
     return m;
   });
 }

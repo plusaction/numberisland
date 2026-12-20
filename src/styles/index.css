@@ -3213,3 +3213,8 @@
     }
   }
 }
+
+/* V3 1.3 (art review): a place name on the stage card never breaks inside a word ("튤립 언 / 덕") */
+.hub-card {
+  word-break: keep-all;
+}

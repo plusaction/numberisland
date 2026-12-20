@@ -57,6 +57,17 @@ const ZONE_COLOR = {
   rainbow: '#ffc4e1',
   city: '#ffe08a',
 } as const;
+/** The rainbow island's eight pedestals, one soft rainbow colour each, in portal order. */
+const RAINBOW_PEDESTALS = [
+  '#ffa8bf',
+  '#ffc48f',
+  '#ffe07a',
+  '#a8e6b4',
+  '#8fd2ff',
+  '#b9a8ff',
+  '#e8a8f0',
+  '#ff9fd0',
+] as const;
 /** Portal angles: block (left), collect (front-right), together (back). */
 const ANGLES: Record<StageId, number> = {
   bomb: 200,
@@ -94,6 +105,14 @@ export function clearOfPortals(a: number, portalAngles: readonly number[]): numb
   }
   return a;
 }
+const WING_V = 0.35;
+/** The rainbow over the island: its size and how far behind the island's centre it stands. */
+const BOW_SCALE = 0.62;
+const BOW_BACK = 4.4;
+const RAINBOW_TAIL = ['#ff6f91', '#ffa94d', '#ffd84d', '#7ee08a', '#4fc3ff', '#9f8cff'] as const;
+/** The hub's UI boxes that floating friends hide behind (V3 1.3), and the margin round them in CSS px. */
+const UI_PANELS = '.hub-overlay .pill, .hub-overlay .card, .hub-overlay button';
+const UI_PAD_PX = 28;
 /** Cloud banks sit this far out, far beyond the camera's orbit (r ≤ 13), so they never block the view. */
 export const CLOUD_R = 44;
 /** How far out the boat waits: the sand rim is r 7.2, the hull is ±0.55 wide (side-on). */
@@ -215,7 +234,13 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     g.position.copy(pos);
     g.lookAt(0, 0.25, 0);
     g.rotateY(Math.PI);
-    const pedestal = new Mesh(disc(0.85, 0.3), toyMaterial(ZONE_COLOR[STAGE_GROUP[id]]));
+    // the rainbow island's pedestals and stepping stones go round in rainbow order (V3 1.3): all one pink, they
+    // sank into the pink-and-mint ground and the island read as the first one repainted
+    const zone =
+      islandId === 2
+        ? (RAINBOW_PEDESTALS[ISLAND_STAGES[2].indexOf(id) % RAINBOW_PEDESTALS.length] as string)
+        : ZONE_COLOR[STAGE_GROUP[id]];
+    const pedestal = new Mesh(disc(0.85, 0.3), toyMaterial(zone));
     pedestal.position.y = 0.15;
     pedestal.receiveShadow = true;
     pedestal.castShadow = true;
@@ -236,10 +261,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     g.add(proxy);
     proxies.push(proxy);
     for (let s = 1; s <= 3; s++) {
-      const stone = new Mesh(
-        disc(0.22, 0.08, 16),
-        toyMaterial(ZONE_COLOR[STAGE_GROUP[id]], { finish: 'satin' }),
-      );
+      const stone = new Mesh(disc(0.22, 0.08, 16), toyMaterial(zone, { finish: 'satin' }));
       stone.position.set(Math.cos(a) * (4.7 - s * 0.85), 0.28, Math.sin(a) * (4.7 - s * 0.85));
       stone.receiveShadow = true;
       root.add(markStatic(stone));
@@ -588,22 +610,45 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       inTheWay.push(sheep);
       friends2.push({ o: sheep, r: 7.4, y: 0.9, speed: 0.12, ph: i * Math.PI, flap: [] });
     }
+    // rainbow birds (V3 1.3): round body with eyes, rounded wings held up in a soft V, and a fan of rainbow
+    // tail feathers, so from the side they read as birds, not little planes
     const birdColors = ['#ff7fa8', '#ffd23f', '#4fc3ff'];
     for (let i = 0; i < 3; i++) {
       const bird = new Group();
       const mat = toyMaterial(birdColors[i] as string);
-      const body = new Mesh(ball(0.14, 10), mat);
-      body.scale.set(1, 0.9, 1.4);
-      const beak = new Mesh(ball(0.04, 6), toyMaterial('#ff9a3c'));
-      beak.position.set(0, 0, 0.2);
-      bird.add(markStatic(body), markStatic(beak));
+      const body = new Mesh(ball(0.15, 12), mat);
+      body.scale.set(1, 0.95, 1.3);
+      const head = new Mesh(ball(0.1, 10), mat);
+      head.position.set(0, 0.09, 0.15);
+      const beak = new Mesh(ball(0.035, 6), toyMaterial('#ff9a3c'));
+      beak.scale.set(1, 0.8, 1.5);
+      beak.position.set(0, 0.08, 0.26);
+      bird.add(markStatic(body), markStatic(head), markStatic(beak));
+      for (const sx of [-1, 1]) {
+        const eye = new Mesh(ball(0.022, 6), toyMaterial(PALETTE.ink));
+        eye.position.set(sx * 0.055, 0.12, 0.23);
+        bird.add(markStatic(eye));
+      }
+      for (let k = 0; k < 5; k++) {
+        const fan = (k - 2) * 0.28;
+        const tail = new Mesh(
+          ball(0.06, 8),
+          toyMaterial(RAINBOW_TAIL[(i + k) % RAINBOW_TAIL.length] as string),
+        );
+        tail.scale.set(0.55, 0.3, 2);
+        tail.position.set(Math.sin(fan) * 0.08, 0.03, -0.2 - Math.cos(fan) * 0.06);
+        tail.rotation.y = fan;
+        bird.add(markStatic(tail));
+      }
       const flap: Object3D[] = [];
       for (const sx of [-1, 1]) {
         const wing = new Group();
-        const feather = new Mesh(roundedBox(0.28, 0.03, 0.14, 0.015), mat);
-        feather.position.x = sx * 0.16;
+        // a flattened teardrop, wider at the shoulder
+        const feather = new Mesh(ball(0.12, 10), mat);
+        feather.scale.set(1.7, 0.28, 1);
+        feather.position.x = sx * 0.17;
         wing.add(feather);
-        wing.position.x = sx * 0.06;
+        wing.position.set(sx * 0.07, 0.04, 0);
         wing.userData.side = sx;
         bird.add(wing);
         flap.push(wing);
@@ -614,7 +659,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       friends2.push({
         o: bird,
         r: 4.6 + i * 0.6,
-        y: 4.2 + i * 0.35,
+        // under the HUD band at the hub's camera height (was 4.2–4.9: they flew among the rank bar and buttons)
+        y: 3.0 + i * 0.25,
         speed: 0.35 + i * 0.05,
         ph: i * 2.1,
         flap,
@@ -624,8 +670,37 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const batch = mergeStatic(root, { colors: true });
   root.userData.batch = batch;
   // every portal and the tree stay in clear view; anything floating in the near foreground fades too (D69)
+  // …and so does anything that drifts behind a HUD pill, a button or the stage card on screen (V3 1.3): a bird
+  // over the rank bar or a balloon on the card's corner read as part of the UI. Fully hidden, not a ghost.
+  const uiRects: { l: number; t: number; r: number; b: number }[] = [];
+  let uiAge = 1;
+  const ndc = new Vector3();
+  const behindUi = (p: Vector3) => {
+    if (!uiRects.length) return 0;
+    ndc.copy(p).project(world.camera);
+    if (ndc.z > 1) return 0;
+    const cv = world.renderer.domElement.getBoundingClientRect();
+    const x = cv.left + ((ndc.x + 1) / 2) * cv.width;
+    const y = cv.top + ((1 - ndc.y) / 2) * cv.height;
+    const pad = UI_PAD_PX;
+    return uiRects.some((r) => x > r.l - pad && x < r.r + pad && y > r.t - pad && y < r.b + pad) ? 1 : 0;
+  };
+  const readUi = () => {
+    uiRects.length = 0;
+    if (typeof document === 'undefined') return;
+    for (const el of document.querySelectorAll(UI_PANELS)) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) uiRects.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
+    }
+  };
   const sight = inTheWay.length
-    ? new SightFade(inTheWay, { radius: 1.0, near: 3.5, front: { halfDeg: 30, tMax: 0.55 } })
+    ? new SightFade(inTheWay, {
+        radius: 1.0,
+        near: 3.5,
+        minAlpha: 0,
+        front: { halfDeg: 30, tMax: 0.55 },
+        screen: behindUi,
+      })
     : null;
   const sightTargets = [
     new Vector3(),
@@ -791,6 +866,11 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         const tp = sightTargets[0] as Vector3;
         if (opts.showcase) tp.copy(camLook);
         else tp.copy(portals.get(selected)?.pos ?? camLook).setY(1.2);
+        uiAge += dt;
+        if (uiAge > 0.4) {
+          uiAge = 0;
+          readUi();
+        }
         sight.update(dt, camPos, sightTargets, camLook);
       }
       for (const [sid, p] of portals) {
@@ -817,8 +897,11 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
           Math.sin(a) * f.r,
         );
         f.o.rotation.y = -a;
+        // held up in a soft V, flapping round it (still under reduced motion, wings up)
         for (const w of f.flap)
-          w.rotation.z = opts.reducedMotion ? 0 : Math.sin(t * 12 + f.ph) * 0.6 * (w.userData.side as number);
+          w.rotation.z =
+            (WING_V + (opts.reducedMotion ? 0 : Math.sin(t * 12 + f.ph) * 0.55)) *
+            (w.userData.side as number);
       }
       if (opts.showcase) {
         // keep the friend in the lower-right corner of the screen (beside the card) on any aspect ratio
@@ -879,7 +962,10 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       if (bow) {
         const yaw = Math.atan2(camPos.x, camPos.z);
         bow.group.rotation.y = yaw;
-        bow.group.position.set(-Math.sin(yaw) * 3, 0.2, -Math.cos(yaw) * 3);
+        // small enough that the whole arch shows between the HUD band and the island's back edge (V3 1.3): at
+        // full size its top hid behind the HUD and only two "poles" stood at the sides of the screen
+        bow.group.scale.setScalar(BOW_SCALE);
+        bow.group.position.set(-Math.sin(yaw) * BOW_BACK, 0.2, -Math.cos(yaw) * BOW_BACK);
       }
     },
     cheer(ok) {
