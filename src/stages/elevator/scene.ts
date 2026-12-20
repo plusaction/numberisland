@@ -87,7 +87,7 @@ export function createElevatorScene(
   const CAM_D = 12;
   stageCamera(world, CAM_D, CAM_H, 40, 1.6);
   const juice = juiceKit(ctx, world.camera);
-  const env = startStageMap(world, root, ctx, ELEVATOR_MOODS);
+  const env = startStageMap(world, root, ctx, ELEVATOR_MOODS, null, true);
   const look = ELEVATOR_LOOKS[env.map] as (typeof ELEVATOR_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
   dressElevator(env.map, root, env.life);

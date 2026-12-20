@@ -95,7 +95,7 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
   const CAM_D = 11.4;
   stageCamera(world, CAM_D, CAM_H, 40, 1.2);
   const juice = juiceKit(ctx, world.camera);
-  const env = startStageMap(world, root, ctx, PARCEL_MOODS);
+  const env = startStageMap(world, root, ctx, PARCEL_MOODS, null, true);
   const look = PARCEL_LOOKS[env.map] as (typeof PARCEL_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
   dressParcel(env.map, root, env.life);

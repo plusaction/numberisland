@@ -17,6 +17,7 @@ import {
   type RenderTarget,
   Scene,
   SphereGeometry,
+  SRGBColorSpace,
   type WebGPURenderer,
 } from 'three/webgpu';
 import { createRng } from '../domain/rng/rng';
@@ -80,10 +81,30 @@ export function liftLightness(hex: string, min: number): string {
  * The other way (D71): a pastel so pale it reads as white under a bright sun is brought down to at most
  * `max` lightness and given at least `minSat` saturation, so the toys and numbers on it stand out.
  */
-export function capLightness(hex: string, max: number, minSat = 0): string {
-  liftTmp.set(hex).getHSL(liftHsl);
+export function capLightness(hex: string, max: number, minSat = 0, maxSat = 1): string {
+  // measured in sRGB, as the hex is written: in linear space a pale pastel already sits near 0.66 and the cap
+  // barely moved it (V3 rainbow pass)
+  liftTmp.set(hex).getHSL(liftHsl, SRGBColorSpace);
   if (liftHsl.l <= max && liftHsl.s >= minSat) return hex;
-  return `#${liftTmp.setHSL(liftHsl.h, Math.max(liftHsl.s, minSat), Math.min(liftHsl.l, max)).getHexString()}`;
+  // a near-white pastel has HSL saturation ~1, so darkening it alone gives a loud colour: keep it soft
+  const sat = Math.min(Math.max(liftHsl.s, minSat), Math.max(maxSat, minSat));
+  return `#${liftTmp.setHSL(liftHsl.h, sat, Math.min(liftHsl.l, max), SRGBColorSpace).getHexString()}`;
+}
+
+/**
+ * A look laid over a mood (V3): multipliers on tone-mapping exposure, sun, sky fill, environment light and fog
+ * distance. The rainbow island's open-sea stages use it so their pastels keep their colour instead of
+ * washing to white under the bright sky.
+ */
+export interface Grade {
+  exposure: number;
+  /** Sun strength: a strong sun pushes pastel grounds into the tone curve's white shoulder. */
+  sun: number;
+  hemi: number;
+  env: number;
+  fog: number;
+  /** How far the horizon colour leans towards the sky top (0: as the mood says), so it is not a white band. */
+  sky: number;
 }
 
 /** A stage map's light: sky gradient, and optionally sun colour/strength, sky-light strength and fog range. */
@@ -208,6 +229,9 @@ export class RenderWorld {
     this.applyTier();
     performance.mark('ni:backend-ready');
     this.dropEnvCache(); // cubes baked by a previous renderer are not valid on this one
+    // a recreated renderer starts at its default exposure: keep the grade
+    if (this.baseExposure >= 0)
+      this.renderer.toneMappingExposure = this.baseExposure * (this.grade?.exposure ?? 1);
     this.bakeEnvironment();
     performance.mark('ni:env-baked');
     // warm the physics chunk in the background so the first celebration already has bodies
@@ -280,6 +304,19 @@ export class RenderWorld {
     near: number;
     far: number;
   } | null = null;
+  private grade: Grade | null = null;
+  private baseExposure = -1;
+  /**
+   * Lay a grade over the light (null: back to plain). Exposure and mirror light change now; sky fill and fog
+   * follow the next `setMood` (a stage sets its grade, then its mood; `clearMood` restores the island's).
+   */
+  setGrade(g: Grade | null) {
+    this.grade = g;
+    if (this.baseExposure < 0) this.baseExposure = this.renderer.toneMappingExposure;
+    this.renderer.toneMappingExposure = this.baseExposure * (g?.exposure ?? 1);
+    if (this.scene.environment) this.scene.environmentIntensity = ENV_INTENSITY * (g?.env ?? 1);
+  }
+
   /**
    * A stage map's mood (D62): its own sky, sun colour/strength and fog. The island's mood is kept and comes
    * back with `clearMood()` when the stage ends.
@@ -297,14 +334,17 @@ export class RenderWorld {
     const b = this.baseMood;
     this.sun.color.set(m.sun ?? b.sun);
     // night and dusk maps stay readable (D69, "no dark"): a floor on the light and on the sky's lightness
-    this.sun.intensity = Math.max(MOOD_FLOOR.sunI, m.sunI ?? b.sunI);
-    this.hemi.intensity = Math.max(MOOD_FLOOR.hemi, m.hemi ?? b.hemi);
-    fog.near = m.fogNear ?? b.near;
-    fog.far = m.fogFar ?? b.far;
+    const g = this.grade;
+    this.sun.intensity = Math.max(MOOD_FLOOR.sunI, (m.sunI ?? b.sunI) * (g?.sun ?? 1));
+    this.hemi.intensity = Math.max(MOOD_FLOOR.hemi, m.hemi ?? b.hemi) * (g?.hemi ?? 1);
+    fog.near = (m.fogNear ?? b.near) * (g?.fog ?? 1);
+    fog.far = (m.fogFar ?? b.far) * (g?.fog ?? 1);
+    const top = liftLightness(m.sky.top, MOOD_FLOOR.skyTop);
+    const bottom = liftLightness(m.sky.bottom, MOOD_FLOOR.skyBottom);
     this.setSky({
       ...m.sky,
-      top: liftLightness(m.sky.top, MOOD_FLOOR.skyTop),
-      bottom: liftLightness(m.sky.bottom, MOOD_FLOOR.skyBottom),
+      top,
+      bottom: g?.sky ? `#${new Color(bottom).lerp(new Color(top), g.sky).getHexString()}` : bottom,
     });
   }
 
@@ -354,7 +394,7 @@ export class RenderWorld {
     this.envKey = key;
     this.envTarget = rt;
     this.scene.environment = this.governor.tier === 'low' ? null : rt.texture;
-    this.scene.environmentIntensity = 0.6;
+    this.scene.environmentIntensity = ENV_INTENSITY * (this.grade?.env ?? 1);
   }
 
   private bakeEnvironment() {
@@ -526,13 +566,15 @@ export class RenderWorld {
       .compileAsync(this.scene, this.camera)
       .catch(() => {})
       .finally(() => this.compileDone());
-    const job = Promise.race([compile, new Promise<void>((done) => globalThis.setTimeout(done, maxMs))]).then(() => {
-      if (this.warming === job) {
-        this.warming = null;
-        this.setCanvasShown(true);
-      }
-      performance.mark('ni:warm-done');
-    });
+    const job = Promise.race([compile, new Promise<void>((done) => globalThis.setTimeout(done, maxMs))]).then(
+      () => {
+        if (this.warming === job) {
+          this.warming = null;
+          this.setCanvasShown(true);
+        }
+        performance.mark('ni:warm-done');
+      },
+    );
     this.warming = job;
     return job;
   }
@@ -572,6 +614,11 @@ export class RenderWorld {
     this.holdTimer = null;
     const held = this.heldReleases.splice(0);
     for (const h of held) h.release();
+  }
+
+  /** No shader compile running and no scene teardown waiting for one (leak checks read counts only then). */
+  get settled(): boolean {
+    return this.compiling === 0 && this.heldReleases.length === 0;
   }
 
   /** True when what the player sees is the current scene: stage clocks only run then (WorldHost). */
@@ -703,5 +750,7 @@ export { PALETTE };
 
 /** Environment cubes kept for reuse (one per sky; each is a small 256² PMREM). */
 const ENV_CACHE_MAX = 8;
+/** How strongly the baked sky lights glossy toys (a grade may scale it). */
+const ENV_INTENSITY = 0.6;
 /** Longest a scene teardown waits for a shader compile before letting go anyway. */
 const HOLD_MAX_MS = 15_000;

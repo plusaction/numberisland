@@ -77,7 +77,7 @@ export function createKangarooScene(
   const CAM_D = 11;
   stageCamera(world, CAM_D, CAM_H, 40, 0.4);
   const juice = juiceKit(ctx, world.camera);
-  const env = startStageMap(world, root, ctx, KANGAROO_MOODS);
+  const env = startStageMap(world, root, ctx, KANGAROO_MOODS, null, true);
   const look = KANGAROO_LOOKS[env.map] as (typeof KANGAROO_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
   dressKangaroo(env.map, root, env.life);

@@ -25,7 +25,7 @@ export interface BubbleLook {
 }
 
 export const BUBBLE_LOOKS: readonly BubbleLook[] = [
-  { shape: 'round', ground: '#cfe9ff', stand: '#ff9fc5', soap: ['#9fd8ff', '#ffb3d9'] },
+  { shape: 'round', ground: '#bfead6', stand: '#ff9fc5', soap: ['#9fd8ff', '#ffb3d9'] },
   { shape: 'blob', ground: '#ffe0ef', stand: '#7fd0ff', soap: ['#b9a6f2', '#7fe0c0'] },
   { shape: 'round', ground: '#f6e0b0', stand: '#7fd4ea', soap: ['#9fe8ff', '#ffd0a0'] },
   { shape: 'flower', ground: '#e4f1ff', stand: '#ffd23f', soap: ['#ffc4e1', '#a8e6ff'] },

@@ -441,14 +441,21 @@ export function waterMaterial(
     const scrollA = xz.mul(0.35).add(vec2(waterTime.mul(0.02), waterTime.mul(0.013)));
     const scrollB = xz.mul(0.5).sub(vec2(waterTime.mul(0.017), waterTime.mul(0.021)));
     const ripple = texture(noiseTexture(), scrollA).g;
-    const edge = smoothstep(radius * 0.93, radius * 0.99, r.add(ripple.mul(0.12)));
+    // a foam rim where a pond meets its bank; the open sea's far ring (r beyond `radius`) has no bank, and
+    // foam there turned the whole horizon white (V3)
+    const edge = smoothstep(radius * 0.93, radius * 0.99, r.add(ripple.mul(0.12))).mul(
+      opaque ? float(1).sub(smoothstep(radius * 0.97, radius * 1.0, r)) : float(1),
+    );
     const foam = crest.add(edge).clamp(0, 1);
     // pond: deep in the middle; open sea: shallow turquoise around the island, deep blue further out
     const body = opaque
       ? mix(color(new Color(shallow)), color(new Color(deep)), smoothstep(radius * 0.36, radius * 0.75, r))
       : mix(color(new Color(deep)), color(new Color(shallow)), smoothstep(radius * 0.45, radius * 1.05, r));
     m.colorNode = mix(body, vec3(1, 1, 1), foam.mul(0.85));
-    m.roughnessNode = mix(float(0.04), float(0.6), foam);
+    // far out (the open-sea ring) the grazing mirror of a pale sky used to pile up into a white band at the
+    // horizon: there the surface turns a little matte and keeps more of its own deep blue (V3)
+    const farOut = smoothstep(radius * 1.15, radius * 3.2, r);
+    m.roughnessNode = mix(float(0.04), float(0.6), foam).add(farOut.mul(0.35));
     // tiny sparkling glints (sun on wave facets), strongest at grazing angles
     const sparkle = texture(noiseTexture(), scrollA.mul(6)).r.mul(texture(noiseTexture(), scrollB.mul(7)).r);
     const glint = smoothstep(0.5, 0.75, sparkle);
@@ -469,7 +476,8 @@ export function waterMaterial(
     const reflectAmount = fresnel
       .mul(0.75)
       .add(0.08)
-      .mul(float(1).sub(foam.mul(0.8)));
+      .mul(float(1).sub(foam.mul(0.8)))
+      .mul(float(1).sub(farOut.mul(0.55)));
     m.emissiveNode = reflected
       .mul(reflectAmount)
       .add(vec3(1, 0.95, 0.82).mul(sunStreak.add(glint.mul(fresnel.add(0.15)).mul(1.4))))

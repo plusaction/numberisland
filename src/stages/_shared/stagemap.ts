@@ -8,7 +8,7 @@ import { clampMap } from '../../domain/maps';
 import { type Point3, SightFade } from '../../engine/fx/occlusion';
 import { Life } from '../../engine/life/life';
 import { rainbowDress } from '../../engine/rainbow/dress';
-import type { Mood, RenderWorld } from '../../engine/world';
+import type { Grade, Mood, RenderWorld } from '../../engine/world';
 import { framedPoints } from './diorama';
 import type { StageCtx } from './module';
 
@@ -28,7 +28,9 @@ export function startStageMap(
   ctx: StageCtx,
   moods: readonly Mood[],
   /** Rainbow-island stages: the shared dress around the island (V2 Phase 4), given the island top's radius. */
-  rainbow?: { radius: number; seed: string },
+  rainbow?: { radius: number; seed: string } | null,
+  /** Under a bright open sky (the rainbow sea, the cloud city) pastels wash out: these get a deeper look (V3). */
+  graded = !!rainbow,
 ): StageMapEnv {
   const map = clampMap(ctx.map ?? 0);
   const dress = rainbow
@@ -36,11 +38,13 @@ export function startStageMap(
         radius: rainbow.radius,
         low: world.tier === 'low',
         calm: ctx.reducedMotion,
+        meadowTier: world.tier,
         seed: `${rainbow.seed}:${map}`,
         emit: (at, n) => world.particles.emit('sparkle', at, n),
       })
     : null;
   if (dress) root.add(dress.group);
+  if (graded) world.setGrade(OPEN_SKY_GRADE);
   const mood = moods[map];
   if (mood) world.setMood(mood);
   const life = new Life({ low: world.tier === 'low', calm: ctx.reducedMotion });
@@ -67,7 +71,17 @@ export function startStageMap(
     dispose: () => {
       fade?.dispose();
       dress?.dispose();
+      // grade first, so the mood's own values come back exactly
+      if (graded) world.setGrade(null);
       world.clearMood();
     },
   };
 }
+
+/**
+ * The open-sky stages' look: a touch less exposure and sun (a strong sun pushes pastels into the tone curve's
+ * white shoulder), much less flat sky fill and mirror light (those lift every shadow towards white), fog
+ * pushed out so the sea or cloud stays coloured to the horizon. The sun never drops below the mood floor, so
+ * nothing gets dark (D69). The horizon leans well towards the sky's top colour.
+ */
+const OPEN_SKY_GRADE: Grade = { exposure: 0.92, sun: 0.78, hemi: 0.6, env: 0.55, fog: 2.2, sky: 0.75 };

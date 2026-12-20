@@ -174,9 +174,13 @@ function floorOf(floor: DioramaFloor): Mesh[] {
  * In the rainbow island's sea the play top is under a bright open sky: very pale pastels wash out to white
  * there, so they are deepened a little (D71). The first island's table stages keep their colours.
  */
-export const SEA_GROUND_MAX_L = 0.8;
+export const SEA_GROUND_MAX_L = 0.78;
+/** …and given at least this much colour, so a near-grey pastel still reads as pink, mint or lilac. */
+export const SEA_GROUND_MIN_SAT = 0.45;
+/** …but not more than this, so a darkened near-white stays a candy pastel rather than a loud colour. */
+export const SEA_GROUND_MAX_SAT = 0.62;
 const groundTone = (color: string, floor: DioramaFloor) =>
-  floor !== 'table' ? capLightness(color, SEA_GROUND_MAX_L, 0.35) : color;
+  floor !== 'table' ? capLightness(color, SEA_GROUND_MAX_L, SEA_GROUND_MIN_SAT, SEA_GROUND_MAX_SAT) : color;
 
 export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: DioramaFloor = 'table'): Group {
   const g = new Group();

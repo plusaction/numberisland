@@ -77,7 +77,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const CAM_D = 11.5;
   stageCamera(world, CAM_D, CAM_H, 40, 0.8);
   const juice = juiceKit(ctx, world.camera);
-  const env = startStageMap(world, root, ctx, COINS_MOODS);
+  const env = startStageMap(world, root, ctx, COINS_MOODS, null, true);
   const look = COINS_LOOKS[env.map] as (typeof COINS_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
   dressCoins(env.map, root, env.life);

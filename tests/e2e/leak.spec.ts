@@ -14,8 +14,16 @@ test('[S5] 놀이 20개 입·퇴장 반복 — 장면·지오메트리·텍스�
   test.setTimeout(1_800_000);
   await startFresh(page, '/?renderer=webgl&tier=low');
   await throughPlacement(page);
-  const snap = () =>
-    page.evaluate(async () => {
+  const snap = async () => {
+    // teardowns wait for a running shader compile (V3 6.1): count once nothing is pending
+    await page.waitForFunction(
+      () => (globalThis as { __world?: { settled: boolean } }).__world?.settled,
+      null,
+      {
+        timeout: 20_000,
+      },
+    );
+    return page.evaluate(async () => {
       for (let i = 0; i < 3; i++) {
         (globalThis as { gc?: () => void }).gc?.();
         await new Promise((r) => setTimeout(r, 100));
@@ -34,6 +42,7 @@ test('[S5] 놀이 20개 입·퇴장 반복 — 장면·지오메트리·텍스�
         heapMB: Math.round((mem?.usedJSHeapSize ?? 0) / 1e6),
       };
     });
+  };
   const rows: unknown[] = [await snap()];
   for (let round = 0; round < Number(process.env.ROUNDS ?? 4); round++) {
     for (const stage of STAGE_IDS) {
