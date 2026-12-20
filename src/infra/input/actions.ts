@@ -56,6 +56,51 @@ export const KEYMAP_2P_B: Keymap = {
   Escape: 'pause',
 };
 
+/**
+ * 2P side by side, both playing at once (V3 2.1): P1 WASD + Space, P2 arrows + Enter. Each player keeps
+ * their own hint/undo key next to their hand (P1 Q/E, P2 Shift/Backspace on the right side).
+ */
+export const KEYMAP_2P_SPLIT: Keymap = {
+  KeyW: 'up',
+  KeyA: 'left',
+  KeyS: 'down',
+  KeyD: 'right',
+  Space: 'confirm',
+  KeyQ: 'hint',
+  KeyE: 'undo',
+  ArrowUp: 'p2.up',
+  ArrowLeft: 'p2.left',
+  ArrowDown: 'p2.down',
+  ArrowRight: 'p2.right',
+  Enter: 'p2.confirm',
+  NumpadEnter: 'p2.confirm',
+  ShiftRight: 'p2.hint',
+  Backspace: 'p2.undo',
+  Escape: 'pause',
+};
+
+/** Which player an action belongs to. */
+export function playerOf(a: Action): Player {
+  return a.startsWith('p2.') ? 'p2' : 'p1';
+}
+
+/** The action without its player prefix. */
+export function baseOf(a: Action): BaseAction {
+  return (a.startsWith('p2.') ? a.slice(3) : a) as BaseAction;
+}
+
+/** One player's actions from a snapshot set, without the prefix (P1's `confirm`, P2's `p2.confirm` → `confirm`). */
+export function forPlayer(set: ReadonlySet<Action>, player: Player): Set<BaseAction> {
+  const out = new Set<BaseAction>();
+  for (const a of set) if (playerOf(a) === player) out.add(baseOf(a));
+  return out;
+}
+
+/** Touch split (V3 2.1): the left half of the screen is P1, the right half P2. `fx` = 0..1 across the canvas. */
+export function sideOf(fx: number): Player {
+  return fx < 0.5 ? 'p1' : 'p2';
+}
+
 /** Codes whose browser default (scroll, back, zoom) must be prevented while playing. */
 export const PREVENT_DEFAULT = new Set([
   'ArrowUp',

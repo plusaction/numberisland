@@ -9,6 +9,8 @@ export interface ActionSnapshot {
   held: ReadonlySet<Action>;
 }
 
+const RECENT = 32;
+
 const PAD_BUTTONS: [number, BaseAction][] = [
   [12, 'up'],
   [13, 'down'],
@@ -27,6 +29,10 @@ export class InputManager {
   private padPrev = new Map<number, Set<Action>>();
   private keymap: Keymap = KEYMAP_SOLO;
   private listeners: ((a: Action) => void)[] = [];
+  /** Pads by connection order (players): a lone pad is P1 whatever its browser index. */
+  private padOrder: number[] = [];
+  /** The last actions pressed, newest last (tests and the parent key-test screen read it). */
+  readonly recent: Action[] = [];
   /** Codes seen while held — for the parent "키보드 테스트" ghosting screen. */
   readonly heldCodes = new Set<string>();
   numLockOff = false;
@@ -60,12 +66,16 @@ export class InputManager {
     const onButton = e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter');
     if (!inField && !onButton && PREVENT_DEFAULT.has(e.code) && action) e.preventDefault();
     if (!this.enabled || !action || inField) return;
-    if (!e.repeat) {
-      this.pressedQueue.add(action);
-      for (const l of this.listeners) l(action);
-    }
+    if (!e.repeat) this.press(action);
     this.held.add(action);
   };
+
+  private press(a: Action) {
+    this.pressedQueue.add(a);
+    this.recent.push(a);
+    if (this.recent.length > RECENT) this.recent.shift();
+    for (const l of this.listeners) l(a);
+  }
 
   private onUp = (e: KeyboardEvent) => {
     this.heldCodes.delete(e.code);
@@ -81,7 +91,8 @@ export class InputManager {
   private pollPads() {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
     // players by connection order: a lone pad is always P1 whatever its index
-    const connected = [...pads].filter((p): p is Gamepad => !!p && p.connected);
+    const connected = [...pads].filter((p): p is Gamepad => !!p && p.connected).slice(0, 2);
+    this.padOrder = connected.map((p) => p.index);
     const live = new Set<number>();
     connected.forEach((pad, order) => {
       live.add(pad.index);
@@ -94,12 +105,7 @@ export class InputManager {
       if (ay < -0.5) now.add(`${prefix}up` as Action);
       if (ay > 0.5) now.add(`${prefix}down` as Action);
       const prev = this.padPrev.get(pad.index) ?? new Set<Action>();
-      for (const a of now) {
-        if (!prev.has(a)) {
-          this.pressedQueue.add(a);
-          for (const l of this.listeners) l(a);
-        }
-      }
+      for (const a of now) if (!prev.has(a)) this.press(a);
       this.padPrev.set(pad.index, now);
     });
     // disconnected pads release everything they held
@@ -121,8 +127,10 @@ export class InputManager {
     return { pressed, held: this.heldNow() };
   }
 
+  /** Rumble one player's pad (by connection order, like the actions). */
   rumble(player: 0 | 1, ms = 80) {
-    const pad = navigator.getGamepads?.()[player];
+    const idx = this.padOrder[player];
+    const pad = idx === undefined ? null : navigator.getGamepads?.()[idx];
     const actuator = pad?.vibrationActuator as
       | { playEffect?: (t: string, p: object) => Promise<unknown> }
       | undefined;

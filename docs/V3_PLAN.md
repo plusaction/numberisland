@@ -77,7 +77,9 @@
   - 결과: 단계 경로 수렴 시뮬은 v2에서 이미 들어감(`tests/replay/step-adapt.test.ts` `[E5] 단계 경로 수렴 시뮬`). 레벨 엔진의 되돌아오기 막기(`holds`, 8회 창)도 이미 있음. 지금 값: 정답률 0.9 학습자가 40문항 뒤 기대 레벨 ±1에 있는 비율 0.921(GAPS 기록 0.88보다 나음). 승급 조건을 바꾼 변형 2개(새 레벨 첫 3문항은 4연속 필요 / 새 레벨에서 4문항 이상)는 0.915로 오히려 낮아져 넣지 않음.
 
 ## Phase 2 — 둘이 동시에 (D84에서 미룬 것)
-- [ ] 2.1 2인 입력 틀(V2 8.1). `infra/input`에 플레이어 id를 넣는다.
+- [~] 2.1 2인 입력 틀(V2 8.1). `infra/input`에 플레이어 id를 넣는다.
+  - [x] `KEYMAP_2P_SPLIT`(P1 WASD+Space·Q 힌트·E 되돌리기 / P2 방향키+Enter·오른쪽 Shift 힌트·Backspace 되돌리기), `playerOf`·`baseOf`·`forPlayer`. 패드는 연결 순서로 P1·P2(브라우저 번호에 빈칸이 있어도), 셋째 패드는 무시, 진동도 연결 순서로. 터치는 `splitTouch` 장면에서 왼쪽 반 P1·오른쪽 반 P2(손가락 하나씩), `PointerInfo.player`. 단위 테스트 `tests/unit/input-2p.test.ts`(5개).
+  - [ ] 게임패드 목킹 e2e `tests/e2e/input.spec.ts`(작성함, 실행 확인 남음).
   - 키보드를 반으로 나눈다(A: WASD+Space, B: 방향키+Enter).
   - 게임패드 2개를 지원한다.
   - 터치는 화면을 좌우로 나눈다.
