@@ -33,7 +33,7 @@ import { Spring } from '../../engine/fx/juice';
 import { SightFade } from '../../engine/fx/occlusion';
 import { MIRROR_LAYER, mirrorBig, pruneShadowCasters } from '../../engine/geo/budget';
 import { createMeadow } from '../../engine/geo/meadow';
-import { markStatic, mergeStatic } from '../../engine/geo/merge';
+import { bakeParts, markStatic, mergeStatic } from '../../engine/geo/merge';
 import { releaseTree } from '../../engine/geo/release';
 import { ball, blob, capsule, disc, ring, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
@@ -538,7 +538,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     const sail = new Mesh(sailGeo, toyMaterial(PALETTE.white, { finish: 'satin' }));
     const flag = new Mesh(
       roundedBox(0.3, 0.18, 0.02, 0.01),
-      toyMaterial(islandId === 1 ? '#ff7fa8' : islandId === 2 ? '#4fc3ff' : '#ffd84d'),
+      toyMaterial(islandId === 1 ? '#ff7fa8' : islandId === 2 ? '#4fc3ff' : '#ffd84d', { finish: 'satin' }),
     );
     flag.position.set(0.17, 1.66, 0);
     for (const m of [hull, deck, mast, sail, flag]) {
@@ -547,10 +547,12 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     }
     // a rainbow stripe on the hull: this boat goes to the rainbow island
     ['#ff5f7e', '#ffd23f', '#4fc3ff'].forEach((c, i) => {
-      const band = new Mesh(roundedBox(1.62, 0.05, 0.9, 0.02), toyMaterial(c));
+      const band = new Mesh(roundedBox(1.62, 0.05, 0.9, 0.02), toyMaterial(c, { finish: 'satin' }));
       band.position.y = 0.05 - i * 0.07;
       boat.add(band);
     });
+    // hull, sail, flag and stripes share one satin look; deck and mast are wood: 8 draws → 3 (V3 1.6)
+    bakeParts(boat);
     const ba = (BOAT_ANGLE[islandId] * Math.PI) / 180;
     // side-on to the beach and clear of the sand rim (r 7.2): the hull no longer pokes into the island
     boat.position.set(Math.cos(ba) * BOAT_R, -0.35, Math.sin(ba) * BOAT_R);
@@ -682,7 +684,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     // rainbow birds (V3 1.3): round body with eyes, rounded wings held up in a soft V, and a fan of rainbow
     // tail feathers, so from the side they read as birds, not little planes
     const birdColors = ['#ff7fa8', '#ffd23f', '#4fc3ff'];
-    for (let i = 0; i < (lowTier ? 2 : 3); i++) {
+    for (let i = 0; i < (lowTier ? 1 : 3); i++) {
       const bird = new Group();
       const mat = toyMaterial(birdColors[i] as string);
       const body = new Mesh(ball(0.15, 12), mat);
