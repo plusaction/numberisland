@@ -23,7 +23,7 @@ import {
 } from 'three/webgpu';
 import { createRng } from '../../domain/rng/rng';
 import { markStatic } from '../../engine/geo/merge';
-import { ball, blob, disc, roundedBox } from '../../engine/geo/shapes';
+import { ball, blob, disc } from '../../engine/geo/shapes';
 import { rainbowDress } from '../../engine/rainbow/dress';
 import { toyMaterial, waterMaterial } from '../../engine/tsl/materials';
 import type { Obstacle } from './wander';
