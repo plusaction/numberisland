@@ -26,6 +26,7 @@ import { createRng } from '../../domain/rng/rng';
 import { ISLAND_STAGES, type IslandId, STAGE_GROUP, type StageId } from '../../domain/stage/types';
 import { Spring } from '../../engine/fx/juice';
 import { SightFade } from '../../engine/fx/occlusion';
+import { createMeadow } from '../../engine/geo/meadow';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { releaseTree } from '../../engine/geo/release';
 import { ball, blob, capsule, disc, ring, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
@@ -663,6 +664,33 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const friendHit = new Vector3();
   friend.group.position.set(3.9, 0.25, 5.0);
   root.add(friend.group);
+  // swaying meadow over the lawn (V3 1.2): clear of the tree, portals, their stepping stones, houses, bushes
+  // and (islands 2·3) the ring path round the portals
+  const meadowRng = createRng(`meadow-${islandId}`);
+  const bare = obstacles.map((ob) => ({ x: ob.x, z: ob.z, r: ob.r + 0.22 }));
+  for (const id of ISLAND_STAGES[islandId]) {
+    const a = (ANGLES[id] * Math.PI) / 180;
+    for (let s = 1; s <= 3; s++)
+      bare.push({ x: Math.cos(a) * (4.7 - s * 0.85), z: Math.sin(a) * (4.7 - s * 0.85), r: 0.38 });
+  }
+  const meadow = createMeadow({
+    inner: 1.3,
+    outer: 6.35,
+    y: 0.25,
+    tier: world.governor.tier,
+    grass:
+      islandId === 2
+        ? ['#7fd8a8', '#9be6be', '#6ccb98']
+        : islandId === 3
+          ? ['#9fd884', '#b4e391']
+          : ['#5fbf58', '#78cc62', '#52b04e'],
+    flowers: ['#ffffff', '#ffd23f', '#ff9ec4', '#c49bff'],
+    avoid: bare,
+    ...(islandId === 1 ? {} : { bareRings: [{ r: 4.7, w: 0.36 }] }),
+    rand: () => meadowRng.float(),
+    still: opts.reducedMotion,
+  });
+  root.add(meadow.tufts, meadow.flowers);
   const strollWorld: WanderWorld = { obstacles, edge: 5.7, body: 0.5, focus: null };
   const strollRng = createRng('friend-stroll');
   const stroll = initWander(strollWorld, strollRng, 2.4, 3.2);

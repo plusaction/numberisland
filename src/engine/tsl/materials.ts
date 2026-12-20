@@ -13,6 +13,7 @@ import {
   color,
   cos,
   float,
+  instanceIndex,
   materialColor,
   mix,
   normalLocal,
@@ -36,6 +37,7 @@ import {
   type BufferGeometry,
   Color,
   type ColorRepresentation,
+  DoubleSide,
   Mesh,
   MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
@@ -281,6 +283,34 @@ export function lawnMaterial(hex: ColorRepresentation): MeshStandardNodeMaterial
       .mul(mix(float(0.93), float(1.05), clump))
       .mul(mix(float(0.88), float(1.1), blade.mul(0.6).add(grain.mul(0.4))));
     m.roughnessNode = float(0.8).add(grain.mul(0.15));
+    return m;
+  });
+}
+
+/** Wind strength for every meadow (1 = breeze, 0 = still: reduced motion sets it to 0). */
+export const meadowWind = uniform(1);
+/** Height of a meadow tuft in its own space (the sway grows from 0 at the root to full at this height). */
+export const MEADOW_BLADE_H = 0.34;
+
+/**
+ * Instanced meadow tufts and flowers (V3 1.2): a white base tinted per instance, darker at the root, and a
+ * breeze that bends each tuft from the root up — two sines with a per-instance phase so neighbours never
+ * move in step. Vertex work only; one shader for every island.
+ */
+export function meadowMaterial(): MeshStandardNodeMaterial {
+  return shared('meadow', () => {
+    const m = new MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0, side: DoubleSide });
+    m.userData.lowColor = 0x8fd17f;
+    const h = positionLocal.y.div(MEADOW_BLADE_H).clamp(0, 1);
+    const bend = h.mul(h);
+    const ph = instanceIndex.toFloat().mul(2.399);
+    const sway = sin(time.mul(1.6).add(ph))
+      .mul(0.65)
+      .add(sin(time.mul(0.57).add(ph.mul(0.37))).mul(0.35))
+      .mul(bend)
+      .mul(meadowWind);
+    m.positionNode = positionLocal.add(vec3(sway.mul(0.07), float(0), sway.mul(0.04)));
+    m.colorNode = materialColor.mul(mix(float(0.82), float(1.1), h));
     return m;
   });
 }
