@@ -22,6 +22,7 @@ import {
 import { createRng } from '../domain/rng/rng';
 import { type Backend, createRenderer, type RendererHandle } from '../infra/render/renderer';
 import { createPost, type Post } from './fx/post';
+import { setDisposeGate } from './geo/release';
 import { refreshDigitAtlas } from './numbers/number-label';
 import { PALETTE } from './palette';
 import { createParticles, type ParticleSystem } from './particles';
@@ -140,6 +141,7 @@ export class RenderWorld {
   private ground = { y: 0, radius: 7 };
 
   private constructor(private opts: WorldOptions) {
+    setDisposeGate(this.disposeGate);
     this.scene.add(this.sun, this.sun.target, this.hemi);
     this.sun.position.set(6, 12, 7);
     this.sun.castShadow = true;
@@ -519,10 +521,12 @@ export class RenderWorld {
     this.setCanvasShown(false);
     this.blankChecks = 0;
     this.blankRun = 0;
-    const job = Promise.race([
-      this.renderer.compileAsync(this.scene, this.camera).catch(() => {}),
-      new Promise<void>((done) => globalThis.setTimeout(done, maxMs)),
-    ]).then(() => {
+    this.compiling++;
+    const compile = this.renderer
+      .compileAsync(this.scene, this.camera)
+      .catch(() => {})
+      .finally(() => this.compileDone());
+    const job = Promise.race([compile, new Promise<void>((done) => globalThis.setTimeout(done, maxMs))]).then(() => {
       if (this.warming === job) {
         this.warming = null;
         this.setCanvasShown(true);
@@ -531,6 +535,43 @@ export class RenderWorld {
     });
     this.warming = job;
     return job;
+  }
+
+  /** Shader compiles in flight, and scene teardowns waiting for them (see `setDisposeGate`). */
+  private compiling = 0;
+  private heldReleases: { release: () => void; at: number }[] = [];
+  private holdTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly disposeGate = (release: () => void) => {
+    if (this.compiling > 0 && !this.disposed) {
+      this.heldReleases.push({ release, at: performance.now() });
+      this.armHoldTimer();
+    } else release();
+  };
+  /** A compile that never settles (lost device) must not hold memory for ever: let go of old holds only. */
+  private armHoldTimer() {
+    if (this.holdTimer || this.heldReleases.length === 0) return;
+    const oldest = this.heldReleases[0]?.at ?? performance.now();
+    this.holdTimer = setTimeout(
+      () => {
+        this.holdTimer = null;
+        const now = performance.now();
+        const due = this.heldReleases.filter((h) => now - h.at >= HOLD_MAX_MS);
+        this.heldReleases = this.heldReleases.filter((h) => now - h.at < HOLD_MAX_MS);
+        for (const h of due) h.release();
+        this.armHoldTimer();
+      },
+      Math.max(0, oldest + HOLD_MAX_MS - performance.now()),
+    );
+  }
+  private compileDone() {
+    this.compiling = Math.max(0, this.compiling - 1);
+    if (this.compiling === 0) this.flushReleases();
+  }
+  private flushReleases() {
+    if (this.holdTimer) clearTimeout(this.holdTimer);
+    this.holdTimer = null;
+    const held = this.heldReleases.splice(0);
+    for (const h of held) h.release();
   }
 
   /** True when what the player sees is the current scene: stage clocks only run then (WorldHost). */
@@ -647,6 +688,8 @@ export class RenderWorld {
 
   dispose() {
     this.disposed = true;
+    this.flushReleases();
+    setDisposeGate(null);
     this.resizeObs?.disconnect();
     this.post?.dispose();
     this.particles?.dispose();
@@ -660,3 +703,5 @@ export { PALETTE };
 
 /** Environment cubes kept for reuse (one per sky; each is a small 256² PMREM). */
 const ENV_CACHE_MAX = 8;
+/** Longest a scene teardown waits for a shader compile before letting go anyway. */
+const HOLD_MAX_MS = 15_000;

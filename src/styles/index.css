@@ -3041,3 +3041,175 @@
     }
   }
 }
+
+/*
+ * V3 UI — 같은 "두툼한 캐주얼" 스킨을 모든 화면으로 (놀이 HUD·결과·설정·시작·소개). The island block above
+ * stays as it is; these rules give every other panel, key, chip and tray the same thick ink rim, gloss cap
+ * and hard base, and the panels a short pop-in. Text colours are untouched (contrast stays as audited).
+ */
+@layer components {
+  :root {
+    --ui-line: #1b3550;
+  }
+  /* ── panels: a thick tray with an ink rim and a hard base ── */
+  .card {
+    border: 3px solid var(--ui-line);
+    border-radius: 1.9rem;
+    background: linear-gradient(180deg, #ffffff 0%, #f1f7fb 100%);
+    box-shadow:
+      inset 0 -6px 0 rgb(27 53 80 / 0.08),
+      inset 0 2px 0 #fff,
+      0 6px 0 var(--ui-line),
+      0 22px 34px -14px rgb(10 25 40 / 0.6);
+  }
+  .screen-center > .card,
+  .sheet-back > .card {
+    animation: ui-rise 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .title {
+    text-shadow:
+      0 2px 0 #fff,
+      0 4px 8px rgb(27 53 80 / 0.18);
+  }
+  /* ── keys everywhere: ink rim, gloss cap, hard base (the island rules are the same) ── */
+  .toy-btn {
+    border: 3px solid var(--ui-line);
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.5) 0%, rgb(255 255 255 / 0) 48%),
+      linear-gradient(180deg, var(--key) 0%, color-mix(in oklab, var(--key) 82%, var(--key-deep)) 100%);
+    box-shadow:
+      inset 0 -5px 0 color-mix(in oklab, var(--key-deep) 70%, transparent),
+      inset 0 3px 0 rgb(255 255 255 / 0.55),
+      0 5px 0 var(--ui-line),
+      0 12px 18px -8px rgb(10 25 40 / 0.55);
+  }
+  .toy-btn:active:not(:disabled),
+  .toy-btn[data-pressed]:not(:disabled) {
+    box-shadow:
+      inset 0 -2px 0 color-mix(in oklab, var(--key-deep) 70%, transparent),
+      inset 0 3px 0 rgb(255 255 255 / 0.4),
+      0 1px 0 var(--ui-line),
+      0 3px 6px -4px rgb(10 25 40 / 0.5);
+  }
+  .toy-btn:disabled {
+    border-color: color-mix(in oklab, var(--ui-line) 45%, transparent);
+  }
+  .toy-btn:focus-visible {
+    outline: 4px solid var(--color-sun);
+    outline-offset: 3px;
+  }
+  .toy-input {
+    border: 3px solid var(--ui-line);
+    box-shadow:
+      inset 0 4px 0 rgb(27 53 80 / 0.1),
+      0 3px 0 var(--ui-line);
+  }
+  /* ── chips: light capsules on a thick rim (the play HUD's ✕, beads, gems, mission) ── */
+  .pill {
+    border: 3px solid var(--ui-line);
+    background: linear-gradient(180deg, #ffffff 0%, #eef6fb 100%);
+    box-shadow:
+      inset 0 -3px 0 rgb(27 53 80 / 0.1),
+      0 3px 0 var(--ui-line),
+      0 8px 14px -8px rgb(10 25 40 / 0.5);
+  }
+  .hud-top > * {
+    animation: ui-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .hud-top > :nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .hud-top > :nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .hud-top > :nth-child(n + 4) {
+    animation-delay: 0.15s;
+  }
+  .dot {
+    border: 2px solid var(--ui-line);
+  }
+  .dot-now {
+    box-shadow:
+      0 0 0 2px var(--ui-line),
+      0 0 0 5px var(--color-sun);
+  }
+  /* the goal box over the scene: same tray, a bit lighter so the numbers stay the star */
+  .hud-goal {
+    border: 3px solid var(--ui-line);
+    background: linear-gradient(180deg, #ffffff 0%, #eef5fa 100%);
+    box-shadow:
+      inset 0 -4px 0 rgb(27 53 80 / 0.08),
+      0 5px 0 var(--ui-line),
+      0 16px 26px -12px rgb(10 25 40 / 0.55);
+  }
+  .toast {
+    border: 3px solid var(--ui-line);
+    box-shadow:
+      inset 0 3px 0 rgb(255 255 255 / 0.6),
+      0 5px 0 var(--ui-line),
+      0 16px 24px -10px rgb(10 25 40 / 0.5);
+  }
+  .toast-good {
+    background: linear-gradient(180deg, #ffe58a 0%, var(--color-sun) 60%, #f0ad0c 100%);
+  }
+  /* ── ribbons, tags and badges: little molded labels ── */
+  .ribbon {
+    border: 2px solid var(--ui-line);
+    border-radius: 0.5rem;
+    background: linear-gradient(180deg, #ffe58a, #ffc93c);
+    box-shadow: 0 3px 0 var(--ui-line);
+  }
+  .tag {
+    border: 2px solid color-mix(in oklab, var(--ui-line) 35%, transparent);
+  }
+  .badge {
+    border-width: 2px;
+    border-color: color-mix(in oklab, var(--ui-line) 55%, transparent);
+  }
+  .badge-on {
+    border-color: var(--ui-line);
+    box-shadow: 0 3px 0 var(--ui-line);
+  }
+  /* result stars sit on a little ink outline so they read like stickers */
+  .star-on {
+    filter: drop-shadow(0 0 0 var(--ui-line)) drop-shadow(0 3px 0 var(--ui-line));
+  }
+  /* ── trays of choices (settings, difficulty, number step) ── */
+  .seg {
+    border: 3px solid var(--ui-line);
+    background: color-mix(in oklab, var(--ui-line) 10%, #fff);
+    box-shadow: inset 0 3px 0 rgb(27 53 80 / 0.12);
+  }
+  .seg-on {
+    background: linear-gradient(180deg, #ffffff, #fff3c4);
+    box-shadow:
+      0 0 0 2px var(--ui-line),
+      0 3px 0 2px var(--ui-line);
+  }
+  .sheet-back {
+    background: rgb(20 40 60 / 0.55);
+  }
+  /* escape's find → think → pick steps: the waiting ones in solid ink (axe 4.5:1 on the lighter goal tray) */
+  .step:not(.step-now, .step-done) {
+    color: color-mix(in oklab, var(--color-ink) 72%, var(--color-milk));
+  }
+  /* phones: the exit key's thicker base needs a little more air above the goal box */
+  @media (max-width: 640px) {
+    .hud-goal {
+      top: 5.3rem;
+    }
+  }
+  /* ── motion off: the child's setting or the system's ── */
+  :root[data-calm] .screen-center > .card,
+  :root[data-calm] .sheet-back > .card,
+  :root[data-calm] .hud-top > * {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .screen-center > .card,
+    .sheet-back > .card,
+    .hud-top > * {
+      animation: none;
+    }
+  }
+}

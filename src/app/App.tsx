@@ -56,6 +56,10 @@ function Screens({ app }: { app: AppHandle }) {
   // the child's own setting wins over the system preference (설정 → 움직임 줄이기)
   const pref = profile?.settings.reducedMotion ?? 'system';
   const reduced = pref === 'system' ? system : pref;
+  // CSS-only motion (UI pop-ins, glows) reads this too: `:root[data-calm]` switches it off
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-calm', reduced);
+  }, [reduced]);
   switch (screen) {
     case 'boot':
       return null;
