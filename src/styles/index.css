@@ -2591,3 +2591,453 @@
   pointer-events: none;
   box-shadow: 0 6px 0 rgb(59 51 85 / 0.25);
 }
+
+/*
+ * V3 UI — 섬 화면 "두툼한 캐주얼" 스킨. Thick ink outlines, molded keys with a gloss cap and a hard base,
+ * dark resource capsules whose icon sits in a medallion that pokes out of the left end, a ribbon-banded
+ * info card, round arrow keys, and a short pop-in when the island opens (none with reduced motion).
+ * Text stays ink on light / white on dark so every pair keeps ≥ 4.5:1 (axe reads no strokes or shadows).
+ */
+@layer components {
+  .hub-overlay {
+    --ui-line: #1b3550;
+    --ui-cap: #24496d;
+    --ui-cap-deep: #142c45;
+  }
+  /* ── resource capsules (gems, trophies, next rank) ── */
+  .hub-overlay .hub-top {
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .hub-overlay .res-pill {
+    position: relative;
+    min-height: 3.1rem;
+    padding: 0.2rem 1.1rem 0.2rem 2.9rem;
+    margin-left: 0.9rem;
+    background: linear-gradient(180deg, #3a6c96 0%, var(--ui-cap) 55%, #1d3e60 100%);
+    color: #fff;
+    border: 3px solid var(--ui-line);
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.28),
+      inset 0 -4px 0 rgb(0 0 0 / 0.18),
+      0 4px 0 var(--ui-line),
+      0 10px 16px -8px rgb(10 25 40 / 0.6);
+  }
+  .hub-overlay .res-num {
+    font-family: var(--font-num);
+    font-weight: 700;
+    font-size: 1.6rem;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .hub-overlay .res-rank {
+    margin-left: 0.25rem;
+    padding: 0.05rem 0.6rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.16);
+    font-size: 1.05rem;
+  }
+  .hub-overlay .res-icon {
+    position: absolute;
+    left: -1.05rem;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    border: 3px solid var(--ui-line);
+    font-size: 1.75rem;
+    box-shadow:
+      inset 0 3px 0 rgb(255 255 255 / 0.6),
+      inset 0 -5px 0 rgb(0 0 0 / 0.14),
+      0 3px 0 var(--ui-line);
+  }
+  .hub-overlay .res-gem {
+    background: radial-gradient(circle at 35% 30%, #fff 0 12%, #ffd1e0 13% 40%, #ff8fb0 100%);
+  }
+  .hub-overlay .res-gem svg {
+    width: 2rem;
+    height: 2rem;
+  }
+  .hub-overlay .res-cup {
+    background: radial-gradient(circle at 35% 30%, #fff 0 12%, #ffe9a6 13% 40%, #ffc93c 100%);
+  }
+  /* next rank: a chunky glossy bar on the dark capsule */
+  .hub-overlay .res-next {
+    padding-left: 1.1rem;
+    margin-left: 0;
+  }
+  .hub-overlay .res-next [role="progressbar"] > div:first-child {
+    height: 1.15rem;
+    background: var(--ui-cap-deep);
+    border: 2px solid rgb(255 255 255 / 0.55);
+    box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.35);
+  }
+  .hub-overlay .res-next [role="progressbar"] > div:first-child > div {
+    background: linear-gradient(180deg, #fff3b0 0%, #ffd24d 45%, #f2a900 100%);
+    box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.15);
+  }
+  .hub-overlay .res-next [role="progressbar"] > span {
+    font-family: var(--font-num);
+  }
+  /* the 1·2·3 step band and the gear sit on the same thick frame */
+  .hub-overlay .hub-top .step-picker {
+    border: 3px solid var(--ui-line);
+    box-shadow:
+      inset 0 2px 0 #fff,
+      0 4px 0 var(--ui-line),
+      0 10px 16px -8px rgb(10 25 40 / 0.5);
+  }
+  .hub-overlay .hub-gear {
+    width: 3.6rem;
+    height: 3.6rem;
+    justify-content: center;
+    padding: 0;
+    margin-left: auto;
+    background: linear-gradient(180deg, #ffffff, #dfeaf2);
+    border: 3px solid var(--ui-line);
+    font-size: 1.7rem;
+    box-shadow:
+      inset 0 -4px 0 rgb(27 53 80 / 0.12),
+      0 4px 0 var(--ui-line),
+      0 10px 16px -8px rgb(10 25 40 / 0.5);
+    transition: transform 0.15s ease;
+  }
+  .hub-overlay .hub-gear:hover {
+    transform: rotate(25deg);
+  }
+
+  /* ── quest list on the left: thick-rim tabs, the action chip is a little molded key ── */
+  .hub-overlay .meta-pill {
+    border: 3px solid var(--ui-line);
+    background: linear-gradient(180deg, #ffffff 0%, #eef6fb 100%);
+    box-shadow:
+      inset 0 -3px 0 rgb(27 53 80 / 0.1),
+      0 3px 0 var(--ui-line),
+      0 8px 14px -8px rgb(10 25 40 / 0.5);
+    padding-left: 0.6rem;
+  }
+  .hub-overlay .meta-pill.meta-quiet {
+    border-width: 2px;
+    box-shadow: 0 2px 0 var(--ui-line);
+    background: rgb(255 255 255 / 0.9);
+  }
+  .hub-overlay .meta-pill > span[aria-hidden="true"]:first-child {
+    display: grid;
+    place-items: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--color-sea) 22%, #fff);
+    border: 2px solid var(--ui-line);
+    font-size: 1.15rem;
+  }
+  .hub-overlay .meta-go {
+    padding: 0.1rem 0.7rem;
+    border: 2px solid var(--ui-line);
+    background: linear-gradient(180deg, #ffe58a, #ffc93c 60%, #f0ad0c);
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.6),
+      0 2px 0 var(--ui-line);
+  }
+  .hub-overlay .meta-ready {
+    box-shadow:
+      0 0 0 3px #ffc93c,
+      0 3px 0 var(--ui-line),
+      0 8px 14px -8px rgb(10 25 40 / 0.5);
+  }
+  .hub-overlay .daily-dot {
+    width: 0.95rem;
+    height: 0.95rem;
+    background: #fff;
+    box-shadow: inset 0 2px 0 rgb(0 0 0 / 0.12);
+  }
+  .hub-overlay .daily-on {
+    background: radial-gradient(circle at 35% 30%, #b8f5c4, #22a654 70%);
+  }
+
+  /* ── info card: thick tray, a ribbon band on top in the zone's colour ── */
+  .hub-overlay .hub-card {
+    width: min(30rem, calc(100vw - 2.5rem));
+    padding: 0 1.4rem 1.3rem;
+    overflow: hidden;
+    border: 3px solid var(--ui-line);
+    border-radius: 1.9rem;
+    background: linear-gradient(180deg, #ffffff 0%, #f1f7fb 100%);
+    box-shadow:
+      inset 0 -6px 0 rgb(27 53 80 / 0.08),
+      0 6px 0 var(--ui-line),
+      0 22px 34px -14px rgb(10 25 40 / 0.6);
+  }
+  .hub-overlay .card-head {
+    --head: #a9dcff;
+    margin: 0 -1.4rem 0.4rem;
+    padding: 0.9rem 1.4rem 0.75rem;
+    background:
+      radial-gradient(120% 90% at 20% 0%, rgb(255 255 255 / 0.55), transparent 60%),
+      linear-gradient(180deg, color-mix(in oklab, var(--head) 70%, #fff), var(--head));
+    border-bottom: 3px solid var(--ui-line);
+    box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.07);
+  }
+  .hub-overlay .card-head[data-group="block"] {
+    --head: #ffc29e;
+  }
+  .hub-overlay .card-head[data-group="together"] {
+    --head: #d2c6ff;
+  }
+  .hub-overlay .card-head[data-group="rainbow"] {
+    --head: #ffc4e1;
+  }
+  .hub-overlay .card-head[data-group="city"] {
+    --head: #ffe08a;
+  }
+  .hub-overlay .card-head .stage-group {
+    display: inline-block;
+    padding: 0 0.6rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.7);
+    color: var(--color-ink);
+  }
+  .hub-overlay .card-head .stage-name {
+    margin-top: 0.15rem;
+    text-shadow:
+      0 2px 0 rgb(255 255 255 / 0.85),
+      0 4px 8px rgb(27 53 80 / 0.18);
+  }
+  .hub-overlay .card-head .toy-btn {
+    min-width: 3.4rem;
+    min-height: 3.4rem;
+    border-radius: 50%;
+  }
+  .hub-overlay .hub-card .ribbon {
+    position: relative;
+    border: 2px solid var(--ui-line);
+    border-radius: 0.4rem;
+    padding: 0.05rem 0.9rem;
+    background: linear-gradient(180deg, #ffe58a, #ffc93c);
+    box-shadow: 0 3px 0 var(--ui-line);
+  }
+  .hub-overlay .hub-card .tag {
+    border: 2px solid color-mix(in oklab, var(--ui-line) 35%, transparent);
+  }
+  .hub-overlay .badge {
+    border-width: 2px;
+  }
+
+  /* ── molded keys on the island screen: ink rim, gloss cap, hard base ── */
+  .hub-overlay .toy-btn {
+    border: 3px solid var(--ui-line);
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.5) 0%, rgb(255 255 255 / 0) 48%),
+      linear-gradient(180deg, var(--key) 0%, color-mix(in oklab, var(--key) 82%, var(--key-deep)) 100%);
+    box-shadow:
+      inset 0 -5px 0 color-mix(in oklab, var(--key-deep) 70%, transparent),
+      inset 0 3px 0 rgb(255 255 255 / 0.55),
+      0 5px 0 var(--ui-line),
+      0 12px 18px -8px rgb(10 25 40 / 0.55);
+  }
+  .hub-overlay .toy-btn:active:not(:disabled),
+  .hub-overlay .toy-btn[data-pressed]:not(:disabled) {
+    box-shadow:
+      inset 0 -2px 0 color-mix(in oklab, var(--key-deep) 70%, transparent),
+      inset 0 3px 0 rgb(255 255 255 / 0.4),
+      0 1px 0 var(--ui-line),
+      0 3px 6px -4px rgb(10 25 40 / 0.5);
+  }
+  .hub-overlay .toy-btn:focus-visible {
+    outline: 4px solid var(--color-sun);
+    outline-offset: 3px;
+  }
+  /* the start key: biggest thing on the card, it breathes gently so the eye finds it */
+  .hub-overlay [data-testid="start"] {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: fit-content;
+  }
+  /* a soft halo breathes round it (the key itself stays still: taps and tests land on a steady target) */
+  .hub-overlay [data-testid="start"]::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    pointer-events: none;
+    animation: ui-halo 2.4s ease-in-out infinite;
+  }
+  /* the key row: start takes the most room, nothing ever overlaps (keys shrink, never their text) */
+  .hub-overlay .hub-card .mt-4.flex > .key-sea {
+    flex: 0 1 auto;
+  }
+  .hub-overlay .duo-key {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 4.2rem;
+    height: 4.2rem;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .hub-overlay .duo-icon {
+    font-size: 1.9rem;
+  }
+  .hub-overlay .duo-key {
+    border: 3px solid var(--ui-line);
+    background: linear-gradient(180deg, #ffffff, #e2ecf3);
+    box-shadow:
+      inset 0 -4px 0 rgb(27 53 80 / 0.12),
+      0 4px 0 var(--ui-line);
+  }
+  .hub-overlay .duo-key.seg-on {
+    background: linear-gradient(180deg, #efe9ff, var(--color-lavender));
+  }
+  /* round arrow keys */
+  .hub-overlay .hub-arrows {
+    gap: 1rem;
+  }
+  .hub-overlay .hub-arrows > .toy-btn {
+    min-width: 4.6rem;
+    width: 4.6rem;
+    height: 4.6rem;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 1.6rem;
+  }
+
+  /* ── the island opens: pieces pop in, top first ── */
+  .hub-overlay .hub-top > *,
+  .hub-overlay .hub-meta > *,
+  .hub-overlay .hub-card,
+  .hub-overlay .hub-arrows {
+    animation: ui-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .hub-overlay .hub-top > :nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .hub-overlay .hub-top > :nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .hub-overlay .hub-top > :nth-child(4) {
+    animation-delay: 0.15s;
+  }
+  .hub-overlay .hub-meta > :nth-child(2) {
+    animation-delay: 0.08s;
+  }
+  .hub-overlay .hub-meta > :nth-child(3) {
+    animation-delay: 0.14s;
+  }
+  .hub-overlay .hub-meta > :nth-child(n + 4) {
+    animation-delay: 0.2s;
+  }
+  .hub-overlay .hub-card {
+    animation-name: ui-rise;
+    animation-delay: 0.1s;
+  }
+  .hub-overlay[data-calm] *,
+  .hub-overlay[data-calm] *::after,
+  .hub-overlay[data-calm] .hub-card {
+    animation: none !important;
+  }
+  @keyframes ui-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes ui-rise {
+    from {
+      opacity: 0;
+      transform: translateY(2.5rem) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes ui-halo {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgb(255 201 60 / 0);
+    }
+    50% {
+      box-shadow: 0 0 0 7px rgb(255 201 60 / 0.55);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hub-overlay *,
+    .hub-overlay *::after,
+    .hub-overlay .hub-card {
+      animation: none !important;
+    }
+  }
+
+  /* phones: the same skin, a size smaller */
+  @media (max-width: 640px) {
+    .hub-overlay .res-pill {
+      min-height: 2.6rem;
+      padding: 0.1rem 0.8rem 0.1rem 2.3rem;
+      margin-left: 0.7rem;
+    }
+    .hub-overlay .res-icon {
+      width: 2.8rem;
+      height: 2.8rem;
+      left: -0.8rem;
+      font-size: 1.35rem;
+    }
+    .hub-overlay .res-gem svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+    .hub-overlay .res-num {
+      font-size: 1.25rem;
+    }
+    .hub-overlay .res-next {
+      padding-left: 0.7rem;
+      margin-left: 0;
+    }
+    .hub-overlay .hub-gear {
+      width: 3rem;
+      height: 3rem;
+    }
+    .hub-overlay .hub-card {
+      padding: 0 1rem 1rem;
+    }
+    .hub-overlay .card-head {
+      margin: 0 -1rem 0.3rem;
+      padding: 0.6rem 1rem 0.5rem;
+    }
+    .hub-overlay .duo-key {
+      width: 4rem;
+      height: 4rem;
+    }
+    /* below the two rows of capsules, clear of the gear key */
+    .hub-overlay .hub-meta {
+      top: 8.9rem;
+    }
+    .hub-overlay .meta-pill {
+      padding-left: 0.4rem;
+      border-width: 2px;
+    }
+    .hub-overlay .meta-pill > span[aria-hidden="true"]:first-child {
+      width: 1.6rem;
+      height: 1.6rem;
+      font-size: 0.9rem;
+    }
+    .hub-overlay .res-rank {
+      font-size: 0.9rem;
+      padding: 0 0.4rem;
+    }
+    .hub-overlay .hub-top {
+      row-gap: 0.7rem;
+    }
+    .hub-overlay .hub-arrows > .toy-btn {
+      width: 4rem;
+      height: 4rem;
+      min-width: 4rem;
+    }
+  }
+}

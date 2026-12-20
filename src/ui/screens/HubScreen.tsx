@@ -264,20 +264,26 @@ export function HubScreen({
   const badges = stageBadges(profile.badges, selected);
 
   return (
-    <div className="hub-overlay" data-testid="hub">
+    <div className="hub-overlay" data-testid="hub" data-calm={reducedMotion || undefined}>
       <header className="hub-top">
         <StepPicker store={store} />
-        <div className="pill" data-testid="coins">
-          <GemIcon /> {profile.economy.coins}
+        <div className="pill res-pill" data-testid="coins">
+          <span className="res-icon res-gem">
+            <GemIcon />
+          </span>
+          <span className="res-num">{profile.economy.coins}</span>
           <span className="sr-only">{ko.hub.coins}</span>
         </div>
-        <div className="pill" data-testid="trophies">
-          <span aria-hidden="true">🏆</span> {profile.trophies.total}
+        <div className="pill res-pill" data-testid="trophies">
+          <span className="res-icon res-cup" aria-hidden="true">
+            🏆
+          </span>
+          <span className="res-num">{profile.trophies.total}</span>
           <span className="sr-only">{ko.hub.trophies}</span>
-          <span className="ml-2 text-base">{ko.ranks[rank]}</span>
+          <span className="res-rank">{ko.ranks[rank]}</span>
         </div>
         {nextNeed !== undefined && (
-          <div className="pill" data-testid="next-reward">
+          <div className="pill res-pill res-next" data-testid="next-reward">
             {/* narrow phones: the bar alone (with its aria label) leaves room for the ⚙ key on this row */}
             <span className="text-base max-[420px]:hidden">{ko.hub.nextReward}</span>
             <ProgressBar value={profile.trophies.total} max={nextNeed} label={ko.hub.nextReward} />
@@ -455,7 +461,7 @@ export function HubScreen({
       )}
 
       <section className="hub-card card" aria-live="polite" data-testid="info-card" data-stage={selected}>
-        <div className="flex items-start justify-between gap-3">
+        <div className="card-head flex items-start justify-between gap-3" data-group={STAGE_GROUP[selected]}>
           <div>
             <p className="stage-group">{ko.groups[STAGE_GROUP[selected]]}</p>
             <h2 className="stage-name">{name}</h2>
@@ -510,17 +516,18 @@ export function HubScreen({
           </>
         )}
         {playable ? (
-          <div className="mt-4 flex gap-3">
+          <div className="mt-4 flex items-center gap-3 max-sm:gap-2">
             <Button
               tone="primary"
               big
               autoFocus
+              className="max-sm:px-3 max-sm:text-[1.7rem]"
               data-testid="start"
               onClick={() => store.getState().go('intro')}
             >
               {ko.hub.start}
             </Button>
-            <Button tone="sea" onClick={random}>
+            <Button tone="sea" className="max-sm:px-3 max-sm:text-[1.2rem]" onClick={random}>
               {ko.hub.random}
             </Button>
             {/* 👫 번갈아 하기: two children share the screen and take the puzzles in turn (V2 Phase 8) */}
@@ -536,12 +543,10 @@ export function HubScreen({
                 audio.play('ui.tap');
               }}
             >
-              {/* phones: the two-children icon alone, so the row never runs off the card (art review 3.4) */}
-              <span aria-hidden="true" className="sm:hidden text-2xl">
+              {/* a round icon key like the arrows (V3 UI): the name is its label and tooltip, so the row of keys
+                  never runs off the card on any screen (art review 3.4) */}
+              <span aria-hidden="true" className="duo-icon">
                 {ko.hub.duo.split(' ')[0]}
-              </span>
-              <span aria-hidden="true" className="max-sm:hidden">
-                {ko.hub.duo}
               </span>
             </button>
           </div>

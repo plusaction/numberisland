@@ -4,12 +4,14 @@ import { startFresh, throughPlacement } from './helpers';
 
 /**
  * [S5] Enter and leave every stage (all 20) several times: scene graph, GPU geometry/texture counts and the JS
- * heap must plateau (V3 6.1). The counts do not depend on the GPU, so this runs once (WebGL2 project); the
- * first round warms the caches and the later rounds are compared with it.
+ * heap must plateau (V3 6.1). The counts do not depend on the GPU, so this runs once (WebGL2 project).
+ * Two rounds warm the caches: the first visit of a stage shows the tutorial, and the second is the first that
+ * builds the puzzle scenery (measured per stage: 💣 +61 and 🐸 +46 geometries on visit 2, then 0 on visit 3).
+ * Round 4 is compared with round 2, so anything that still grows per visit fails.
  */
 test('[S5] 놀이 20개 입·퇴장 반복 — 장면·지오메트리·텍스처·힙이 늘지 않음', async ({ page }, info) => {
   test.skip(info.project.name !== 'webgl', 'counts are GPU independent: one renderer is enough');
-  test.setTimeout(1_200_000);
+  test.setTimeout(1_800_000);
   await startFresh(page, '/?renderer=webgl&tier=low');
   await throughPlacement(page);
   const snap = () =>
@@ -33,7 +35,7 @@ test('[S5] 놀이 20개 입·퇴장 반복 — 장면·지오메트리·텍스�
       };
     });
   const rows: unknown[] = [await snap()];
-  for (let round = 0; round < Number(process.env.ROUNDS ?? 3); round++) {
+  for (let round = 0; round < Number(process.env.ROUNDS ?? 4); round++) {
     for (const stage of STAGE_IDS) {
       await page.evaluate((s) => {
         const st = (
@@ -54,12 +56,12 @@ test('[S5] 놀이 20개 입·퇴장 반복 — 장면·지오메트리·텍스�
     rows.push(await snap());
   }
   console.info(JSON.stringify(rows));
-  const [, first, , last] = rows as { objects: number; geometries: number; textures: number }[];
+  const [, , first, , last] = rows as { objects: number; geometries: number; textures: number }[];
   expect(last?.objects).toBe(first?.objects);
   expect(last?.geometries).toBeLessThanOrEqual((first?.geometries ?? 0) + 2);
   expect(last?.textures).toBeLessThanOrEqual((first?.textures ?? 0) + 1);
   const heap = rows as { heapMB: number }[];
-  expect(heap[3]?.heapMB ?? 0, 'JS heap after 3 rounds vs after 1').toBeLessThanOrEqual(
-    (heap[1]?.heapMB ?? 0) * 1.25 + 5,
+  expect(heap[4]?.heapMB ?? 0, 'JS heap after 4 rounds vs after 2').toBeLessThanOrEqual(
+    (heap[2]?.heapMB ?? 0) * 1.25 + 5,
   );
 });
