@@ -203,7 +203,7 @@ export const ko = {
       pizzaVip: '👑 VIP 손님 만족',
       raceWin: '🏁 레이스 1등',
       zombieBoss: '👑 대장 비틀이 풍선 펑',
-      zombieNoKnock: '🏠 문 한 번도 안 두드림',
+      zombieNoKnock: '🎯 한 장도 안 틀림',
       zombieMini: '🎈 꼬마 비틀이 풍선 펑',
       raceTurbo: '⚡ 터보 성공',
       raceShield: '🛡 방패로 바나나 막기',
@@ -453,7 +453,7 @@ export const ko = {
       zombie: [
         { icon: '🎈', name: '마을 파티', mission: '한 판 끝내기' },
         { icon: '🎃', name: '호박밭', mission: '꼬마 비틀이 막기' },
-        { icon: '⛄', name: '눈사람 마을', mission: '문 안 두드리게' },
+        { icon: '⛄', name: '눈사람 마을', mission: '안 틀리고 다 막기' },
         { icon: '🏝️', name: '해변 파티', mission: '대왕 비틀이 막기' },
         { icon: '🏕️', name: '별밤 캠핑', mission: '별 3개' },
       ],

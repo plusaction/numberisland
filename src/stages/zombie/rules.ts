@@ -432,7 +432,9 @@ export const zombieRules: StageRules<ZombieState, ZombieAction> = {
     const highlights = [...r.highlights];
     if (s.bossDown) highlights.push('zombieBoss');
     if (s.miniPopped > 0) highlights.push('zombieMini');
-    if (s.knocks === 0 && s.popped >= s.core.puzzles) highlights.push('zombieNoKnock');
+    // id kept for saved badges; since v3 it is "every card fit" — no clock in it (A6: a door knock was
+    // slow time pressure, so the badge and the 3rd map's mission no longer care how long a turn took)
+    if (s.core.wrong === 0 && s.popped >= s.core.puzzles) highlights.push('zombieNoKnock');
     return { ...r, highlights };
   },
 };

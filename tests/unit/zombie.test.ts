@@ -67,6 +67,14 @@ describe('[G1:zombie] 좀비 숫자 막기 규칙', () => {
     }
   });
 
+  it('[A6] the "한 장도 안 틀림" badge has no clock: door knocks never cost it, a wrong card does', () => {
+    const { s } = play('z-A3-0', 'A3');
+    const slow = zombieRules.summary({ ...s, knocks: 4 });
+    expect(slow.highlights).toContain('zombieNoKnock');
+    const oops = zombieRules.summary({ ...s, core: { ...s.core, wrong: 1 } });
+    expect(oops.highlights).not.toContain('zombieNoKnock');
+  });
+
   it('friendly numbers: balloons are 10 or less in the first wave and never above 20 (unless "어렵게")', () => {
     for (const shift of [-1, 0] as const) {
       for (const level of ['L0_1', 'A3', 'A4', 'A6']) {
