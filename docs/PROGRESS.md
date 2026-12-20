@@ -89,7 +89,7 @@ Vite 8.3 + TS 6.0 strict + React 19.3(Compiler) + Tailwind 4.3, Biome, Vitest 5,
 ## 다음 할 일
 1. **사람 할 일**: `docs/PLAYTEST.md` v2.0 관찰(폰·태블릿), `pnpm bench` 결과를 `docs/HUMAN_INPUT.md`에(섬2 드로우콜 예산 4.4는 실기기에서만 확인).
 2. 재채점 남은 약점: E5 적응 수렴 시뮬을 단계 경로로, G6 2인(패드·터치 분할), P1 도감·키링, A2/A5 주간 비교·내일 예고, S5 입·퇴장 20회 누수 e2e.
-3. v3.0 초안은 대화에 있음(필요하면 `docs/V3_PLAN.md`로).
+3. v3.0 계획 확정: `docs/V3_PLAN.md`(가지 `v3`에서 진행).
 
 ## 결정 / 막힌 점
 - TS 7 대신 6.0.3 (dependency-cruiser 호환) — DECISIONS D2
