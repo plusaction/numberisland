@@ -1,7 +1,7 @@
 /**
  * The rainbow island's own landscape (V2 4.2) — what makes island 2 more than a flat lawn:
  *   • a pebble ring path in rainbow order linking all eight portals,
- *   • a little lilac cliff at the back with a waterfall splashing into a pond on the path,
+ *   • a little lilac cliff inside the ring with a waterfall curving down into a pond on the path,
  *     and a rainbow bridge carrying the path over the pond,
  *   • cotton-candy trees in the rim gaps, soft hills, and petal dots scattered over the lawn,
  *   • the shared rainbow dress outside: foam on the water, flower tufts, tiny islets.
@@ -9,15 +9,28 @@
  * outside it), static parts are marked for the hub's merge pass, the waterfall streaks move (still under
  * reduced motion). Fewer petals on low tiers.
  */
-import { Color, CylinderGeometry, Group, InstancedMesh, Mesh, Object3D, TorusGeometry } from 'three/webgpu';
+import {
+  CatmullRomCurve3,
+  Color,
+  CylinderGeometry,
+  Group,
+  InstancedMesh,
+  Mesh,
+  Object3D,
+  TorusGeometry,
+  TubeGeometry,
+  Vector3,
+} from 'three/webgpu';
 import { createRng } from '../../domain/rng/rng';
 import { markStatic } from '../../engine/geo/merge';
-import { ball, disc, roundedBox } from '../../engine/geo/shapes';
+import { ball, blob, disc, roundedBox } from '../../engine/geo/shapes';
 import { rainbowDress } from '../../engine/rainbow/dress';
 import { toyMaterial, waterMaterial } from '../../engine/tsl/materials';
 import type { Obstacle } from './wander';
 
 const PATH_R = 4.7;
+/** The waterfall cliff, inside the portal ring (behind the pond as the camera sees it from outside). */
+const CLIFF_R = 3.25;
 const RAINBOW = ['#ff6f91', '#ffa94d', '#ffd84d', '#7ee08a', '#4fc3ff', '#9f8cff', '#e08cf0'] as const;
 const CANDY = ['#ff8fbf', '#8fd8ff', '#c9a8ff', '#ffd75e'] as const;
 /** Where the pond (with the bridge) and the waterfall cliff sit: the gap between 🚂 (90°) and 🐝 (135°). */
@@ -80,55 +93,88 @@ export function rainbowIsland(o: {
   group.add(pondWater);
   obstacles.push({ x: pond.x, z: pond.z, r: 0.7, interesting: true });
 
-  const cliffAt = at(POND_DEG, 6.05);
+  // the cliff stands inside the portal ring, behind the pond (V3 1.3 art review): out on the rim it came into
+  // the foreground whenever the camera looked at 🚂 or 🐝 from outside, a big blurred lilac cake
+  const cliffAt = at(POND_DEG, CLIFF_R);
   const cliff = new Group();
   cliff.position.set(cliffAt.x, 0.2, cliffAt.z);
-  cliff.lookAt(0, 0.2, 0);
+  cliff.lookAt(cliffAt.x * 2, 0.2, cliffAt.z * 2); // its face (local +z) looks out, at the pond and the camera
   const rock = toyMaterial('#c9b3f0', { finish: 'matte' });
   const rock2 = toyMaterial('#dccbff', { finish: 'matte' });
-  const tiers: [number, number, number, number][] = [
-    // x, y, radius, height
-    [0, 0.32, 0.9, 0.64],
-    [-0.15, 0.85, 0.66, 0.5],
-    [0.12, 1.25, 0.46, 0.4],
+  const moss = toyMaterial('#9fe3a8', { finish: 'matte' });
+  // a cluster of soft rocks of different heights, not a centred stack (that read as a cake), the tallest at
+  // the back left with the water's lip in front of it (ART_BIBLE §3: round shapes, no hard rims)
+  const rocks: [number, number, number, number, number][] = [
+    // x, y, z, radius, squash
+    [0.05, 0.3, 0, 0.82, 0.5],
+    [-0.38, 0.78, -0.18, 0.52, 1.0],
+    [0.45, 0.58, -0.08, 0.44, 0.8],
+    [-0.12, 1.22, -0.28, 0.36, 0.95],
+    [0.3, 0.95, -0.3, 0.3, 0.9],
   ];
-  tiers.forEach(([x, y, r, h], i) => {
-    const t = new Mesh(new CylinderGeometry(r * 0.9, r, h, 10), i % 2 ? rock2 : rock);
-    t.position.set(x, y, -0.15);
-    t.rotation.y = i * 0.7;
+  rocks.forEach(([x, y, z, r, sq], i) => {
+    const t = new Mesh(blob(r, rng, 0.12, 3), i % 2 ? rock2 : rock);
+    t.scale.set(1, sq, 0.95);
+    t.position.set(x, y, z);
     cliff.add(t);
+    if (i === 0) return;
+    // a cushion of moss on top, and a flower on every other rock
+    const m = new Mesh(ball(r * 0.5, 12), moss);
+    m.scale.set(1.25, 0.38, 1.1);
+    m.position.set(x - r * 0.1, y + r * sq * 0.82, z - r * 0.1);
+    cliff.add(m);
+    if (i % 2) {
+      const fl = new Mesh(ball(0.07, 8), toyMaterial(CANDY[i % CANDY.length] as string));
+      fl.position.set(x + r * 0.4, y + r * sq * 0.7, z + r * 0.4);
+      cliff.add(fl);
+    }
   });
-  const moss = new Mesh(ball(0.36, 14), toyMaterial('#9fe3a8', { finish: 'matte' }));
-  moss.scale.set(1.2, 0.45, 1);
-  moss.position.set(0.1, 1.48, -0.15);
-  cliff.add(moss);
   statics.add(cliff);
-  obstacles.push({ x: cliffAt.x, z: cliffAt.z, r: 0.95 });
+  obstacles.push({ x: cliffAt.x, z: cliffAt.z, r: 0.85 });
 
-  // the waterfall: a pale sheet from the cliff top down to the pond, light streaks sliding down it
+  // the waterfall: a rounded stream that curves off the top lip and drops into the pond, bubbles sliding down
+  // it, foam where it lands and a ripple ring on the pond (was a flat sheet that read as a sign board)
   const fall = new Group();
   fall.position.copy(cliff.position);
   fall.quaternion.copy(cliff.quaternion);
-  const sheet = new Mesh(roundedBox(0.46, 1.3, 0.06, 0.03), toyMaterial('#8fe0ff', { rimStrength: 0.5 }));
-  sheet.position.set(0, 0.75, 0.62);
-  sheet.rotation.x = -0.18;
-  fall.add(sheet);
+  const lipZ = 0.32;
+  const landZ = PATH_R - CLIFF_R - 0.2; // in the pond's inner half
+  const path = new CatmullRomCurve3([
+    new Vector3(-0.15, 1.42, lipZ - 0.3),
+    new Vector3(-0.12, 1.4, lipZ - 0.05),
+    new Vector3(-0.06, 1.0, lipZ + 0.35),
+    new Vector3(-0.02, 0.5, landZ - 0.12),
+    new Vector3(0, 0.22, landZ),
+  ]);
+  const stream = new Mesh(
+    new TubeGeometry(path, 24, 0.08, 10, false),
+    toyMaterial('#7fd8ff', { rimStrength: 0.6 }),
+  );
+  stream.scale.x = 2.8; // wide and shallow, a ribbon of water rather than a pipe
+  fall.add(stream);
   const streakMat = toyMaterial('#ffffff', { finish: 'satin' });
   const streaks: Mesh[] = [];
-  for (let i = 0; i < 4; i++) {
-    const s = new Mesh(roundedBox(0.06, 0.24, 0.02, 0.01), streakMat);
-    s.position.set(-0.1 + (i % 3) * 0.1, 0, 0.66);
-    s.userData.k = i / 4;
+  for (let i = 0; i < 5; i++) {
+    const s = new Mesh(ball(0.05, 8), streakMat);
+    s.scale.set(1, 1.8, 1);
+    s.userData.k = i / 5;
+    s.userData.x = ((i % 3) - 1) * 0.11;
     fall.add(s);
     streaks.push(s);
   }
   const splash: Mesh[] = [];
-  for (let i = 0; i < 3; i++) {
-    const f = new Mesh(ball(0.1, 10), toyMaterial('#ffffff', { finish: 'matte' }));
-    f.position.set(-0.12 + i * 0.12, 0.12, 0.85);
+  const foam = toyMaterial('#ffffff', { finish: 'matte' });
+  for (let i = 0; i < 6; i++) {
+    const f = new Mesh(ball(0.085 + (i % 2) * 0.03, 10), foam);
+    const fa = (i / 6) * Math.PI * 2;
+    f.position.set(Math.cos(fa) * 0.2, 0.26, landZ + Math.sin(fa) * 0.12);
     fall.add(f);
     splash.push(f);
   }
+  const ripple = new Mesh(new TorusGeometry(0.26, 0.018, 6, 32), toyMaterial('#ffffff', { finish: 'satin' }));
+  ripple.rotation.x = Math.PI / 2;
+  ripple.position.set(0, 0.3, landZ);
+  fall.add(ripple);
   group.add(fall);
 
   // the rainbow bridge carries the path over the pond (along the ring, so the path reads unbroken)
@@ -153,17 +199,21 @@ export function rainbowIsland(o: {
     const tree = new Group();
     tree.position.set(p.x, 0.25, p.z);
     const stick = new Mesh(
-      new CylinderGeometry(0.06, 0.08, 0.85, 8),
+      new CylinderGeometry(0.06, 0.08, 1.2, 10),
       toyMaterial('#fff4f8', { finish: 'satin' }),
     );
-    stick.position.y = 0.42;
+    stick.position.y = 0.6;
     tree.add(stick);
-    for (let k = 0; k < 3; k++) {
-      const puff = new Mesh(
-        ball(0.32 - k * 0.05, 16),
-        toyMaterial(CANDY[(i + k) % CANDY.length] as string, { finish: 'satin' }),
+    // a taller stick and a five-puff cloud on top, so it reads as a tree, not balloons lying in the bushes
+    const color = CANDY[i % CANDY.length] as string;
+    for (let k = 0; k < 5; k++) {
+      const puff = new Mesh(ball(k === 2 ? 0.34 : 0.24, 16), toyMaterial(color, { finish: 'satin' }));
+      const pa = (k / 5) * Math.PI * 2;
+      puff.position.set(
+        k === 2 ? 0 : Math.cos(pa) * 0.26,
+        1.3 + (k === 2 ? 0.14 : (k % 2) * 0.08),
+        k === 2 ? 0 : Math.sin(pa) * 0.18,
       );
-      puff.position.set((k - 1) * 0.22, 0.9 + (k === 1 ? 0.22 : 0), (k % 2) * 0.1);
       tree.add(puff);
     }
     statics.add(tree);
@@ -173,15 +223,17 @@ export function rainbowIsland(o: {
   // ── soft hills on the rim
   for (const deg of HILL_DEG) {
     const p = at(deg, 6.15);
-    const hill = new Mesh(ball(0.8, 18), toyMaterial(rng.pick(['#9fe0b0', '#ffc2dc']), { finish: 'matte' }));
-    hill.scale.set(1.1, 0.34, 0.75);
+    // green only and low: a pink one in the foreground read as a shapeless blob (V3 1.3 art review)
+    const hill = new Mesh(ball(0.8, 18), toyMaterial(rng.pick(['#9fe0b0', '#8fd8a4']), { finish: 'matte' }));
+    hill.scale.set(1.1, 0.26, 0.75);
     hill.position.set(p.x, 0.12, p.z);
     hill.rotation.y = -p.a;
     statics.add(hill);
   }
 
   // ── petal dots over the lawn (one draw call), clear of the tree, portals, path and pond
-  const petalCount = o.low ? 40 : 110;
+  // a sprinkle, not confetti: with 110 they drowned the rainbow pebble path (V3 1.3 art review)
+  const petalCount = o.low ? 24 : 45;
   const petals = new InstancedMesh(
     disc(0.07, 0.02, 8),
     toyMaterial('#ffffff', { finish: 'satin' }),
@@ -196,6 +248,7 @@ export function rainbowIsland(o: {
     if (Math.abs(r - PATH_R) < 0.25) continue;
     const p = at(deg, r);
     if (Math.hypot(p.x - pond.x, p.z - pond.z) < 0.9) continue;
+    if (Math.hypot(p.x - cliffAt.x, p.z - cliffAt.z) < 1.0) continue;
     tmp.position.set(p.x, 0.255, p.z);
     tmp.rotation.set(0, rng.float() * Math.PI, 0);
     tmp.scale.setScalar(0.8 + rng.float() * 0.7);
@@ -238,12 +291,18 @@ export function rainbowIsland(o: {
       if (o.calm) return;
       t += dt;
       for (const s of streaks) {
-        const k = ((s.userData.k as number) + t * 0.9) % 1;
-        s.position.y = 1.3 - k * 1.15;
+        const k = ((s.userData.k as number) + t * 0.7) % 1;
+        path.getPoint(0.15 + k * 0.85, s.position);
+        s.position.x = s.position.x * stream.scale.x + (s.userData.x as number);
+        s.position.y += 0.06;
       }
       splash.forEach((f, i) => {
         f.scale.setScalar(0.8 + Math.abs(Math.sin(t * 5 + i * 1.7)) * 0.5);
       });
+      // the ring spreads out from where the water lands and fades back in
+      const rk = (t * 0.6) % 1;
+      ripple.scale.setScalar(0.7 + rk * 0.9);
+      ripple.visible = rk < 0.85;
     },
     dispose() {
       dress.dispose();
