@@ -569,6 +569,8 @@ export const ko = {
     rank: '트로피 {have}/{need} → {rank}',
     stars: '{stage} 별 {stars}개',
     tryStage: '{stage} 해 보기',
+    map: '{stage} {map}번 맵 열기',
+    allDone: '다 해냈어요! 또 놀아요',
   },
   ranks: [
     '새싹',

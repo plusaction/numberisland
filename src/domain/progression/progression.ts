@@ -6,7 +6,7 @@
 import { newBadges } from '../badges';
 import { BALANCE } from '../balance';
 import type { SkillId } from '../edu/types';
-import { mapsOpenAfter, missionMet } from '../maps';
+import { MAP_COUNT, mapsOpenAfter, missionMet } from '../maps';
 import { dailyCourse, dailyDone, dayKey } from '../meta';
 import { type Profile, pushHistory } from '../profile';
 import { coinsForClear, type Stars, trophiesFor } from '../scoring/medals';
@@ -26,7 +26,11 @@ export type Achievement =
 export type NextGoal =
   | { kind: 'rank'; have: number; need: number; rank: number }
   | { kind: 'stars'; stage: StageId; stars: Stars }
-  | { kind: 'tryStage'; stage: StageId };
+  | { kind: 'tryStage'; stage: StageId }
+  /** Open the next map (1-based `map`) of a stage by meeting its newest map's mission. */
+  | { kind: 'map'; stage: StageId; map: number }
+  /** Every star, stage, rank and map is done: nothing left to chase, just play. */
+  | { kind: 'allDone' };
 
 export function rankFor(trophies: number): number {
   let r = 0;
@@ -95,11 +99,10 @@ export function nextGoal(p: Profile, justPlayed: StageId, playable: readonly Sta
   const unplayed = playable.find((s) => p.stageStats[s].plays === 0);
   if (unplayed) return { kind: 'tryStage', stage: unplayed };
   if (nextNeed !== undefined) return { kind: 'rank', have: p.trophies.total, need: nextNeed, rank: rank + 1 };
-  const lowest = playable.reduce(
-    (a, b) => (p.stageStats[b].stars < p.stageStats[a].stars ? b : a),
-    playable[0] as StageId,
-  );
-  return { kind: 'stars', stage: lowest, stars: Math.min(3, p.stageStats[lowest].stars + 1) as Stars };
+  // Every goal above is met: the next map to open (this stage first), else nothing is left.
+  const mapStage = [justPlayed, ...playable].find((s) => (p.maps[s] ?? 1) < MAP_COUNT);
+  if (mapStage) return { kind: 'map', stage: mapStage, map: (p.maps[mapStage] ?? 1) + 1 };
+  return { kind: 'allDone' };
 }
 
 export function applyRoundResult(

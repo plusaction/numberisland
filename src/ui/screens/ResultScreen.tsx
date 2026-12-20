@@ -41,6 +41,10 @@ export function goalText(g: NextGoal): string {
       return fmt(ko.goals.stars, { stage: ko.stages[g.stage].name, stars: g.stars });
     case 'tryStage':
       return fmt(ko.goals.tryStage, { stage: ko.stages[g.stage].name });
+    case 'map':
+      return fmt(ko.goals.map, { stage: ko.stages[g.stage].name, map: g.map });
+    case 'allDone':
+      return ko.goals.allDone;
   }
 }
 
