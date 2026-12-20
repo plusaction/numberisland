@@ -3,7 +3,7 @@
  * Owns resize, tier switching and renderer recovery after device/context loss (SPEC §6.5, §7.2).
  */
 
-import { color, mix, positionWorld, screenUV, smoothstep, vec3 } from 'three/tsl';
+import { color, mix, positionWorld, screenUV, smoothstep, uniform, vec3 } from 'three/tsl';
 import {
   BackSide,
   Color,
@@ -112,6 +112,16 @@ export class RenderWorld {
   readonly hemi = new HemisphereLight('#dff3ff', '#f2d9b8', 0.45);
   private sky: SkyPreset = SKIES.day;
   private envTarget: RenderTarget | null = null;
+  /**
+   * Baked environment cubes by sky (V3 6.1): stages and islands switch skies all the time, and every fresh
+   * bake built a new scene, cube camera and node graph that three kept alive. A few skies cover them all.
+   */
+  private readonly envCache = new Map<string, RenderTarget>();
+  private envKey = '';
+  /** The background gradient reads these, so a sky change is two colour writes, not a new node graph. */
+  private readonly bgTop = uniform(new Color());
+  private readonly bgBottom = uniform(new Color());
+  private bgSet = false;
   /** Last frame's renderer counters (debug HUD, bench, e2e budgets). */
   readonly stats = { drawCalls: 0, triangles: 0, geometries: 0, textures: 0, frameMs: 0 };
   particles!: ParticleSystem;
@@ -195,6 +205,7 @@ export class RenderWorld {
     );
     this.applyTier();
     performance.mark('ni:backend-ready');
+    this.dropEnvCache(); // cubes baked by a previous renderer are not valid on this one
     this.bakeEnvironment();
     performance.mark('ni:env-baked');
     // warm the physics chunk in the background so the first celebration already has bodies
@@ -310,8 +321,13 @@ export class RenderWorld {
 
   setSky(sky: SkyPreset) {
     this.sky = sky;
-    const t = smoothstep(0.0, 1.0, screenUV.y.oneMinus());
-    this.scene.backgroundNode = mix(color(new Color(sky.bottom)), color(new Color(sky.top)), t);
+    this.bgTop.value.set(sky.top);
+    this.bgBottom.value.set(sky.bottom);
+    if (!this.bgSet) {
+      const t = smoothstep(0.0, 1.0, screenUV.y.oneMinus());
+      this.scene.backgroundNode = mix(this.bgBottom, this.bgTop, t);
+      this.bgSet = true;
+    }
     (this.scene.fog as Fog).color.set(sky.bottom);
     // the water mirrors this sky (every tier, environment map or not) and the sun's glare
     waterSkyTop.value.set(sky.top);
@@ -325,7 +341,29 @@ export class RenderWorld {
    * bounce) is pre-filtered once into a PMREM cube and used as `scene.environment`. Glossy plastic, jelly
    * and water reflect it; no image files are loaded (P1). Rebaked only when the sky preset changes.
    */
+  private dropEnvCache() {
+    for (const rt of this.envCache.values()) rt.dispose();
+    this.envCache.clear();
+    this.envTarget = null;
+    this.envKey = '';
+  }
+
+  private showEnv(key: string, rt: RenderTarget) {
+    this.envKey = key;
+    this.envTarget = rt;
+    this.scene.environment = this.governor.tier === 'low' ? null : rt.texture;
+    this.scene.environmentIntensity = 0.6;
+  }
+
   private bakeEnvironment() {
+    const p = this.sun.position;
+    const key = `${this.sky.bottom}|${this.sky.top}|${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`;
+    if (key === this.envKey && this.envTarget) return;
+    const hit = this.envCache.get(key);
+    if (hit) {
+      this.showEnv(key, hit);
+      return;
+    }
     const env = new Scene();
     const mat = new MeshBasicNodeMaterial({ side: BackSide });
     const up = smoothstep(-0.05, 0.6, positionWorld.normalize().y);
@@ -340,10 +378,17 @@ export class RenderWorld {
     const gen = new PMREMGenerator(this.renderer);
     try {
       const rt = gen.fromScene(env, 0.02, 0.1, 50);
-      this.envTarget?.dispose();
-      this.envTarget = rt;
-      this.scene.environment = this.governor.tier === 'low' ? null : rt.texture;
-      this.scene.environmentIntensity = 0.6;
+      // keep a handful; the oldest one not on screen goes first
+      if (this.envCache.size >= ENV_CACHE_MAX) {
+        for (const [k, old] of this.envCache)
+          if (old !== this.envTarget) {
+            old.dispose();
+            this.envCache.delete(k);
+            break;
+          }
+      }
+      this.envCache.set(key, rt);
+      this.showEnv(key, rt);
     } catch (err) {
       console.warn('[render] environment bake failed; using lights only', err);
     } finally {
@@ -606,9 +651,12 @@ export class RenderWorld {
     this.post?.dispose();
     this.particles?.dispose();
     this.physics?.dispose();
-    this.envTarget?.dispose();
+    this.dropEnvCache();
     this.handle?.dispose();
   }
 }
 
 export { PALETTE };
+
+/** Environment cubes kept for reuse (one per sky; each is a small 256² PMREM). */
+const ENV_CACHE_MAX = 8;

@@ -21,6 +21,12 @@ import { isShared } from './shapes';
  * `colors`: toy parts of different colours but the same look share one vertex-coloured mesh (V2 4.4) —
  * one draw call per look instead of one per colour.
  */
+/**
+ * Module-level no-op: an arrow made inside `mergeStatic` would share its closure context and keep `victims`
+ * (every source mesh) alive for as long as the batch lives (V3 6.1 heap snapshot: ~600 orphan meshes).
+ */
+const noRaycast = () => {};
+
 export function mergeStatic(root: Group, opts: { colors?: boolean } = {}): { before: number; after: number } {
   root.updateMatrixWorld(true);
   const inv = new Matrix4().copy(root.matrixWorld).invert();
@@ -65,10 +71,13 @@ export function mergeStatic(root: Group, opts: { colors?: boolean } = {}): { bef
     mesh.castShadow = slot.cast;
     mesh.receiveShadow = slot.receive;
     mesh.matrixAutoUpdate = false;
-    mesh.raycast = () => {};
+    mesh.raycast = noRaycast;
     root.add(mesh);
   }
-  return { before: victims.length, after: byMat.size };
+  const result = { before: victims.length, after: byMat.size };
+  victims.length = 0;
+  byMat.clear();
+  return result;
 }
 
 /** Mark a mesh (and its children) as never moving, so `mergeStatic` may batch it. */

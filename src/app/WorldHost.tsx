@@ -4,6 +4,7 @@
  */
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Raycaster, Vector2 } from 'three/webgpu';
+import { sharedGeometryCount } from '../engine/geo/shapes';
 import { createFixedLoop, type FixedLoop } from '../engine/loop/fixed-loop';
 import { initDigitAtlas } from '../engine/numbers/number-label';
 import { tierFromUrl } from '../engine/quality/quality';
@@ -111,6 +112,8 @@ export function WorldHost({ children }: { children: ReactNode }) {
       loopRef.current = loop;
       loop.start();
       (globalThis as { __world?: RenderWorld }).__world = w;
+      // leak checks: how many cached (shared, never disposed) geometries exist
+      (globalThis as { __geoCache?: () => number }).__geoCache = sharedGeometryCount;
       setApi({
         world: w,
         input,
