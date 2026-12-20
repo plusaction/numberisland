@@ -818,18 +818,36 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   friend.group.position.set(3.9, 0.25, 5.0);
   root.add(friend.group);
   pruneShadowCasters(friend.group, SHADOW_MIN_R);
-  // low tier (V3 1.4): no sun shadow map (its pass cost as many draws as the island), soft discs instead
+  // low tier (V3 1.4): nothing on the island casts into the sun's shadow map (its pass cost as many draws as
+  // the island), soft discs instead. The sun itself keeps `castShadow`: flipping it changes every material's
+  // lighting cache key, and the renderer kept one compiled copy per flip pinning a whole old stage (V3 6.1).
   const contact = new ContactShadows(12);
   contact.add(new Vector3(0, 0, 0), 1.8, 0.27);
   for (const p of portals.values()) contact.add(p.pos, 0.62, 0.31);
   contact.add(friend.group, 0.55, 0.27);
   root.add(contact.mesh);
   let lowShadows: boolean | null = null;
-  const shadowTier = () => {
+  let castAge = 0;
+  /** Low: every caster stops casting (remembered in userData); back up a tier: they cast again. */
+  const applyCast = (low: boolean) =>
+    root.traverse((o) => {
+      if (!(o as Mesh).isMesh) return;
+      if (low && o.castShadow) {
+        o.userData.hubCast = true;
+        o.castShadow = false;
+      } else if (!low && o.userData.hubCast) {
+        o.castShadow = true;
+        o.userData.hubCast = undefined;
+      }
+    });
+  const shadowTier = (dt = 0) => {
     const low = world.governor.tier === 'low';
-    if (low === lowShadows) return;
+    castAge += dt;
+    // decorations and friends added later are caught on the next sweep (once a second)
+    if (low === lowShadows && !(low && castAge > 1)) return;
+    castAge = 0;
     lowShadows = low;
-    world.sun.castShadow = !low;
+    applyCast(low);
     contact.mesh.visible = low;
   };
   shadowTier();
@@ -944,7 +962,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     },
     update(dt: number, input: ActionSnapshot) {
       t += dt;
-      shadowTier();
+      shadowTier(dt);
       if (lowShadows) contact.update();
       void input; // navigation keys are handled immediately by the hub UI (no frame latency)
       target();
@@ -1129,7 +1147,6 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     },
     dispose() {
       if (grade && world.currentGrade === grade) world.setGrade(null);
-      world.sun.castShadow = true;
       land?.dispose();
       releaseTree(root);
       mirror?.dispose();
