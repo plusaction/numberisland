@@ -92,7 +92,7 @@ describe('[G3] 한 판의 리듬', () => {
   });
 });
 
-describe('[G3] 레이스: 터보 선택', () => {
+describe('레이스: 터보 선택 (방패 동작)', () => {
   it('shield mode: the third right answer in a row saves a bubble; the next wrong answer does not spin the kart', async () => {
     const { initRace, stepRace, solveRace, crossChoices } = await import('../../src/stages/race/rules');
     let s = initRace(5, 'A1');
@@ -222,7 +222,7 @@ describe('[G3] 좀비: 손패', () => {
   });
 });
 
-describe('[G3] 레이스: 방패 말풍선', () => {
+describe('레이스: 방패 말풍선', () => {
   it('the "shield blocked it" line shows right after the block only, not after a later unshielded miss', async () => {
     const { initRace, stepRace, solveRace, crossChoices } = await import('../../src/stages/race/rules');
     const { raceModule } = await import('../../src/stages/race/index');

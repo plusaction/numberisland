@@ -7,14 +7,14 @@ import { coinsModule } from '../../src/stages/coins/index';
 import { coinKeys, payPlan, TOP_VALUE, trayValue } from '../../src/stages/coins/rules';
 import { elevatorModule } from '../../src/stages/elevator/index';
 import { BELL_ID, keys as liftKeys, ridePlan, TOP_FLOOR } from '../../src/stages/elevator/rules';
+import { fishingModule } from '../../src/stages/fishing/index';
+import { solveFishing } from '../../src/stages/fishing/rules';
 import { kangarooModule } from '../../src/stages/kangaroo/index';
 import { hopKeys, hopPlan, LINE_END } from '../../src/stages/kangaroo/rules';
 import { parcelModule } from '../../src/stages/parcel/index';
 import { deliverPlan } from '../../src/stages/parcel/rules';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { COUNT_MAX, countable, solvePizza } from '../../src/stages/pizza/rules';
-import { raceModule } from '../../src/stages/race/index';
-import { solveRace } from '../../src/stages/race/rules';
 import type { Any } from './stage-noise';
 
 /**
@@ -22,6 +22,11 @@ import type { Any } from './stage-noise';
  * thinking* that the rules accept, not the same taps in another order: for every puzzle both plans are
  * played through the real rules (no wrong tries), and on at least 15 % of puzzles the two plans press a
  * different set of keys. The strategies are described for people in `docs/STRATEGIES.md`.
+ *
+ * Measured and left out (V3 V2): 💣 bomb and 🟢 slime have a second right answer on only 8 % / 7 % of
+ * puzzles (the rest is the same cuts or merges in another order); 🏁 race's turbo choice is dominated —
+ * "쌩쌩" finishes sooner at every accuracy from 50 % to 95 % and the place is the same, so "방패" is never
+ * the better bet.
  */
 
 /** Steps on keys of sizes (biggest first) from `value` to `target`, inside lo..hi. */
@@ -50,8 +55,25 @@ interface Case {
   mod: Any;
   /** The child may act on a puzzle now (default: in an input phase with a puzzle on screen). */
   ready?(s: Any): boolean;
+  /** Between planned puzzles the child still has to act (reel the line in): the stage's own solution. */
+  fill?: boolean;
   a: Strategy;
   b: Strategy;
+}
+
+/** Of all right answers, the one with the biggest (or smallest) number in it — ties keep the first. */
+function pickBy<T>(sets: T[][], value: (x: T) => number, biggest: boolean): T[] {
+  let best: T[] = sets[0] ?? [];
+  let bestV = biggest ? -Infinity : Infinity;
+  for (const set of sets)
+    for (const x of set) {
+      const v = value(x);
+      if (biggest ? v > bestV : v < bestV) {
+        bestV = v;
+        best = set;
+      }
+    }
+  return best;
 }
 
 const keyFor = (list: { id: number; step: number }[], step: number) => {
@@ -61,6 +83,26 @@ const keyFor = (list: { id: number; step: number }[], step: number) => {
 };
 
 const CASES: Case[] = [
+  {
+    stage: 'fishing',
+    mod: fishingModule,
+    ready: (s) => s.phase === 'play' && !!s.puzzle && s.bonus === 0,
+    fill: true,
+    a: {
+      name: '큰 물고기 먼저(목표 − 큰 수)',
+      plan: (s) => {
+        const v = (id: number) => s.puzzle.fish.find((f: Any) => f.id === id)?.value ?? 0;
+        return pickBy(solveFishing(s.puzzle), v, true).map((id) => ({ t: 'tap', id }));
+      },
+    },
+    b: {
+      name: '작은 물고기부터 이어 세기',
+      plan: (s) => {
+        const v = (id: number) => s.puzzle.fish.find((f: Any) => f.id === id)?.value ?? 0;
+        return pickBy(solveFishing(s.puzzle), v, false).map((id) => ({ t: 'tap', id }));
+      },
+    },
+  },
   {
     stage: 'kangaroo',
     mod: kangarooModule,
@@ -155,16 +197,6 @@ const CASES: Case[] = [
       plan: (s) => deliverPlan(s.puzzle, s).filter((a: Any) => a.t !== 'mark'),
     },
   },
-  {
-    stage: 'race',
-    mod: raceModule,
-    ready: (s) => s.phase === 'play' && !!s.core.asked,
-    a: { name: '터보 = 두 칸 쌩쌩', plan: (s) => [{ t: 'mode', mode: 'dash' }, ...solveRace(s)] },
-    b: {
-      name: '터보 = 방패(바나나 한 번 막기)',
-      plan: (s) => [{ t: 'mode', mode: 'shield' }, ...solveRace(s)],
-    },
-  },
 ];
 
 const STEPS: NumberStep[] = [1, 2, 3, 4, 5];
@@ -192,6 +224,9 @@ function playRound(c: Case, st: Strategy, seed: string, step: NumberStep) {
       }
       const next = queue.shift();
       if (next) actions = [next];
+    } else if (c.fill && c.mod.phases[s.phase]?.input && planned === s.core.index) {
+      const next = c.mod.solution(s)[0];
+      if (next && next.t !== 'tap') actions = [next];
     }
     s = c.mod.rules.step(s, { tick, actions });
   }
