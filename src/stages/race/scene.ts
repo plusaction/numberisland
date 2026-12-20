@@ -77,7 +77,7 @@ const ease = (x: number) => {
 interface Kart {
   group: Group;
   body: Group;
-  wheels: Mesh[];
+  wheels: Group[];
   /** Exhaust flames: they flare on a boost. */
   flames: Mesh[];
   spin: number;
@@ -146,26 +146,30 @@ function kartModel(color: string, driver: Object3D): Kart {
     flames.push(flame);
   }
   // every fixed part of one material becomes one mesh (a kart was ~30 draw calls, now ~8)
-  mergeStatic(body);
+  mergeStatic(body, { colors: true });
   driver.position.set(0, 0.8, 0.12);
   body.add(driver);
-  const wheels: Mesh[] = [];
+  const wheels: Group[] = [];
   const tyre = toyMaterial('#6b7080', { finish: 'matte' });
-  const gold = metalMaterial('#f2b632', 0.3);
+  const gold = toyMaterial('#f2b632', { finish: 'matte' });
+  const spokeMat = toyMaterial(PALETTE.white, { finish: 'matte' });
   for (const [x, z, r] of [
     [-0.88, -0.98, 0.38],
     [0.88, -0.98, 0.38],
     [-0.92, 0.82, 0.48],
     [0.92, 0.82, 0.48],
   ] as const) {
-    const w = new Mesh(disc(r, 0.42, 22), tyre);
+    // tyre, gold hub and spoke share one matte look → one vertex-coloured mesh per wheel (V3 1.6)
+    const w = new Group();
     w.rotation.z = Math.PI / 2;
     w.position.set(x, r, z);
-    w.castShadow = true;
+    const tread = new Mesh(disc(r, 0.42, 22), tyre);
+    tread.castShadow = true;
     const hub = new Mesh(disc(r * 0.58, 0.44, 14), gold);
     // a spoke bar so the spin reads
-    const spoke = new Mesh(roundedBox(r * 1.05, 0.46, 0.08, 0.02), white);
-    w.add(hub, spoke);
+    const spoke = new Mesh(roundedBox(r * 1.05, 0.46, 0.08, 0.02), spokeMat);
+    w.add(markStatic(tread), markStatic(hub), markStatic(spoke));
+    mergeStatic(w, { colors: true });
     wheels.push(w);
     group.add(w);
   }
@@ -200,6 +204,9 @@ function rivalDriver(i: number): Group {
       g.add(puff);
     }
   }
+  // the face never changes: head + eyes + hat merge by look (8 draws → 2–3)
+  for (const c of g.children) markStatic(c as Mesh);
+  mergeStatic(g, { colors: true });
   return g;
 }
 
@@ -319,13 +326,15 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       post.position.set(x, 1.9, 0);
       const balloon = new Mesh(ball(0.5, 16), toyMaterial(c, { rimStrength: 0.5 }));
       balloon.position.set(x, 4.3, 0);
-      g.add(post, balloon);
+      g.add(markStatic(post), markStatic(balloon));
     }
-    const beam = new Mesh(roundedBox(LANE * 3 + 1.4, 0.4, 0.3, 0.14), toyMaterial(c));
+    const beam = new Mesh(roundedBox(LANE * 3 + 1.4, 0.4, 0.3, 0.14), toyMaterial(c, { rimStrength: 0.5 }));
     beam.position.y = 3.8;
+    g.add(markStatic(beam));
+    mergeStatic(g, { colors: true }); // posts + balloons + beam: 5 draws → 2
     const label = new NumberLabel(1, { size: 0.7, placeColors: true });
     label.position.set(0, 3.8, 0.3);
-    g.add(beam, label);
+    g.add(label);
     root.add(g);
     return { g, label };
   });
@@ -333,7 +342,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
   for (const x of [-LANE * 1.5 - 0.6, LANE * 1.5 + 0.6]) {
     const post = new Mesh(capsule(0.2, 4.2), toyMaterial(PALETTE.berry, { finish: 'satin' }));
     post.position.set(x, 2.3, 0);
-    gate.add(post);
+    gate.add(markStatic(post));
   }
   const CHECK = 14;
   for (let r = 0; r < 2; r++)
@@ -343,8 +352,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         toyMaterial((i + r) % 2 ? '#6f86c9' : PALETTE.white, { finish: 'satin' }),
       );
       sq.position.set((i - (CHECK - 1) / 2) * 0.58, 4.2 + r * 0.5, 0);
-      gate.add(sq);
+      gate.add(markStatic(sq));
     }
+  mergeStatic(gate, { colors: true }); // 2 posts + 28 checker squares → 1 draw
   root.add(gate);
   const stars = STAR_SQUARES.map((sq) => {
     // a big spinning gem (the currency) floating over the track

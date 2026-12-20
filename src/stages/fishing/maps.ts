@@ -17,6 +17,7 @@ import {
   type Object3D,
 } from 'three/webgpu';
 import { createRng } from '../../domain/rng/rng';
+import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, disc, roundedBox } from '../../engine/geo/shapes';
 import { crab, duck, frog, glowShroom, penguin, tree } from '../../engine/life/critters';
 import {
@@ -125,13 +126,14 @@ export function dressFishing(map: number, root: Group, life: Life) {
         const a = (i / 7) * Math.PI * 2 + 0.4;
         const pad = new Group();
         const leaf = new Mesh(disc(0.38, 0.03, 20), toyMaterial('#4fbf5c', { finish: 'satin' }));
-        pad.add(leaf);
+        pad.add(markStatic(leaf));
         if (i % 2 === 0) {
-          const flower = new Mesh(ball(0.12, 10), toyMaterial('#ff8fc0'));
+          const flower = new Mesh(ball(0.12, 10), toyMaterial('#ff8fc0', { finish: 'satin' }));
           flower.scale.set(1, 0.7, 1);
           flower.position.y = 0.08;
-          pad.add(flower);
+          pad.add(markStatic(flower));
         }
+        mergeStatic(pad, { colors: true });
         pad.position.set(Math.cos(a) * 4.25, 0.2, Math.sin(a) * 4.0);
         root.add(pad);
         pads.push(pad);
@@ -147,8 +149,12 @@ export function dressFishing(map: number, root: Group, life: Life) {
         const tip = new Mesh(ball(0.07, 8), toyMaterial('#8a5a3c'));
         tip.scale.set(1, 2, 1);
         tip.position.y = 0.6;
-        r.add(tip);
-        reeds.push(add(r, -3 + i * 0.75, 0.55, -5.6 - rng.float() * 0.5));
+        // stalk + cattail sway as one vertex-coloured mesh
+        const reed = new Group();
+        reed.add(markStatic(r), markStatic(tip));
+        add(reed, -3 + i * 0.75, 0.55, -5.6 - rng.float() * 0.5);
+        mergeStatic(reed, { colors: true });
+        reeds.push(reed);
       }
       sway(life, reeds, 0.08, 1.2);
       add(tree('round', '#7fd36b', 1.2), 5.6, 0, -3.4);

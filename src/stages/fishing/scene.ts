@@ -14,6 +14,7 @@ import { BALANCE } from '../../domain/balance';
 import { createRng } from '../../domain/rng/rng';
 import { HitStop, Shake, Spring, squashScale } from '../../engine/fx/juice';
 import { createWake } from '../../engine/fx/wake';
+import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, blob, capsule, disc, waterPlane } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
@@ -116,6 +117,7 @@ export function createFishingScene(
   pond.position.y = 0.16;
   pond.receiveShadow = true;
   root.add(pond);
+  const rocks = new Group();
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.3;
     const rock = new Mesh(
@@ -124,8 +126,10 @@ export function createFishingScene(
     );
     rock.position.set(Math.cos(a) * 5.4, 0.2, Math.sin(a) * 5.4);
     rock.castShadow = true;
-    root.add(rock);
+    rocks.add(markStatic(rock));
   }
+  mergeStatic(rocks, { colors: true }); // ten shore rocks → one draw (V3 1.6)
+  root.add(rocks);
   dressFishing(env.map, root, env.life);
   // rod on the near-left shore
   const rod = new Group();
