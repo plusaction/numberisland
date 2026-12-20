@@ -123,7 +123,10 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
 
   useEffect(() => {
     let alive = true;
-    void STAGE_LOADERS[selected]?.().then((m) => alive && setMod(m));
+    // the loader already retries and reloads once; a rejection left here would only be noise
+    STAGE_LOADERS[selected]?.()
+      .then((m) => alive && setMod(m))
+      .catch(() => {});
     return () => {
       alive = false;
     };

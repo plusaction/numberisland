@@ -14,8 +14,10 @@ const CHECKS: [string, (src: string) => boolean][] = [
   [
     'squash & stretch',
     (src) =>
-      /new Spring\(/.test(src) ||
+      // V3 V3: a spring alone is no evidence — it must drive a volume-keeping squash (squashScale), the kit's
+      // squash heroes, or a hand-made squash where x/z shrink as y grows (or the bubble's own wobble)
       /squashScale\(/.test(src) ||
+      /scale\.set\(\s*1 - (\w+) \* [\d.]+,\s*[\d.]+ \+ \1 \* [\d.]+,\s*[\d.]+ - \1 \* [\d.]+\)/.test(src) ||
       (usesKit(src) && /juiceKit\([^)]*squash: \[/.test(src)) ||
       /scale\.set\([^;]*\(1 \+ wob/.test(src),
   ],

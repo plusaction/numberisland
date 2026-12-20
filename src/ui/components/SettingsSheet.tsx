@@ -9,6 +9,7 @@ import { saveFileName, saveSummary } from '../../application/usecases/savefile';
 import type { Profile, Settings } from '../../domain/profile';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
+import { retryImport } from '../../infra/platform/chunk';
 import { blobToProfile, profileToBlob } from '../../infra/storage/savefile';
 import type { Store } from '../../infra/storage/store';
 import { Button } from './Button';
@@ -17,7 +18,9 @@ import { Seg } from './Seg';
 import { StepPicker } from './StepPicker';
 
 /** The grown-up menu (report, notebook…) is fetched only when the door opens — not in the first bundle. */
-const ParentPanel = lazy(() => import('./ParentMenu').then((m) => ({ default: m.ParentPanel })));
+const ParentPanel = lazy(() =>
+  retryImport(() => import('./ParentMenu')).then((m) => ({ default: m.ParentPanel })),
+);
 
 /** Nearest listed option (saved values may sit between the steps). */
 const nearest = (v: number, steps: readonly number[]) =>

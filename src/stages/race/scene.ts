@@ -22,7 +22,7 @@ import {
   TorusGeometry,
   Vector3,
 } from 'three/webgpu';
-import { HitStop, Shake, Spring } from '../../engine/fx/juice';
+import { HitStop, Shake, Spring, squashScale } from '../../engine/fx/juice';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule, disc, gemGeo, ring, roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -704,6 +704,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       me.group.rotation.set(Math.atan(slope(me.vis)), 0, 0);
       me.body.rotation.x = wheelie + (reduced ? 0 : Math.sin(t * 30) * 0.004 * (1 + fast * 3));
       me.body.position.y = mb * 0.04 + (state.phase === 'start' && !reduced ? Math.sin(t * 40) * 0.015 : 0);
+      // boost / slip bounce: the kart stretches up and squashes down (volume kept), none with less motion
+      const msq = squashScale(reduced ? 0 : mb * 0.12);
+      me.body.scale.set(msq.x, msq.y, msq.z);
       if (slipT >= 0) {
         slipT += vdt;
         const k = Math.min(1, slipT / (SLIP_TICKS / 60));
@@ -738,6 +741,8 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         onRoad(r.group, rel >= 0 ? r.vis : me.vis - 1.6 * (1 - Math.exp(rel / 4)), x, 0.12);
         const rb = r.bounce.update(vdt);
         r.body.position.y = rb * 0.04;
+        const rsq = squashScale(reduced ? 0 : rb * 0.12);
+        r.body.scale.set(rsq.x, rsq.y, rsq.z);
         r.body.rotation.x = reduced ? 0 : -Math.max(0, rb) * 0.02;
         let spin = 0;
         const st = rivalSlip[i] ?? -1;

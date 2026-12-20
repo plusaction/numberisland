@@ -12,7 +12,7 @@ import {
 } from 'three/webgpu';
 import { BALANCE } from '../../domain/balance';
 import { createRng } from '../../domain/rng/rng';
-import { HitStop, Shake, Spring } from '../../engine/fx/juice';
+import { HitStop, Shake, Spring, squashScale } from '../../engine/fx/juice';
 import { createWake } from '../../engine/fx/wake';
 import { ball, blob, capsule, disc, waterPlane } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -523,9 +523,11 @@ export function createFishingScene(
           const ahead = fishPos(state, id, t + 0.05, new Vector3());
           v.group.lookAt(ahead.x, v.group.position.y, ahead.z);
           v.group.rotateY(-Math.PI / 2);
-          const s = 1 + v.spring.update(vdt) * 0.06;
+          // picked / wrong-pair spring: volume-keeping stretch (a hop up) or squash (a flop), still with less motion
+          const sq = squashScale(ctx.reducedMotion ? 0 : v.spring.update(vdt) * 0.12);
           const picked = state.picked.includes(id);
-          v.group.scale.setScalar((picked ? 1.2 : 1) * s);
+          const base = picked ? 1.2 : 1;
+          v.group.scale.set(base * sq.x, base * sq.y, base * sq.z);
           v.group.position.y += picked ? 0.35 : 0;
           v.group.visible = true;
           if (!ctx.reducedMotion)

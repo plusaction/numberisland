@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import { createAdaptiveState, DEFAULT_SETTINGS } from '../domain/edu/adaptive';
 import type { StageId } from '../domain/stage/types';
 import { ko } from '../i18n/ko';
+import { retryImport } from '../infra/platform/chunk';
 import { STAGE_LOADERS } from '../stages/registry';
 import { ErrorBoundary } from '../ui/components/ErrorBoundary';
 import { HubScreen } from '../ui/screens/HubScreen';
@@ -16,8 +17,8 @@ const params = new URLSearchParams(location.search);
 
 // Not needed for the first screen: fetched later (and warmed up in idle time once the island is up),
 // so the title screen's own download stays small
-const loadStage = () => import('../ui/screens/StageScreen');
-const loadResult = () => import('../ui/screens/ResultScreen');
+const loadStage = () => retryImport(() => import('../ui/screens/StageScreen'));
+const loadResult = () => retryImport(() => import('../ui/screens/ResultScreen'));
 const StageScreen = lazy(() => loadStage().then((m) => ({ default: m.StageScreen })));
 const ResultScreen = lazy(() => loadResult().then((m) => ({ default: m.ResultScreen })));
 const EngineDemo = lazy(() => import('./EngineDemo').then((m) => ({ default: m.EngineDemo })));
