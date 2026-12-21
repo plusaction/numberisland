@@ -154,3 +154,21 @@ test('[V2 R7] reduced motion: system setting calms the stage and the screen', as
   expect(await page.evaluate(() => (globalThis as unknown as Hook).__stage.info().calm)).toBe(true);
   expect(await loops(), 'stage').toEqual([]);
 });
+
+test('[S2] 괴물 도감 sheet: no serious axe violations, Tab stays inside, Esc gives focus back', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  await page.getByTestId('open-dex').click();
+  await expect(page.getByTestId('dex')).toBeVisible();
+  expect(await violations(page), 'dex').toEqual([]);
+  for (let i = 0; i < 70; i++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid=dex]'))).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('dex')).toHaveCount(0);
+  await expect(page.getByTestId('open-dex')).toBeFocused();
+});

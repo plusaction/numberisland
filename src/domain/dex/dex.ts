@@ -130,3 +130,8 @@ export function dexRoundsToNext(plays: number): number | null {
   const need = BALANCE.dex.plays.find((n) => plays < n);
   return need === undefined ? null : need - plays;
 }
+
+/** Rounds of its stage still to finish to meet this guest (0 = already met). */
+export function dexRoundsFor(e: DexEntry, plays: number): number {
+  return Math.max(0, (BALANCE.dex.plays[e.k] ?? 0) - plays);
+}

@@ -3,7 +3,8 @@
  * something low down. The same 2D front view feeds the dex card (SVG) and the silhouette check (F2), so a
  * guest that looks different on the card is also measured as different. Pure, no DOM.
  *
- * Frame: x in [-1.2, 1.2] (0 = middle), y in [0, 2.4] (0 = the ground), y grows upward.
+ * Frame: x in [-1.6, 1.6] (0 = middle), y in [-0.1, 3.1] (0 = the ground), y grows upward: every part of
+ * every guest (wide wings, tall ears) fits inside it.
  */
 
 export const BODIES = ['ball', 'tall', 'wide', 'pear', 'drop', 'box'] as const;
@@ -32,7 +33,7 @@ export type Shape =
   | { kind: 'ellipse'; part: Part; cx: number; cy: number; rx: number; ry: number; rot?: number }
   | { kind: 'poly'; part: Part; pts: readonly (readonly [number, number])[] };
 
-export const FRAME = { x0: -1.2, x1: 1.2, y0: 0, y1: 2.4 } as const;
+export const FRAME = { x0: -1.6, x1: 1.6, y0: -0.1, y1: 3.1 } as const;
 
 interface BodyFrame {
   shapes: Shape[];

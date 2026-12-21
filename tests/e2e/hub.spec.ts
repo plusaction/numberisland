@@ -581,3 +581,53 @@ test('[V2 R2] three hard rounds → "한 단계 쉽게?" offer; yes lowers the s
   await expect(page.getByTestId('step-down')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('[P1] 괴물 도감: 60 cards by island, met ones in colour, a silhouette tells the rounds left; 놀러 가기 picks the stage', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  // a child who has finished 3 rounds of the bomb game and 1 of fishing: bomb.0, bomb.1, fishing.0 are met
+  await page.evaluate(() => {
+    const st = (
+      globalThis as unknown as {
+        __store: {
+          getState(): {
+            profile: Record<string, unknown> & { stageStats: Record<string, object> };
+            setProfile(p: unknown): void;
+          };
+        };
+      }
+    ).__store.getState();
+    const p = st.profile;
+    st.setProfile({
+      ...p,
+      stageStats: {
+        ...p.stageStats,
+        bomb: { ...p.stageStats.bomb, plays: 3 },
+        fishing: { ...p.stageStats.fishing, plays: 1 },
+      },
+    });
+  });
+  await expect(page.getByTestId('open-dex')).toContainText('3/60');
+  await page.getByTestId('open-dex').click();
+  const dex = page.getByTestId('dex');
+  await expect(dex).toHaveAttribute('data-met', '3');
+  await expect(dex.getByTestId('dex-card')).toHaveCount(60);
+  await expect(dex.locator('[data-testid=dex-card][data-open]')).toHaveCount(3);
+  for (const id of ['bomb.0', 'bomb.1', 'fishing.0'])
+    await expect(dex.locator(`[data-id="${id}"]`)).toHaveAttribute('data-open', 'true');
+  // the third bomb guest: met after 6 rounds → 3 more
+  await dex.locator('[data-id="bomb.2"]').click();
+  await expect(page.getByTestId('dex-detail')).toContainText('3판 더 하면 만나요');
+  await expect(page.getByTestId('dex-detail')).toContainText('폭탄 해체반');
+  // a met guest says hello by name
+  await dex.locator('[data-id="fishing.0"]').click();
+  await expect(page.getByTestId('dex-detail')).toContainText('안녕! 나는 뻐끔이');
+  await page.getByTestId('dex-go').click();
+  await expect(dex).toHaveCount(0);
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'fishing');
+  expect(errors).toEqual([]);
+});

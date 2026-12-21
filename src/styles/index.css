@@ -3165,3 +3165,140 @@
 .hub-card {
   word-break: keep-all;
 }
+
+/* V3 3.1 📖 괴물 도감: a big look at the picked guest, then a shelf of 60 by island and stage */
+@layer components {
+  .dex-sheet {
+    width: min(46rem, 100%);
+  }
+  .dex-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .dex-head .stage-name {
+    font-size: 2rem;
+  }
+  .dex-count {
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+  }
+  .dex-detail {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 0.6rem;
+    padding: 0.5rem 0.9rem;
+    border: 3px solid #1b3550;
+    border-radius: 1.1rem;
+    background: linear-gradient(180deg, #f3eeff 0%, #e6dcff 100%);
+  }
+  .dex-detail[data-open] {
+    background: linear-gradient(180deg, #ecfff7 0%, #cdf3e4 100%);
+  }
+  .dex-detail .dex-portrait {
+    flex: none;
+    width: 7rem;
+    height: 7rem;
+  }
+  .dex-detail-text {
+    min-width: 0;
+  }
+  /* the card's portrait follows the card (rem), not a pixel size */
+  .dex-card .dex-portrait {
+    width: 88%;
+    height: 88%;
+  }
+  .dex-new .dex-portrait {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+  .dex-name {
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    line-height: 1.15;
+  }
+  .dex-where,
+  .dex-left {
+    font-size: 1.1rem;
+  }
+  .dex-left {
+    font-weight: 800;
+    color: #5a3fb0;
+  }
+  .dex-shelf {
+    margin-top: 0.7rem;
+    max-height: min(46dvh, 22rem);
+    overflow: auto;
+    padding: 0.2rem 0.3rem 0.4rem;
+  }
+  .dex-island + .dex-island {
+    margin-top: 0.6rem;
+  }
+  .dex-island-name {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    margin-bottom: 0.3rem;
+  }
+  .dex-families {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  /* a stage's three guests sit on one little shelf board */
+  .dex-family {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 0.8rem;
+    background: #f1e7d6;
+    box-shadow: inset 0 -4px 0 #dccbb0;
+  }
+  .dex-card {
+    display: grid;
+    place-items: center;
+    width: 4.4rem;
+    height: 4.4rem;
+    border: 3px solid #1b3550;
+    border-radius: 0.7rem;
+    background: #fffdf7;
+    box-shadow: 0 3px 0 #1b3550;
+    cursor: pointer;
+  }
+  .dex-card:not([data-open]) {
+    background: #e9e4f5;
+  }
+  .dex-card[aria-pressed="true"] {
+    outline: 4px solid #ffb703;
+    outline-offset: 1px;
+  }
+  .dex-card:active {
+    translate: 0 2px;
+    box-shadow: 0 1px 0 #1b3550;
+  }
+  @media (max-width: 640px) {
+    .dex-head .stage-name {
+      font-size: 1.6rem;
+    }
+    .dex-card {
+      width: 3.4rem;
+      height: 3.4rem;
+    }
+    .dex-detail {
+      gap: 0.5rem;
+      padding: 0.4rem 0.6rem;
+    }
+    .dex-detail .dex-portrait {
+      width: 5rem;
+      height: 5rem;
+    }
+    .dex-name {
+      font-size: 1.25rem;
+    }
+    .dex-where,
+    .dex-left {
+      font-size: 0.95rem;
+    }
+  }
+}

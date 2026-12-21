@@ -1,10 +1,11 @@
 /** Hub overlay (SPEC §10): info card, stage arrows, next-reward bar, coins/trophies, random adventure. */
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { useWorld } from '../../app/WorldHost';
 import type { GameStore } from '../../application/stores/game';
 import { stageBadges } from '../../domain/badges';
 import { BALANCE } from '../../domain/balance';
+import { DEX, dexOpen } from '../../domain/dex/dex';
 import { boatRoutes, islandOpen, islandProgress } from '../../domain/islands';
 import {
   DECOR,
@@ -34,6 +35,7 @@ import {
 } from '../../domain/stage/types';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
+import { retryImport } from '../../infra/platform/chunk';
 import type { Store } from '../../infra/storage/store';
 import { createIsland, type IslandController, type IslandMeta } from '../../scenes/island/island';
 import { Button } from '../components/Button';
@@ -45,6 +47,11 @@ import { Stars } from '../components/Stars';
 import { StepPicker } from '../components/StepPicker';
 import { BoatTrip } from '../hud/BoatTrip';
 import { MapRow } from '../hud/MapRow';
+
+/** The monster dex is fetched when its key is first pressed — not in the first bundle. */
+const DexSheet = lazy(() =>
+  retryImport(() => import('../dex/DexSheet')).then((m) => ({ default: m.DexSheet })),
+);
 
 /** When play (or the last rest reminder) started in this visit — the reminder is per sitting, not saved. */
 let restSince = performance.now();
@@ -95,6 +102,8 @@ export function HubScreen({
   const fruits = profile ? Object.values(profile.adaptive.mastery).filter((m) => m >= 0.85).length : 0;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [dexShown, setDexShown] = useState(false);
+  const dexKey = useRef<HTMLButtonElement | null>(null);
   // while the settings sheet is open the island ignores keys and taps
   const gearRef = useRef<HTMLButtonElement | null>(null);
   // back on the island after a while of play: suggest resting the eyes (never blocks, nothing counts down)
@@ -108,7 +117,7 @@ export function HubScreen({
     return restDue(performance.now(), restSince, p?.settings.restMinutes ?? 0) ? 'eyes' : false;
   });
   const sheetRef = useRef(false);
-  sheetRef.current = settingsOpen || quiet || trip !== null;
+  sheetRef.current = settingsOpen || dexShown || quiet || trip !== null;
   /** A short cheer line over the island (fed, grew, new decoration). */
   const [note, setNote] = useState<{ key: number; text: string } | null>(null);
   const noteTimer = useRef(0);
@@ -337,6 +346,23 @@ export function HubScreen({
           <span className="meta-text">{fmt(ko.friend.bag, { n: snacks })}</span>
           <span className="meta-go">{ko.friend.feed}</span>
         </button>
+        <button
+          type="button"
+          className="pill meta-pill"
+          data-testid="open-dex"
+          ref={dexKey}
+          onClick={() => {
+            if (sheetRef.current) return;
+            audio.play('ui.tap');
+            setDexShown(true);
+          }}
+        >
+          <span aria-hidden="true">📖</span>
+          <span className="meta-text">{ko.dex.open}</span>
+          <span className="meta-go">
+            {fmt(ko.dex.count, { n: dexOpen(profile.stageStats).length, all: DEX.length })}
+          </span>
+        </button>
         <p className="pill meta-pill meta-quiet" data-testid="decor-next">
           {decorNext !== null && decorNextId
             ? fmt(ko.decor.next, { n: decorNext, name: ko.decor.names[decorNextId] })
@@ -443,6 +469,17 @@ export function HubScreen({
             say(fmt(ko.islands.arrived, { name: ko.islands.names[trip - 1] ?? '' }));
           }}
         />
+      )}
+      {dexShown && (
+        <Suspense fallback={null}>
+          <DexSheet
+            store={store}
+            onClose={() => {
+              setDexShown(false);
+              dexKey.current?.focus();
+            }}
+          />
+        </Suspense>
       )}
       {settingsOpen && (
         <SettingsSheet

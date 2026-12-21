@@ -52,7 +52,33 @@ const SHADOW = '#3b3355';
 // frame → SVG: y flips (the frame grows up, SVG grows down)
 const sx = (x: number) => x - FRAME.x0;
 const sy = (y: number) => FRAME.y1 - y;
-const VIEW = `0 0 ${FRAME.x1 - FRAME.x0} ${FRAME.y1 - FRAME.y0}`;
+
+/** A square view around the guest's outline (and the ground under it), so every guest fills its card. */
+function viewOf(outline: readonly Shape[]): string {
+  let x0 = Number.POSITIVE_INFINITY;
+  let x1 = Number.NEGATIVE_INFINITY;
+  let y1 = Number.NEGATIVE_INFINITY;
+  for (const s of outline) {
+    if (s.kind === 'ellipse') {
+      const c = Math.cos(s.rot ?? 0);
+      const n = Math.sin(s.rot ?? 0);
+      const hx = Math.hypot(s.rx * c, s.ry * n);
+      const hy = Math.hypot(s.rx * n, s.ry * c);
+      x0 = Math.min(x0, s.cx - hx);
+      x1 = Math.max(x1, s.cx + hx);
+      y1 = Math.max(y1, s.cy + hy);
+    } else
+      for (const [x, y] of s.pts) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y1 = Math.max(y1, y);
+      }
+  }
+  const bottom = -0.14; // a little ground under the feet for the shadow
+  const side = Math.max(x1 - x0, y1 - bottom) * 1.08;
+  const cx = (x0 + x1) / 2;
+  return `${sx(cx - side / 2)} ${sy(bottom + side)} ${side} ${side}`;
+}
 
 function ShapeEl({ s, fill, stroke }: { s: Shape; fill: string; stroke?: string }) {
   const line = stroke ? { stroke, strokeWidth: 0.07, strokeLinejoin: 'round' as const } : {};
@@ -95,7 +121,7 @@ export function DexPortrait({ entry, open, size = 72 }: { entry: DexEntry; open:
     }
   };
   return (
-    <svg viewBox={VIEW} width={size} height={size} aria-hidden="true" className="dex-portrait">
+    <svg viewBox={viewOf(outline)} width={size} height={size} aria-hidden="true" className="dex-portrait">
       <defs>
         <radialGradient id={`b${id}`} cx="0.35" cy="0.3" r="0.85">
           <stop offset="0" stopColor={shade(c.body, 0.45)} />
