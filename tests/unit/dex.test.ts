@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../src/domain/balance';
 import { DEX, dexNewlyOpen, dexOpen, dexOpenFor, dexRoundsToNext } from '../../src/domain/dex/dex';
 import { silhouette, silhouetteDiff } from '../../src/domain/dex/shapes';
-import { STAGE_IDS, type StageId } from '../../src/domain/stage/types';
+import { defaultProfile } from '../../src/domain/profile';
+import { applyRoundResult } from '../../src/domain/progression/progression';
+import { PLAYABLE, type RoundResult, STAGE_IDS, type StageId } from '../../src/domain/stage/types';
+
+const NOW = '2026-12-21T09:00:00.000Z';
 
 const statsWith = (plays: Partial<Record<StageId, number>>) =>
   Object.fromEntries(STAGE_IDS.map((s) => [s, { plays: plays[s] ?? 0 }])) as Record<
@@ -73,5 +77,44 @@ describe('[P1] 도감은 판을 끝낼 때 정해진 순서로 열리고 닫히�
     expect(dexRoundsToNext(1)).toBe(2);
     expect(dexRoundsToNext(5)).toBe(1);
     expect(dexRoundsToNext(6)).toBeNull();
+  });
+});
+
+describe('[P1] 판 결과가 새 도감 친구를 알려 줌', () => {
+  const round = (over: Partial<RoundResult>): RoundResult =>
+    ({
+      stage: 'fishing',
+      cleared: true,
+      puzzles: 8,
+      correct: 5,
+      wrong: 3,
+      hintsUsed: 2,
+      stars: 1,
+      coins: 5,
+      answers: [],
+      highlights: [],
+      ...over,
+    }) as RoundResult;
+
+  it('the 1st, 3rd and 6th finished rounds of a stage each meet its next guest; others meet none', () => {
+    let p = defaultProfile('p', 'kid', NOW);
+    const met: string[][] = [];
+    for (let i = 0; i < 7; i++) {
+      const out = applyRoundResult(p, round({}), NOW, PLAYABLE);
+      met.push(out.newDex);
+      p = out.profile;
+    }
+    expect(met).toEqual([['fishing.0'], [], ['fishing.1'], [], [], ['fishing.2'], []]);
+    expect(dexOpen(p.stageStats).map((e) => e.id)).toEqual(['fishing.0', 'fishing.1', 'fishing.2']);
+  });
+
+  it('an unfinished-looking round (0 stars) still counts: the friend is for playing, not for winning', () => {
+    const out = applyRoundResult(
+      defaultProfile('p', 'kid', NOW),
+      round({ stage: 'frog', cleared: false, stars: 0 }),
+      NOW,
+      PLAYABLE,
+    );
+    expect(out.newDex).toEqual(['frog.0']);
   });
 });

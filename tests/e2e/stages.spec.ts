@@ -115,6 +115,8 @@ for (const stage of [
     await expect(page.getByTestId('new-thing')).not.toBeEmpty();
     await expect(page.getByTestId('next-goal')).toBeVisible();
     await expect(page.getByTestId('next-goal')).not.toBeEmpty();
+    // the first finished round of a stage meets its first monster-dex guest (V3 3.1)
+    await expect(page.getByTestId('new-dex')).toHaveCount(1);
     await page.waitForTimeout(2500); // let the star animation finish before the screenshot
     const lat = await page.evaluate(() => {
       const rt = (globalThis as { __stage?: { runtime: { latencyTicks: number[]; latencyMs: number[] } } })

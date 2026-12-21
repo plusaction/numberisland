@@ -1545,6 +1545,17 @@
       visibility: hidden; /* gone for good: no invisible text left over the play field */
     }
   }
+  /* a monster-dex friend met this round (V3 3.1): its little portrait leads the ribbon */
+  .ribbon.dex-new {
+    display: flex;
+    width: fit-content;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 1.4rem;
+    padding: 0.2rem 1rem 0.2rem 0.4rem;
+    background: #a8ebd8;
+    box-shadow: 0 3px 0 #5fbfa4;
+  }
   .ribbon.toy-prize {
     font-size: 1.7rem;
     padding: 0.3rem 1.1rem;

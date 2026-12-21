@@ -5,12 +5,15 @@ import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
 import type { BadgeKind } from '../../domain/badges';
 import { bestStreak } from '../../domain/combo';
+import { DEX } from '../../domain/dex/dex';
 import type { Achievement, NextGoal } from '../../domain/progression/progression';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
 import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
+import { DexPortrait } from '../dex/DexPortrait';
+import { dexName } from '../dex/names';
 
 export function achievementText(a: Achievement): string {
   switch (a.kind) {
@@ -243,6 +246,22 @@ export function ResultScreen({ store }: { store: GameStore }) {
             🎁 {fmt(ko.result.newToy, { toy: ko.toys[outcome.newToy] })}
           </motion.p>
         )}
+        {outcome.newDex.map((id) => {
+          const e = DEX.find((d) => d.id === id);
+          if (!e) return null;
+          return (
+            <motion.p
+              key={id}
+              className="ribbon dex-new mx-auto mt-4"
+              data-testid="new-dex"
+              initial={reduce ? false : { scale: 0, rotate: 6 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(5.2) }}
+            >
+              <DexPortrait entry={e} open size={44} />📖 {fmt(ko.dex.newFriend, { name: dexName(e) })}
+            </motion.p>
+          );
+        })}
         <p className="mt-3 text-xl">
           <GemIcon /> +<CountUp to={outcome.coins} delay={delay(3)} still={!!reduce} /> {ko.result.gems} ·{' '}
           {fmt(ko.result.trophies, { n: outcome.trophies })}
