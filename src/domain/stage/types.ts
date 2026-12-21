@@ -64,29 +64,6 @@ export const STAGE_GROUP: Record<StageId, StageGroup> = {
   kangaroo: 'city',
   parcel: 'city',
 };
-/** Every stage can be played alone or by two children taking turns (👫 번갈아 하기, V2 Phase 8). */
-export const STAGE_PLAYERS: Record<StageId, 1 | 2 | 'both'> = {
-  bomb: 'both',
-  zombie: 'both',
-  fishing: 'both',
-  slime: 'both',
-  escape: 'both',
-  pizza: 'both',
-  cardbattle: 'both',
-  race: 'both',
-  frog: 'both',
-  scale: 'both',
-  fruit: 'both',
-  bubble: 'both',
-  train: 'both',
-  bee: 'both',
-  castle: 'both',
-  rocket: 'both',
-  elevator: 'both',
-  coins: 'both',
-  kangaroo: 'both',
-  parcel: 'both',
-};
 /** Implemented stages (others show "준비 중" in the hub). */
 export const PLAYABLE: readonly StageId[] = [
   'fishing',

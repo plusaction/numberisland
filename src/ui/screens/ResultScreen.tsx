@@ -100,7 +100,6 @@ function Confetti() {
 
 export function ResultScreen({ store }: { store: GameStore }) {
   const result = useStore(store, (s) => s.lastResult);
-  const duo = useStore(store, (s) => s.lastDuo);
   const outcome = useStore(store, (s) => s.lastOutcome);
   const reduce = useReducedMotion();
   useEffect(() => {
@@ -165,17 +164,6 @@ export function ResultScreen({ store }: { store: GameStore }) {
             {goal}
           </p>
         </motion.div>
-        {duo && (
-          <div className="duo-result" data-testid="duo-result">
-            <p className="text-xl font-bold">{ko.duo.title}</p>
-            {([1, 2] as const).map((seat) => (
-              <p key={seat} className={`seat-badge seat-${seat}`} data-seat={seat}>
-                <span aria-hidden="true">{seat === 1 ? '●' : '▲'}</span>{' '}
-                {fmt(ko.duo.line, { seat, solved: duo[seat].solved, clean: duo[seat].clean })}
-              </p>
-            ))}
-          </div>
-        )}
         {badges.length > 0 && (
           <ul className="result-badges" data-testid="highlights">
             {badges.map((b) => (

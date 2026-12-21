@@ -29,7 +29,6 @@ import {
   PLAYABLE,
   STAGE_GROUP,
   STAGE_IDS,
-  STAGE_PLAYERS,
   STAGE_STEP_CAP,
   type StageId,
 } from '../../domain/stage/types';
@@ -86,7 +85,6 @@ export function HubScreen({
     store,
     (s) => s.lowRuns >= BALANCE.adapt.easierAfterRounds && (s.profile?.settings.numberStep ?? 1) > 1,
   );
-  const players2 = useStore(store, (st) => st.players);
   const island = islandOf(selected);
   const ORDER = ORDERS[island];
   /** The boat is crossing to this island (the crossing picture is on screen). */
@@ -237,7 +235,6 @@ export function HubScreen({
   const rec = recommendedStage(profile, STAGE_SKILLS, here.length ? here : PLAYABLE);
   const rank = rankFor(profile.trophies.total);
   const nextNeed = BALANCE.ranks[rank + 1];
-  const players = STAGE_PLAYERS[selected];
   const step = (d: 1 | -1) => {
     const i = ORDER.indexOf(selected);
     // ▶ picks the portal on the right of the screen (ORDER goes right-to-left as seen from outside)
@@ -482,9 +479,6 @@ export function HubScreen({
               {ko.skills[k]}
             </span>
           ))}
-          <span className="tag tag-players">
-            {players === 1 ? ko.hub.players1 : players === 2 ? ko.hub.players2 : ko.hub.playersBoth}
-          </span>
         </div>
         {/* a game still being built shows only its name and "coming soon" — no stars, medals or maps yet (D69) */}
         {playable && (
@@ -530,25 +524,6 @@ export function HubScreen({
             <Button tone="sea" className="max-sm:px-3 max-sm:text-[1.2rem]" onClick={random}>
               {ko.hub.random}
             </Button>
-            {/* 👫 번갈아 하기: two children share the screen and take the puzzles in turn (V2 Phase 8) */}
-            <button
-              type="button"
-              className={`seg-btn duo-key ${players2 === 2 ? 'seg-on' : ''}`}
-              aria-pressed={players2 === 2}
-              data-testid="duo"
-              aria-label={ko.hub.duo}
-              title={ko.hub.duo}
-              onClick={() => {
-                store.getState().setPlayers(players2 === 2 ? 1 : 2);
-                audio.play('ui.tap');
-              }}
-            >
-              {/* a round icon key like the arrows (V3 UI): the name is its label and tooltip, so the row of keys
-                  never runs off the card on any screen (art review 3.4) */}
-              <span aria-hidden="true" className="duo-icon">
-                {ko.hub.duo.split(' ')[0]}
-              </span>
-            </button>
           </div>
         ) : (
           <p className="mt-4 text-2xl font-bold" data-testid="soon">

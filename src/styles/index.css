@@ -472,9 +472,6 @@
     font-size: 1.05rem;
     font-weight: 600;
   }
-  .tag-players {
-    background: color-mix(in oklab, var(--color-lavender) 30%, #fff);
-  }
   .ribbon {
     display: inline-block;
     max-width: 100%;
@@ -896,41 +893,6 @@
     font-size: 1.15rem;
   }
   /* the round's big one: a ribbon riding on top of the goal box */
-  /* 👫 whose turn: ● 1P blue, ▲ 2P orange (shape + colour, P9) */
-  .seat-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.15rem 0.8rem;
-    border-radius: 999px;
-    border: 2px solid var(--color-ink);
-    font-family: var(--font-display);
-    font-size: 1.1rem;
-    color: var(--color-ink);
-  }
-  .stage-hud .seat-badge {
-    position: absolute;
-    top: calc(100% + 0.4rem);
-    left: 50%;
-    translate: -50% 0;
-    white-space: nowrap;
-  }
-  .seat-1 {
-    background: color-mix(in oklab, var(--color-tens) 30%, white);
-  }
-  .seat-2 {
-    background: color-mix(in oklab, #ff9a3c 40%, white);
-  }
-  .duo-result {
-    display: grid;
-    justify-items: center;
-    gap: 0.4rem;
-    margin-top: 0.8rem;
-  }
-  .duo-key {
-    align-self: center;
-    padding: 0 0.9rem;
-  }
   .finale-ribbon.bonus-ribbon {
     background: #ffd84d;
   }
@@ -2869,28 +2831,6 @@
   .hub-overlay .hub-card .mt-4.flex > .key-sea {
     flex: 0 1 auto;
   }
-  .hub-overlay .duo-key {
-    flex: 0 0 auto;
-    display: grid;
-    place-items: center;
-    width: 4.2rem;
-    height: 4.2rem;
-    padding: 0;
-    border-radius: 50%;
-  }
-  .hub-overlay .duo-icon {
-    font-size: 1.9rem;
-  }
-  .hub-overlay .duo-key {
-    border: 3px solid var(--ui-line);
-    background: linear-gradient(180deg, #ffffff, #e2ecf3);
-    box-shadow:
-      inset 0 -4px 0 rgb(27 53 80 / 0.12),
-      0 4px 0 var(--ui-line);
-  }
-  .hub-overlay .duo-key.seg-on {
-    background: linear-gradient(180deg, #efe9ff, var(--color-lavender));
-  }
   /* round arrow keys */
   .hub-overlay .hub-arrows {
     gap: 1rem;
@@ -3009,10 +2949,6 @@
     .hub-overlay .card-head {
       margin: 0 -1rem 0.3rem;
       padding: 0.6rem 1rem 0.5rem;
-    }
-    .hub-overlay .duo-key {
-      width: 4rem;
-      height: 4rem;
     }
     /* below the two rows of capsules, clear of the gear key */
     .hub-overlay .hub-meta {
