@@ -195,9 +195,8 @@ export function HubScreen({
       const order = ORDERS[islandOf(st.selected)];
       const i = order.indexOf(st.selected);
       // the order runs anticlockwise round the island, which is right-to-left on screen: ◀ / ← takes the next one
-      if (a === 'left' || a === 'p2.left') st.select(order[(i + 1) % order.length] as StageId);
-      if (a === 'right' || a === 'p2.right')
-        st.select(order[(i - 1 + order.length) % order.length] as StageId);
+      if (a === 'left') st.select(order[(i + 1) % order.length] as StageId);
+      if (a === 'right') st.select(order[(i - 1 + order.length) % order.length] as StageId);
     });
   }, [api, store]);
   useEffect(() => islandRef.current?.select(selected), [selected]);

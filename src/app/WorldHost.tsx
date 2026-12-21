@@ -10,7 +10,6 @@ import { initDigitAtlas } from '../engine/numbers/number-label';
 import { tierFromUrl } from '../engine/quality/quality';
 import { RenderWorld } from '../engine/world';
 import { ko } from '../i18n/ko';
-import { type Player, sideOf } from '../infra/input/actions';
 import { InputManager } from '../infra/input/input';
 import type { SceneController } from '../scenes/common/controller';
 import { DebugHud } from '../ui/hud/DebugHud';
@@ -50,30 +49,24 @@ export function WorldHost({ children }: { children: ReactNode }) {
       ray.layers.enable(1); // hit proxies (not rendered) live on layer 1
       const ndc = new Vector2();
       let world: RenderWorld | null = null;
-      // one finger at a time: the first pointer owns the gesture; capture keeps drags alive outside the canvas.
-      // Two players at once (`splitTouch`, V3 2.1): one finger per half — left P1, right P2.
-      const active: Record<Player, number | null> = { p1: null, p2: null };
-      const ownerOf = (id: number): Player | null =>
-        active.p1 === id ? 'p1' : active.p2 === id ? 'p2' : null;
+      // one finger at a time: the first pointer owns the gesture; capture keeps drags alive outside the canvas
+      let activePointer: number | null = null;
       const onPointer = (type: 'down' | 'move' | 'up') => (e: PointerEvent) => {
         const c = e.currentTarget as HTMLCanvasElement;
-        const r = c.getBoundingClientRect();
         // release first, whatever screen we are on: a finger lifted during a screen change must never
         // leave the canvas ignoring all later touches
-        let player = ownerOf(e.pointerId);
-        const releasing = type === 'up' && player !== null;
-        if (releasing && player) active[player] = null;
+        const releasing = type === 'up' && e.pointerId === activePointer;
+        if (releasing) activePointer = null;
         if (!world || !controller?.pointer) return;
         if (type === 'down') {
-          const side: Player = controller.splitTouch ? sideOf((e.clientX - r.left) / r.width) : 'p1';
-          if (active[side] !== null || (!controller.splitTouch && active.p2 !== null)) return;
-          active[side] = e.pointerId;
-          player = side;
+          if (activePointer !== null) return;
+          activePointer = e.pointerId;
           c.setPointerCapture?.(e.pointerId);
-        } else if (!releasing && player === null) return;
+        } else if (!releasing && e.pointerId !== activePointer) return;
+        const r = c.getBoundingClientRect();
         ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
         ray.setFromCamera(ndc, world.camera);
-        controller.pointer({ type, raycaster: ray, x: ndc.x, y: ndc.y, player: player ?? 'p1' });
+        controller.pointer({ type, raycaster: ray, x: ndc.x, y: ndc.y });
       };
       const handlers = { down: onPointer('down'), move: onPointer('move'), up: onPointer('up') };
       const attach = (cv: HTMLCanvasElement) => {
@@ -119,7 +112,7 @@ export function WorldHost({ children }: { children: ReactNode }) {
       loopRef.current = loop;
       loop.start();
       (globalThis as { __world?: RenderWorld }).__world = w;
-      // tests: the last actions from keys and pads (gamepad e2e, V3 2.1)
+      // tests: the last actions from the keyboard
       (globalThis as { __input?: { recent: readonly string[] } }).__input = input;
       // leak checks: how many cached (shared, never disposed) geometries exist
       (globalThis as { __geoCache?: () => number }).__geoCache = sharedGeometryCount;

@@ -37,7 +37,7 @@ export function ChoiceCross({
   onPick(value: number): void;
   disabled?: boolean;
   shake?: number | null;
-  /** false: the host handles arrow keys itself (stage runtime: keyboard + gamepad in the fixed step). */
+  /** false: the host handles arrow keys itself (stage runtime: keyboard in the fixed step). */
   keys?: boolean;
   /** Answers already tried: dimmed and not pressable. */
   dim?: readonly number[];

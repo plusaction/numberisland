@@ -240,7 +240,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         else setFlyHold(false); // nothing will fly: show the number in place right away
       }
       lastPicks = picks?.length ?? 0;
-      if (c.puzzleHints > lastHints) send('hint.open'); // keyboard H / pad X opens the panel too
+      if (c.puzzleHints > lastHints) send('hint.open'); // keyboard H opens the panel too
       lastHints = c.puzzleHints;
       // a little buzz for a miss (two soft taps) — never a punishment, just the "boing" felt in the hand
       if (s.core.wrong > lastWrong) {
@@ -335,7 +335,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     }
     store.getState().go('hub');
   };
-  /** Closing the panel after step 4 (button, Esc or pad) always starts the new-numbers retry. */
+  /** Closing the panel after step 4 (button or Esc) always starts the new-numbers retry. */
   const closeHint = () => {
     send('hint.close');
     const rt = rtRef.current as StageRuntime<{ core: { puzzleHints: number } }, unknown> | null;

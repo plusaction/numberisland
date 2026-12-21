@@ -821,7 +821,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       world.camera.lookAt(0, AIM_Y + fin * 3.4, -5 * Math.cos(orbit));
     },
     pointer() {
-      // answers are the HUD's cross (touch / mouse) or the arrow keys / pad
+      // answers are the HUD's cross (mouse) or the arrow keys
     },
     screenPos(_s, id) {
       // the answers are HUD keys: the tutorial hand points at the key in that slot of the cross
