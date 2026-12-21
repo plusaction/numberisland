@@ -41,11 +41,6 @@ import type { AnswerRecord, RoundResult, StageId } from '../../domain/stage/type
 
 export interface RoundOptions {
   puzzles?: number;
-  /**
-   * 🤝 둘이 동시에 (V3 2.2): which side-by-side lane this round is (1 left, 2 right). A stage may give each
-   * lane its own role (피자: 1P bakes, 2P packs); most stages ignore it.
-   */
-  lane?: 1 | 2;
   /** -1 easier / 0 auto / +1 harder (hub difficulty selector). */
   shift?: -1 | 0 | 1;
   /** Local calendar day (review scheduling). */

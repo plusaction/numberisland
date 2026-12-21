@@ -64,8 +64,6 @@ export const STAGE_GROUP: Record<StageId, StageGroup> = {
   kangaroo: 'city',
   parcel: 'city',
 };
-/** Stages two children can also play at the same time, side by side (🤝 둘이 동시에, V3 2.2). */
-export const COOP_STAGES: readonly StageId[] = ['bubble', 'pizza', 'train'];
 /** Every stage can be played alone or by two children taking turns (👫 번갈아 하기, V2 Phase 8). */
 export const STAGE_PLAYERS: Record<StageId, 1 | 2 | 'both'> = {
   bomb: 'both',

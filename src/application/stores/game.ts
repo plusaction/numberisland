@@ -27,8 +27,6 @@ export interface GameState {
   runId: number;
   /** 👫 번갈아 하기: two children take the puzzles in turn (V2 Phase 8; not saved — picked on the card). */
   players: 1 | 2;
-  /** 🤝 둘이 동시에 (V3 2.2): with two players, both play at once side by side instead of in turn. */
-  together: boolean;
   /** The two seats' tallies of the round just finished in turn mode (null when played alone). */
   lastDuo: Record<1 | 2, { solved: number; clean: number }> | null;
   /** Rounds in a row with ≤ 1 star above step ① (V2 R2, this visit only): at 3 the island offers a step easier. */
@@ -46,8 +44,6 @@ export interface GameActions {
   restart(): void;
   setStorageWarning(on: boolean): void;
   setPlayers(n: 1 | 2): void;
-  /** Turn 🤝 둘이 동시에 on (two players at once) or off (back to one player). */
-  setTogether(on: boolean): void;
   setDuo(d: Record<1 | 2, { solved: number; clean: number }> | null): void;
   /** Answer the "한 단계 쉽게?" card: yes → one number step down; either way the count starts again. */
   answerEasier(yes: boolean): void;
@@ -67,7 +63,6 @@ export function createGameStore() {
       storageWarning: false,
       runId: 0,
       players: 1,
-      together: false,
       lastDuo: null,
       lowRuns: 0,
       // screens follow the SCREENS machine: a move it does not list is refused (and reported), never applied
@@ -113,8 +108,7 @@ export function createGameStore() {
       restart: () =>
         set((s) => (allows(SCREENS, s.screen, 'stage') ? { runId: s.runId + 1, screen: 'stage' } : s)),
       setStorageWarning: (storageWarning) => set({ storageWarning }),
-      setPlayers: (players) => set({ players, together: false }),
-      setTogether: (on) => set(on ? { players: 2, together: true } : { players: 1, together: false }),
+      setPlayers: (players) => set({ players }),
       setDuo: (lastDuo) => set({ lastDuo }),
       answerEasier: (yes) =>
         set((s) => {

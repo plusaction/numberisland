@@ -125,7 +125,7 @@ interface SidingCar {
   home: Vector3;
 }
 
-/** One track with its siding (V3 2.2): the solo scene stages one; 🤝 둘이 동시에 stages two side by side. */
+/** The track with its siding, train and loose cars, in its own coordinates (the scene places and frames it). */
 export interface TrainYard {
   group: Group;
   /** The rolling train (the juice squash pulls on it). */
@@ -192,11 +192,6 @@ export function createTrainYard(
   world: RenderWorld,
   ctx: StageCtx,
   look: (typeof TRAIN_LOOKS)[number],
-  /**
-   * Two yards side by side (🤝 둘이 동시에): a train only rolls a short way in and out and shrinks away at
-   * the ends, so it never runs into the other child's half.
-   */
-  compact = false,
 ): TrainYard {
   const root = new Group();
   root.name = 'train-yard';
@@ -328,14 +323,11 @@ export function createTrainYard(
       }
       // the train: rolls in from the left, waits, rolls away to the right after a right car
       const inF = Math.min(1, rollT / ROLL_IN);
-      const far = compact ? 5 : 16;
-      let x = ctx.reducedMotion ? 0 : -far * (1 - inF) ** 2;
+      let x = ctx.reducedMotion ? 0 : -16 * (1 - inF) ** 2;
       const leave = phase === 'go' ? Math.max(0, e - HOP - 0.4) : 0;
       if (leave > 0) x += ctx.reducedMotion ? 0 : leave * leave * 9;
       const rocking = leave > 0 || inF < 1 ? Math.sin(t * 22) * 0.02 : 0;
-      if (compact) x = Math.min(x, far);
       train.position.set(x, rocking, TRACK_Z);
-      if (compact) train.scale.setScalar(Math.max(0.001, 1 - Math.abs(x) / far));
       engine.chimney.scale.y = 1 + (leave > 0 ? Math.abs(Math.sin(t * 10)) * 0.3 : 0);
       if (leave > 0 && Math.floor(t * 8) % 2 === 0) {
         engine.chimney.getWorldPosition(tmp);

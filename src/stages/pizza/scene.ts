@@ -76,7 +76,7 @@ const ease = (x: number) => {
 /** 0..1 inside [a, b] of the serve timeline. */
 const seg = (k: number, a: number, b: number) => clamp01((k - a) / (b - a));
 
-/** Everything in one pizza shop (V3 2.2): the solo scene stages one; 🤝 둘이 동시에 stages two side by side. */
+/** Everything in the pizza shop, in shop coordinates (the scene adds the place, camera and push-in). */
 export interface PizzaShop {
   /** The whole shop, in shop coordinates (move/scale this group). */
   group: Group;
@@ -136,7 +136,7 @@ export function createPizzaShop(
   const root = new Group();
   root.name = 'pizza-shop';
   const reduced = ctx.reducedMotion;
-  /** Effects are placed in shop coordinates; the shop may be moved and scaled (two shops side by side). */
+  /** Effects are placed in shop coordinates (the shop group may be moved or scaled). */
   const fxAt = new Vector3();
   const fx = {
     emit(

@@ -1,6 +1,5 @@
 import { fmt as fill, ko } from '../../i18n/ko';
 import type { HudView, StageModule } from '../_shared/module';
-import { createPizzaCoopScene } from './coop-scene';
 import {
   countable,
   initPizza,
@@ -49,7 +48,6 @@ export const pizzaModule: StageModule<PizzaState, PizzaAction> = {
   rules: { ...pizzaRules, init: (seed, level, opts) => initPizza(seed, level, opts) },
   bgm: 'pizza',
   createScene: createPizzaScene,
-  coop: { createScene: createPizzaCoopScene },
   keyboard: {
     targets: () => Array.from({ length: KEYS }, (_, i) => KEY(i)),
     confirm: (_s, id) => ({ action: { t: 'pick', id } }),

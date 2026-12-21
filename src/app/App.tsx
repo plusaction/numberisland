@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { createAdaptiveState, DEFAULT_SETTINGS } from '../domain/edu/adaptive';
-import { COOP_STAGES, type StageId } from '../domain/stage/types';
+import type { StageId } from '../domain/stage/types';
 import { ko } from '../i18n/ko';
 import { retryImport } from '../infra/platform/chunk';
 import { STAGE_LOADERS } from '../stages/registry';
@@ -20,9 +20,6 @@ const params = new URLSearchParams(location.search);
 const loadStage = () => retryImport(() => import('../ui/screens/StageScreen'));
 const loadResult = () => retryImport(() => import('../ui/screens/ResultScreen'));
 const StageScreen = lazy(() => loadStage().then((m) => ({ default: m.StageScreen })));
-const CoopScreen = lazy(() =>
-  retryImport(() => import('../ui/screens/CoopScreen')).then((m) => ({ default: m.CoopScreen })),
-);
 const ResultScreen = lazy(() => loadResult().then((m) => ({ default: m.ResultScreen })));
 const EngineDemo = lazy(() => import('./EngineDemo').then((m) => ({ default: m.EngineDemo })));
 /** Fetch the play screens in the background while the child looks at the island. */
@@ -55,7 +52,6 @@ function Screens({ app }: { app: AppHandle }) {
   const { store, db } = app;
   const screen = useStore(store, (s) => s.screen);
   const profile = useStore(store, (s) => s.profile);
-  const together = useStore(store, (s) => s.together);
   const system = usePrefersReducedMotion();
   // the child's own setting wins over the system preference (설정 → 움직임 줄이기)
   const pref = profile?.settings.reducedMotion ?? 'system';
@@ -110,12 +106,7 @@ function Screens({ app }: { app: AppHandle }) {
     case 'stage':
       return (
         <Suspense fallback={null}>
-          {/* 🤝 둘이 동시에 (V3 2.2): two lanes side by side on stages that have them */}
-          {together && COOP_STAGES.includes(store.getState().selected) ? (
-            <CoopScreen store={store} reducedMotion={reduced} />
-          ) : (
-            <StageScreen store={store} reducedMotion={reduced} />
-          )}
+          <StageScreen store={store} reducedMotion={reduced} />
         </Suspense>
       );
     case 'result':

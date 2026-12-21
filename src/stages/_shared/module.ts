@@ -1,8 +1,6 @@
 /** Stage plugin contract for the presentation layer (SPEC §6.4): pure rules + 3D scene + HUD hooks. */
 import type { Choice, LevelId, Question } from '../../domain/edu/types';
 import type { PhaseSpec } from '../../domain/fsm';
-import type { CoopState } from '../../domain/stage/coop';
-import type { Seat } from '../../domain/stage/turns';
 import type { StageId, StageRules } from '../../domain/stage/types';
 import type { RenderWorld } from '../../engine/world';
 import type { BgmId } from '../../infra/audio/bgm';
@@ -29,21 +27,6 @@ export interface StageScene<S, A> {
   setCursor(targetId: number | null, held: number | null): void;
   /** Hint step ≥3 in "pair" puzzles: make one correct item glow (null = none). */
   setGlow?(targetId: number | null): void;
-  dispose(): void;
-}
-
-/**
- * 🤝 둘이 동시에 (V3 2.2): the stage staged twice, side by side — lane 1 (left) for P1, lane 2 (right) for
- * P2. Every call names whose lane it is about; a tap tells which lane it landed in.
- */
-export interface CoopScene<S, A> {
-  sync(state: CoopState<S>, prev: CoopState<S> | null, dt: number): void;
-  pointer(p: PointerInfo, state: CoopState<S>, emit: (seat: Seat, a: A) => void): void;
-  screenPos(state: CoopState<S>, seat: Seat, targetId: number): { x: number; y: number } | null;
-  setCursor(seat: Seat, targetId: number | null): void;
-  setGlow?(seat: Seat, targetId: number | null): void;
-  /** Lane `seat` is through and waits for the other one (a little cheer, no clock). */
-  setWaiting?(seat: Seat, waiting: boolean): void;
   dispose(): void;
 }
 
@@ -109,8 +92,6 @@ export interface StageModule<S extends { phase: string; core: RoundCore }, A> {
   rules: StageRules<S, A> & { init(seed: number | string, level: LevelId, opts?: RoundOptions): S };
   bgm: BgmId;
   createScene(world: RenderWorld, ctx: StageCtx): StageScene<S, A>;
-  /** The stage can be played by two children at once (V3 2.2): its two-lane scene. */
-  coop?: { createScene(world: RenderWorld, ctx: StageCtx): CoopScene<S, A> };
   keyboard: KeyboardSpec<S, A>;
   hud(state: S): HudView;
   /** Actions that solve the current puzzle (tutorial ghost hand + bots). */

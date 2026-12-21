@@ -1,6 +1,5 @@
 import type { StageModule } from '../_shared/module';
 import { isFinale } from '../_shared/round';
-import { createTrainCoopScene } from './coop-scene';
 import {
   answerOf,
   fromOf,
@@ -33,7 +32,6 @@ export const trainModule: StageModule<TrainState, TrainAction> = {
   rules: { ...trainRules, init: (seed, level, opts) => initTrain(seed, level, opts) },
   bgm: 'race',
   createScene: createTrainScene,
-  coop: { createScene: createTrainCoopScene },
   keyboard: {
     targets: (s) => (s.phase === 'play' ? (s.puzzle?.choices.map((c) => c.id) ?? []) : []),
     confirm: (_s, id) => ({ action: { t: 'hook', id } }),

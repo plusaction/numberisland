@@ -1,7 +1,6 @@
 /**
- * One 🫧 bubble lane (V3 2.2): the two big bubbles on their dishes and the little twin pair, with its own
- * puzzle, cursor and glow. The solo scene stages one lane in the middle; 🤝 둘이 동시에 stages two, side by
- * side, one per child. Everything lives under `group`, laid out in lane coordinates (move/scale the group).
+ * The 🫧 bubble set: the two big bubbles on their dishes and the little twin pair, with the puzzle, cursor
+ * and glow. Everything lives under `group`, laid out in its own coordinates (the scene places the group).
  */
 import { CylinderGeometry, Group, Mesh, type Raycaster, Vector3 } from 'three/webgpu';
 import { ball, disc, ring } from '../../engine/geo/shapes';
@@ -77,7 +76,7 @@ export interface BubbleLane {
   setGlow(id: number | null): void;
 }
 
-export function createBubbleLane(world: RenderWorld, ctx: StageCtx, look: LaneLook, seat = 0): BubbleLane {
+export function createBubbleLane(world: RenderWorld, ctx: StageCtx, look: LaneLook): BubbleLane {
   const group = new Group();
   const views: BubbleView[] = look.soap.map((soap) => {
     const g = new Group();
@@ -225,7 +224,7 @@ export function createBubbleLane(world: RenderWorld, ctx: StageCtx, look: LaneLo
       views.forEach((v, i) => {
         const id = i === 0 ? LEFT : RIGHT;
         const home = homes[i] as Vector3;
-        const bob = ctx.reducedMotion ? 0 : Math.sin(t * 1.4 + i * 2.1 + seat) * 0.12;
+        const bob = ctx.reducedMotion ? 0 : Math.sin(t * 1.4 + i * 2.1) * 0.12;
         const lift = cursorId === id ? 0.22 : 0;
         v.g.position.set(home.x, home.y + bob + lift, home.z);
         const popped = popping && (state.picked === id || state.picked === TWIN) && e > 0.12;
@@ -246,7 +245,7 @@ export function createBubbleLane(world: RenderWorld, ctx: StageCtx, look: LaneLo
           world.particles.emit('sparkle', tmp, 2);
         }
       });
-      const tb = ctx.reducedMotion ? 0 : Math.sin(t * 1.9 + seat) * 0.08;
+      const tb = ctx.reducedMotion ? 0 : Math.sin(t * 1.9) * 0.08;
       twin.position.set(twinHome.x, twinHome.y + tb + (cursorId === TWIN ? 0.18 : 0), twinHome.z);
       const twinPopped = popping && state.picked === TWIN && e > 0.12;
       twin.visible = !twinPopped;

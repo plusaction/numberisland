@@ -27,11 +27,6 @@ import {
 } from '../_shared/round';
 
 export const TRAIN_SKILLS: readonly SkillId[] = ['ADD_NOCARRY', 'ADD_CARRY', 'SUB_NOBORROW', 'SUB_BORROW'];
-/** 🤝 둘이 동시에: the left child's trains count up, the right child's count down. */
-export const LANE_SKILLS: Record<1 | 2, readonly SkillId[]> = {
-  1: ['ADD_NOCARRY', 'ADD_CARRY'],
-  2: ['SUB_NOBORROW', 'SUB_BORROW'],
-};
 
 export interface TrainChoice {
   id: number;
@@ -60,11 +55,6 @@ export interface TrainState {
   hooked: number | null;
   /** Wrong try: the number picked and the jump it would really need from the car before the gap. */
   lastWrong: { value: number; made: number; slip?: MisconceptionTag } | null;
-  /**
-   * 🤝 둘이 동시에 (V3 2.2): this lane's train always goes one way — P1 counts up (addition), P2 counts
-   * down (subtraction). Unset in a solo round: both kinds come mixed.
-   */
-  lane?: 1 | 2;
 }
 
 export type TrainAction = { t: 'hook'; id: number } | { t: 'hint' } | { t: 'retry' };
@@ -129,16 +119,8 @@ export function trainFromQuestion(q: Question, rng: Rng): TrainPuzzle {
   return { cars, gap, jump, choices: values.map((value, id) => ({ id, value })) };
 }
 
-/** A lane keeps its own sign; a solo round takes both. */
-const preferFor = (lane: 1 | 2 | undefined) =>
-  lane === undefined ? preferTrain : (q: Question) => preferTrain(q) && q.ops[0] === (lane === 1 ? '+' : '-');
-
 function newPuzzle(s: TrainState): TrainState {
-  let core = nextStageQuestion(
-    s.core,
-    s.lane === undefined ? TRAIN_SKILLS : LANE_SKILLS[s.lane],
-    preferFor(s.lane),
-  );
+  let core = nextStageQuestion(s.core, TRAIN_SKILLS, preferTrain);
   const q = core.asked?.question;
   if (!q) return { ...s, core };
   const r = withRng(core, (rng) => trainFromQuestion(q, rng));
@@ -158,7 +140,6 @@ export function initTrain(
     phaseLeft: 0,
     hooked: null,
     lastWrong: null,
-    ...(opts.lane ? { lane: opts.lane } : {}),
   });
 }
 
@@ -168,7 +149,7 @@ export function stepTrain(state: TrainState, input: InputFrame<TrainAction>): Tr
   for (const a of input.actions) {
     if (a.t === 'hint') s = { ...s, core: takeHint(s.core) }; // 💡 answers in every phase, not only 'play'
     if (a.t === 'retry' && s.phase === 'play' && s.core.puzzleHints >= 4) {
-      const core = sameKindQuestion(s.core, preferFor(s.lane));
+      const core = sameKindQuestion(s.core, preferTrain);
       const q = core.asked?.question;
       if (q) {
         const r = withRng(core, (rng) => trainFromQuestion(q, rng));
