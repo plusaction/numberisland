@@ -142,3 +142,49 @@ test('[G6] 둘이 동시에: own steps, same-frame keys, two fingers, both on th
   await expect(page.getByTestId('duo-result')).toContainText('2P');
   expect(errors).toEqual([]);
 });
+
+/**
+ * [G6] V3 2.2 — 🍕 피자 and 🚂 기차 with two children at once: each lane keeps its own role all round (left
+ * adds, right takes away), both finish, and the result card shows both children.
+ */
+for (const stage of ['pizza', 'train'] as const) {
+  test(`[G6] 둘이 동시에 ${stage}: 1P 덧셈 칸 · 2P 뺄셈 칸, 둘 다 끝나야 결과`, async ({ page }, info) => {
+    const errors = await collectErrors(page);
+    await startFresh(page, url(info, '/'));
+    await throughPlacement(page);
+    await page.evaluate(
+      (s) =>
+        (globalThis as { __store?: { getState(): { select(s: string): void } } }).__store
+          ?.getState()
+          .select(s),
+      stage,
+    );
+    await page.getByTestId('together').click();
+    await page.getByTestId('start').click();
+    await page.getByTestId('go').click();
+    await page.getByTestId('coop-go').click();
+    await expect(page.locator('[data-coop=play]')).toBeVisible();
+    const signs = { 1: new Set<string>(), 2: new Set<string>() };
+    for (let i = 0; i < 900; i++) {
+      if (await page.getByTestId('duo-result').isVisible()) break;
+      for (const seat of [1, 2] as const) {
+        const lane = page.getByTestId(`coop-lane-${seat}`);
+        if ((await lane.getAttribute('data-done')) !== 'true') {
+          const text = (await lane.textContent()) ?? '';
+          if (text.includes('+')) signs[seat].add('+');
+          if (/[-−]/u.test(text)) signs[seat].add('-');
+        }
+      }
+      await page.evaluate(() => {
+        const s = (globalThis as unknown as { __stage?: Coop }).__stage;
+        s?.solveOne(1);
+        s?.solveOne(2);
+      });
+      await page.waitForTimeout(80);
+    }
+    await expect(page.getByTestId('duo-result')).toBeVisible({ timeout: 20000 });
+    expect([...signs[1]]).toEqual(['+']);
+    expect([...signs[2]]).toEqual(['-']);
+    expect(errors).toEqual([]);
+  });
+}

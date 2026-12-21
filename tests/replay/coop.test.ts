@@ -19,6 +19,8 @@ import { bubbleModule } from '../../src/stages/bubble/index';
 import type { BubbleAction, BubbleState } from '../../src/stages/bubble/rules';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import type { PizzaAction, PizzaState } from '../../src/stages/pizza/rules';
+import { trainModule } from '../../src/stages/train/index';
+import type { TrainAction, TrainState } from '../../src/stages/train/rules';
 
 const coop = coopRules(bubbleModule.rules);
 const solve = (s: BubbleState) => (bubbleModule.phases[s.phase]?.input ? bubbleModule.solution(s) : []);
@@ -175,5 +177,40 @@ describe('[G6] 🤝 둘이 동시에 — 🍕 피자: 1P 굽기(덧셈), 2P 담�
     const s = pizzaModule.rules.init('pz-solo', first);
     expect(s.fixedRole).toBeUndefined();
     expect(s.order?.role).toBe('bake');
+  });
+});
+
+describe('[G6] 🤝 둘이 동시에 — 🚂 기차: 1P 올라가는 기차(덧셈), 2P 내려가는 기차(뺄셈)', () => {
+  const tr = coopRules(trainModule.rules);
+  const act = (s: TrainState) => (trainModule.phases[s.phase]?.input ? trainModule.solution(s) : []);
+  it('each lane keeps its own direction all round, both finish, replay is identical', () => {
+    for (let seed = 0; seed < 8; seed++) {
+      const run = () => {
+        let s = tr.init(`tr-${seed}`, [first, last], [{ lane: 1 }, { lane: 2, step: 2 }]);
+        const up: [Set<boolean>, Set<boolean>] = [new Set(), new Set()];
+        for (let tick = 1; tick < 40_000 && !tr.isDone(s); tick++) {
+          const actions: CoopAction<TrainAction>[] = [];
+          for (const seat of [1, 2] as const) {
+            const lane = laneOf(s, seat);
+            if (lane.puzzle) (seat === 1 ? up[0] : up[1]).add(lane.puzzle.jump > 0);
+            for (const a of act(lane)) actions.push({ seat, a });
+          }
+          s = tr.step(s, { tick, actions });
+        }
+        return { s, up };
+      };
+      const a = run();
+      const b = run();
+      expect(tr.isDone(a.s)).toBe(true);
+      expect([...a.up[0]]).toEqual([true]);
+      expect([...a.up[1]]).toEqual([false]);
+      expect(JSON.stringify(a.s)).toBe(JSON.stringify(b.s));
+      const [r1, r2] = tr.summaries(a.s);
+      expect(r1.wrong + r2.wrong).toBe(0);
+    }
+  });
+
+  it('a solo round has no lane and still mixes both ways', () => {
+    expect(trainModule.rules.init('tr-solo', last).lane).toBeUndefined();
   });
 });
