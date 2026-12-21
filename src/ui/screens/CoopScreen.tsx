@@ -113,8 +113,8 @@ export function CoopScreen({ store, reducedMotion }: { store: GameStore; reduced
       seed,
       [p0.adaptive.level, p0.adaptive.level],
       [
-        { ...base, step: steps[0], adaptive: p0.adaptive },
-        { ...base, step: steps[1] },
+        { ...base, step: steps[0], adaptive: p0.adaptive, lane: 1 },
+        { ...base, step: steps[1], lane: 2 },
       ],
     ) as CoopState<Lane>;
     const ctx = { reducedMotion, shakeIntensity: p0.settings.shakeIntensity, toys: p0.toys, map: mapIdx };

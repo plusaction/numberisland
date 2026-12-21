@@ -17,6 +17,8 @@ import {
 import type { Seat } from '../../src/domain/stage/turns';
 import { bubbleModule } from '../../src/stages/bubble/index';
 import type { BubbleAction, BubbleState } from '../../src/stages/bubble/rules';
+import { pizzaModule } from '../../src/stages/pizza/index';
+import type { PizzaAction, PizzaState } from '../../src/stages/pizza/rules';
 
 const coop = coopRules(bubbleModule.rules);
 const solve = (s: BubbleState) => (bubbleModule.phases[s.phase]?.input ? bubbleModule.solution(s) : []);
@@ -136,5 +138,42 @@ describe('[G6] 🤝 둘이 동시에 — 공용 래퍼 (비눗방울)', () => {
     expect(t[2].solved).toBe(r2.correct);
     expect(t[2].clean).toBe(r2.correct - 1);
     expect(Object.keys(t)).toEqual(['1', '2']);
+  });
+});
+
+describe('[G6] 🤝 둘이 동시에 — 🍕 피자: 1P 굽기(덧셈), 2P 담기(뺄셈) 역할 나눔', () => {
+  const pz = coopRules(pizzaModule.rules);
+  const act = (s: PizzaState) => (pizzaModule.phases[s.phase]?.input ? pizzaModule.solution(s) : []);
+  it('each lane keeps its own role all round, both finish, replay is identical', () => {
+    for (let seed = 0; seed < 8; seed++) {
+      const run = () => {
+        let s = pz.init(`pz-${seed}`, [first, last], [{ lane: 1 }, { lane: 2, step: 3 }]);
+        const roles: [Set<string>, Set<string>] = [new Set(), new Set()];
+        for (let tick = 1; tick < 40_000 && !pz.isDone(s); tick++) {
+          const actions: CoopAction<PizzaAction>[] = [];
+          for (const seat of [1, 2] as const) {
+            const lane = laneOf(s, seat);
+            if (lane.order) (seat === 1 ? roles[0] : roles[1]).add(lane.order.role);
+            for (const a of act(lane)) actions.push({ seat, a });
+          }
+          s = pz.step(s, { tick, actions });
+        }
+        return { s, roles };
+      };
+      const a = run();
+      const b = run();
+      expect(pz.isDone(a.s)).toBe(true);
+      expect([...a.roles[0]]).toEqual(['bake']);
+      expect([...a.roles[1]]).toEqual(['pack']);
+      expect(JSON.stringify(a.s)).toBe(JSON.stringify(b.s));
+      const [r1, r2] = pz.summaries(a.s);
+      expect(r1.wrong + r2.wrong).toBe(0);
+    }
+  });
+
+  it('a solo round still swaps roles every order (no lane, no fixed role)', () => {
+    const s = pizzaModule.rules.init('pz-solo', first);
+    expect(s.fixedRole).toBeUndefined();
+    expect(s.order?.role).toBe('bake');
   });
 });

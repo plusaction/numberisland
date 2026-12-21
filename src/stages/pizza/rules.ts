@@ -70,6 +70,11 @@ export interface PizzaState {
    * `countable`). "다 됐어요" then answers with that count; the number keys work as well.
    */
   added: number;
+  /**
+   * 🤝 둘이 동시에 (V3 2.2): this lane always plays one role — P1 bakes (addition), P2 packs (subtraction),
+   * side by side. Unset in a solo round: the roles swap every order.
+   */
+  fixedRole?: PizzaRole;
 }
 
 export type PizzaAction =
@@ -87,6 +92,8 @@ export const COUNT_MAX = 9;
 export const countable = (o: Order | null) => !!o && o.role === 'pack' && o.answer <= COUNT_MAX;
 
 export const roleOf = (index: number): PizzaRole => (index % 2 === 0 ? 'bake' : 'pack');
+/** 🤝 둘이 동시에: the left child bakes, the right child packs — the whole round long. */
+export const laneRole = (lane: 1 | 2): PizzaRole => (lane === 1 ? 'bake' : 'pack');
 
 /** A plain two-number sentence of the role's sign, every number 1..99 (a pack order needs ≥ 1 more). */
 export function preferFor(role: PizzaRole): (q: Question) => boolean {
@@ -114,7 +121,7 @@ export function orderFromQuestion(
 
 function newOrder(s: PizzaState): PizzaState {
   const index = s.core.index;
-  const role = roleOf(index);
+  const role = s.fixedRole ?? roleOf(index);
   let core = nextStageQuestion(s.core, role === 'bake' ? BAKE_SKILLS : PACK_SKILLS, preferFor(role));
   const q = core.asked?.question;
   if (!q) return { ...s, core };
@@ -139,8 +146,10 @@ export function initPizza(
   level: Parameters<typeof initRound>[2],
   opts: RoundOptions = {},
 ): PizzaState {
+  const { lane, ...round } = opts;
+  const role = lane === undefined ? undefined : laneRole(lane);
   return newOrder({
-    core: initRound('pizza', seed, level, { ...opts, puzzles: opts.puzzles ?? BALANCE.pizza.orders }),
+    core: initRound('pizza', seed, level, { ...round, puzzles: round.puzzles ?? BALANCE.pizza.orders }),
     order: null,
     phase: 'play',
     phaseLeft: 0,
@@ -149,6 +158,7 @@ export function initPizza(
     served: 0,
     vipServed: false,
     added: 0,
+    ...(role ? { fixedRole: role } : {}),
   });
 }
 
