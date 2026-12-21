@@ -3,6 +3,7 @@
 > 이 문서는 Claude Code에게 전달하는 구현 지시서입니다. 프로젝트의 `docs/SPEC.md`로 두고 함께 `docs/QUALITY96.md`를 읽으세요.
 > 질문하지 말고, 모호한 부분은 이 문서의 기본값으로 결정한 뒤 `DECISIONS.md`에 기록하세요.
 > **작업은 §16 마일스톤 순서대로 진행하고, 한 번의 실행에서 전부 끝내려 하지 마세요.** 각 마일스톤을 `pnpm check` 통과 상태로 끝내고 `docs/PROGRESS.md`에 "다음에 할 일"을 적어 두세요. 컨텍스트가 길어지면 이 문서와 `PROGRESS.md`를 다시 읽고 이어서 진행합니다.
+> **D91(2026-12-21) 사용자 결정**: 혼자 전용·키보드·마우스 조작. 이 문서의 2P·게임패드·터치 분할 문장은 모두 대체됐다(실행하지 않음).
 > **수직 슬라이스 우선**: M0~M4(허브 + 교육 엔진 + 스테이지 3개)가 실제로 돌아가고 재미있는지 확인한 뒤 나머지를 확장하세요.
 
 ---
@@ -86,7 +87,7 @@
 - **P6 결정론**: 시드 RNG + 고정 타임스텝(60Hz) → 같은 시드·같은 입력이면 같은 결과(리플레이 테스트 가능).
 - **P7 로컬 데이터**: IndexedDB만 사용, 내보내기/가져오기 제공. 개인정보는 별명만.
 - **P8 성능**: 2020년대 노트북 내장 GPU에서 1080p 60fps 목표, 최저 30fps 보장(품질 자동 조절, §7.2).
-- **P9 접근성**: 키보드·마우스·터치·게임패드 모두로 전 기능 조작 가능, 색 외 모양 이중 인코딩, 모션 감소·고대비 지원.
+- **P9 접근성**: 키보드·마우스로 전 기능 조작 가능(D91, 포인터 이벤트라 한 손가락 탭도 클릭처럼 동작), 색 외 모양 이중 인코딩, 모션 감소·고대비 지원.
 - **P10 한 판 짧게**: 어떤 상태에서도 "다시 하기/나가기"가 즉시 가능.
 
 ---
@@ -119,7 +120,7 @@
 | 오디오 | Web Audio API + **AudioWorklet** 합성기, 절차적 BGM 시퀀서 |
 | 음성 | Web Speech API(`speechSynthesis`, ko-KR), 미지원 시 UI 숨김 |
 | 저장 | IndexedDB(`idb`), `navigator.storage.persist()`, 마이그레이션, 내보내기는 `CompressionStream` gzip + File System Access API(폴백 다운로드) |
-| 입력 | Pointer Events + 키보드(`event.code`) + **Gamepad API**(2P, 진동) |
+| 입력 | Pointer Events + 키보드(`event.code`) (D91: 게임패드·2P 없음) |
 | 날짜 | `Temporal`(미지원 시 폴리필, 기능 감지) |
 | PWA | `vite-plugin-pwa`(Workbox) 프리캐시 전체, 오프라인, 업데이트 안내, Screen Wake Lock, Fullscreen |
 | 웹 플랫폼 | View Transitions API, `<dialog>`/Popover API, CSS container queries·`@layer`·`light-dark()`·`@starting-style`, `ResizeObserver`, `visibilitychange`/`pagehide` 저장 |
@@ -232,9 +233,9 @@ interface StagePlugin<S, A extends Action> {
 - 모든 조작은 **액션 맵**으로 추상화(`move`, `confirm`, `cancel`, `pick1..4`, `p2.*`…). 재매핑 UI는 부모 패널.
 - 포인터: 보이지 않는 큰 히트 프록시(최소 64px 상당)로 레이캐스트, 드래그는 댐핑.
 - 키보드는 반드시 `event.code`(한글 입력 모드에서도 동작). 방향키·스페이스 스크롤 방지(`preventDefault`), `touch-action: none`, 더블탭 줌 방지.
-- 2P 키맵 프리셋: **A**(P1 `KeyA/S/D/F`, P2 `KeyJ/K/L/Semicolon`), **B**(사용자 지정: P1 `WASD + J/K`, P2 방향키 + `Numpad0`/`NumpadDecimal`). 기본은 B. 키패드 `0`/`.`는 NumLock 꺼짐 시 Insert/Delete로 들어오므로 `preventDefault` + 시작 화면에 "NumLock 켜기" 안내 아이콘. 키 고스팅 점검 화면(부모 패널 "키보드 테스트") 제공.
+- ~~2P 키맵 프리셋~~(D91로 대체): **A**(P1 `KeyA/S/D/F`, P2 `KeyJ/K/L/Semicolon`), **B**(사용자 지정: P1 `WASD + J/K`, P2 방향키 + `Numpad0`/`NumpadDecimal`). 기본은 B. 키패드 `0`/`.`는 NumLock 꺼짐 시 Insert/Delete로 들어오므로 `preventDefault` + 시작 화면에 "NumLock 켜기" 안내 아이콘. 키 고스팅 점검 화면(부모 패널 "키보드 테스트") 제공.
 - 4지선다 UI는 **십자 배치(↑ ← → ↓)**로 두어 방향키·WASD와 공간적으로 일치시킨다.
-- 게임패드: 플레이어별 연결 인식, 진동은 지원될 때만.
+- ~~게임패드: 플레이어별 연결 인식~~(D91로 대체).
 
 ### 8.2 오디오
 - AudioWorklet 합성기: 성공 차임, 웃긴 실패음(고무오리·뿅·뿡), 괴물별 음성(피치·비브라토 파라미터), UI 클릭.

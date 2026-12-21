@@ -145,7 +145,8 @@
       "axis": "G",
       "title": "2P·협동 완성도",
       "points": 10,
-      "kind": "AUTO"
+      "kind": "EXCLUDED",
+      "note": "제외 — D91 사용자 결정(혼자·키보드·마우스 전용)"
     },
     {
       "id": "G7",

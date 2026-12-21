@@ -7,6 +7,7 @@
  * - Unknown tag IDs and tags on HUMAN items are listed as warnings; a partial e2e report (not every spec file) is not "e2e OK".
  * - Reviewer verdicts (docs/review/verdicts.json, written from adversarial-reviewer output) cap the claim.
  * - HUMAN scores come only from docs/HUMAN_INPUT.md.
+ * - EXCLUDED items (a feature a user decision removed) score nothing and leave the axis: its total is scaled back to 100.
  * - Without a GPU, `gpu` items (and `gpuPart` points) move to HUMAN (QUALITY96 §0-5).
  * Writes reports/score.json and the auto section of docs/SCORECARD.md.
  */
@@ -18,7 +19,9 @@ interface Item {
   axis: string;
   title: string;
   points: number;
-  kind: 'AUTO' | 'REVIEW' | 'HUMAN';
+  kind: 'AUTO' | 'REVIEW' | 'HUMAN' | 'EXCLUDED';
+  /** EXCLUDED: why the item no longer applies (a user decision, e.g. D91) */
+  note?: string;
   perStage?: boolean;
   files?: string[];
   gpu?: boolean;
@@ -161,6 +164,7 @@ interface Row {
   reviewer: number | null;
   final: number;
   human: boolean;
+  excluded?: boolean;
   evidence: string;
 }
 const rows: Row[] = [];
@@ -180,6 +184,23 @@ for (const it of rubric.items) {
   }
   let claim = 0;
   let evidence = '';
+  if (kind === 'EXCLUDED') {
+    // a user decision took the feature out: the row scores nothing and leaves the axis maximum
+    rows.push({
+      id: it.id,
+      axis: it.axis,
+      title: it.title,
+      kind,
+      points: it.points,
+      claim: 0,
+      reviewer: null,
+      final: 0,
+      human: false,
+      excluded: true,
+      evidence: it.note ?? '제외',
+    });
+    continue;
+  }
   if (kind === 'HUMAN') {
     const h = human[it.id];
     claim = h === undefined ? 0 : Math.min(it.points, h);
@@ -273,12 +294,16 @@ for (const t of allTests) {
 
 // 7. axis summary
 const summary = Object.entries(rubric.axes).map(([axis, name]) => {
-  const r = rows.filter((x) => x.axis === axis);
+  const all = rows.filter((x) => x.axis === axis);
+  // excluded rows leave the axis: what remains is scaled back to 100
+  const excludedMax = all.filter((x) => x.excluded).reduce((s, x) => s + x.points, 0);
+  const scale = 100 / (100 - excludedMax);
+  const r = all.filter((x) => !x.excluded);
   const nonHuman = r.filter((x) => !x.human);
   const nhMax = nonHuman.reduce((s, x) => s + x.points, 0);
   const nhFinal = nonHuman.reduce((s, x) => s + x.final, 0);
   const humanFinal = r.filter((x) => x.human).reduce((s, x) => s + x.final, 0);
-  const total = Math.round((nhFinal + humanFinal) * 10) / 10;
+  const total = Math.round((nhFinal + humanFinal) * scale * 10) / 10;
   const agentGate = nhMax > 0 && nhFinal >= nhMax * 0.97 && nonHuman.every((x) => x.final >= x.points * 0.9);
   return {
     axis,
