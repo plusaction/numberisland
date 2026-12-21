@@ -22,6 +22,8 @@ export const BALANCE = {
     1300, 1800, 2500, 3400, 4500, 6000, 8000, 10500, 14000, 19000,
   ] as const,
   eggs: { playsToHatch: 3 },
+  /** Monster dex (V3 3.1): a stage's three guests open after this many finished rounds of it (never closes). */
+  dex: { plays: [1, 3, 6] as const },
   trophies: { byStars: [1, 2, 3, 5] as const },
   // eight ranks of the first weeks, then six more for the long run (V2 R5 / D81); a rank is never lost
   ranks: [0, 10, 30, 60, 100, 160, 240, 350, 500, 700, 950, 1250, 1600, 2000] as const,
