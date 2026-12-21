@@ -76,6 +76,22 @@ const ease = (x: number) => {
 /** 0..1 inside [a, b] of the serve timeline. */
 const seg = (k: number, a: number, b: number) => clamp01((k - a) / (b - a));
 
+/** Everything in one pizza shop (V3 2.2): the solo scene stages one; 🤝 둘이 동시에 stages two side by side. */
+export interface PizzaShop {
+  /** The whole shop, in shop coordinates (move/scale this group). */
+  group: Group;
+  /** Poses the shop; returns how far the camera may push in and the shop's shake (screen units). */
+  sync(
+    state: PizzaState,
+    prev: PizzaState | null,
+    dt: number,
+  ): { push: number; sh: { x: number; y: number } };
+  pointer(p: PointerInfo, state: PizzaState, emit: (a: PizzaAction) => void): void;
+  screenPos(id: number, camera: RenderWorld['camera']): { x: number; y: number } | null;
+  setCursor(id: number | null): void;
+  setGlow(id: number | null): void;
+}
+
 export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<PizzaState, PizzaAction> {
   const root = new Group();
   root.name = 'stage-pizza';
@@ -86,7 +102,52 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const look = PIZZA_LOOKS[env.map] as (typeof PIZZA_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.4));
   dressPizza(env.map, root, env.life);
+  const shop = createPizzaShop(world, ctx, look);
+  root.add(shop.group);
   const reduced = ctx.reducedMotion;
+  return {
+    sync(state, prev, dt) {
+      env.update(dt);
+      const { push, sh } = shop.sync(state, prev, dt);
+      // camera: a gentle push-in while the customer walks in
+      // narrow (portrait) screens: back off until the shop's width (door to 피자랑) fits
+      const halfH = Math.tan(((world.camera.fov / 2) * Math.PI) / 180);
+      const fit = Math.min(1.25, Math.max(1, 5.6 / (halfH * world.camera.aspect) / CAM.z));
+      const p = reduced ? 0 : push;
+      world.camera.position.set(sh.x - p * 1.2, (CAM.y + p * 0.6) * fit + sh.y, (CAM.z + p * 1.5) * fit);
+      world.camera.lookAt(-p * 1.5, CAM.lookY, 0);
+    },
+    pointer: (p, state, emit) => shop.pointer(p, state, emit),
+    screenPos: (_s, id) => shop.screenPos(id, world.camera),
+    setCursor: (id) => shop.setCursor(id),
+    setGlow: (id) => shop.setGlow(id),
+    dispose() {
+      env.dispose();
+      disposeTree(root);
+    },
+  };
+}
+
+export function createPizzaShop(
+  world: RenderWorld,
+  ctx: StageCtx,
+  look: (typeof PIZZA_LOOKS)[number],
+): PizzaShop {
+  const root = new Group();
+  root.name = 'pizza-shop';
+  const reduced = ctx.reducedMotion;
+  /** Effects are placed in shop coordinates; the shop may be moved and scaled (two shops side by side). */
+  const fxAt = new Vector3();
+  const fx = {
+    emit(
+      kind: Parameters<RenderWorld['particles']['emit']>[0],
+      at: { x: number; y: number; z: number },
+      n: number,
+    ) {
+      root.updateWorldMatrix(true, false);
+      world.particles.emit(kind, root.localToWorld(fxAt.set(at.x, at.y, at.z)), n);
+    },
+  };
 
   // every piece of the shop that never moves goes in `shell`, merged by look at the end (V3 1.6)
   const shell = new Group();
@@ -411,7 +472,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
           pileA.set(o.answer);
           pileSpring.impulse(8);
           audio.play('merge');
-          world.particles.emit('sparkle', tmp.set(-0.2, COUNTER.top + 1, COUNTER.z), 24);
+          fx.emit('sparkle', tmp.set(-0.2, COUNTER.top + 1, COUNTER.z), 24);
         });
       // dough toss → into the oven → ding → along the belt to the packing table
       if (k >= 0.14) {
@@ -437,7 +498,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
           once('ding', () => {
             audio.play('pizza.ding');
             for (let i = 0; i < 3; i++) puff(smoke, 0.3, 2.1 + i * 0.3, 2.4);
-            world.particles.emit('sparkle', MOUTH, 30);
+            fx.emit('sparkle', MOUTH, 30);
             oven.fire.scale.setScalar(1.6);
           });
       }
@@ -463,7 +524,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
         pileA.set(now);
         pileSpring.impulse(4);
         audio.play('pop', { pitch: 1 + Math.min(counted, 12) * 0.06 });
-        world.particles.emit('sparkle', tmp.set(-0.2, COUNTER.top + 0.8, COUNTER.z), 6);
+        fx.emit('sparkle', tmp.set(-0.2, COUNTER.top + 0.8, COUNTER.z), 6);
       }
       // a slice flying from the oven to the box (one at a time, purely decorative)
       if (k >= 0.12 && k < 0.42) {
@@ -491,7 +552,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
         boxed.visible = false;
         lid.rotation.x = LID_OPEN;
         audio.play('pizza.box', { pitch: 1.3 });
-        world.particles.emit('sparkle', tmp.copy(from).setY(from.y + 0.6), 12);
+        fx.emit('sparkle', tmp.copy(from).setY(from.y + 0.6), 12);
       });
       // pops up out of nowhere (squash-in), lid wide open
       const pop = ease(seg(k, openAt, openAt + 0.03));
@@ -522,8 +583,8 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
         once('shut', () => {
           lid.rotation.x = 0;
           audio.play('pizza.box');
-          world.particles.emit('dust', tmp.copy(from).setY(from.y + 0.3), 10);
-          world.particles.emit('sparkle', tmp.copy(from).setY(from.y + 0.5), 20);
+          fx.emit('dust', tmp.copy(from).setY(from.y + 0.3), 10);
+          fx.emit('sparkle', tmp.copy(from).setY(from.y + 0.5), 20);
         });
       const d = ease(seg(k, deliverFrom, deliverFrom + 0.16));
       const to = tmp
@@ -541,8 +602,8 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
         custSpring.impulse(10);
         bubble.set(o.answer);
         audio.play('correct.big');
-        world.particles.emit('sparkle', tmp.copy(SPOT).setY(2.2), 40);
-        world.particles.emit('confetti', tmp.copy(SPOT).setY(2.4), 50);
+        fx.emit('sparkle', tmp.copy(SPOT).setY(2.2), 40);
+        fx.emit('confetti', tmp.copy(SPOT).setY(2.4), 50);
         if (o.vip) audio.play('levelup', { delay: 0.2 });
       });
     // high-five! 피자랑 hops to the front, the glove comes up from below
@@ -562,8 +623,9 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
         audio.play('pizza.five');
         hitStop.trigger(70);
         shake.add(0.25 * ctx.shakeIntensity);
-        world.particles.emit('sparkle', tmp.set(0.55, 2.4, 3.1), 50);
-        celebrate(world, { x: 0.55, y: 2.4, z: 3.1 }, streak, sixSeven);
+        fx.emit('sparkle', tmp.set(0.55, 2.4, 3.1), 50);
+        root.updateWorldMatrix(true, false);
+        celebrate(world, root.localToWorld(fxAt.set(0.55, 2.4, 3.1)), streak, sixSeven);
       });
     // the customer waves goodbye and leaves through the door
     if (customer && k >= 0.9) {
@@ -574,8 +636,8 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
   };
 
   return {
+    group: root,
     sync(state, prev, dt) {
-      env.update(dt);
       const vdt = hitStop.filter(dt);
       t += vdt;
       const o = state.order;
@@ -596,7 +658,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
       if (o && o.role === 'pack' && state.added !== addedShown && state.phase !== 'serve') {
         if (state.added > addedShown) {
           audio.play('pop', { pitch: 1 + state.added * 0.06 });
-          world.particles.emit('sparkle', tmp.set(-0.2, COUNTER.top + 0.6, COUNTER.z), 8);
+          fx.emit('sparkle', tmp.set(-0.2, COUNTER.top + 0.6, COUNTER.z), 8);
         }
         addedShown = state.added;
         pileA.set(o.b + state.added);
@@ -610,7 +672,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
           if (!reduced) c.position.y = SPOT.y + Math.abs(Math.sin(w * Math.PI * 5)) * 0.35;
           c.rotation.y = (Math.PI / 2) * (1 - w) + 0.6 * w;
           if (o.vip && !reduced && Math.floor(t * 10) % 2 === 0)
-            world.particles.emit('sparkle', tmp.copy(c.position).setY(1.8), 2);
+            fx.emit('sparkle', tmp.copy(c.position).setY(1.8), 2);
         } else if (state.phase !== 'serve') {
           c.position.x = SPOT.x;
           c.position.z = SPOT.z;
@@ -632,14 +694,14 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
         custSpring.impulse(-6);
         if (o.role === 'bake') {
           audio.play('pizza.puff', { delay: 0.05 });
-          world.particles.emit('dust', MOUTH, 30);
+          fx.emit('dust', MOUTH, 30);
           // the chimney coughs a big grey cloud
           for (let i = 0; i < 6; i++) puff(soot, 0.28 + i * 0.03, 1.8 + i * 0.25, 1.6 + i * 0.2);
           burntT = 0;
         } else {
           audio.play('wrong.pfft', { delay: 0.1 });
           pileSpring.impulse(-14);
-          world.particles.emit('dust', tmp.set(-0.2, COUNTER.top + 0.4, COUNTER.z), 18);
+          fx.emit('dust', tmp.set(-0.2, COUNTER.top + 0.4, COUNTER.z), 18);
         }
       }
       if (burntT >= 0) {
@@ -692,7 +754,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
         const on = i < lit;
         if (on && !s.visible && prev) {
           audio.play('star', { delay: 0.1 });
-          world.particles.emit('sparkle', tmp.copy(s.position), 16);
+          fx.emit('sparkle', tmp.copy(s.position), 16);
         }
         s.visible = on;
         (starsOff[i] as NumberLabel).visible = !on;
@@ -713,23 +775,13 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
         const s = (1 + k.spring.update(vdt) * 0.05) * (tried ? 0.88 : 1) * glowing * hover;
         k.group.scale.setScalar(s);
         if (glowId === KEY(i) && Math.floor(t * 6) % 3 === 0)
-          world.particles.emit('sparkle', tmp.copy(k.group.position).setY(KEY_Y + 0.6), 2);
+          fx.emit('sparkle', tmp.copy(k.group.position).setY(KEY_Y + 0.6), 2);
       });
-      // camera: a gentle push-in while the customer walks in
       let push = 0;
       if (!reduced && state.phase === 'enter') push = 1 - ease((1 - state.phaseLeft / ENTER_TICKS) * 1.2);
-      const sh = shake.update(dt);
-      // narrow (portrait) screens: back off until the shop's width (door to 피자랑) fits
-      const halfH = Math.tan(((world.camera.fov / 2) * Math.PI) / 180);
-      const fit = Math.min(1.25, Math.max(1, 5.6 / (halfH * world.camera.aspect) / CAM.z));
-      world.camera.position.set(
-        sh.x - push * 1.2,
-        (CAM.y + push * 0.6) * fit + sh.y,
-        (CAM.z + push * 1.5) * fit,
-      );
-      world.camera.lookAt(-push * 1.5, CAM.lookY, 0);
+      return { push, sh: shake.update(dt) };
     },
-    pointer(p: PointerInfo, state, emit) {
+    pointer(p, state, emit) {
       if (p.type !== 'down' || state.phase !== 'play') return;
       const id = hitId(
         [...keys.map((k) => k.proxy), ...(countable(state.order) ? [boxProxy] : [])],
@@ -738,13 +790,11 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
       if (id === BOX_ID) emit({ t: 'add' });
       else if (id !== null && id >= KEY(0)) emit({ t: 'pick', id });
     },
-    screenPos(_s, id) {
+    screenPos(id, camera) {
       const k = keys[id - KEY(0)];
       if (!k) return null;
-      const v = k.group
-        .getWorldPosition(tmp)
-        .setY(KEY_Y + 0.4)
-        .project(world.camera);
+      root.updateWorldMatrix(true, false);
+      const v = root.localToWorld(tmp.copy(k.group.position).setY(KEY_Y + 0.4)).project(camera);
       return { x: v.x, y: v.y };
     },
     setCursor(id) {
@@ -752,10 +802,6 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
     },
     setGlow(id) {
       glowId = id;
-    },
-    dispose() {
-      env.dispose();
-      disposeTree(root);
     },
   };
 }

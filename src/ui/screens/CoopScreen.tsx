@@ -39,6 +39,8 @@ interface LaneView {
   puzzles: number;
   done: boolean;
   wrong: boolean;
+  /** The stage's big key for this lane right now (피자: "다 됐어요" after tapping slices into the box). */
+  primary: { label: string; off: boolean } | null;
 }
 
 export function CoopScreen({ store, reducedMotion }: { store: GameStore; reducedMotion: boolean }) {
@@ -150,6 +152,7 @@ export function CoopScreen({ store, reducedMotion }: { store: GameStore; reduced
           puzzles: lane.core.puzzles,
           done: lane.phase === 'done',
           wrong: h.wrong !== null,
+          primary: h.primary ? { label: h.primary.label, off: h.primary.off === true } : null,
         };
       }) as [LaneView, LaneView];
       const next = SEATS.map((seat) => laneOf(s, seat).core);
@@ -326,6 +329,17 @@ export function CoopScreen({ store, reducedMotion }: { store: GameStore; reduced
                     />
                   ))}
                 </div>
+                {v.primary && mod.primaryAction !== undefined && (
+                  <Button
+                    tone="sea"
+                    className="coop-hint"
+                    disabled={v.primary.off}
+                    data-testid={`coop-primary-${seat}`}
+                    onClick={() => rtRef.current?.dispatch(seat, mod.primaryAction)}
+                  >
+                    {v.primary.label}
+                  </Button>
+                )}
                 <Button
                   tone="sun"
                   className="coop-hint"
