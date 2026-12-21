@@ -6,7 +6,14 @@
 import { describe, expect, it } from 'vitest';
 import { CURRICULUM } from '../../src/domain/curriculum/curriculum';
 import type { LevelId } from '../../src/domain/edu/types';
-import { type CoopAction, coopRules, laneOf, laneSeed, teamProgress } from '../../src/domain/stage/coop';
+import {
+  type CoopAction,
+  coopRules,
+  coopTally,
+  laneOf,
+  laneSeed,
+  teamProgress,
+} from '../../src/domain/stage/coop';
 import type { Seat } from '../../src/domain/stage/turns';
 import { bubbleModule } from '../../src/stages/bubble/index';
 import type { BubbleAction, BubbleState } from '../../src/stages/bubble/rules';
@@ -92,5 +99,42 @@ describe('[G6] 🤝 둘이 동시에 — 공용 래퍼 (비눗방울)', () => {
       ...JSON.parse(before),
       core: { ...JSON.parse(before).core, tick: 0 },
     });
+  });
+
+  it('each child at their own number step: P1 ① and P2 ③ get their own kind of numbers (G6)', () => {
+    const s = coop.init('coop-steps', [last, last], [{ step: 1 }, { step: 3 }]);
+    const big = (st: BubbleState) => Math.max(...(st.puzzle?.sides ?? []).flatMap((x) => [x.a, x.b ?? 0]));
+    let p1 = 0;
+    let p2 = 0;
+    let st = s;
+    for (let tick = 1; tick < 4000 && !coop.isDone(st); tick++) {
+      p1 = Math.max(p1, big(laneOf(st, 1)));
+      p2 = Math.max(p2, big(laneOf(st, 2)));
+      const actions: CoopAction<BubbleAction>[] = [];
+      for (const seat of [1, 2] as const) for (const a of solve(laneOf(st, seat))) actions.push({ seat, a });
+      st = coop.step(st, { tick, actions });
+    }
+    // step ①: one-digit sums (at most 18); step ③: two-digit with two-digit
+    expect(p1).toBeLessThanOrEqual(18);
+    expect(p2).toBeGreaterThan(18);
+  });
+
+  it("result lines are each child's own: solved and first-try counts, never a sum or a winner", () => {
+    let s = coop.init('coop-tally', [first, first]);
+    // P2 misses the first puzzle once, then both solve everything
+    const right = solve(laneOf(s, 2))[0] as { id: number };
+    s = coop.step(s, { tick: 1, actions: [{ seat: 2, a: { t: 'pick', id: (right.id + 1) % 3 } }] });
+    let tick = 1;
+    while (!coop.isDone(s) && tick < 30_000) {
+      const actions: CoopAction<BubbleAction>[] = [];
+      for (const seat of [1, 2] as const) for (const a of solve(laneOf(s, seat))) actions.push({ seat, a });
+      s = coop.step(s, { tick: ++tick, actions });
+    }
+    const [r1, r2] = coop.summaries(s);
+    const t = coopTally([r1, r2]);
+    expect(t[1]).toEqual({ solved: r1.correct, clean: r1.correct });
+    expect(t[2].solved).toBe(r2.correct);
+    expect(t[2].clean).toBe(r2.correct - 1);
+    expect(Object.keys(t)).toEqual(['1', '2']);
   });
 });

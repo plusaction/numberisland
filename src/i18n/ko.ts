@@ -151,6 +151,7 @@ export const ko = {
     players2: '둘이',
     playersBoth: '혼자·둘이',
     duo: '👫 둘이 번갈아',
+    together: '🤝 둘이 동시에',
     best: '최고 기록',
     bestValue: '{n}개 정답',
     step: '숫자 단계',
@@ -291,6 +292,15 @@ export const ko = {
       OFF_BY_TEN: '10 차이',
       OFF_BY_ONE: '1 차이',
     },
+  },
+  coop: {
+    lane: '{seat}P',
+    done: '다 했어! 친구를 응원해요',
+    jar: '함께 {n}/{m}',
+    step: '{seat}P 숫자 단계',
+    go: '같이 출발!',
+    keys1: 'W A S D · 스페이스',
+    keys2: '방향키 · 엔터',
   },
   duo: {
     title: '둘이 함께 해냈어!',

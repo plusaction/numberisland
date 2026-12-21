@@ -23,6 +23,7 @@ import { rankFor, recommendedStage } from '../../domain/progression/progression'
 import { dayDone, restDue } from '../../domain/rest';
 import { STAGE_SKILLS } from '../../domain/stage/catalog';
 import {
+  COOP_STAGES,
   ISLAND_STAGES,
   type IslandId,
   islandOf,
@@ -87,6 +88,7 @@ export function HubScreen({
     (s) => s.lowRuns >= BALANCE.adapt.easierAfterRounds && (s.profile?.settings.numberStep ?? 1) > 1,
   );
   const players2 = useStore(store, (st) => st.players);
+  const together = useStore(store, (st) => st.together);
   const island = islandOf(selected);
   const ORDER = ORDERS[island];
   /** The boat is crossing to this island (the crossing picture is on screen). */
@@ -533,13 +535,13 @@ export function HubScreen({
             {/* 👫 번갈아 하기: two children share the screen and take the puzzles in turn (V2 Phase 8) */}
             <button
               type="button"
-              className={`seg-btn duo-key ${players2 === 2 ? 'seg-on' : ''}`}
-              aria-pressed={players2 === 2}
+              className={`seg-btn duo-key ${players2 === 2 && !together ? 'seg-on' : ''}`}
+              aria-pressed={players2 === 2 && !together}
               data-testid="duo"
               aria-label={ko.hub.duo}
               title={ko.hub.duo}
               onClick={() => {
-                store.getState().setPlayers(players2 === 2 ? 1 : 2);
+                store.getState().setPlayers(players2 === 2 && !together ? 1 : 2);
                 audio.play('ui.tap');
               }}
             >
@@ -549,6 +551,25 @@ export function HubScreen({
                 {ko.hub.duo.split(' ')[0]}
               </span>
             </button>
+            {/* 🤝 둘이 동시에 (V3 2.2): both children play at once, one lane each — only stages that have it */}
+            {COOP_STAGES.includes(selected) && (
+              <button
+                type="button"
+                className={`seg-btn duo-key ${together ? 'seg-on' : ''}`}
+                aria-pressed={together}
+                data-testid="together"
+                aria-label={ko.hub.together}
+                title={ko.hub.together}
+                onClick={() => {
+                  store.getState().setTogether(!together);
+                  audio.play('ui.tap');
+                }}
+              >
+                <span aria-hidden="true" className="duo-icon">
+                  {ko.hub.together.split(' ')[0]}
+                </span>
+              </button>
+            )}
           </div>
         ) : (
           <p className="mt-4 text-2xl font-bold" data-testid="soon">

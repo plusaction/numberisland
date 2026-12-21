@@ -26,12 +26,9 @@ export interface CoopAction<A> {
 /** Each lane's own puzzles come from its own seed (the two children never get the same numbers). */
 export const laneSeed = (seed: number | string, seat: Seat) => `${seed}:p${seat}`;
 
-export interface CoopRules<S, A> {
-  init(
-    seed: number | string,
-    levels: readonly [LevelId, LevelId],
-    opts?: readonly [{ puzzles?: number }?, { puzzles?: number }?],
-  ): CoopState<S>;
+export interface CoopRules<S, A, O = { puzzles?: number }> {
+  /** Each lane has its own level and options (its own number step: G6, each child at their own level). */
+  init(seed: number | string, levels: readonly [LevelId, LevelId], opts?: readonly [O?, O?]): CoopState<S>;
   step(state: CoopState<S>, input: InputFrame<CoopAction<A>>): CoopState<S>;
   /** Both lanes through. */
   isDone(state: CoopState<S>): boolean;
@@ -47,13 +44,13 @@ export function coopRules<S, A, O extends { puzzles?: number }>(
   rules: Omit<StageRules<S, A>, 'init'> & {
     init(seed: number | string, level: LevelId, opts?: O): S;
   },
-): CoopRules<S, A> {
+): CoopRules<S, A, O> {
   return {
     init(seed, levels, opts) {
       return {
         lanes: [
-          rules.init(laneSeed(seed, 1), levels[0], opts?.[0] as O | undefined),
-          rules.init(laneSeed(seed, 2), levels[1], opts?.[1] as O | undefined),
+          rules.init(laneSeed(seed, 1), levels[0], opts?.[0]),
+          rules.init(laneSeed(seed, 2), levels[1], opts?.[1]),
         ],
         tick: 0,
       };
@@ -81,4 +78,18 @@ export function teamProgress(results: readonly [RoundResult, RoundResult]): { fi
     filled: results[0].correct + results[1].correct,
     of: results[0].puzzles + results[1].puzzles,
   };
+}
+
+/**
+ * Each child's own line for the result card: puzzles solved, and how many of them on the first try. Two separate tallies — nothing adds them up into a winner.
+ */
+export function coopTally(
+  results: readonly [RoundResult, RoundResult],
+): Record<Seat, { solved: number; clean: number }> {
+  // the round keeps one answer record per puzzle: its first try (right, or the first miss)
+  const one = (r: RoundResult) => ({
+    solved: r.correct,
+    clean: Math.min(r.answers.filter((x) => x.correct).length, r.correct),
+  });
+  return { 1: one(results[0]), 2: one(results[1]) };
 }

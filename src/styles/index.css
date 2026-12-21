@@ -915,6 +915,126 @@
     translate: -50% 0;
     white-space: nowrap;
   }
+  /* 🤝 둘이 동시에 (V3 2.2): each child's goal card sits over their own half */
+  .coop-hud .seat-badge {
+    position: static;
+    translate: none;
+  }
+  .coop-lane {
+    position: absolute;
+    top: 5.25rem;
+    width: min(44vw, 24rem);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 0.9rem 0.7rem;
+    border-radius: calc(var(--radius-tile) + 0.9rem);
+    background: color-mix(in oklab, var(--color-ink) 10%, var(--color-milk));
+  }
+  .coop-lane-1 {
+    left: 3vw;
+    border: 3px solid color-mix(in oklab, var(--color-tens) 60%, white);
+  }
+  .coop-lane-2 {
+    right: 3vw;
+    border: 3px solid color-mix(in oklab, #ff9a3c 70%, white);
+  }
+  .coop-goal {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .coop-dots {
+    display: flex;
+    gap: 0.35rem;
+  }
+  .coop-dots .dot {
+    width: 0.7rem;
+    height: 0.7rem;
+  }
+  .coop-hint {
+    min-height: 2.8rem;
+    padding-inline: 0.9rem;
+  }
+  @media (max-width: 640px) {
+    .coop-lane {
+      padding: 0.45rem 0.5rem 0.55rem;
+    }
+    .coop-hint {
+      min-height: 2.4rem;
+      font-size: 1.3rem;
+    }
+  }
+  .coop-done {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    text-align: center;
+  }
+  .coop-wrong {
+    animation: coop-boing 0.5s ease-out;
+  }
+  @keyframes coop-boing {
+    30% {
+      transform: translateX(-6px) rotate(-1deg);
+    }
+    60% {
+      transform: translateX(5px) rotate(1deg);
+    }
+  }
+  .coop-jar {
+    margin-left: auto;
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+  }
+  .coop-ready {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    width: min(92vw, 40rem);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.2rem 1.4rem 1.4rem;
+    text-align: center;
+  }
+  .coop-steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.9rem;
+    width: 100%;
+  }
+  .coop-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.7rem 0.4rem;
+    border-radius: var(--radius-panel);
+  }
+  .coop-step-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .coop-step-n {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 4.2rem;
+    font-family: var(--font-display);
+  }
+  .coop-step-n b {
+    font-size: 2.4rem;
+    line-height: 1;
+  }
+  .coop-keys {
+    font-size: 0.95rem;
+    opacity: 0.75;
+  }
   .seat-1 {
     background: color-mix(in oklab, var(--color-tens) 30%, white);
   }

@@ -1,6 +1,7 @@
 import { ko } from '../../i18n/ko';
 import type { StageModule } from '../_shared/module';
 import { isFinale } from '../_shared/round';
+import { createBubbleCoopScene } from './coop-scene';
 import {
   answerOf,
   BUBBLE_PHASES,
@@ -38,6 +39,7 @@ export const bubbleModule: StageModule<BubbleState, BubbleAction> = {
   rules: { ...bubbleRules, init: (seed, level, opts) => initBubble(seed, level, opts) },
   bgm: 'fishing',
   createScene: createBubbleScene,
+  coop: { createScene: createBubbleCoopScene },
   keyboard: {
     // left, twin, right — the order they float on screen
     targets: (s) => (s.phase === 'play' && s.puzzle ? [LEFT, TWIN, RIGHT] : []),
