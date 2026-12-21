@@ -1,4 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+
+/** A stage scene's source: scene.ts plus the lane it stages (V3 2.2 split a lane out for 🤝 둘이 동시에). */
+const sceneSource = (id: string) =>
+  ['scene.ts', 'lane.ts']
+    .map((f) => `src/stages/${id}/${f}`)
+    .filter((f) => existsSync(f))
+    .map((f) => readFileSync(f, 'utf8'))
+    .join('\n');
+
 import { describe, expect, it } from 'vitest';
 import { STAGE_IDS } from '../../src/domain/stage/types';
 import { celebrationSize } from '../../src/stages/_shared/fx';
@@ -36,7 +45,7 @@ const CHECKS: [string, (src: string) => boolean][] = [
 
 for (const stage of STAGE_IDS) {
   describe(`[F3:${stage}] 모션·주스 체크리스트`, () => {
-    const src = readFileSync(`src/stages/${stage}/scene.ts`, 'utf8');
+    const src = sceneSource(stage);
     for (const [name, ok] of CHECKS) it(name, () => expect(ok(src)).toBe(true));
   });
 }

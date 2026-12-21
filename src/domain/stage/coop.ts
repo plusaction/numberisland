@@ -1,6 +1,6 @@
 /**
  * 🤝 둘이 동시에 (V3 2.2): two children play the same stage at once, side by side, each in their own lane
- * at their own level (G6 "플레이어별 독립 레벨"). Each lane is the stage's own pure rules, stepped only by its
+ * at their own level (G6: each child keeps their own level). Each lane is the stage's own pure rules, stepped only by its
  * player's actions, so every judgement, solver and replay of the stage still holds. The team goal is shared
  * and nobody races: the round ends only when BOTH lanes are through, a lane that finishes first just waits
  * (and cheers), and nothing compares the two (D84, R1, P2).
