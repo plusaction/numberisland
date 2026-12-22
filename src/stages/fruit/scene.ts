@@ -7,7 +7,7 @@
 
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, RingGeometry, Vector3 } from 'three/webgpu';
 import { ball, roundedBox } from '../../engine/geo/shapes';
-import { cat } from '../../engine/life/critters';
+import { sittingCat } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial, woodMaterial } from '../../engine/tsl/materials';
@@ -148,9 +148,9 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
 
   // the cat customer with a basket
   const cust = CUSTOMER.clone();
-  const customer = cat(1.5);
+  const customer = sittingCat(1.5);
   customer.position.copy(cust);
-  customer.rotation.y = 1.1;
+  customer.rotation.y = 0.55;
   root.add(customer);
   // the cat's reactions (D65): hearts float up when it gets its fruit; a puzzled "?" over its head on a miss
   const hearts: Group[] = [];
@@ -280,7 +280,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     const tall = world.camera.aspect < 0.8;
     cust.copy(tall ? CUSTOMER_TALL : CUSTOMER);
     customer.position.copy(cust);
-    customer.rotation.y = tall ? 0.5 : 1.1;
+    customer.rotation.y = tall ? 0.15 : 0.55;
     fitCameraToPoints(
       world,
       [
@@ -428,7 +428,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
       // sold: a happy wiggle-dance and three hearts drifting up; packed a crate of ten: a little clap-hop
       const dance = state.phase === 'sold' && !ctx.reducedMotion;
       customer.rotation.y =
-        (world.camera.aspect < 0.8 ? 0.5 : 1.1) + (dance ? Math.sin(f * Math.PI * 6) * 0.35 : 0);
+        (world.camera.aspect < 0.8 ? 0.15 : 0.55) + (dance ? Math.sin(f * Math.PI * 6) * 0.35 : 0);
       if (state.phase === 'packing' && !ctx.reducedMotion)
         customer.position.y += Math.abs(Math.sin(f * Math.PI * 2)) * 0.15;
       hearts.forEach((h, k) => {

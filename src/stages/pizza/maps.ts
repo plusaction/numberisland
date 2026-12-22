@@ -20,6 +20,7 @@ import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
 import { crab, snowman, tree } from '../../engine/life/critters';
 import { bob, critters, fall, flock, flutter, glow, type Life, spin, sway } from '../../engine/life/life';
 import { PALETTE } from '../../engine/palette';
+import { floodPlayland } from '../../engine/scenery/playland';
 import { metalMaterial, toyMaterial, waterMaterial } from '../../engine/tsl/materials';
 import type { Mood } from '../../engine/world';
 import type { GroundShape } from '../_shared/diorama';
@@ -164,6 +165,7 @@ export function dressPizza(map: number, root: Group, life: Life) {
       const sea = new Mesh(disc(30, 0.1, 64), waterMaterial('#0f78b8', '#4fd0f0', 30));
       sea.position.y = -1.12;
       root.add(sea);
+      floodPlayland(root);
       add(palm(), 6.0, 0, -2.4);
       add(palm(), -6.4, 0, -2.8, 1);
       const parasol = new Group();

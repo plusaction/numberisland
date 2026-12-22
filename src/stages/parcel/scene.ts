@@ -15,6 +15,7 @@ import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
+import { cloudTop } from '../_shared/cloud-top';
 import {
   boxPoints,
   disposeTree,
@@ -28,7 +29,7 @@ import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
-import { dressParcel, PARCEL_LOOKS, PARCEL_MOODS } from './maps';
+import { dressParcel, PARCEL_LOOKS, PARCEL_MOODS, PARCEL_WATER } from './maps';
 import {
   actionFor,
   BOX_ID,
@@ -98,6 +99,14 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
   const env = startStageMap(world, root, ctx, PARCEL_MOODS, null, true);
   const look = PARCEL_LOOKS[env.map] as (typeof PARCEL_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
+  root.add(
+    cloudTop(look.shape, look.ground, 7, {
+      tier: world.tier,
+      seed: `parcel:${env.map}`,
+      still: ctx.reducedMotion,
+      avoid: PARCEL_WATER[env.map] ?? [],
+    }),
+  );
   dressParcel(env.map, root, env.life);
 
   // ── the slanted shelf: everything on it lives in its plane (x right, y up the slope)

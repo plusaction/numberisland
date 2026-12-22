@@ -9,13 +9,14 @@
 import { CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
 import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
 import { ball, roundedBox } from '../../engine/geo/shapes';
-import { cat } from '../../engine/life/critters';
+import { sittingCat } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { placeColor } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
+import { cloudTop } from '../_shared/cloud-top';
 import {
   boxPoints,
   disposeTree,
@@ -80,6 +81,13 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const env = startStageMap(world, root, ctx, COINS_MOODS, null, true);
   const look = COINS_LOOKS[env.map] as (typeof COINS_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
+  root.add(
+    cloudTop(look.shape, look.ground, 7, {
+      tier: world.tier,
+      seed: `coins:${env.map}`,
+      still: ctx.reducedMotion,
+    }),
+  );
   dressCoins(env.map, root, env.life);
 
   // ── the stall: counter, posts, a striped awning, the cat behind the counter
@@ -109,9 +117,8 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   }
   // the shopkeeper sits behind the tray, facing the child
   const KEEPER = 1.6;
-  const keeper = cat(KEEPER, '#ffc27a');
+  const keeper = sittingCat(KEEPER, '#ffc27a');
   keeper.position.set(0, 1.1, -0.62);
-  keeper.rotation.y = -Math.PI / 2;
   stall.add(keeper);
   const keeperSpring = new Spring(0, 240, 11);
   // goods on the counter, each with its price tag
@@ -339,7 +346,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       tray.position.z = 0.25 + slide;
       const ks = squashScale(keeperSpring.update(vdt) * 0.1);
       keeper.scale.set(KEEPER * ks.x, KEEPER * ks.y, KEEPER * ks.z);
-      if (!ctx.reducedMotion) keeper.rotation.y = -Math.PI / 2 + Math.sin(t * 0.8) * 0.15;
+      if (!ctx.reducedMotion) keeper.rotation.y = Math.sin(t * 0.8) * 0.15;
 
       for (const [id, k] of keyViews) {
         k.pulse = Math.max(0, k.pulse - dt * 4);

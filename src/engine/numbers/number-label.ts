@@ -71,6 +71,9 @@ function glyphMaterial(g: Glyph, tint: string): SpriteNodeMaterial {
   m.colorNode = t.rgb.mul(uniform(new Color(tint)));
   m.opacityNode = t.a;
   m.sizeAttenuation = true;
+  // the see-through corners of a glyph's square must not reach the label mask either: they left a faint square
+  // round every number plate (D93)
+  m.alphaTest = 0.04;
   m.userData.shared = true; // cached per glyph+tint: scene teardown must not dispose it
   (m as { mrtNode: unknown }).mrtNode = labelMRT;
   materials.set(key, m);

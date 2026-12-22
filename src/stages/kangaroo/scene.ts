@@ -17,6 +17,7 @@ import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
+import { cloudTop } from '../_shared/cloud-top';
 import {
   boxPoints,
   disposeTree,
@@ -80,6 +81,13 @@ export function createKangarooScene(
   const env = startStageMap(world, root, ctx, KANGAROO_MOODS, null, true);
   const look = KANGAROO_LOOKS[env.map] as (typeof KANGAROO_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
+  root.add(
+    cloudTop(look.shape, look.ground, 7, {
+      tier: world.tier,
+      seed: `kangaroo:${env.map}`,
+      still: ctx.reducedMotion,
+    }),
+  );
   dressKangaroo(env.map, root, env.life);
 
   // ── the number line

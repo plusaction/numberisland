@@ -15,10 +15,11 @@ import {
 } from 'three/webgpu';
 import { goldenFrog } from '../../domain/combo';
 import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
-import { disc, roundedBox } from '../../engine/geo/shapes';
+import { disc, roundedBox, waterPlane } from '../../engine/geo/shapes';
 import { frog as frogModel } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
-import { sandMaterial, toyMaterial } from '../../engine/tsl/materials';
+import { sandMaterial, toyMaterial, waterMaterial } from '../../engine/tsl/materials';
+import { WAVES_CALM } from '../../engine/water/waves';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
@@ -77,12 +78,9 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   rim.position.set(0, 0.06, LINE_Z);
   rim.receiveShadow = true;
   root.add(rim);
-  const pond = new Mesh(
-    disc(4.6, 0.06, 64),
-    toyMaterial(look.water[1], { roughness: 0.08, finish: 'satin' }),
-  );
+  const pond = new Mesh(waterPlane(4.6, 64), waterMaterial(look.water[0], look.water[1], 4.6, WAVES_CALM));
   pond.scale.set(1.5, 1, 0.74);
-  pond.position.set(0, 0.14, LINE_Z);
+  pond.position.set(0, 0.15, LINE_Z);
   pond.receiveShadow = true;
   root.add(pond);
 

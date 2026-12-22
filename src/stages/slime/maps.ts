@@ -35,7 +35,7 @@ export const SLIME_LOOKS: readonly SlimeLook[] = [
   { shape: 'round', ground: PALETTE.mint, tray: PALETTE.lavender, pad: '#d9cdfb' },
   { shape: 'flower', ground: '#ffc2dc', tray: '#ff8fb8', pad: '#fff0f6' },
   { shape: 'blob', ground: '#8fd17a', tray: '#c98a5c', pad: '#d9f2c9' },
-  { shape: 'round', ground: '#f2dba6', tray: '#ff8a7a', pad: '#ffd6cf' },
+  { shape: 'round', ground: '#f7e2b0', tray: '#5fc9d8', pad: '#dff7fb' },
   { shape: 'flower', ground: '#eef6ff', tray: '#7fb8ff', pad: '#ffffff' },
 ];
 
@@ -236,7 +236,7 @@ export function dressSlime(map: number, root: Group, life: Life) {
       critters(life, {
         make: (i) => fish(['#ffd23f', '#ff8a3c', '#4fc3ff'][i % 3] as string),
         count: 6,
-        path: { kind: 'loop', center: [0, 3.5, -1], rx: 7.5, rz: 4.5 },
+        path: { kind: 'loop', center: [0, 3.2, -5.2], rx: 8, rz: 1.8 },
         speed: 0.03,
         gait: 'swim',
         spacing: 0.04,

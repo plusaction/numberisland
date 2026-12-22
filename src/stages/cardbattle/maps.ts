@@ -20,6 +20,7 @@ import { ball, disc, gemGeo, roundedBox } from '../../engine/geo/shapes';
 import { glowShroom, penguin, squirrel, tree } from '../../engine/life/critters';
 import { bob, critters, drift, fall, flock, type Life, spin, sway } from '../../engine/life/life';
 import { GEM_COLORS } from '../../engine/palette';
+import { floodPlayland } from '../../engine/scenery/playland';
 import { toyMaterial, waterMaterial, woodMaterial } from '../../engine/tsl/materials';
 import type { Mood } from '../../engine/world';
 import type { GroundShape } from '../_shared/diorama';
@@ -142,6 +143,7 @@ export function dressCards(map: number, root: Group, life: Life) {
       const sea = new Mesh(disc(30, 0.1, 64), waterMaterial('#0f6fae', '#47c6e8', 30));
       sea.position.y = -1.12;
       root.add(sea);
+      floodPlayland(root);
       bob(life, [sea], 0.05, 0.8);
       const mast = new Group();
       const pole = new Mesh(new CylinderGeometry(0.16, 0.2, 7, 12), woodMaterial('#6b4a34'));

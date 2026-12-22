@@ -72,7 +72,7 @@ export const FISHING_LOOKS: readonly FishingLook[] = [
     ground: '#f2d39a',
     bank: '#f7e3b5',
     rock: ['#d9b98c', '#c9a77a'],
-    water: ['#1488c8', '#5fe0f5'],
+    water: ['#0a72e0', '#38c8ff'],
   },
   {
     shape: 'round',
@@ -187,16 +187,16 @@ export function dressFishing(map: number, root: Group, life: Life) {
     }
     case 1: {
       // the stream: water flowing in from the back-left and out to the back-right, under a bridge
-      const streamMat = fishingWater(1);
+      const streamMat = toyMaterial('#52cfd3', { roughness: 0.12 });
       for (const [x, z, ry] of [
-        [-4.6, -4.6, 0.75],
-        [4.7, -4.4, -0.8],
+        [-3.95, -3.95, 0.785],
+        [3.95, -3.95, -0.785],
       ] as const) {
-        const s = new Mesh(roundedBox(1.7, 0.05, 4.2, 0.02), streamMat);
+        const s = new Mesh(roundedBox(1.5, 0.05, 2.5, 0.02), streamMat);
         s.position.set(x, 0.14, z);
         s.rotation.y = ry;
         root.add(s);
-        const bed = new Mesh(roundedBox(2.1, 0.1, 4.2, 0.04), toyMaterial('#d9c49a', { finish: 'matte' }));
+        const bed = new Mesh(roundedBox(2.1, 0.1, 2.5, 0.04), toyMaterial('#d9c49a', { finish: 'matte' }));
         bed.position.set(x, 0.06, z);
         bed.rotation.y = ry;
         root.add(bed);
@@ -213,7 +213,7 @@ export function dressFishing(map: number, root: Group, life: Life) {
         rail.position.set(0, 1.05, z);
         bridge.add(rail);
       }
-      add(bridge, 4.7, 0, -4.4, -0.8 + Math.PI / 2);
+      add(bridge, 4.05, 0, -4.05, -0.785 + Math.PI / 2);
       // water wheel on the left stream, turning
       const wheel = new Group();
       const hub = new Mesh(new CylinderGeometry(0.15, 0.15, 0.5, 12), woodMaterial('#8a5a3c'));
@@ -226,7 +226,7 @@ export function dressFishing(map: number, root: Group, life: Life) {
       }
       const wheelHolder = new Group();
       wheelHolder.add(wheel);
-      add(wheelHolder, -5.4, 0.9, -3.9, 0.75);
+      add(wheelHolder, -4.0, 0.9, -4.0, 0.785);
       spin(life, wheel, 1.1, 'z');
       add(tree('round', '#6cc85a', 1.3), -1.5, 0, -6.2);
       add(tree('round', '#86d66b', 1.0), 1.8, 0, -6.4);

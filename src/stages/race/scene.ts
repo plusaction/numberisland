@@ -36,6 +36,7 @@ import { celebrate } from '../_shared/fx';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { dressRace, RACE_LOOKS, RACE_MOODS } from './maps';
+import { plantParts } from './plants';
 import {
   BOOST_TICKS,
   CROSS_ID,
@@ -245,18 +246,11 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
     PLANKS,
   );
   const TREES = 20;
-  const trees = new InstancedMesh(
-    new ConeGeometry(0.9, 2.6, 10),
-    toyMaterial(look.tree[0], { finish: 'matte' }),
-    TREES,
-  );
-  // a second, smaller cone on top and a trunk under each tree (same matrices, offset)
-  const treeTops = new InstancedMesh(
-    new ConeGeometry(0.65, 1.8, 10),
-    toyMaterial(look.tree[1], { finish: 'matte' }),
-    TREES,
-  );
-  const trunks = new InstancedMesh(new CylinderGeometry(0.2, 0.26, 1.1, 8), woodMaterial(look.trunk), TREES);
+  const plant = plantParts(look.plant ?? 'pine');
+  const trees = new InstancedMesh(plant.low, toyMaterial(look.tree[0], { finish: 'matte' }), TREES);
+  // a second, smaller piece on top and a trunk under each tree (same matrices, offset)
+  const treeTops = new InstancedMesh(plant.top, toyMaterial(look.tree[1], { finish: 'matte' }), TREES);
+  const trunks = new InstancedMesh(plant.trunk, woodMaterial(look.trunk), TREES);
   // grandstands: a stepped stand of three tiers and a crowd of round toy fans (four shirt colours)
   const STANDS = 4;
   const STAND_GAP = 26;

@@ -32,6 +32,8 @@ export interface MeadowOptions {
   flowers: readonly string[];
   /** Places to leave bare. */
   avoid: readonly Keepout[];
+  /** Only where this says yes (a play top that is not round). */
+  inside?: (x: number, z: number) => boolean;
   /** Ring paths to leave bare: radius and half width. */
   bareRings?: readonly { r: number; w: number }[];
   /** Seeded 0..1 source (the scene's rng), so the meadow is the same every visit. */
@@ -119,6 +121,7 @@ export function createMeadow(o: MeadowOptions): Meadow {
   const want = o.counts?.[o.tier] ?? COUNTS[o.tier];
   const spots: { x: number; z: number; s: number; a: number }[] = [];
   const clear = (x: number, z: number) =>
+    (o.inside?.(x, z) ?? true) &&
     o.avoid.every((k) => (x - k.x) ** 2 + (z - k.z) ** 2 > k.r * k.r) &&
     (o.bareRings ?? []).every((ring) => Math.abs(Math.hypot(x, z) - ring.r) > ring.w);
   // tufts grow in little clumps (a designed lawn, not an even scatter): clump centres first, tufts round them

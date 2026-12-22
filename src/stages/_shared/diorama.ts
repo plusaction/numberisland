@@ -9,6 +9,7 @@ import {
   MeshBasicNodeMaterial,
   type Object3D,
   SphereGeometry,
+  SRGBColorSpace,
   Vector3,
 } from 'three/webgpu';
 import { releaseTree } from '../../engine/geo/release';
@@ -141,6 +142,7 @@ const CLOUD_SHEET = '#a9d4ff';
 const PUFF_TINTS = ['#ffffff', '#ffeaf4', '#e6f3ff', '#fff6e2'] as const;
 
 const tint = new Color();
+const hsl = { h: 0, s: 0, l: 0 };
 
 function floorOf(floor: DioramaFloor, ground: string): Object3D[] {
   if (floor === 'table') {
@@ -187,8 +189,15 @@ export const SEA_GROUND_MAX_L = 0.82;
 export const SEA_GROUND_MIN_SAT = 0.45;
 /** …but not more than this, so a darkened near-white stays a candy pastel rather than a loud colour. */
 export const SEA_GROUND_MAX_SAT = 0.58;
-const groundTone = (color: string, floor: DioramaFloor) =>
-  floor !== 'table' ? capLightness(color, SEA_GROUND_MAX_L, SEA_GROUND_MIN_SAT, SEA_GROUND_MAX_SAT) : color;
+export function groundTone(color: string, floor: DioramaFloor): string {
+  if (floor === 'table') return color;
+  // sand and cream: under the blue sky a soft yellow turned khaki, so these lean to a warm, fuller gold (D93)
+  tint.set(color).getHSL(hsl, SRGBColorSpace);
+  const deg = hsl.h * 360;
+  if (deg > 28 && deg < 68)
+    return `#${tint.setHSL((deg - 7) / 360, 0.86, Math.min(hsl.l, SEA_GROUND_MAX_L), SRGBColorSpace).getHexString()}`;
+  return capLightness(color, SEA_GROUND_MAX_L, SEA_GROUND_MIN_SAT, SEA_GROUND_MAX_SAT);
+}
 
 export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: DioramaFloor = 'table'): Group {
   const g = new Group();

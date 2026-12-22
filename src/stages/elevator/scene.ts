@@ -16,6 +16,7 @@ import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
+import { cloudTop } from '../_shared/cloud-top';
 import {
   boxPoints,
   disposeTree,
@@ -90,6 +91,13 @@ export function createElevatorScene(
   const env = startStageMap(world, root, ctx, ELEVATOR_MOODS, null, true);
   const look = ELEVATOR_LOOKS[env.map] as (typeof ELEVATOR_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
+  root.add(
+    cloudTop(look.shape, look.ground, 7, {
+      tier: world.tier,
+      seed: `elevator:${env.map}`,
+      still: ctx.reducedMotion,
+    }),
+  );
   dressElevator(env.map, root, env.life);
 
   // ── the tower: back wall, two side pillars, a glass shaft with floor bars sliding past

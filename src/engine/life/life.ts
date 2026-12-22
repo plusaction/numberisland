@@ -11,6 +11,7 @@ import {
   type BufferGeometry,
   Color,
   type ColorRepresentation,
+  ExtrudeGeometry,
   Group,
   InstancedMesh,
   type Material,
@@ -18,6 +19,7 @@ import {
   MeshBasicNodeMaterial,
   type Object3D,
   Quaternion,
+  Shape,
   Vector3,
 } from 'three/webgpu';
 import { createRng } from '../../domain/rng/rng';
@@ -72,7 +74,6 @@ const up = new Vector3(0, 1, 0);
 const tmpColor = new Color();
 const AXIS_Z = new Vector3(0, 0, 1);
 const wingQ = new Quaternion();
-const wingOff = new Vector3();
 const leafAxis = new Vector3();
 
 function instanced(
@@ -89,9 +90,36 @@ function instanced(
   return m;
 }
 
-/** A tiny two-winged flyer geometry built from two flattened balls (shared by butterflies/dragonflies). */
-function wingMat(color: ColorRepresentation) {
-  return toyMaterial(color, { finish: 'satin', rimStrength: 0.3 });
+const wingGeos = new Map<string, BufferGeometry>();
+/**
+ * One flat wing, hinged at x = 0 and reaching along +x: a butterfly's round fore and hind lobes, or a
+ * dragonfly's two slim blades. A thin closed slab, so one-sided materials show it from above and below.
+ */
+function wingGeometry(size: number, darting: boolean): BufferGeometry {
+  const key = `${size}|${darting}`;
+  const hit = wingGeos.get(key);
+  if (hit) return hit;
+  const shape = new Shape();
+  shape.moveTo(0, 0.12);
+  if (darting) {
+    shape.bezierCurveTo(1.1, 0.62, 2.7, 0.78, 2.8, 0.5);
+    shape.bezierCurveTo(2.8, 0.26, 1.1, 0.16, 0.25, 0);
+    shape.bezierCurveTo(1.1, -0.1, 2.5, -0.32, 2.5, -0.55);
+    shape.bezierCurveTo(2.4, -0.82, 1.0, -0.6, 0, -0.16);
+  } else {
+    shape.bezierCurveTo(0.35, 1.25, 1.9, 1.75, 1.95, 0.95);
+    shape.bezierCurveTo(2.0, 0.4, 1.3, 0.1, 0.95, 0.02);
+    shape.bezierCurveTo(1.5, -0.15, 1.6, -0.85, 1.05, -1.1);
+    shape.bezierCurveTo(0.6, -1.25, 0.15, -0.7, 0, -0.12);
+  }
+  const depth = 0.1;
+  const g = new ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 6 });
+  g.translate(0, 0, -depth / 2);
+  g.rotateX(Math.PI / 2);
+  g.scale(size, size, size);
+  wingGeos.set(key, g);
+  g.userData.shared = true;
+  return g;
 }
 
 export interface FlutterOpts {
@@ -108,15 +136,18 @@ export interface FlutterOpts {
   seed?: string;
 }
 
-/** Butterflies / dragonflies: flap (wings = two instanced meshes mirrored) and wander on Lissajous paths. */
+/**
+ * Butterflies / dragonflies: two mirrored flapping wings and a slim body. They wander on an arc round the back
+ * and the sides of their centre — never across the front, where they covered numbers and choices.
+ */
 export function flutter(life: Life, o: FlutterOpts): Living {
   const n = life.n(o.count);
   const size = o.size ?? 0.16;
-  const geo = ball(size, 8);
-  const mat = wingMat('#ffffff');
+  const geo = wingGeometry(size, !!o.darting);
+  const mat = toyMaterial('#ffffff', { finish: 'satin', rimStrength: 0.3 });
   const left = instanced(geo, mat, n, o.colors);
   const right = instanced(geo, mat, n, o.colors);
-  const body = instanced(ball(size * 0.35, 6), toyMaterial('#8a7fb0', { finish: 'matte' }), n);
+  const body = instanced(ball(size * 0.3, 8), toyMaterial('#6d5f8f', { finish: 'matte' }), n);
   life.group.add(left, right, body);
   const rng = createRng(o.seed ?? 'flutter');
   const ph = Array.from({ length: n }, () => [
@@ -125,29 +156,35 @@ export function flutter(life: Life, o: FlutterOpts): Living {
     rng.float() * 6.28,
   ]);
   const [cx, cy, cz] = o.center;
+  const at = (k: number, a: number, b: number, out: Vector3) => {
+    const ang = -Math.PI / 2 + 1.7 * Math.sin(k * 0.6 + a);
+    const r = o.radius * (0.86 + 0.14 * Math.sin(k * 1.7 + b));
+    const y = o.height[0] + (o.height[1] - o.height[0]) * (0.5 + 0.5 * Math.sin(k * 2.1 + b));
+    return out.set(cx + Math.cos(ang) * r, cy + y, cz + Math.sin(ang) * r);
+  };
+  const next = new Vector3();
   return life.add({
     update(t) {
       for (let i = 0; i < n; i++) {
         const [a, sp, b] = ph[i] as [number, number, number];
         const k = t * sp * (o.darting ? 0.5 : 0.35);
-        const x = cx + Math.sin(k + a) * o.radius * Math.cos(k * 0.7 + b);
-        const z = cz + Math.cos(k * 1.3 + a) * o.radius * 0.8;
-        const y = cy + o.height[0] + (o.height[1] - o.height[0]) * (0.5 + 0.5 * Math.sin(k * 2.1 + b));
-        const heading = Math.atan2(Math.cos(k + a), -Math.sin(k * 1.3 + a));
-        const flap = life.opts.calm ? 0.4 : Math.sin(t * (o.darting ? 40 : 16) + a) * 0.9;
-        const long = o.darting ? 2.2 : 1;
-        for (const [mesh, side] of [
-          [left, -1],
-          [right, 1],
+        at(k, a, b, p);
+        at(k + 0.02, a, b, next);
+        const heading = Math.atan2(next.x - p.x, next.z - p.z);
+        // wings beat mostly upwards, the way a butterfly's do
+        const flap = life.opts.calm
+          ? 0.45
+          : 0.35 + Math.sin(t * (o.darting ? 40 : 14) + a) * (o.darting ? 0.3 : 0.75);
+        s.set(1, 1, 1);
+        for (const [mesh, angle] of [
+          [left, Math.PI - flap],
+          [right, flap],
         ] as const) {
-          q.setFromAxisAngle(up, heading);
-          q.multiply(wingQ.setFromAxisAngle(AXIS_Z, side * flap));
-          p.set(x, y, z).add(wingOff.set(side * size * 0.9, 0, 0).applyQuaternion(q));
-          s.set(long, 0.12, o.darting ? 0.45 : 1);
+          q.setFromAxisAngle(up, heading).multiply(wingQ.setFromAxisAngle(AXIS_Z, angle));
           mesh.setMatrixAt(i, m4.compose(p, q, s));
         }
         q.setFromAxisAngle(up, heading);
-        body.setMatrixAt(i, m4.compose(p.set(x, y, z), q, s.set(0.6, 0.6, o.darting ? 4 : 2)));
+        body.setMatrixAt(i, m4.compose(p, q, s.set(0.7, 0.7, o.darting ? 5 : 3)));
       }
       left.instanceMatrix.needsUpdate = true;
       right.instanceMatrix.needsUpdate = true;

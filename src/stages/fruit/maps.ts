@@ -132,8 +132,12 @@ export function dressFruit(map: number, root: Group, life: Life) {
       ] as const) {
         const t = tree('round', '#7ed08a', s);
         for (let i = 0; i < 5; i++) {
-          const apple = new Mesh(ball(0.12, 8), toyMaterial(look.fruit));
-          apple.position.set(Math.cos(i * 1.4) * 0.6, 1.7 + (i % 2) * 0.3, Math.sin(i * 1.4) * 0.6);
+          const apple = new Mesh(ball(0.1, 10), toyMaterial(look.fruit));
+          // on the surface of the round crown (its middle is 1.05 up, radius 0.55), most on the side we see
+          const a = -0.5 + i * 1.05;
+          const up = i % 2 ? 0.32 : -0.12;
+          const r = Math.sqrt(0.55 ** 2 - up ** 2);
+          apple.position.set(Math.cos(a) * r, 1.05 + up, Math.sin(a) * r);
           t.add(apple);
         }
         add(t, x, 0, z);

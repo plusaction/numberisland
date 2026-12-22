@@ -115,7 +115,7 @@ export function dressEscape(map: number, root: Group, life: Life) {
       critters(life, {
         make: (i) => fish(['#ffd23f', '#ff8a3c', '#4fc3ff', '#ff8fc0'][i % 4] as string),
         count: 6,
-        path: { kind: 'loop', center: [0, 4.6, -0.5], rx: 6.5, rz: 4.8 },
+        path: { kind: 'loop', center: [0, 4.6, -6], rx: 9, rz: 1.8 },
         speed: 0.03,
         gait: 'swim',
         spacing: 0.05,

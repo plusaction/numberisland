@@ -19,10 +19,12 @@ import {
   type Material,
   Matrix4,
   Mesh,
+  type Object3D,
   Quaternion,
   Vector3,
 } from 'three/webgpu';
 import { ContactShadows } from '../fx/contact-shadows';
+import { releaseTree } from '../geo/release';
 import { ball, disc, ring } from '../geo/shapes';
 import { PALETTE } from '../palette';
 import { sandMaterial, toyMaterial } from '../tsl/materials';
@@ -228,4 +230,19 @@ export function playland(ground: string): Group {
   // the shadows are one more draw; the group is static, so nothing here runs per frame
   g.add(shade.mesh);
   return g;
+}
+
+const DRY = new Set(['hills', 'trunks', 'crowns', 'balls']);
+/**
+ * A map with the sea all round (pirate ship, beach): the mat, blocks and crayons stood half sunk in the water,
+ * so only the hills on the horizon and the balls (they float) stay.
+ */
+export function floodPlayland(root: Object3D) {
+  const land = root.getObjectByName('playland');
+  if (!land) return;
+  for (const c of [...land.children]) {
+    if (DRY.has(c.name)) continue;
+    land.remove(c);
+    releaseTree(c);
+  }
 }

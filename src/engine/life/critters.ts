@@ -141,6 +141,50 @@ export function cat(scale = 1, color = '#ffb36b'): Group {
   return bakeParts(g);
 }
 
+/** A cat sitting up and looking at us (shopkeepers and customers): round head, pointed ears, whiskers. */
+export function sittingCat(scale = 1, color = '#ffb36b'): Group {
+  const g = new Group();
+  const fur = toyMaterial(color);
+  const cream = toyMaterial('#fff3e0', { finish: 'satin' });
+  const pink = toyMaterial('#ff9fb5', { finish: 'satin' });
+  const put = (
+    geo: Mesh['geometry'],
+    mat: typeof fur,
+    x: number,
+    y: number,
+    z: number,
+    sx = 1,
+    sy = 1,
+    sz = 1,
+  ) => {
+    const m = new Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  };
+  put(ball(0.26, 16), fur, 0, 0.24, 0, 1, 1.05, 0.9);
+  put(ball(0.18, 14), cream, 0, 0.22, 0.12, 0.9, 1.05, 0.75);
+  put(ball(0.25, 18), fur, 0, 0.62, 0.04, 1.12, 0.94, 0.95);
+  put(ball(0.09, 12), cream, 0, 0.55, 0.24, 1.35, 0.8, 0.7);
+  put(ball(0.028, 8), pink, 0, 0.585, 0.305, 1.3, 0.8, 0.8);
+  for (const sx of [-1, 1]) {
+    put(new ConeGeometry(0.095, 0.17, 12), fur, sx * 0.16, 0.86, 0.04).rotation.z = -sx * 0.25;
+    put(new ConeGeometry(0.055, 0.11, 10), pink, sx * 0.157, 0.85, 0.085).rotation.z = -sx * 0.25;
+    put(ball(0.08, 10), cream, sx * 0.12, 0.05, 0.2, 1, 0.7, 1.2);
+    for (const dy of [-0.02, 0.025]) {
+      const w = put(roundedBox(0.16, 0.012, 0.012, 0.005), eyeDark(), sx * 0.23, 0.545 + dy, 0.24);
+      w.rotation.set(0, sx * 0.4, sx * dy * 6);
+    }
+  }
+  const tail = put(capsule(0.05, 0.34), fur, 0.27, 0.2, -0.1);
+  tail.rotation.z = -0.55;
+  eyes(g, 0.66, 0.245, 0.105, 0.055);
+  g.scale.setScalar(scale);
+  return bakeParts(g);
+}
+
 export function snail(scale = 1): Group {
   const g = new Group();
   const foot = new Mesh(capsule(0.08, 0.35), toyMaterial('#c9e58a'));

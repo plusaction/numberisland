@@ -46,7 +46,7 @@ const SLOT_POS = (slot: number) => {
   const cols = 4;
   const row = Math.floor(slot / cols);
   const col = slot % cols;
-  return new Vector3((col - 1.5) * 2.3 + (row % 2) * 1.1, 0.75, (row - 0.5) * 3.0);
+  return new Vector3((col - 1.5) * 2.3 + (row % 2 ? 0.55 : -0.55), 0.75, (row - 0.5) * 3.0);
 };
 const radiusFor = (v: number) => 0.5 + Math.min(0.55, Math.log10(v + 1) * 0.22);
 
