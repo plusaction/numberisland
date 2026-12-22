@@ -6,7 +6,7 @@ import type { LevelId, SkillId } from './edu/types';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 11;
+export const PROFILE_VERSION = 12;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -91,6 +91,8 @@ export interface Profile {
   island3Seen: boolean;
   /** Wrong-answer notebook (V2 6.3): questions answered right again from the notebook (newest 200). */
   notebookDone: string[];
+  /** Keyrings hanging on the bag (V3 3.2; only decoration — which ones are owned comes from `badges`). */
+  keyringsOn: string[];
   version: number;
 }
 
@@ -143,6 +145,7 @@ export function defaultProfile(id: string, nickname: string, now: string): Profi
     island2Seen: false,
     island3Seen: false,
     notebookDone: [],
+    keyringsOn: [],
     version: PROFILE_VERSION,
   };
 }

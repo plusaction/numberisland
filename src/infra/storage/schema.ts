@@ -95,6 +95,7 @@ export const ProfileSchema = v.object({
   island2Seen: v.boolean(),
   island3Seen: v.boolean(),
   notebookDone: v.array(v.pipe(v.string(), v.maxLength(80))),
+  keyringsOn: v.array(v.pipe(v.string(), v.maxLength(12))),
   version: v.literal(PROFILE_VERSION),
 });
 
@@ -145,6 +146,8 @@ const MIGRATIONS: ((p: Raw) => Raw)[] = [
     island3Seen: false,
     version: 11,
   }),
+  // v11 → v12 (V3 3.2): nothing hangs on the bag yet; the keyrings themselves come from the badges already kept
+  (p) => ({ ...p, keyringsOn: [], version: 12 }),
 ];
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */

@@ -7,6 +7,7 @@ import { newBadges } from '../badges';
 import { BALANCE } from '../balance';
 import { dexNewlyOpen } from '../dex/dex';
 import type { SkillId } from '../edu/types';
+import { keyringsNewlyOpen } from '../keyrings';
 import { MAP_COUNT, mapsOpenAfter, missionMet } from '../maps';
 import { dailyCourse, dailyDone, dayKey } from '../meta';
 import { type Profile, pushHistory } from '../profile';
@@ -54,6 +55,8 @@ export interface ApplyOutcome {
   newBadges: string[];
   /** Monster-dex guests this round opened (ids like `pizza.1`, V3 3.1). */
   newDex: string[];
+  /** Keyrings the new badges opened (ids like `fruit.0`, V3 3.2). */
+  newKeyrings: string[];
   /** This round completed today's adventure (a new stamp). */
   stamped: boolean;
   /** This round's map mission was met. */
@@ -196,6 +199,7 @@ export function applyRoundResult(
     ...(newToy ? { newToy } : {}),
     newBadges: earned,
     newDex: dexNewlyOpen(result.stage, prev.plays, prev.plays + 1).map((e) => e.id),
+    newKeyrings: keyringsNewlyOpen(before.badges.length, profile.badges.length).map((r) => r.id),
     stamped,
     missionMet: missionMet(result.stage, result.map ?? 0, result),
     ...(mapsAfter > mapsBefore ? { mapUnlocked: mapsAfter - 1 } : {}),
