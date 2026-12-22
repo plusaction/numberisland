@@ -7,6 +7,7 @@ import { stageBadges } from '../../domain/badges';
 import { BALANCE } from '../../domain/balance';
 import { DEX, dexOpen } from '../../domain/dex/dex';
 import { boatRoutes, islandOpen, islandProgress } from '../../domain/islands';
+import { KEYRINGS, keyringsOpen } from '../../domain/keyrings';
 import {
   DECOR,
   DECOR_PER_ISLAND,
@@ -41,17 +42,26 @@ import { createIsland, type IslandController, type IslandMeta } from '../../scen
 import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { ProgressBar } from '../components/ProgressBar';
-import { SettingsSheet } from '../components/SettingsSheet';
 import { SpeakButton } from '../components/SpeakButton';
 import { Stars } from '../components/Stars';
 import { StepPicker } from '../components/StepPicker';
-import { BoatTrip } from '../hud/BoatTrip';
 import { MapRow } from '../hud/MapRow';
 
 /** The monster dex is fetched when its key is first pressed — not in the first bundle. */
 const DexSheet = lazy(() =>
   retryImport(() => import('../dex/DexSheet')).then((m) => ({ default: m.DexSheet })),
 );
+
+/** So is the bag with its keyrings (V3 3.2). */
+const BagSheet = lazy(() =>
+  retryImport(() => import('../bag/BagSheet')).then((m) => ({ default: m.BagSheet })),
+);
+
+/** The settings and the boat crossing: not on the first screen either, but warmed up once the island is up. */
+const loadSettings = () => retryImport(() => import('../components/SettingsSheet'));
+const loadTrip = () => retryImport(() => import('../hud/BoatTrip'));
+const SettingsSheet = lazy(() => loadSettings().then((m) => ({ default: m.SettingsSheet })));
+const BoatTrip = lazy(() => loadTrip().then((m) => ({ default: m.BoatTrip })));
 
 /** When play (or the last rest reminder) started in this visit — the reminder is per sitting, not saved. */
 let restSince = performance.now();
@@ -104,6 +114,8 @@ export function HubScreen({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dexShown, setDexShown] = useState(false);
   const dexKey = useRef<HTMLButtonElement | null>(null);
+  const [bagShown, setBagShown] = useState(false);
+  const bagKey = useRef<HTMLButtonElement | null>(null);
   // while the settings sheet is open the island ignores keys and taps
   const gearRef = useRef<HTMLButtonElement | null>(null);
   // back on the island after a while of play: suggest resting the eyes (never blocks, nothing counts down)
@@ -117,7 +129,7 @@ export function HubScreen({
     return restDue(performance.now(), restSince, p?.settings.restMinutes ?? 0) ? 'eyes' : false;
   });
   const sheetRef = useRef(false);
-  sheetRef.current = settingsOpen || dexShown || quiet || trip !== null;
+  sheetRef.current = settingsOpen || dexShown || bagShown || quiet || trip !== null;
   /** A short cheer line over the island (fed, grew, new decoration). */
   const [note, setNote] = useState<{ key: number; text: string } | null>(null);
   const noteTimer = useRef(0);
@@ -231,6 +243,14 @@ export function HubScreen({
     audio.play('star');
     store.getState().setProfile({ ...p, decorSeen: opened });
   }, [opened, seen, quiet, store, island]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      void loadSettings();
+      void loadTrip();
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, []);
 
   if (!profile) return null;
   if (quiet) return null;
@@ -346,23 +366,42 @@ export function HubScreen({
           <span className="meta-text">{fmt(ko.friend.bag, { n: snacks })}</span>
           <span className="meta-go">{ko.friend.feed}</span>
         </button>
-        <button
-          type="button"
-          className="pill meta-pill"
-          data-testid="open-dex"
-          ref={dexKey}
-          onClick={() => {
-            if (sheetRef.current) return;
-            audio.play('ui.tap');
-            setDexShown(true);
-          }}
-        >
-          <span aria-hidden="true">📖</span>
-          <span className="meta-text">{ko.dex.open}</span>
-          <span className="meta-go">
-            {fmt(ko.dex.count, { n: dexOpen(profile.stageStats).length, all: DEX.length })}
-          </span>
-        </button>
+        <div className="meta-pair">
+          <button
+            type="button"
+            className="pill meta-pill"
+            data-testid="open-dex"
+            ref={dexKey}
+            onClick={() => {
+              if (sheetRef.current) return;
+              audio.play('ui.tap');
+              setDexShown(true);
+            }}
+          >
+            <span aria-hidden="true">📖</span>
+            <span className="meta-text">{ko.dex.open}</span>
+            <span className="meta-go">
+              {fmt(ko.dex.count, { n: dexOpen(profile.stageStats).length, all: DEX.length })}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="pill meta-pill"
+            data-testid="open-bag"
+            ref={bagKey}
+            onClick={() => {
+              if (sheetRef.current) return;
+              audio.play('ui.tap');
+              setBagShown(true);
+            }}
+          >
+            <span aria-hidden="true">🎒</span>
+            <span className="meta-text">{ko.bag.open}</span>
+            <span className="meta-go">
+              {fmt(ko.bag.count, { n: keyringsOpen(profile.badges.length).length, all: KEYRINGS.length })}
+            </span>
+          </button>
+        </div>
         <p className="pill meta-pill meta-quiet" data-testid="decor-next">
           {decorNext !== null && decorNextId
             ? fmt(ko.decor.next, { n: decorNext, name: ko.decor.names[decorNextId] })
@@ -460,15 +499,17 @@ export function HubScreen({
         </div>
       )}
       {trip && (
-        <BoatTrip
-          to={trip}
-          reducedMotion={reducedMotion}
-          onDone={() => {
-            store.getState().sail(trip);
-            setTrip(null);
-            say(fmt(ko.islands.arrived, { name: ko.islands.names[trip - 1] ?? '' }));
-          }}
-        />
+        <Suspense fallback={null}>
+          <BoatTrip
+            to={trip}
+            reducedMotion={reducedMotion}
+            onDone={() => {
+              store.getState().sail(trip);
+              setTrip(null);
+              say(fmt(ko.islands.arrived, { name: ko.islands.names[trip - 1] ?? '' }));
+            }}
+          />
+        </Suspense>
       )}
       {dexShown && (
         <Suspense fallback={null}>
@@ -481,16 +522,29 @@ export function HubScreen({
           />
         </Suspense>
       )}
+      {bagShown && (
+        <Suspense fallback={null}>
+          <BagSheet
+            store={store}
+            onClose={() => {
+              setBagShown(false);
+              bagKey.current?.focus();
+            }}
+          />
+        </Suspense>
+      )}
       {settingsOpen && (
-        <SettingsSheet
-          store={store}
-          {...(db ? { db } : {})}
-          onClose={() => {
-            setSettingsOpen(false);
-            // focus goes back to the key that opened the sheet
-            gearRef.current?.focus();
-          }}
-        />
+        <Suspense fallback={null}>
+          <SettingsSheet
+            store={store}
+            {...(db ? { db } : {})}
+            onClose={() => {
+              setSettingsOpen(false);
+              // focus goes back to the key that opened the sheet
+              gearRef.current?.focus();
+            }}
+          />
+        </Suspense>
       )}
 
       <section className="hub-card card" aria-live="polite" data-testid="info-card" data-stage={selected}>

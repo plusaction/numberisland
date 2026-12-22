@@ -3312,3 +3312,175 @@
     }
   }
 }
+
+/* V3 3.2 🎒 가방: a bag with six charms on it, then a shelf of forty keyrings */
+@layer components {
+  .meta-pair {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .keyring {
+    height: 100%;
+    width: auto;
+    overflow: visible;
+  }
+  .keyring-digit {
+    font-family: var(--font-display);
+    font-size: 23px;
+  }
+  /* what this round added to the collections: side by side where there is room */
+  .prize-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.7rem;
+    margin-top: 1rem;
+  }
+  .prize-row:empty {
+    display: none;
+  }
+  .ribbon.key-new {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 1.4rem;
+    padding: 0.3rem 1rem 0.3rem 0.7rem;
+    background: #ffe2a8;
+    box-shadow: 0 3px 0 #e2ac4d;
+  }
+  .key-new .keyring {
+    height: 3rem;
+  }
+  .bag-view {
+    position: relative;
+    margin: 0.4rem auto 0;
+    width: min(23rem, 100%);
+    aspect-ratio: 23 / 12.5;
+  }
+  .bag-view > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  /* the six hooks sit on the strap across the bag's front */
+  .bag-slots {
+    position: absolute;
+    left: 7%;
+    right: 7%;
+    top: 41%;
+    height: 46%;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .bag-slot {
+    display: grid;
+    justify-items: center;
+    align-items: start;
+    min-width: 0;
+    border-radius: 0.6rem;
+  }
+  button.bag-slot {
+    cursor: pointer;
+    transform-origin: 50% 8%;
+    animation: bag-swing 0.7s ease-out;
+  }
+  .bag-slot .keyring {
+    height: 100%;
+    max-width: 100%;
+  }
+  .bag-hook {
+    width: 0.9rem;
+    height: 0.9rem;
+    margin-top: 0.2rem;
+    border: 3px solid #1b3550;
+    border-radius: 50%;
+    background: #ffd45e;
+  }
+  @keyframes bag-swing {
+    0% {
+      rotate: 16deg;
+    }
+    35% {
+      rotate: -11deg;
+    }
+    70% {
+      rotate: 5deg;
+    }
+  }
+  .bag-say {
+    margin-top: 0.3rem;
+    text-align: center;
+    font-size: 1.25rem;
+    font-weight: 800;
+    min-height: 1.9rem;
+  }
+  .bag-shelf {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 0.4rem 0.3rem;
+    margin-top: 0.4rem;
+    max-height: min(37dvh, 21rem);
+    overflow: auto;
+    padding: 0.35rem 0.4rem 0.5rem;
+    border-radius: 0.9rem;
+    background: #f1e7d6;
+    box-shadow: inset 0 -4px 0 #dccbb0;
+  }
+  .bag-card {
+    display: grid;
+    place-items: center;
+    height: 4.7rem;
+    min-width: 0;
+    padding: 0.25rem 0.1rem;
+    border: 3px solid #1b3550;
+    border-radius: 0.7rem;
+    background: #fffdf7;
+    box-shadow: 0 3px 0 #1b3550;
+    cursor: pointer;
+  }
+  .bag-card .keyring {
+    height: 3.8rem;
+    max-width: 100%;
+  }
+  .bag-card:not([data-open]) {
+    background: #e9e4f5;
+  }
+  .bag-card[aria-pressed="true"] {
+    background: #ffeeb8;
+    outline: 4px solid #ffb703;
+    outline-offset: 1px;
+  }
+  .bag-card:active {
+    translate: 0 2px;
+    box-shadow: 0 1px 0 #1b3550;
+  }
+  :root[data-calm] button.bag-slot {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button.bag-slot {
+      animation: none;
+    }
+  }
+  @media (max-width: 640px) {
+    .bag-shelf {
+      grid-template-columns: repeat(5, 1fr);
+    }
+    .meta-pair {
+      gap: 0.3rem;
+    }
+    .hub-overlay .meta-pair > .meta-pill {
+      gap: 0.3rem;
+      padding: 0.2rem 0.5rem 0.2rem 0.35rem;
+      font-size: 0.95rem;
+    }
+    .hub-overlay .meta-pair .meta-go {
+      padding: 0.1rem 0.45rem;
+      font-size: 0.9rem;
+    }
+  }
+}

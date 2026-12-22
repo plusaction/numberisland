@@ -2,7 +2,16 @@
  * Owns the single canvas + RenderWorld + fixed loop for the whole app; screens swap scene controllers.
  * Pointer events are turned into rays for the active controller (big invisible hit proxies live in scenes).
  */
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Raycaster, Vector2 } from 'three/webgpu';
 import { sharedGeometryCount } from '../engine/geo/shapes';
 import { createFixedLoop, type FixedLoop } from '../engine/loop/fixed-loop';
@@ -12,7 +21,9 @@ import { RenderWorld } from '../engine/world';
 import { ko } from '../i18n/ko';
 import { InputManager } from '../infra/input/input';
 import type { SceneController } from '../scenes/common/controller';
-import { DebugHud } from '../ui/hud/DebugHud';
+
+/** Only with `?debug=1`. */
+const DebugHud = lazy(() => import('../ui/hud/DebugHud').then((m) => ({ default: m.DebugHud })));
 
 export interface WorldApi {
   world: RenderWorld;
@@ -145,7 +156,11 @@ export function WorldHost({ children }: { children: ReactNode }) {
     <Ctx.Provider value={api}>
       {/* sky behind the canvas: what shows while the first scene's shaders are still being prepared */}
       <div ref={holder} className="fixed inset-0 world-sky" />
-      {debug && <DebugHud world={api?.world ?? null} frameMs={() => loopRef.current?.frameMs ?? 0} />}
+      {debug && (
+        <Suspense fallback={null}>
+          <DebugHud world={api?.world ?? null} frameMs={() => loopRef.current?.frameMs ?? 0} />
+        </Suspense>
+      )}
       {children}
       {fatal && (
         <div className="screen-center" role="alertdialog" aria-label={ko.errors.title} data-testid="fatal">

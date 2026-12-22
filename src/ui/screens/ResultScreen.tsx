@@ -6,9 +6,11 @@ import type { GameStore } from '../../application/stores/game';
 import type { BadgeKind } from '../../domain/badges';
 import { bestStreak } from '../../domain/combo';
 import { DEX } from '../../domain/dex/dex';
+import { KEYRINGS } from '../../domain/keyrings';
 import type { Achievement, NextGoal } from '../../domain/progression/progression';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
+import { KeyringIcon } from '../bag/KeyringIcon';
 import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
@@ -235,33 +237,50 @@ export function ResultScreen({ store }: { store: GameStore }) {
             </motion.p>
           );
         })()}
-        {outcome.newToy && (
-          <motion.p
-            className="ribbon toy-prize mx-auto mt-4"
-            data-testid="new-toy"
-            initial={reduce ? false : { scale: 0, rotate: -6 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(5) }}
-          >
-            🎁 {fmt(ko.result.newToy, { toy: ko.toys[outcome.newToy] })}
-          </motion.p>
-        )}
-        {outcome.newDex.map((id) => {
-          const e = DEX.find((d) => d.id === id);
-          if (!e) return null;
-          return (
+        <div className="prize-row">
+          {outcome.newToy && (
             <motion.p
-              key={id}
-              className="ribbon dex-new mx-auto mt-4"
-              data-testid="new-dex"
-              initial={reduce ? false : { scale: 0, rotate: 6 }}
+              className="ribbon toy-prize"
+              data-testid="new-toy"
+              initial={reduce ? false : { scale: 0, rotate: -6 }}
               animate={{ scale: 1, rotate: 0 }}
-              transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(5.2) }}
+              transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(5) }}
             >
-              <DexPortrait entry={e} open size={44} />📖 {fmt(ko.dex.newFriend, { name: dexName(e) })}
+              🎁 {fmt(ko.result.newToy, { toy: ko.toys[outcome.newToy] })}
             </motion.p>
-          );
-        })}
+          )}
+          {outcome.newDex.map((id) => {
+            const e = DEX.find((d) => d.id === id);
+            if (!e) return null;
+            return (
+              <motion.p
+                key={id}
+                className="ribbon dex-new"
+                data-testid="new-dex"
+                initial={reduce ? false : { scale: 0, rotate: 6 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(5.2) }}
+              >
+                <DexPortrait entry={e} open size={44} />📖 {fmt(ko.dex.newFriend, { name: dexName(e) })}
+              </motion.p>
+            );
+          })}
+          {outcome.newKeyrings.length > 0 && (
+            <motion.p
+              className="ribbon key-new"
+              data-testid="new-keyrings"
+              data-n={outcome.newKeyrings.length}
+              initial={reduce ? false : { scale: 0, rotate: -6 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(5.4) }}
+            >
+              🎒 {ko.bag.fresh}
+              {KEYRINGS.filter((r) => outcome.newKeyrings.includes(r.id)).map((r) => (
+                <KeyringIcon key={r.id} ring={r} />
+              ))}
+            </motion.p>
+          )}
+        </div>
         <p className="mt-3 text-xl">
           <GemIcon /> +<CountUp to={outcome.coins} delay={delay(3)} still={!!reduce} /> {ko.result.gems} ·{' '}
           {fmt(ko.result.trophies, { n: outcome.trophies })}

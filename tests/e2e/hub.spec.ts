@@ -631,3 +631,76 @@ test('[P1] 괴물 도감: 60 cards by island, met ones in colour, a silhouette t
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'fishing');
   expect(errors).toEqual([]);
 });
+
+test('[P1] 🎒 keyrings come from badges, hang on the bag (six at most) and stay after a reload', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  await expect(page.getByTestId('open-bag')).toContainText('0/40');
+  await page.evaluate(() => {
+    const st = (
+      globalThis as unknown as {
+        __store: { getState(): { profile: Record<string, unknown>; setProfile(p: unknown): void } };
+      }
+    ).__store.getState();
+    const badges = ['frog', 'scale', 'fruit'].flatMap((s) =>
+      ['noHint', 'perfect', 'special'].map((k) => `${s}.${k}`),
+    );
+    st.setProfile({ ...st.profile, badges });
+  });
+  await expect(page.getByTestId('open-bag')).toContainText('9/40');
+  await page.getByTestId('open-bag').click();
+  const bag = page.getByTestId('bag');
+  const card = (id: string) => bag.locator(`[data-testid=bag-card][data-id="${id}"]`);
+  const say = page.getByTestId('bag-say');
+  await expect(bag.getByTestId('bag-card')).toHaveCount(40);
+  await expect(bag.locator('[data-testid=bag-card][data-open]')).toHaveCount(9);
+  for (const id of ['shape.0', 'fruit.0', 'num.0', 'gem.0', 'shape.1', 'fruit.1']) await card(id).click();
+  await expect(bag).toHaveAttribute('data-worn', '6');
+  // a seventh does not fit; one still to come says how many badges are left; neither changes the bag
+  await card('num.1').click();
+  await expect(say).toHaveText('가방이 꽉 찼어요');
+  await card('gem.2').click();
+  await expect(say).toContainText('배지 3개 더');
+  await expect(bag).toHaveAttribute('data-worn', '6');
+  // off from the bag itself, then another one on with the keyboard
+  await bag.locator('[data-testid=bag-slot][data-id="num.0"]').click();
+  await expect(bag).toHaveAttribute('data-worn', '5');
+  await expect(card('num.0')).toHaveAttribute('data-open', 'true');
+  await card('num.1').focus();
+  await page.keyboard.press('Enter');
+  await expect(card('num.1')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(bag).toHaveCount(0);
+  await expect(page.getByTestId('open-bag')).toBeFocused();
+  // the save has landed in IndexedDB → the same six hang there after a reload
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const db: IDBDatabase = await new Promise((r) => {
+            const q = indexedDB.open('numberisland');
+            q.onsuccess = () => r(q.result);
+          });
+          const all: { keyringsOn: string[] }[] = await new Promise((r) => {
+            const t = db.transaction('profiles').objectStore('profiles').getAll();
+            t.onsuccess = () => r(t.result);
+          });
+          db.close();
+          return all[0]?.keyringsOn.join();
+        }),
+      { timeout: 30_000 },
+    )
+    .toContain('num.1');
+  await page.reload();
+  await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('open-bag').click();
+  await expect(bag).toHaveAttribute('data-owned', '9');
+  await expect(bag).toHaveAttribute('data-worn', '6');
+  await expect(card('num.1')).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});

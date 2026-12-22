@@ -172,3 +172,31 @@ test('[S2] 괴물 도감 sheet: no serious axe violations, Tab stays inside, Esc
   await expect(page.getByTestId('dex')).toHaveCount(0);
   await expect(page.getByTestId('open-dex')).toBeFocused();
 });
+
+test('[S2] 🎒 가방 sheet: no serious axe violations, Tab stays inside, Esc gives focus back', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  // some owned and hanging, some still to come: both looks are checked
+  await page.evaluate(() => {
+    const st = (
+      globalThis as unknown as {
+        __store: { getState(): { profile: Record<string, unknown>; setProfile(p: unknown): void } };
+      }
+    ).__store.getState();
+    const badges = ['noHint', 'perfect', 'special'].map((k) => `frog.${k}`);
+    st.setProfile({ ...st.profile, badges, keyringsOn: ['shape.0', 'num.0'] });
+  });
+  await page.getByTestId('open-bag').click();
+  await expect(page.getByTestId('bag')).toHaveAttribute('data-worn', '2');
+  expect(await violations(page), 'bag').toEqual([]);
+  for (let i = 0; i < 46; i++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid=bag]'))).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('bag')).toHaveCount(0);
+  await expect(page.getByTestId('open-bag')).toBeFocused();
+});
