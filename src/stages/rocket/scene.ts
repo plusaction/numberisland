@@ -68,7 +68,7 @@ function cardModel(color: string, value: number) {
   board.castShadow = true;
   g.add(board);
   const label = new NumberLabel(value, { size: 0.6, placeColors: true });
-  label.position.set(0, 0.85, 0.35);
+  label.centreOn(0, 0.75, 0, 0.4);
   g.add(label);
   return { g, label };
 }

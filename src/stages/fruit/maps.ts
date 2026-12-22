@@ -7,7 +7,7 @@
  *  ④ 딸기 장터 — strawberry rows, bunting flags that sway, a snail
  *  ⑤ 수박 축제 — giant watermelons, lanterns, confetti
  */
-import { CylinderGeometry, Group, Mesh, type Object3D } from 'three/webgpu';
+import { CylinderGeometry, Group, Mesh, type Object3D, TorusGeometry } from 'three/webgpu';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { snail, tree } from '../../engine/life/critters';
 import { bob, critters, fall, flock, flutter, type Life, sway } from '../../engine/life/life';
@@ -189,14 +189,14 @@ export function dressFruit(map: number, root: Group, life: Life) {
       break;
     }
     case 3: {
-      for (let i = 0; i < 6; i++) {
-        const berry = new Mesh(ball(0.2, 10), toyMaterial(look.fruit));
-        berry.scale.set(1, 1.2, 1);
-        add(berry, -6.4 + (i % 3) * 0.6, 0.2, -3 - Math.floor(i / 3) * 0.8);
-        const twin = new Mesh(ball(0.2, 10), toyMaterial(look.fruit));
-        twin.scale.set(1, 1.2, 1);
-        add(twin, 5.2 + (i % 3) * 0.6, 0.2, -3 - Math.floor(i / 3) * 0.8);
-      }
+      // baskets of berries on the two back petals (loose ones used to hang over the sea)
+      for (const [x, z] of [
+        [-4.9, -3.3],
+        [-3.9, -4.6],
+        [4.9, -3.3],
+        [3.9, -4.6],
+      ] as const)
+        add(basket(look.fruit), x, 0, z, 1.1);
       const flags: Object3D[] = [];
       for (let i = 0; i < 7; i++) {
         const f = new Mesh(
@@ -221,8 +221,16 @@ export function dressFruit(map: number, root: Group, life: Life) {
         [6, -3.4, 1],
         [-6.6, 0.8, 0.8],
       ] as const) {
-        const melon = new Mesh(ball(0.9, 20), toyMaterial('#4fbf5a'));
-        melon.scale.set(1.15, 0.95, 1);
+        const melon = new Group();
+        melon.add(new Mesh(ball(0.9, 24), toyMaterial('#6fce6a')));
+        for (let k = 0; k < 6; k++) {
+          const stripe = new Mesh(new TorusGeometry(0.87, 0.06, 6, 36), toyMaterial('#2f8f45'));
+          stripe.rotation.y = (k / 6) * Math.PI;
+          melon.add(stripe);
+        }
+        const stem = new Mesh(new CylinderGeometry(0.04, 0.06, 0.22, 6), toyMaterial('#7a9a3c'));
+        stem.position.y = 0.95;
+        melon.add(stem);
         add(melon, x, 0.85 * s, z, s);
       }
       const lanterns: Object3D[] = [];

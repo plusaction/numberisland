@@ -190,7 +190,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
 
   const tagsG = new Group();
   root.add(tagsG);
-  const tags = new Map<number, { g: Group; label: NumberLabel; home: Vector3 }>();
+  const tags = new Map<number, { g: Group; board: Group; label: NumberLabel; home: Vector3 }>();
   const proxies: Mesh[] = [];
   let puzzleRef: FruitPuzzle | null = null;
   let cursorId: number | null = null;
@@ -224,14 +224,14 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
       stick.position.y = 0.25;
       back.castShadow = true;
       const label = new NumberLabel(tg.value, { size: 0.56, placeColors: true, badge: false });
-      label.position.set(0, 1.02, 0.4);
+      label.centreOn(0, 0.9, 0, 0.35); // the middle of the board
       const proxy = hitCylinder(0.65, 1.4, tg.id);
       proxy.position.y = 0.6;
       g.add(board, stick, label, proxy);
       const home = new Vector3((i - (n - 1) / 2) * tagGap - 0.8, 0, TAG_Z);
       g.position.copy(home);
       tagsG.add(g);
-      tags.set(tg.id, { g, label, home });
+      tags.set(tg.id, { g, board, label, home });
       proxies.push(proxy);
     });
   };
@@ -263,14 +263,13 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     root.traverse((o) => {
       if (o instanceof NumberLabel && o !== puzzled) o.scale.setScalar(boost);
     });
-    // bigger tag numbers stand in front of the board, never sunk into it (this used to run once, before
-    // any tag existed, so it never moved them — D67)
-    for (const tg of tags.values()) tg.label.position.set(0, 1.02 + (boost - 1) * 0.12, 0.4);
     const n = tags.size;
     let i = 0;
     for (const tg of tags.values()) {
       tg.home.x = (i++ - (n - 1) / 2) * tagGap - 0.8;
-      tg.g.scale.setScalar(tagGap > 1.6 ? 1.3 : 1);
+      tg.g.scale.setScalar(tagGap > 1.6 ? 1.55 : 1);
+      // a phone looks down steeply: the board leans further back there, or it would look like a thin strip
+      tg.board.rotation.x = tagGap > 1.6 ? -0.95 : -0.42;
     }
   };
   const fitCamera = () => {

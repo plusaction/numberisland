@@ -59,7 +59,7 @@ function carModel(color: string, value: number | null) {
   let label: NumberLabel;
   if (value === null) {
     label = new NumberLabel('?', { size: 0.7 });
-    label.position.set(0, 0.95, 0.7);
+    label.centreOn(0, 0.7, 0, 0.9);
   } else {
     const body = new Mesh(roundedBox(1.6, 0.85, 1.05, 0.16), toyMaterial(color));
     body.position.y = 0.95;
@@ -68,7 +68,7 @@ function carModel(color: string, value: number | null) {
     label = new NumberLabel(value, { size: 0.66, placeColors: true });
     // well in front of the box: the camera looks down, and a sprite's depth is its centre's (the roof's
     // front edge would cut the top of the badge)
-    label.position.set(0, 0.95, 1.05);
+    label.centreOn(0, 0.95, 0, 1.1);
   }
   bakeParts(g); // chassis + four wheels + box: 6 draws → 1 (V3 1.6)
   g.add(label);

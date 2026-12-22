@@ -204,8 +204,12 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   world.setSky(hour >= 19 || hour < 6 ? SKIES.night : hour >= 17 ? SKIES.sunset : SKIES.day);
   // the pastel islands (rainbow, cloud city) take the open-sky look their stages have (V3 4.6), so they do not
   // wash out to white; an own copy, so leaving takes off only this hub's grade, never a stage's
-  const grade: Grade | null = islandId === 1 ? null : { ...OPEN_SKY_GRADE };
-  if (grade) world.setGrade(grade, true);
+  // (D93: under the new tone curve all three hubs looked a stop duller than the games, so each is lifted)
+  const grade: Grade =
+    islandId === 1
+      ? { exposure: 1.18, sun: 1.12, hemi: 1.15, env: 1.05, fog: 1, sky: 0 }
+      : { ...OPEN_SKY_GRADE, exposure: 1.22, sun: 1.04, hemi: 1.05, env: 0.9 };
+  world.setGrade(grade, true);
 
   // ground
   // sea: Gerstner swell + sky reflection + sun glints; shallow turquoise near the beach
@@ -1146,7 +1150,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       }
     },
     dispose() {
-      if (grade && world.currentGrade === grade) world.setGrade(null);
+      if (world.currentGrade === grade) world.setGrade(null);
       land?.dispose();
       releaseTree(root);
       mirror?.dispose();

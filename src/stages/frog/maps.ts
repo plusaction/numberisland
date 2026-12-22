@@ -195,9 +195,20 @@ export function dressFrog(map: number, root: Group, life: Life) {
       add(cliff, 0, 1.6, -7.4);
       const fallSheet = new Mesh(
         new CylinderGeometry(1.1, 1.3, 3, 14, 1, true, -Math.PI / 2, Math.PI),
-        toyMaterial('#bff4ff', { roughness: 0.1 }),
+        toyMaterial('#7fdcf7', { roughness: 0.1 }),
       );
-      add(fallSheet, 0, 1.5, -6.2);
+      // in front of the cliff (its face is at z -4.8): inside it, the water could not be seen at all
+      add(fallSheet, 0, 1.72, -5.3);
+      const river = new Mesh(disc(1.1, 0.06, 24), toyMaterial('#7fdcf7', { roughness: 0.1 }));
+      river.scale.set(1, 1, 2);
+      add(river, 0, 3.22, -6.3);
+      for (const [x, r] of [
+        [-1.1, 0.34],
+        [-0.45, 0.42],
+        [0.35, 0.4],
+        [1.05, 0.36],
+      ] as const)
+        add(new Mesh(ball(r, 12), toyMaterial('#ffffff', { finish: 'matte' })), x, 0.18, -4.05);
       const bands = ['#ff7f9a', '#ffb066', '#ffe066', '#8be07a', '#6fc8ff', '#b39bff'];
       bands.forEach((c, i) => {
         const arc = new Mesh(new TorusGeometry(4.6 - i * 0.26, 0.13, 8, 40, Math.PI), toyMaterial(c));
@@ -205,8 +216,8 @@ export function dressFrog(map: number, root: Group, life: Life) {
       });
       fall(life, {
         count: 30,
-        min: [-1.2, 0.2, -6.4],
-        max: [1.2, 3, -5.6],
+        min: [-1.2, 0.2, -4.4],
+        max: [1.2, 3, -3.8],
         kind: 'bubble',
         colors: ['#e6fbff'],
         speed: 1,

@@ -3,7 +3,7 @@
  * length (phone 28 px, bigger screens 24 px). Each frame, a label that would come out smaller grows (its
  * inner `fit` group, up to MAX_BOOST, eased so nothing pops); one that is big enough is left at its size.
  */
-import { type PerspectiveCamera, type Scene, Vector3 } from 'three/webgpu';
+import { type Object3D, type PerspectiveCamera, type Scene, Vector3 } from 'three/webgpu';
 import { NumberLabel } from './number-label';
 
 export const MIN_GLYPH_PX = { phone: 28, other: 24 } as const;
@@ -24,6 +24,17 @@ function shownDeep(o: { visible: boolean; parent: unknown } | null): boolean {
 export function readableBoost(glyphPx: number, minPx: number): number {
   if (!(glyphPx > 0)) return 1;
   return Math.min(MAX_BOOST, Math.max(1, minPx / glyphPx));
+}
+
+/** Where a label's plate stands, in the label's own units: straight towards the camera. */
+export function plateOffset(
+  o: Object3D & { size: number; out: number },
+  camera: PerspectiveCamera,
+  boost: number,
+  to: Vector3,
+): Vector3 {
+  o.worldToLocal(to.copy(camera.position)).normalize();
+  return to.multiplyScalar(Math.max(o.size * boost * PLATE_LIFT, o.out));
 }
 
 export function keepReadable(
@@ -51,7 +62,6 @@ export function keepReadable(
     o.fit.scale.setScalar(next);
     // a plate always faces the camera, so on a floor or a counter its edge dipped into the surface and the
     // number was cut in half: slide it along the line of sight (same place on screen) clear of what it sits on
-    o.worldToLocal(toCam.copy(camera.position)).normalize();
-    o.fit.position.copy(toCam).multiplyScalar(o.size * next * PLATE_LIFT);
+    o.fit.position.copy(plateOffset(o, camera, next, toCam));
   });
 }

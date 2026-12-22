@@ -129,7 +129,7 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
   banner.position.set(2.6, 1.55, WALL_Z + 0.4);
   root.add(banner);
   const targetLabel = new NumberLabel('', { size: 0.85, placeColors: true });
-  targetLabel.position.set(2.6, 1.55, WALL_Z + 0.6);
+  targetLabel.centreOn(2.6, 1.55, WALL_Z + 0.4, 0.3);
   root.add(targetLabel);
   // the flag on the right tower: rises when the tower is right
   const pole = new Mesh(new CylinderGeometry(0.05, 0.05, 2.2, 8), toyMaterial('#fffaf0'));

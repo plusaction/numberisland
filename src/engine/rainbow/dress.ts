@@ -50,6 +50,8 @@ export interface RainbowDressOptions {
    * Needs the quality tier for its count; off when absent.
    */
   meadowTier?: Tier;
+  /** The round foam band (off for the stages: their play tops bring one in their own shape). Default on. */
+  foam?: boolean;
   /** Height of the foam band (the water level). Default -0.9 (stage maps). */
   foamY?: number;
 }
@@ -97,7 +99,7 @@ export function rainbowDress(o: RainbowDressOptions): RainbowDress {
   foam.rotation.x = Math.PI / 2;
   foam.scale.z = 0.3; // a flat band on the water, not a pipe
   foam.position.y = o.foamY ?? -0.9;
-  group.add(foam);
+  if (o.foam !== false) group.add(foam);
 
   // flower tufts on the outer rim of the island top
   const count = o.flowers === false ? 0 : o.low ? 28 : 64;
@@ -161,7 +163,7 @@ export function rainbowDress(o: RainbowDressOptions): RainbowDress {
       const a = (deg * Math.PI) / 180;
       const r = 17 + rng.float() * 7;
       const g = islet(rng);
-      g.position.set(Math.cos(a) * r, -0.9, Math.sin(a) * r - 4);
+      g.position.set(Math.cos(a) * r, (o.foamY ?? -0.9) + 0.4, Math.sin(a) * r - 4);
       g.rotation.y = rng.float() * Math.PI;
       group.add(g);
     }

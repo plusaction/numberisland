@@ -220,6 +220,14 @@ export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: Dio
   return g;
 }
 
+/** Foam where a sea top's beach meets the water, in the top's own shape; the waves lap over it (D93). */
+const FOAM_OUT = 0.48;
+const foamMat = () => toyMaterial('#ffffff', { finish: 'matte' });
+function foamAround(m: Mesh): Mesh {
+  m.position.y = -0.79; // under the beach's top, so only a thin band shows outside it
+  return m;
+}
+
 export type GroundShape = 'round' | 'square' | 'hex' | 'blob' | 'flower';
 
 /**
@@ -233,7 +241,11 @@ export function mapDiorama(
   rimColor = '#9a6a48',
   floor: DioramaFloor = 'table',
 ): Group {
-  if (shape === 'round') return baseDiorama(color, radius, floor);
+  if (shape === 'round') {
+    const round = baseDiorama(color, radius, floor);
+    if (floor === 'sea') round.add(foamAround(new Mesh(disc(radius + FOAM_OUT, 0.05, 96), foamMat())));
+    return round;
+  }
   const g = new Group();
   const top = (r: number, h: number, mat: ReturnType<typeof sandMaterial>) => {
     let m: Mesh;
@@ -248,7 +260,8 @@ export function mapDiorama(
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + Math.PI / 2;
         const petal = new Mesh(disc(r * 0.42, h, 48), mat);
-        petal.position.set(Math.cos(a) * r * 0.62, 0, Math.sin(a) * r * 0.62);
+        // each petal a hair lower than the last: at one height their overlaps flickered (z-fighting)
+        petal.position.set(Math.cos(a) * r * 0.62, -0.008 * (i + 1), Math.sin(a) * r * 0.62);
         m.add(petal);
       }
     }
@@ -274,6 +287,7 @@ export function mapDiorama(
   rim.position.y = -0.95;
   rim.castShadow = true;
   g.add(rim);
+  if (floor === 'sea') g.add(foamAround(top(radius + FOAM_OUT, 0.05, foamMat())));
   g.add(...floorOf(floor, color));
   return g;
 }

@@ -229,7 +229,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         tint: placeColor(k.coin),
         placeColors: false,
       });
-      label.position.set(0, put ? 0.45 : 0.38, 0.05);
+      label.centreOn(0, put ? 0.16 : 0.12, 0, 0.35);
       g.add(label);
       const proxy = hitCylinder(0.5, 0.9, k.id);
       proxy.position.y = 0.35;

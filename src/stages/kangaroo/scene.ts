@@ -254,16 +254,13 @@ export function createKangarooScene(
       const nose = new Mesh(new ConeGeometry(0.14, 0.22, 3), toyMaterial(color));
       nose.rotation.set(0, 0, fwd ? -Math.PI / 2 : Math.PI / 2);
       nose.position.set(fwd ? 0.55 : -0.55, 0.12, 0);
-      // a dot of the hop size's colour: the same colour as its arcs
-      const dot = new Mesh(ball(0.07, 8), toyMaterial(SIZE_COLOR[Math.abs(k.step)] ?? '#ffffff'));
-      dot.position.set(fwd ? -0.33 : 0.33, 0.22, 0.2);
-      g.add(body, nose, dot);
+      g.add(body, nose);
       const label = new NumberLabel(`${fwd ? '+' : '-'}${Math.abs(k.step)}`, {
         size: 0.34,
         tint: placeColor(k.step),
         placeColors: false,
       });
-      label.position.set(0, 0.42, 0.05);
+      label.centreOn(0, 0.14, 0, 0.35);
       g.add(label);
       const proxy = hitCylinder(0.52, 0.8, k.id);
       proxy.position.y = 0.3;
@@ -289,7 +286,7 @@ export function createKangarooScene(
     tall = now;
     W = now ? NARROW : WIDE;
     strip.scale.x = (W + 1.2) / (WIDE + 1.2);
-    panel.scale.setScalar(now ? 0.85 : 1);
+    panel.scale.setScalar(now ? 1.3 : 1); // bigger keys on a phone: the numbers grow there, and covered them
     if (puzzleRef) {
       layoutLine(puzzleRef, lastSpot);
       trailRef = [];

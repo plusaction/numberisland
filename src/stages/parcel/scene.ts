@@ -172,7 +172,7 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
   ORDER.forEach((d, k) => {
     const g = crate(0.62, 0.42, '#e8b07a', false);
     const label = new NumberLabel(d, { size: 0.4, tint: placeTint(0), placeColors: false });
-    label.position.set(0, 0.7, 0);
+    label.centreOn(0, 0.21, 0, 0.6);
     digitLabels.push(label);
     g.add(label);
     const row = k < 5 ? 0 : 1;

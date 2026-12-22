@@ -56,7 +56,7 @@ export function card(tint: string, value: number): Card {
   const label = new NumberLabel(value, { size: 0.82, placeColors: true });
   // well in front of the face: the label always faces the camera, the card is tilted back — closer to the
   // face its top would sink behind the card
-  label.position.set(0, -0.05, 0.42);
+  label.centreOn(0, 0, 0.025, 0.5);
   group.add(rim, face, back, star, label);
   return {
     group,

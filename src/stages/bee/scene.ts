@@ -48,7 +48,7 @@ function hiveModel() {
   g.add(door);
   bakeParts(g); // four tiers + door: 5 draws → 1
   const label = new NumberLabel('', { size: 0.9, placeColors: true });
-  label.position.set(0, 1.85, 1.3);
+  label.centreOn(0, 1.6, 0, 1.8);
   g.add(label);
   return { g, label };
 }
@@ -82,7 +82,7 @@ function flowerModel(color: string, value: number) {
   bakeParts(head); // six petals + middle open together (the head scales): 7 draws → 1
   g.add(head);
   const label = new NumberLabel(value, { size: 0.62, placeColors: true });
-  label.position.set(0, 1.45, 0.45);
+  label.centreOn(0, 1.05, 0, 0.6);
   g.add(label);
   const halo = new Mesh(ring(0.75, 0.05), toyMaterial('#ffffff'));
   halo.rotation.x = -Math.PI / 2;

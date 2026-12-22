@@ -169,17 +169,17 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     p.cards.forEach((c, i) => {
       const g = new Group();
       const tile = new Mesh(
-        roundedBox(1.25, 0.26, 0.95, 0.12),
+        roundedBox(1.25, 0.26, 1.12, 0.12),
         toyMaterial(CARD_COLORS[c.color] ?? '#ffd23f'),
       );
       tile.castShadow = true;
       tile.position.y = 0.13;
-      const sole = new Mesh(roundedBox(1.05, 0.04, 0.75, 0.04), toyMaterial('#fffaf0'));
+      const sole = new Mesh(roundedBox(1.05, 0.04, 0.92, 0.04), toyMaterial('#fffaf0'));
       sole.position.y = 0.28;
       g.add(tile, sole);
       // just the number (D67): the sentence above already says + or −, a sign on the card only confused
       const label = new NumberLabel(frogCardText(c.value), { size: 0.5, placeColors: true });
-      label.position.set(0, 0.62, 0.05);
+      label.centreOn(0, 0.26, 0, 0.4);
       g.add(label);
       const proxy = hitCylinder(0.72, 1.4, c.id);
       proxy.position.y = 0.5;
@@ -269,7 +269,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       const gap = L.gap;
       // short lines get bigger pads and numbers; crowded ones shrink a little so neighbours never overlap
       const fit = Math.min(1.35, gap / 1.2);
-      // the pad the frog sits on lifts its number above the frog's head, so the frog never hides it (D67)
+      // the pad the frog sits on shows its number in front of the frog, so the frog never hides it (D67)
       const sitting = state.phase === 'play' ? padIndex(p.start) : -1;
       pads.forEach((v, i) => {
         padAt(i, L, pa);
@@ -277,11 +277,10 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         v.pulse = Math.max(0, v.pulse - dt * 2.5);
         v.pad.position.set(pa.x, PAD_Y + bob, pa.z);
         v.pad.scale.setScalar(fit * (1 + v.pulse * 0.3));
-        // (D69) up a little and out in front of the frog, not high over its head: high up it landed on the
-        // number of the pad in the row behind ("49" over "42")
-        const lift = i === sitting ? 0.5 * fit : 0;
-        const ahead = i === sitting ? 0.75 * fit : 0;
-        v.label.position.set(pa.x, PAD_Y + 0.36 + lift + v.pulse * 0.25, pa.z + 0.55 + 0.15 * fit + ahead);
+        // (D69, D93) at the front edge of the pad, low: high over its head it landed on the row behind, further
+        // out on the row in front
+        if (i === sitting) v.label.centreOn(pa.x, PAD_Y + 0.1 + v.pulse * 0.25, pa.z + 0.5 * fit, 0.5);
+        else v.label.centreOn(pa.x, PAD_Y + 0.05 + v.pulse * 0.25, pa.z, 0.4);
         v.label.scale.setScalar(Math.max(0.9, fit) * (1 + v.pulse * 0.35));
       });
       const ti = padIndex(p.target);

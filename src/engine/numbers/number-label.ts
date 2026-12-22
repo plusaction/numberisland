@@ -97,6 +97,8 @@ export class NumberLabel extends Group {
    * `keepReadable` sets only this group's scale so a number never shrinks below a readable size (V2 3.1).
    */
   readonly fit = new Group();
+  /** At least how far (own units) the plate stands out towards the camera; see `centreOn`. */
+  out = 0;
   private text = '';
   private opts: Required<Omit<NumberLabelOptions, 'hideIndex'>> & { hideIndex?: number };
 
@@ -115,6 +117,17 @@ export class NumberLabel extends Group {
     this.name = 'number-label';
     this.add(this.fit);
     this.set(value);
+  }
+
+  /**
+   * Put the number exactly in the middle of a thing (a card, a key, a price board), as seen on screen: the label
+   * sits at the thing's own middle and `keepReadable` moves the plate only along the line of sight, `out` units
+   * towards the camera, so it clears the surface without drifting off-centre.
+   */
+  centreOn(x: number, y: number, z: number, out: number): this {
+    this.position.set(x, y, z);
+    this.out = out;
+    return this;
   }
 
   /** Change the colour of plain (non place-coloured) glyphs. */

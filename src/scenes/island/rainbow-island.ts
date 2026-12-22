@@ -271,6 +271,7 @@ export function rainbowIsland(o: {
 
   // ── the shared rainbow dress around the island (foam at the hub's sea level, no extra rainbow: the hub has one)
   const dress = rainbowDress({
+    foam: false, // the ring only broke the surface here and there, as loose white arcs beside the beach (D93)
     radius: 7.0,
     low: o.low,
     calm: o.calm,

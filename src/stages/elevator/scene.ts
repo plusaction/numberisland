@@ -165,7 +165,7 @@ export function createElevatorScene(
   displayPlate.position.set(0, 2.5, 0.35);
   car.add(displayPlate);
   const display = new NumberLabel(0, { size: 0.62, placeColors: true });
-  display.position.set(0, 2.52, 0.6);
+  display.centreOn(0, 2.5, 0.41, 0.25);
   car.add(display);
   const carSpring = new Spring(0, 220, 11);
   const hitStop = new HitStop();
@@ -177,7 +177,7 @@ export function createElevatorScene(
   const cloth = new Mesh(roundedBox(1.4, 0.6, 0.06, 0.06), toyMaterial('#ff8fa3'));
   cloth.position.set(0.72, 1.3, 0);
   const flagLabel = new NumberLabel(0, { size: 0.42, placeColors: true });
-  flagLabel.position.set(0.72, 1.32, 0.12);
+  flagLabel.centreOn(0.72, 1.3, 0, 0.2);
   flag.add(pole, cloth, flagLabel);
   root.add(flag);
 
@@ -232,17 +232,14 @@ export function createElevatorScene(
       const base = new Mesh(roundedBox(0.95, 0.24, 0.8, 0.12), toyMaterial(up ? UP : DOWN));
       base.position.y = 0.12;
       base.castShadow = true;
-      const arrow = new Mesh(new ConeGeometry(0.16, 0.22, 3), toyMaterial('#ffffff'));
-      arrow.rotation.x = up ? -Math.PI / 2 : Math.PI / 2;
-      arrow.position.set(0, 0.27, up ? -0.22 : 0.22);
-      g.add(base, arrow);
+      g.add(base);
       // one colour per key: the place it moves ("+10" all blue), not a two-colour "1 0" (V2 art review)
       const label = new NumberLabel(`${up ? '+' : '-'}${Math.abs(k.step)}`, {
         size: 0.38,
         tint: placeColor(Math.abs(k.step)),
         placeColors: false,
       });
-      label.position.set(0, 0.5, 0.12);
+      label.centreOn(0, 0.16, 0, 0.45);
       g.add(label);
       const proxy = hitCylinder(0.5, 0.9, k.id);
       proxy.position.y = 0.35;
@@ -270,7 +267,8 @@ export function createElevatorScene(
     tall = now;
     if (now) {
       tower.position.set(0, 0, -2.4);
-      panel.position.set(-0.5, 0, 2.6);
+      panel.position.set(-0.4, 0, 2.6);
+      panel.scale.setScalar(1.2); // the numbers grow on a phone: so do their keys
       flag.position.set(1.8, 0, -1.9);
       // the whole tower (roof too) under the goal bar, the keys above the big button (art review 3.4)
       fitCameraToPoints(
@@ -285,6 +283,7 @@ export function createElevatorScene(
     } else {
       tower.position.set(-2.8, 0, -1.2);
       panel.position.set(1.9, 0, 1.6);
+      panel.scale.setScalar(1);
       flag.position.set(-0.8, 0, -0.4);
       world.camera.position.set(0, CAM_H, CAM_D);
       world.camera.lookAt(0, 1.6, 0);

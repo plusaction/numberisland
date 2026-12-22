@@ -38,6 +38,7 @@ export function startStageMap(
         radius: rainbow.radius,
         low: world.tier === 'low',
         calm: ctx.reducedMotion,
+        foam: false,
         meadowTier: world.tier,
         seed: `${rainbow.seed}:${map}`,
         emit: (at, n) => world.particles.emit('sparkle', at, n),
