@@ -10,7 +10,7 @@ import { gzipSync } from 'node:zlib';
 
 const CRATE = 'native/toyphys';
 const OUT = 'src/engine/physics/toyphys.wasm.gz';
-const SOURCES = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'src/lib.rs'];
+const SOURCES = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'src/lib.rs', 'src/water.rs'];
 
 export function physicsSourceHash(): string {
   const h = createHash('sha256');

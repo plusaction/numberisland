@@ -513,7 +513,12 @@ export function waterMaterial(
  * Low-tier water: unlit, no vertex waves — but not a flat dark disc: the body colour, a sky tint that grows
  * toward the far side, and bright ripple lines drifting over it (one texture read).
  */
-function waterLow(deep: ColorRepresentation, shallow: ColorRepresentation, radius: number, opaque: boolean) {
+export function waterLow(
+  deep: ColorRepresentation,
+  shallow: ColorRepresentation,
+  radius: number,
+  opaque: boolean,
+) {
   const key = `waterLow|${new Color(deep).getHexString()}|${new Color(shallow).getHexString()}|${radius}|${opaque}`;
   return shared(key, () => {
     const m = new MeshBasicNodeMaterial({ transparent: !opaque });

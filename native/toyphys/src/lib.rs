@@ -7,6 +7,8 @@
 
 use rapier3d::prelude::*;
 
+pub mod water;
+
 /// Most bodies alive at once.
 const MAX: usize = 240;
 /// Floats per body in the shared buffer: kind, tag, scale, x, y, z, qx, qy, qz, qw.

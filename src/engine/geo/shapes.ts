@@ -21,7 +21,7 @@ import type { Rng } from '../../domain/rng/rng';
  * flagged `userData.shared` and is never disposed by scene teardown (`isShared`).
  */
 const geoCache = new Map<string, BufferGeometry>();
-function cached<T extends BufferGeometry>(key: string, make: () => T): T {
+export function cached<T extends BufferGeometry>(key: string, make: () => T): T {
   const hit = geoCache.get(key);
   if (hit) return hit as T;
   const g = make();

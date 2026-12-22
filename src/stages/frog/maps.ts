@@ -33,7 +33,7 @@ export interface FrogLook {
 export const FROG_LOOKS: readonly FrogLook[] = [
   { shape: 'round', ground: '#9fdc8a', bank: '#f3e2b8', water: ['#2fa6c9', '#7fe0ea'], pad: '#5fcf6a' },
   { shape: 'blob', ground: '#8cc9a0', bank: '#d9d2b0', water: ['#3b98a8', '#86d1c8'], pad: '#6fd67a' },
-  { shape: 'flower', ground: '#e8c47a', bank: '#f2dcb0', water: ['#3e9fc6', '#8fd8e8'], pad: '#8bd45f' },
+  { shape: 'flower', ground: '#e8c47a', bank: '#f2dcb0', water: ['#0f86cf', '#4cc4f2'], pad: '#8bd45f' },
   { shape: 'round', ground: '#a9b8e8', bank: '#d8d2f0', water: ['#5a78c8', '#9fb8f0'], pad: '#7fe08a' },
   { shape: 'hex', ground: '#b8e6a8', bank: '#fff0d0', water: ['#3fb0e0', '#9ff0ff'], pad: '#6fdc7a' },
 ];
@@ -45,6 +45,10 @@ export const FROG_MOODS: readonly Mood[] = [
   { sky: { top: '#7f86d8', bottom: '#d6c8f6' }, sun: '#dfe6ff', sunI: 1.8, hemi: 0.5 },
   { sky: { top: '#8fd8ff', bottom: '#fff6e0' }, sunI: 3.2 },
 ];
+
+export type PondWeather = 'calm' | 'rain' | 'falls';
+/** What stirs the water at each place: koi, rain, or the waterfall. */
+export const FROG_WEATHER: readonly PondWeather[] = ['calm', 'rain', 'calm', 'calm', 'falls'];
 
 const shadows = (o: Object3D) =>
   o.traverse((c) => {
@@ -88,7 +92,9 @@ function reeds(): Group {
   return g;
 }
 
-export function dressFrog(map: number, root: Group, life: Life) {
+/** Returns what floats on the pond: the water carries it from then on. */
+export function dressFrog(map: number, root: Group, life: Life): Object3D[] {
+  const afloat: Object3D[] = [];
   const add = (o: Object3D, x: number, y: number, z: number, s = 1) => {
     o.position.set(x, y, z);
     o.scale.setScalar(s);
@@ -99,12 +105,12 @@ export function dressFrog(map: number, root: Group, life: Life) {
   switch (map) {
     case 0: {
       for (const [x, z, c] of [
-        [-5.6, -2.2, '#ff9fc5'],
-        [5.4, -2.6, '#ffffff'],
-        [-3.2, -3.4, '#ffc4e1'],
-        [3.6, -3.6, '#ff9fc5'],
+        [-5.2, -1.9, '#ff9fc5'],
+        [4.7, -2.4, '#ffffff'],
+        [-3, -3, '#ffc4e1'],
+        [3.3, -3.1, '#ff9fc5'],
       ] as const)
-        add(lotus(c), x, 0.2, z);
+        afloat.push(add(lotus(c), x, 0.2, z, 1.25));
       flutter(life, {
         count: 4,
         // over the far bank, never across the numbered pads (D67)
@@ -147,7 +153,7 @@ export function dressFrog(map: number, root: Group, life: Life) {
       critters(life, {
         make: (i) => duck(1.2, i === 0 ? '#ffd84a' : '#fff2a8'),
         count: 3,
-        path: { kind: 'line', from: [-4, 0.2, -4.4], to: [4, 0.2, -4.4] },
+        path: { kind: 'line', from: [-3, 0.17, -3.2], to: [3, 0.17, -3.2] },
         speed: 0.4,
         gait: 'swim',
         spacing: 0.12,
@@ -240,4 +246,5 @@ export function dressFrog(map: number, root: Group, life: Life) {
       break;
     }
   }
+  return afloat;
 }

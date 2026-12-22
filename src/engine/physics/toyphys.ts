@@ -27,6 +27,17 @@ export interface ToyPhys {
   ): void;
   world_clear(w: number): void;
   world_step(w: number, dt: number): number;
+  /** Pond water (water.rs): cells across, cells deep, half width, half depth. */
+  pool_new(nx: number, nz: number, rx: number, rz: number): number;
+  pool_free(p: number): void;
+  pool_texture(p: number): number;
+  pool_out(p: number): number;
+  pool_drop(p: number, x: number, z: number, r: number, power: number): void;
+  pool_floats(p: number, n: number): void;
+  pool_place(p: number, i: number, x: number, z: number, r: number, load: number): void;
+  pool_push(p: number, i: number, vy: number, sx: number, sz: number): void;
+  pool_wind(p: number, wind: number): void;
+  pool_step(p: number, dt: number): void;
 }
 
 /** Floats per body in the module's buffer (same as `STRIDE` in lib.rs). */
