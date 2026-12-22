@@ -26,6 +26,7 @@ import {
   smoothstep,
   unpackRGBToNormal,
   vec2,
+  vec3,
   vec4,
 } from 'three/tsl';
 import { type Camera, RenderPipeline, type Scene, type WebGPURenderer } from 'three/webgpu';
@@ -73,8 +74,9 @@ export function createAdvancedPost(
     aoPass.thickness.value = 0.6;
     disposers.push(aoPass);
     const occl = aoPass.getTextureNode().sample(screenUV).r;
-    const k = mix(float(0.55), float(1), occl);
-    let lit = colorTex.mul(vec4(k, k, k, 1));
+    // occluded corners go warm violet instead of grey: shadows with a colour keep the toys looking clean (D93)
+    const k = mix(vec3(0.56, 0.47, 0.6), vec3(1), occl);
+    let lit = colorTex.mul(vec4(k, 1));
 
     if (full) {
       const mr = scenePass.getTextureNode('metalrough');

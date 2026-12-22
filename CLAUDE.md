@@ -29,6 +29,7 @@
 | `pnpm bench` | 사용자 기기용 성능 측정 → JSON (`docs/HUMAN_INPUT.md`에 붙여넣기) |
 | `pnpm curriculum:verify` | `docs/CURRICULUM_VERIFY.md` 재생성 |
 | `pnpm machines:doc` | `docs/STATE_MACHINES.md` 재생성(전이표를 고쳤으면 실행) |
+| `pnpm physics:build` | Rust 물리(`native/toyphys`, D94)를 WebAssembly로 다시 빌드(Rust 필요, 고쳤으면 실행) |
 
 ## 폴더
 ```

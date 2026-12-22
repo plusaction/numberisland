@@ -1,5 +1,6 @@
 /** Shared diorama pieces for stage scenes: table base, camera, hit proxies, disposal. */
 import {
+  Color,
   CylinderGeometry,
   Group,
   InstancedMesh,
@@ -13,6 +14,7 @@ import {
 import { releaseTree } from '../../engine/geo/release';
 import { ball, disc, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
+import { playland } from '../../engine/scenery/playland';
 import {
   sandMaterial,
   tableMaterial,
@@ -134,16 +136,21 @@ const BEACH = '#ffe0ef';
 export type DioramaFloor = 'table' | 'sea' | 'cloud';
 
 const CLOUD_PUFFS = 26;
+/** The cloud sea is a clear sky blue and its puffs are tinted white, so it reads as sky and not as grey floor. */
+const CLOUD_SHEET = '#a9d4ff';
+const PUFF_TINTS = ['#ffffff', '#ffeaf4', '#e6f3ff', '#fff6e2'] as const;
 
-function floorOf(floor: DioramaFloor): Mesh[] {
+const tint = new Color();
+
+function floorOf(floor: DioramaFloor, ground: string): Object3D[] {
   if (floor === 'table') {
     const table = new Mesh(disc(30, 0.3, 64), tableMaterial('#c4936a'));
     table.position.y = -1.3;
     table.receiveShadow = true;
-    return [table];
+    return [table, playland(ground)];
   }
   if (floor === 'cloud') {
-    const sheet = new Mesh(disc(34, 0.3, 64), toyMaterial('#eef2ff', { finish: 'matte' }));
+    const sheet = new Mesh(disc(34, 0.3, 64), toyMaterial(CLOUD_SHEET, { finish: 'matte' }));
     sheet.position.y = -1.5;
     sheet.receiveShadow = true;
     // a ring of big soft puffs around the play top, rising out of the cloud sheet
@@ -156,6 +163,7 @@ function floorOf(floor: DioramaFloor): Mesh[] {
       m.makeScale(s * 1.4, s * 0.7, s);
       m.setPosition(Math.cos(a) * r, -1.4 + (i % 2) * 0.25, Math.sin(a) * r);
       puffs.setMatrixAt(i, m);
+      puffs.setColorAt(i, tint.set(PUFF_TINTS[i % PUFF_TINTS.length] as string));
     }
     puffs.receiveShadow = true;
     return [sheet, puffs];
@@ -174,11 +182,11 @@ function floorOf(floor: DioramaFloor): Mesh[] {
  * In the rainbow island's sea the play top is under a bright open sky: very pale pastels wash out to white
  * there, so they are deepened a little (D71). The first island's table stages keep their colours.
  */
-export const SEA_GROUND_MAX_L = 0.78;
+export const SEA_GROUND_MAX_L = 0.82;
 /** …and given at least this much colour, so a near-grey pastel still reads as pink, mint or lilac. */
 export const SEA_GROUND_MIN_SAT = 0.45;
 /** …but not more than this, so a darkened near-white stays a candy pastel rather than a loud colour. */
-export const SEA_GROUND_MAX_SAT = 0.62;
+export const SEA_GROUND_MAX_SAT = 0.58;
 const groundTone = (color: string, floor: DioramaFloor) =>
   floor !== 'table' ? capLightness(color, SEA_GROUND_MAX_L, SEA_GROUND_MIN_SAT, SEA_GROUND_MAX_SAT) : color;
 
@@ -199,7 +207,7 @@ export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: Dio
   rim.position.y = -0.95;
   rim.castShadow = true;
   g.add(rim);
-  g.add(...floorOf(floor));
+  g.add(...floorOf(floor, color));
   return g;
 }
 
@@ -257,7 +265,7 @@ export function mapDiorama(
   rim.position.y = -0.95;
   rim.castShadow = true;
   g.add(rim);
-  g.add(...floorOf(floor));
+  g.add(...floorOf(floor, color));
   return g;
 }
 

@@ -6,6 +6,7 @@
 import {
   ACESFilmicToneMapping,
   AgXToneMapping,
+  NeutralToneMapping,
   PCFShadowMap,
   SRGBColorSpace,
   WebGPURenderer,
@@ -62,10 +63,12 @@ export async function createRenderer(opts: RendererOptions): Promise<RendererHan
   const backend: Backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend
     ? 'webgpu'
     : 'webgl2';
-  // Tone mapping chosen by side-by-side comparison (DECISIONS D9); `?tm=agx` keeps the alternative for review.
+  // Khronos neutral keeps the toy colours as painted; ACES washed every pastel to white (side by side, D93,
+  // replaces D9). `?tm=agx` / `?tm=aces` keep the alternatives for review.
   const tm = new URLSearchParams(globalThis.location?.search ?? '').get('tm');
-  renderer.toneMapping = tm === 'agx' ? AgXToneMapping : ACESFilmicToneMapping;
-  renderer.toneMappingExposure = tm === 'agx' ? 1.05 : 0.95;
+  renderer.toneMapping =
+    tm === 'agx' ? AgXToneMapping : tm === 'aces' ? ACESFilmicToneMapping : NeutralToneMapping;
+  renderer.toneMappingExposure = tm === 'agx' ? 1.05 : tm === 'aces' ? 0.95 : 0.84;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap; // soft look via shadow.radius (PCFSoft removed in r18x)

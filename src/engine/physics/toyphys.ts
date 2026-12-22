@@ -1,0 +1,49 @@
+/**
+ * Loads the Rust physics module (`native/toyphys`: Rapier compiled to WebAssembly, D94). The gzipped module is
+ * inlined in this lazy chunk, so it works offline with no request of its own (P1).
+ */
+import gz from './toyphys.wasm.gz?inline';
+
+export interface ToyPhys {
+  readonly memory: WebAssembly.Memory;
+  world_new(): number;
+  world_free(w: number): void;
+  world_out(w: number): number;
+  world_live(w: number): number;
+  world_ground(w: number, y: number, radius: number): void;
+  world_clear_furniture(w: number): void;
+  /** ball, position, quaternion, half extents (a ball reads only the first as its radius). */
+  world_furniture(
+    w: number,
+    ball: number,
+    ...at: [number, number, number, number, number, number, number, number, number, number]
+  ): void;
+  /** kind, tag (comes back in the buffer), position, velocity, spin. */
+  world_spawn(
+    w: number,
+    kind: number,
+    tag: number,
+    ...v: [number, number, number, number, number, number, number, number, number]
+  ): void;
+  world_clear(w: number): void;
+  world_step(w: number, dt: number): number;
+}
+
+/** Floats per body in the module's buffer (same as `STRIDE` in lib.rs). */
+export const STRIDE = 10;
+
+let loading: Promise<WebAssembly.Module> | null = null;
+
+async function compile(): Promise<WebAssembly.Module> {
+  const raw = atob(gz.slice(gz.indexOf(',') + 1));
+  const packed = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+  // compiled off the main thread by the browser: no hitch while the child plays
+  return WebAssembly.compile(await new Response(stream).arrayBuffer());
+}
+
+export async function loadToyPhys(): Promise<ToyPhys> {
+  loading ??= compile();
+  const instance = await WebAssembly.instantiate(await loading, {});
+  return instance.exports as unknown as ToyPhys;
+}

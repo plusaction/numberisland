@@ -3,7 +3,20 @@
  * Owns resize, tier switching and renderer recovery after device/context loss (SPEC §6.5, §7.2).
  */
 
-import { color, mix, positionWorld, screenUV, smoothstep, uniform, vec3 } from 'three/tsl';
+import {
+  atan,
+  color,
+  mix,
+  positionWorld,
+  positionWorldDirection,
+  screenUV,
+  smoothstep,
+  texture,
+  time,
+  uniform,
+  vec2,
+  vec3,
+} from 'three/tsl';
 import {
   BackSide,
   Color,
@@ -12,6 +25,7 @@ import {
   HemisphereLight,
   Mesh,
   MeshBasicNodeMaterial,
+  type Node,
   PerspectiveCamera,
   PMREMGenerator,
   type RenderTarget,
@@ -46,6 +60,7 @@ import {
   waterSunDir,
   waterTime,
 } from './tsl/materials';
+import { noiseTexture } from './tsl/noise-texture';
 
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
@@ -66,7 +81,7 @@ export interface SkyPreset {
 }
 
 /** The least light a map mood may have: night maps become a soft dusk, never dark (D69). */
-export const MOOD_FLOOR = { sunI: 1.9, hemi: 0.42, skyTop: 0.34, skyBottom: 0.5 } as const;
+export const MOOD_FLOOR = { sunI: 2.5, hemi: 0.65, skyTop: 0.34, skyBottom: 0.5 } as const;
 
 const liftTmp = new Color();
 const liftHsl = { h: 0, s: 0, l: 0 };
@@ -108,16 +123,15 @@ export interface Grade {
 }
 
 /**
- * The open-sky look (V3 4.6, D88) for the rainbow island and the cloud city: a touch less exposure and sun (a
- * strong sun pushes pastels into the tone curve's white shoulder), much less flat sky fill and mirror light
- * (those lift every shadow towards white), fog pushed out so the sea or cloud stays coloured to the horizon.
+ * The open-sky look (V3 4.6, D88) for the rainbow island and the cloud city: a little less sun, flat sky fill and
+ * mirror light (those lift every shadow towards white; the neutral tone curve of D93 needs far less of a cut), fog pushed out so the sea or cloud stays coloured to the horizon.
  * The sun never drops below the mood floor, so nothing gets dark (D69). The horizon leans towards the sky top.
  */
 export const OPEN_SKY_GRADE: Readonly<Grade> = {
-  exposure: 0.92,
-  sun: 0.78,
-  hemi: 0.6,
-  env: 0.55,
+  exposure: 1.02,
+  sun: 0.86,
+  hemi: 0.8,
+  env: 0.8,
   fog: 2.2,
   sky: 0.75,
 };
@@ -137,6 +151,24 @@ export const SKIES = {
   sunset: { top: '#ffb8a8', bottom: '#ffe9b8' },
   night: { top: '#4b4f8f', bottom: '#b9a6f2' },
 } as const satisfies Record<string, SkyPreset>;
+
+/**
+ * Soft drifting clouds over the sky gradient (D93), looked up in the shared noise texture by viewing direction,
+ * so they stay in the sky when the camera turns. They take the horizon's colour, so a night sky gets lilac
+ * clouds and a sunset peach ones. The azimuth repeats a whole number of times: no seam behind the camera.
+ */
+function skyWithClouds(sky: Node<'vec3'>, horizon: Node<'color'>): Node<'vec3'> {
+  const d = positionWorldDirection;
+  const az = atan(d.x, d.z.negate()).div(Math.PI * 2);
+  const drift = time.mul(0.0012);
+  const at = vec2(az.mul(3).add(drift), d.y.mul(1.9));
+  const n = texture(noiseTexture(), at)
+    .b.mul(0.62)
+    .add(texture(noiseTexture(), at.mul(vec2(1, 1.3))).g.mul(0.38));
+  const band = smoothstep(-0.32, -0.02, d.y).mul(smoothstep(0.75, 0.3, d.y));
+  const cloud = smoothstep(0.5, 0.68, n).mul(band).mul(0.8);
+  return mix(sky, vec3(horizon.mul(0.4).add(0.6)), cloud);
+}
 
 export class RenderWorld {
   handle!: RendererHandle;
@@ -244,9 +276,6 @@ export class RenderWorld {
     this.applyTier();
     performance.mark('ni:backend-ready');
     this.dropEnvCache(); // cubes baked by a previous renderer are not valid on this one
-    // a recreated renderer starts at its default exposure: keep the grade
-    if (this.baseExposure >= 0)
-      this.renderer.toneMappingExposure = this.baseExposure * (this.grade?.exposure ?? 1);
     this.bakeEnvironment();
     performance.mark('ni:env-baked');
     // warm the physics chunk in the background so the first celebration already has bodies
@@ -335,8 +364,7 @@ export class RenderWorld {
       this.gradedLights = null;
     }
     this.grade = g;
-    if (this.baseExposure < 0) this.baseExposure = this.renderer.toneMappingExposure;
-    this.renderer.toneMappingExposure = this.baseExposure * (g?.exposure ?? 1);
+    this.applyExposure();
     if (this.scene.environment) this.scene.environmentIntensity = ENV_INTENSITY * (g?.env ?? 1);
     if (g && lightsNow) {
       const sunI = this.sun.intensity;
@@ -345,6 +373,13 @@ export class RenderWorld {
       this.sun.intensity = Math.max(sunI * g.sun, Math.min(sunI, MOOD_FLOOR.sunI));
       this.hemi.intensity *= this.gradeHemi(g);
     }
+  }
+
+  /** The low tier has no environment light, so its picture came out dull: a little more exposure makes up for it. */
+  private applyExposure() {
+    if (this.baseExposure < 0) this.baseExposure = this.renderer.toneMappingExposure;
+    const low = this.governor.tier === 'low' ? LOW_TIER_EXPOSURE : 1;
+    this.renderer.toneMappingExposure = this.baseExposure * (this.grade?.exposure ?? 1) * low;
   }
 
   /**
@@ -410,7 +445,7 @@ export class RenderWorld {
     this.bgBottom.value.set(sky.bottom);
     if (!this.bgSet) {
       const t = smoothstep(0.0, 1.0, screenUV.y.oneMinus());
-      this.scene.backgroundNode = mix(this.bgBottom, this.bgTop, t);
+      this.scene.backgroundNode = skyWithClouds(mix(this.bgBottom, this.bgTop, t), this.bgBottom);
       this.bgSet = true;
     }
     (this.scene.fog as Fog).color.set(sky.bottom);
@@ -488,8 +523,8 @@ export class RenderWorld {
       return this.physicsLoading ?? Promise.resolve();
     }
     this.physicsLoading = import('./physics/physics')
-      .then(({ createPhysicsFx }) => {
-        const fx = createPhysicsFx();
+      .then(({ createPhysicsFx }) => createPhysicsFx())
+      .then((fx) => {
         if (this.disposed) {
           fx.dispose();
           return;
@@ -557,6 +592,7 @@ export class RenderWorld {
 
   private applyTier() {
     const cfg = TIER_CONFIG[this.governor.tier];
+    this.applyExposure(); // also puts the grade back on a recreated renderer
     const cap = isMobile() ? Math.min(cfg.dprCap, MOBILE_DPR_CAP) : cfg.dprCap;
     this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, cap));
     this.renderer.shadowMap.enabled = cfg.shadows !== 'off';
@@ -795,5 +831,6 @@ export { PALETTE };
 const ENV_CACHE_MAX = 8;
 /** How strongly the baked sky lights glossy toys (a grade may scale it). */
 const ENV_INTENSITY = 0.6;
+const LOW_TIER_EXPOSURE = 1.2;
 /** Longest a scene teardown waits for a shader compile before letting go anyway. */
 const HOLD_MAX_MS = 15_000;

@@ -11,6 +11,9 @@ export const MAX_BOOST = 1.8;
 
 const v = new Vector3();
 const ws = new Vector3();
+const toCam = new Vector3();
+/** How far a plate stands out towards the camera, in digit heights (a plate is 1.3 high, so half is 0.65). */
+const PLATE_LIFT = 0.6;
 
 function shownDeep(o: { visible: boolean; parent: unknown } | null): boolean {
   for (let n = o; n; n = n.parent as typeof o) if (!n.visible) return false;
@@ -46,5 +49,9 @@ export function keepReadable(
     const cur = o.fit.scale.x;
     const next = Math.abs(want - cur) < 0.01 ? want : cur + (want - cur) * k;
     o.fit.scale.setScalar(next);
+    // a plate always faces the camera, so on a floor or a counter its edge dipped into the surface and the
+    // number was cut in half: slide it along the line of sight (same place on screen) clear of what it sits on
+    o.worldToLocal(toCam.copy(camera.position)).normalize();
+    o.fit.position.copy(toCam).multiplyScalar(o.size * next * PLATE_LIFT);
   });
 }

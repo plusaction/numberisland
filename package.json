@@ -28,6 +28,7 @@
     "fonts:subset": "node tools/subset-fonts.mjs",
     "sim:economy": "tsx tools/sim-economy.ts",
     "latency:doc": "node tools/latency-doc.mjs",
+    "physics:build": "tsx tools/build-physics.ts",
     "silhouette:diff": "tsx tools/silhouette-diff.ts"
   },
   "dependencies": {
@@ -41,7 +42,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "temporal-polyfill": "1.0.6",
-    "three": "0.187.0",
+    "three": "0.188.0",
     "valibot": "1.5.0",
     "zustand": "5.0.15"
   },
@@ -56,7 +57,7 @@
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-react": "6.1.2",
     "@vitest/coverage-v8": "5.0.5",
     "babel-plugin-react-compiler": "1.0.0",

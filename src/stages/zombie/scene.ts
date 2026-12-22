@@ -284,9 +284,9 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
     // are sized to fit inside the card (no plate spilling over the edge)
     // the sign takes its card's bright colour (blue −, pink +) — no dark ink on the cards
     const sign = new NumberLabel('-', { size: 0.7, badge: false });
-    sign.position.set(-0.47, -0.02, 0.45);
+    sign.position.set(-0.47, 0.06, 0.16);
     const label = new NumberLabel(1, { size: 0.78, placeColors: true, badge: false });
-    label.position.set(0.14, -0.02, 0.45);
+    label.position.set(0.14, 0.06, 0.16);
     const proxy = hitCylinder(0.95, 2.2, i);
     g.add(face, paper, sign, label, proxy);
     root.add(g);
@@ -376,10 +376,10 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
           c.label.set(mag);
           // two digits are a little smaller so they stay inside the card
           // (D69: two digits used to run into the sign — "−39" read as one smudge; now a clear gap)
-          c.label.scale.setScalar(mag >= 10 ? 0.7 : 1);
-          c.label.position.x = mag >= 10 ? 0.2 : 0.16;
-          c.sign.scale.setScalar(mag >= 10 ? 0.8 : 1);
-          c.sign.position.x = mag >= 10 ? -0.52 : -0.32;
+          c.label.scale.setScalar(mag >= 10 ? 0.82 : 1.15);
+          c.label.position.x = mag >= 10 ? 0.19 : 0.2;
+          c.sign.scale.setScalar(mag >= 10 ? 0.7 : 1);
+          c.sign.position.x = mag >= 10 ? -0.47 : -0.34;
           c.face.material = delta < 0 ? matMinus : matPlus;
           c.spring.impulse(7);
         }

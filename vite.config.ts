@@ -110,6 +110,8 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(appVersion()),
   },
   base: './',
+  // the Rust physics module is inlined in its lazy chunk (`?inline`), never requested on its own (P1, D94)
+  assetsInclude: ['**/*.wasm.gz'],
   plugins: [react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss(), offlineCache()],
   resolve: {
     // One three.js instance: addons import 'three', we use the WebGPU build (which re-exports core).

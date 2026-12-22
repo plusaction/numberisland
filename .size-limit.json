@@ -132,9 +132,9 @@
     "gzip": true
   },
   {
-    "name": "lazy: decorative physics",
+    "name": "lazy: decorative physics incl. the Rust module (Rapier → WebAssembly, D94; loaded after first paint, not on the low tier)",
     "path": "dist/assets/physics-*.js",
-    "limit": "4 kB",
+    "limit": "500 kB",
     "gzip": true
   }
 ]

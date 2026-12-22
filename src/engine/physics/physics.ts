@@ -1,19 +1,19 @@
 /**
- * Decorative rigid-body physics — a tiny purpose-built solver (no WASM, a few KB, zero load time).
- * D16: a general engine (Rapier, 1.7 MB gzipped) was measured and rejected for what is only eye candy.
+ * Decorative rigid-body physics: gems, candy, pebbles and drops. The solver is Rapier (Rust, compiled to
+ * WebAssembly in `native/toyphys`, D94); this file only throws the bodies in, tells the solver what is solid in
+ * the scene, and draws each kind as one InstancedMesh (one draw call).
  *
- * P5: physics never decides anything — answers are judged by the pure stage rules. Bodies are spheres for
- * collision (the 'coin' kind — the currency, shown as cut gems — settles upright on its point), bounce with restitution, slide with friction, roll
- * (angular velocity follows contact velocity), collide with each other (bounded O(n²), n ≤ 200), fall off the
- * diorama edge onto the play table, sleep when at rest and despawn after a few seconds. Each kind is one
- * InstancedMesh (one draw call); storage is preallocated typed arrays (no per-frame allocation).
+ * P5: physics never decides anything — answers are judged by the pure stage rules. If WebAssembly is missing
+ * the world keeps its particle effects and the game plays the same.
  */
 import {
+  Box3,
   Color,
   type ColorRepresentation,
   Group,
   InstancedMesh,
   Matrix4,
+  type Mesh,
   type Object3D,
   Quaternion,
   Vector3,
@@ -22,9 +22,12 @@ import {
 import { ball, gemGeo } from '../geo/shapes';
 import { GEM_COLORS } from '../palette';
 import { toyMaterial } from '../tsl/materials';
+import { loadToyPhys, STRIDE } from './toyphys';
 
 export type BurstKind = 'coin' | 'candy' | 'pebble' | 'drop';
+/** Index = the body kind in lib.rs (`SPECS`), which also holds the sizes, bounce and friction. */
 const KINDS: readonly BurstKind[] = ['coin', 'candy', 'pebble', 'drop'];
+const CAP: Record<BurstKind, number> = { coin: 70, candy: 60, pebble: 50, drop: 60 };
 
 export interface PhysicsFx {
   readonly object: Object3D;
@@ -38,17 +41,65 @@ export interface PhysicsFx {
   readonly live: number;
 }
 
-const MAX = 200;
-const LIFE = 5;
-const G = -9.81;
-const SPEC: Record<BurstKind, { r: number; e: number; mu: number; cap: number }> = {
-  coin: { r: 0.12, e: 0.35, mu: 0.5, cap: 60 },
-  candy: { r: 0.12, e: 0.55, mu: 0.3, cap: 50 },
-  pebble: { r: 0.1, e: 0.4, mu: 0.6, cap: 40 },
-  drop: { r: 0.07, e: 0.1, mu: 0.8, cap: 50 },
-};
+/** At most this many things of the scene are solid at once: the nearest ones to the burst. */
+const MAX_FURNITURE = 64;
+/** Shapes that a box or a ball stands in for well; a ring or a bowl would get an invisible lid. */
+const BOXY = new Set(['BoxGeometry', 'RoundedBoxGeometry', 'CylinderGeometry', 'CapsuleGeometry']);
 
-export function createPhysicsFx(): PhysicsFx {
+interface Solid {
+  ball: boolean;
+  at: Vector3;
+  rot: Quaternion;
+  half: Vector3;
+  d: number;
+}
+
+/**
+ * The solid things around a burst: toys, benches, counters, monsters. Read from the scene as it stands when
+ * the burst starts (celebrations are short), so scenes need not declare anything.
+ */
+export function furnitureOf(scene: Object3D, from: Vector3Like, skip?: Object3D): Solid[] {
+  const out: Solid[] = [];
+  const box = new Box3();
+  const local = new Vector3();
+  const visit = (o: Object3D) => {
+    if (!o.visible || o === skip) return;
+    for (const c of o.children) visit(c);
+    const mesh = o as Mesh;
+    if (!mesh.isMesh || (o as InstancedMesh).isInstancedMesh || !mesh.castShadow) return;
+    const type = mesh.geometry.type;
+    const ballish = type === 'SphereGeometry';
+    if (!ballish && !BOXY.has(type)) return;
+    mesh.geometry.computeBoundingBox();
+    box.copy(mesh.geometry.boundingBox as Box3);
+    const at = new Vector3();
+    const rot = new Quaternion();
+    const scale = new Vector3();
+    mesh.updateWorldMatrix(true, false);
+    mesh.matrixWorld.decompose(at, rot, scale);
+    const half = box.getSize(new Vector3()).multiply(scale).multiplyScalar(0.5);
+    half.set(Math.abs(half.x), Math.abs(half.y), Math.abs(half.z));
+    const size = half.length();
+    if (!(size > 0.2 && size < 6) || Math.min(half.x, half.y, half.z) < 0.01) return;
+    at.copy(box.getCenter(local)).applyMatrix4(mesh.matrixWorld);
+    // a burst starts inside the thing that caused it (a caught fish, a happy monster): that one is not solid
+    local.set(from.x, from.y, from.z).sub(at).applyQuaternion(rot.clone().invert());
+    if (
+      Math.abs(local.x) < half.x + 0.35 &&
+      Math.abs(local.y) < half.y + 0.35 &&
+      Math.abs(local.z) < half.z + 0.35
+    )
+      return;
+    const even = Math.max(half.x, half.y, half.z) < Math.min(half.x, half.y, half.z) * 1.15;
+    out.push({ ball: ballish && even, at, rot, half, d: local.length() - size });
+  };
+  visit(scene);
+  return out.sort((a, b) => a.d - b.d).slice(0, MAX_FURNITURE);
+}
+
+export async function createPhysicsFx(): Promise<PhysicsFx> {
+  const phys = await loadToyPhys();
+  const w = phys.world_new();
   const root = new Group();
   root.name = 'physics-fx';
   const meshes: Record<BurstKind, InstancedMesh> = {
@@ -56,11 +107,11 @@ export function createPhysicsFx(): PhysicsFx {
     coin: new InstancedMesh(
       gemGeo(0.13),
       toyMaterial('#ffffff', { roughness: 0.06, rimStrength: 0.35 }),
-      SPEC.coin.cap,
+      CAP.coin,
     ),
-    candy: new InstancedMesh(ball(0.12, 14), toyMaterial('#ffffff'), SPEC.candy.cap),
-    pebble: new InstancedMesh(ball(0.1, 8), toyMaterial('#cfc4b6', { finish: 'matte' }), SPEC.pebble.cap),
-    drop: new InstancedMesh(ball(0.07, 10), toyMaterial('#7fdcf0', { roughness: 0.05 }), SPEC.drop.cap),
+    candy: new InstancedMesh(ball(0.12, 14), toyMaterial('#ffffff'), CAP.candy),
+    pebble: new InstancedMesh(ball(0.1, 8), toyMaterial('#cfc4b6', { finish: 'matte' }), CAP.pebble),
+    drop: new InstancedMesh(ball(0.07, 10), toyMaterial('#7fdcf0', { roughness: 0.05 }), CAP.drop),
   };
   const white = new Color('#ffffff');
   for (const k of KINDS) {
@@ -68,197 +119,86 @@ export function createPhysicsFx(): PhysicsFx {
     m.castShadow = true;
     m.frustumCulled = false; // bodies move every frame; their bounds would need recomputing each frame
     m.count = 0;
-    for (let i = 0; i < SPEC[k].cap; i++) m.setColorAt(i, white);
+    for (let i = 0; i < CAP[k]; i++) m.setColorAt(i, white);
     root.add(m);
   }
 
-  // structure-of-arrays body storage
-  const kind = new Uint8Array(MAX);
-  const pos = new Float32Array(MAX * 3);
-  const vel = new Float32Array(MAX * 3);
-  const rot = new Float32Array(MAX * 4);
-  const spin = new Float32Array(MAX * 3);
-  const age = new Float32Array(MAX);
-  const asleep = new Uint8Array(MAX);
-  const colorOf: Color[] = Array.from({ length: MAX }, () => new Color('#ffffff'));
-  let n = 0;
-  let groundY = 0;
-  let groundR = 7;
+  let live = 0;
+  let disposed = false;
   let seed = 1;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-
-  const removeAt = (i: number) => {
-    const last = n - 1;
-    if (i !== last) {
-      kind[i] = kind[last] as number;
-      pos.copyWithin(i * 3, last * 3, last * 3 + 3);
-      vel.copyWithin(i * 3, last * 3, last * 3 + 3);
-      rot.copyWithin(i * 4, last * 4, last * 4 + 4);
-      spin.copyWithin(i * 3, last * 3, last * 3 + 3);
-      age[i] = age[last] as number;
-      asleep[i] = asleep[last] as number;
-      (colorOf[i] as Color).copy(colorOf[last] as Color);
-    }
-    n--;
-  };
-  const countOf = (k: BurstKind) => {
-    let c = 0;
-    const id = KINDS.indexOf(k);
-    for (let i = 0; i < n; i++) if (kind[i] === id) c++;
-    return c;
-  };
-
+  const tint = new Color();
   const q = new Quaternion();
-  const dq = new Quaternion();
-  const axis = new Vector3();
-  const m4 = new Matrix4();
   const p = new Vector3();
   const s = new Vector3();
-  const flat = new Quaternion();
+  const m4 = new Matrix4();
 
-  const fx: PhysicsFx = {
+  return {
     object: root,
     get live() {
-      return n;
+      return live;
     },
     setGround(y, radius) {
-      groundY = y;
-      groundR = radius;
+      if (!disposed) phys.world_ground(w, y, radius);
     },
     burst(k, at, count, colors) {
-      const id = KINDS.indexOf(k);
+      if (disposed) return;
+      phys.world_clear_furniture(w);
+      if (root.parent)
+        for (const f of furnitureOf(root.parent, at, root))
+          phys.world_furniture(
+            w,
+            f.ball ? 1 : 0,
+            f.at.x,
+            f.at.y,
+            f.at.z,
+            f.rot.x,
+            f.rot.y,
+            f.rot.z,
+            f.rot.w,
+            f.half.x,
+            f.half.y,
+            f.half.z,
+          );
+      const pal = colors?.length ? colors : k === 'coin' ? GEM_COLORS : ['#ffffff'];
       for (let c = 0; c < count; c++) {
-        // per-kind cap and global cap: recycle the oldest body
-        if (countOf(k) >= SPEC[k].cap || n >= MAX) {
-          let oldest = -1;
-          for (let i = 0; i < n; i++)
-            if (kind[i] === id && (oldest < 0 || (age[i] ?? 0) > (age[oldest] ?? 0))) oldest = i;
-          if (oldest < 0) return;
-          removeAt(oldest);
-        }
-        const i = n++;
         const a = rand() * Math.PI * 2;
         const sp = 1.2 + rand() * 2.2;
-        kind[i] = id;
-        pos.set([at.x + Math.cos(a) * 0.2, at.y + rand() * 0.3, at.z + Math.sin(a) * 0.2], i * 3);
-        vel.set([Math.cos(a) * sp, 3 + rand() * 3, Math.sin(a) * sp], i * 3);
-        q.setFromAxisAngle(axis.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(), rand() * 6);
-        rot.set([q.x, q.y, q.z, q.w], i * 4);
-        spin.set([rand() * 10 - 5, rand() * 10 - 5, rand() * 10 - 5], i * 3);
-        age[i] = 0;
-        asleep[i] = 0;
-        const pal = colors?.length ? colors : k === 'coin' ? GEM_COLORS : undefined;
-        (colorOf[i] as Color).set(pal ? (pal[(c + n) % pal.length] as ColorRepresentation) : '#ffffff');
+        // a little fountain; each body carries its colour (24-bit fits a float exactly) as its tag
+        phys.world_spawn(
+          w,
+          KINDS.indexOf(k),
+          tint.set(pal[c % pal.length] as ColorRepresentation).getHex(),
+          at.x + Math.cos(a) * 0.2,
+          at.y + rand() * 0.3,
+          at.z + Math.sin(a) * 0.2,
+          Math.cos(a) * sp,
+          3 + rand() * 3,
+          Math.sin(a) * sp,
+          rand() * 10 - 5,
+          rand() * 10 - 5,
+          rand() * 10 - 5,
+        );
       }
+      live = phys.world_live(w);
     },
     step(dt) {
-      if (n === 0) return;
-      const h = Math.min(dt, 1 / 30);
-      // integrate + ground/table contacts
-      for (let i = n - 1; i >= 0; i--) {
-        age[i] = (age[i] ?? 0) + h;
-        const o = i * 3;
-        if ((age[i] ?? 0) > LIFE || (pos[o + 1] ?? 0) < groundY - 6) {
-          removeAt(i);
-          continue;
-        }
-        if (asleep[i]) continue;
-        const spec = SPEC[KINDS[kind[i] ?? 0] as BurstKind];
-        vel[o + 1] = (vel[o + 1] ?? 0) + G * h;
-        pos[o] = (pos[o] ?? 0) + (vel[o] ?? 0) * h;
-        pos[o + 1] = (pos[o + 1] ?? 0) + (vel[o + 1] ?? 0) * h;
-        pos[o + 2] = (pos[o + 2] ?? 0) + (vel[o + 2] ?? 0) * h;
-        const onSlab = Math.hypot(pos[o] ?? 0, pos[o + 2] ?? 0) < groundR;
-        const floor = (onSlab ? groundY : groundY - 1.2) + spec.r;
-        if ((pos[o + 1] ?? 0) < floor) {
-          pos[o + 1] = floor;
-          if ((vel[o + 1] ?? 0) < 0) vel[o + 1] = -(vel[o + 1] ?? 0) * spec.e;
-          if (Math.abs(vel[o + 1] ?? 0) < 0.4) vel[o + 1] = 0;
-          // friction on the tangential velocity, and rolling: spin = up × v / r
-          const f = Math.max(0, 1 - spec.mu * 6 * h);
-          vel[o] = (vel[o] ?? 0) * f;
-          vel[o + 2] = (vel[o + 2] ?? 0) * f;
-          spin[o] = (vel[o + 2] ?? 0) / spec.r;
-          spin[o + 1] = (spin[o + 1] ?? 0) * f;
-          spin[o + 2] = -(vel[o] ?? 0) / spec.r;
-          const speed = Math.hypot(vel[o] ?? 0, vel[o + 1] ?? 0, vel[o + 2] ?? 0);
-          if (speed < 0.05 && (age[i] ?? 0) > 0.5) asleep[i] = 1;
-        }
-        // orientation
-        const r4 = i * 4;
-        q.set(rot[r4] ?? 0, rot[r4 + 1] ?? 0, rot[r4 + 2] ?? 0, rot[r4 + 3] ?? 1);
-        const w = Math.hypot(spin[o] ?? 0, spin[o + 1] ?? 0, spin[o + 2] ?? 0);
-        if (w > 1e-4) {
-          dq.setFromAxisAngle(
-            axis.set((spin[o] ?? 0) / w, (spin[o + 1] ?? 0) / w, (spin[o + 2] ?? 0) / w),
-            w * h,
-          );
-          q.premultiply(dq);
-        }
-        // gems settle upright (table up) once they are rolling slowly on the ground
-        if (kind[i] === 0 && (vel[o + 1] ?? 0) === 0) q.slerp(flat, Math.min(1, h * 6));
-        rot.set([q.x, q.y, q.z, q.w], r4);
-      }
-      // body-body: push apart + exchange normal velocity (equal masses)
-      for (let i = 0; i < n; i++) {
-        const oi = i * 3;
-        const ri = SPEC[KINDS[kind[i] ?? 0] as BurstKind].r;
-        for (let j = i + 1; j < n; j++) {
-          const oj = j * 3;
-          const dx = (pos[oj] ?? 0) - (pos[oi] ?? 0);
-          const dy = (pos[oj + 1] ?? 0) - (pos[oi + 1] ?? 0);
-          const dz = (pos[oj + 2] ?? 0) - (pos[oi + 2] ?? 0);
-          const rr = ri + SPEC[KINDS[kind[j] ?? 0] as BurstKind].r;
-          const d2 = dx * dx + dy * dy + dz * dz;
-          if (d2 >= rr * rr || d2 < 1e-10) continue;
-          const d = Math.sqrt(d2);
-          const nx = dx / d;
-          const ny = dy / d;
-          const nz = dz / d;
-          const push = (rr - d) / 2;
-          pos[oi] = (pos[oi] ?? 0) - nx * push;
-          pos[oi + 1] = (pos[oi + 1] ?? 0) - ny * push;
-          pos[oi + 2] = (pos[oi + 2] ?? 0) - nz * push;
-          pos[oj] = (pos[oj] ?? 0) + nx * push;
-          pos[oj + 1] = (pos[oj + 1] ?? 0) + ny * push;
-          pos[oj + 2] = (pos[oj + 2] ?? 0) + nz * push;
-          const rv =
-            ((vel[oj] ?? 0) - (vel[oi] ?? 0)) * nx +
-            ((vel[oj + 1] ?? 0) - (vel[oi + 1] ?? 0)) * ny +
-            ((vel[oj + 2] ?? 0) - (vel[oi + 2] ?? 0)) * nz;
-          if (rv < 0) {
-            const jn = (-(1 + 0.4) * rv) / 2;
-            vel[oi] = (vel[oi] ?? 0) - jn * nx;
-            vel[oi + 1] = (vel[oi + 1] ?? 0) - jn * ny;
-            vel[oi + 2] = (vel[oi + 2] ?? 0) - jn * nz;
-            vel[oj] = (vel[oj] ?? 0) + jn * nx;
-            vel[oj + 1] = (vel[oj + 1] ?? 0) + jn * ny;
-            vel[oj + 2] = (vel[oj + 2] ?? 0) + jn * nz;
-            asleep[i] = 0;
-            asleep[j] = 0;
-          }
-        }
-      }
-      // upload instances: live bodies packed per kind
+      if (live === 0 || disposed) return;
+      live = phys.world_step(w, dt);
+      // the module's memory may have grown: look at the buffer afresh
+      const out = new Float32Array(phys.memory.buffer, phys.world_out(w), live * STRIDE);
       const counts = [0, 0, 0, 0];
-      for (let i = 0; i < n; i++) {
-        const k = kind[i] ?? 0;
-        const m = meshes[KINDS[k] as BurstKind];
-        const o = i * 3;
-        const life = age[i] ?? 0;
-        const shrink = life > LIFE - 0.6 ? Math.max(0.01, (LIFE - life) / 0.6) : 1;
-        m4.compose(
-          p.set(pos[o] ?? 0, pos[o + 1] ?? 0, pos[o + 2] ?? 0),
-          q.set(rot[i * 4] ?? 0, rot[i * 4 + 1] ?? 0, rot[i * 4 + 2] ?? 0, rot[i * 4 + 3] ?? 1),
-          s.setScalar(shrink),
-        );
-        const idx = counts[k] ?? 0;
-        counts[k] = idx + 1;
-        m.setMatrixAt(idx, m4);
-        m.setColorAt(idx, colorOf[i] as Color);
+      for (let i = 0; i < live; i++) {
+        const [kind = 0, tag = 0, scale = 1, x = 0, y = 0, z = 0, qx = 0, qy = 0, qz = 0, qw = 1] =
+          out.subarray(i * STRIDE, (i + 1) * STRIDE);
+        const m = meshes[KINDS[kind] as BurstKind];
+        const idx = counts[kind] ?? 0;
+        counts[kind] = idx + 1;
+        m.setMatrixAt(idx, m4.compose(p.set(x, y, z), q.set(qx, qy, qz, qw), s.setScalar(scale)));
+        m.setColorAt(idx, tint.setHex(tag));
       }
       KINDS.forEach((k, id) => {
         const m = meshes[k];
@@ -268,16 +208,19 @@ export function createPhysicsFx(): PhysicsFx {
       });
     },
     clear() {
-      n = 0;
+      if (!disposed) phys.world_clear(w);
+      live = 0;
       for (const k of KINDS) meshes[k].count = 0;
     },
     dispose() {
-      n = 0;
+      if (disposed) return;
+      disposed = true;
+      live = 0;
+      phys.world_free(w);
       for (const k of KINDS) {
         meshes[k].removeFromParent();
         meshes[k].dispose();
       }
     },
   };
-  return fx;
 }
