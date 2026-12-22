@@ -83,7 +83,10 @@ async function enter(page: Page, id: string) {
   let calm = 0;
   for (let k = 0; k < 240 && calm < 2; k++) {
     const skip = page.getByTestId('skip-tutorial');
-    if (await skip.isVisible().catch(() => false)) await skip.click({ timeout: 2000 }).catch(() => {});
+    // a plain DOM click, not `skip.click()`: when the tutorial ends by itself in the middle of Playwright's
+    // click, its hit-target guard stays on the page and swallows every later press (1 run in 20)
+    if (await skip.isVisible().catch(() => false))
+      await skip.dispatchEvent('click', undefined, { timeout: 2000 }).catch(() => {});
     const ok = await page.evaluate(() => {
       const i = (
         globalThis as unknown as { __stage?: StageHook & { info(): { session?: string } } }

@@ -231,8 +231,8 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       });
       label.centreOn(0, put ? 0.16 : 0.12, 0, 0.35);
       g.add(label);
-      const proxy = hitCylinder(0.5, 0.9, k.id);
-      proxy.position.y = 0.35;
+      const proxy = hitCylinder(0.5, 0.34, k.id); // low: a tall one hid the key behind it (+10 gave −10)
+      proxy.position.y = 0.17;
       g.add(proxy);
       proxies.push(proxy);
       const col = i % n;

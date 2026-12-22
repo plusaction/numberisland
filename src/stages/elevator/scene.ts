@@ -241,8 +241,8 @@ export function createElevatorScene(
       });
       label.centreOn(0, 0.16, 0, 0.45);
       g.add(label);
-      const proxy = hitCylinder(0.5, 0.9, k.id);
-      proxy.position.y = 0.35;
+      const proxy = hitCylinder(0.5, 0.34, k.id); // low: a tall one hid the key behind it (+10 gave −10)
+      proxy.position.y = 0.17;
       g.add(proxy);
       proxies.push(proxy);
       const row = up ? 0 : 1;

@@ -78,7 +78,14 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   const afloat = dressFrog(env.map, root, env.life);
 
   // the pond: an oval of living water with a sandy bank, long enough for the number line (D97)
-  const pond = createPond(root, look, FROG_WEATHER[env.map] ?? 'calm', LINE_Z, ctx.reducedMotion);
+  const pond = createPond(
+    root,
+    look,
+    FROG_WEATHER[env.map] ?? 'calm',
+    LINE_Z,
+    ctx.reducedMotion,
+    world.governor.tier !== 'low',
+  );
   pond.drift(afloat);
 
   const green = frogModel(1);

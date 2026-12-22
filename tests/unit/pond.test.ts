@@ -130,6 +130,19 @@ describe('[D97] 연못 물결 (Rust 물결 계산)', () => {
     expect((await loadToyPhys()).pool_new).toBeTypeOf('function');
   });
 
+  it('without the solver (low tier) the pond is simply calm: pads stay where they belong', async () => {
+    const p = createPool(RX, RZ, false);
+    await p.loading;
+    expect(p.ready).toBe(false);
+    p.floats(1);
+    p.place(0, 2, 1, 0.5, 0.04);
+    p.drop(0, 0, 1, 3);
+    p.push(0, -2);
+    p.step(1 / 60);
+    expect(p.at(0, f)).toEqual({ x: 2, y: 0, z: 1, sx: 0, sz: 0 });
+    p.dispose();
+  });
+
   it('koi stay in the pond, and dart away from a splash', () => {
     const koi = createKoi([
       ['#fff', '#f80'],

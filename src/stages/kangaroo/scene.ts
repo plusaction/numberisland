@@ -262,8 +262,8 @@ export function createKangarooScene(
       });
       label.centreOn(0, 0.14, 0, 0.35);
       g.add(label);
-      const proxy = hitCylinder(0.52, 0.8, k.id);
-      proxy.position.y = 0.3;
+      const proxy = hitCylinder(0.5, 0.34, k.id); // low: a tall one hid the key behind it (+10 gave −10)
+      proxy.position.y = 0.17;
       g.add(proxy);
       proxies.push(proxy);
       const col = i % n;

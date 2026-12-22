@@ -106,9 +106,10 @@ export function createPond(
   weather: PondWeather,
   centreZ: number,
   still: boolean,
+  solve: boolean,
 ) {
   const rng = createRng(`pond-${look.water[0]}`);
-  const pool = createPool(RX, RZ);
+  const pool = createPool(RX, RZ, solve);
   const koi = createKoi(KOI);
 
   // the bank: rises out of the scenery, dips under the water — so the waterline itself moves with the waves

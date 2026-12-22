@@ -46,8 +46,11 @@ export interface Pool {
 const NX = 160;
 const FLOAT_STRIDE = 5;
 
-/** An elliptical pond with half axes `rx`, `rz`; every position is measured from its middle. */
-export function createPool(rx: number, rz: number): Pool {
+/**
+ * An elliptical pond with half axes `rx`, `rz`; every position is measured from its middle. With `solve` off
+ * (the low tier) the solver is never loaded and the water stays calm.
+ */
+export function createPool(rx: number, rz: number, solve = true): Pool {
   const nz = Math.max(16, Math.round((NX * rz) / rx));
   const data = new Uint16Array(NX * nz * 4);
   const texture = new DataTexture(data, NX, nz, RGBAFormat, HalfFloatType);
@@ -66,10 +69,9 @@ export function createPool(rx: number, rz: number): Pool {
   let out = new Float32Array(0);
   let homes: { x: number; z: number; r: number; load: number }[] = [];
 
-  const loading = import('../physics/toyphys')
-    .then(({ loadToyPhys }) => loadToyPhys())
+  const loading = (solve ? import('../physics/toyphys').then((m) => m.loadToyPhys()) : Promise.resolve(null))
     .then((m) => {
-      if (gone) return;
+      if (gone || !m) return;
       phys = m;
       p = m.pool_new(NX, nz, rx, rz);
       m.pool_wind(p, breeze);
