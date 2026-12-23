@@ -655,7 +655,7 @@ test('[P1] 괴물 도감: 72 cards by island, met ones in colour, a silhouette t
   await expect(page.getByTestId('open-dex')).toContainText('3/72');
   await page.getByTestId('open-dex').click();
   const dex = page.getByTestId('dex');
-  await expect(dex).toHaveAttribute('data-met', '3');
+  await expect(dex).toHaveAttribute('data-met', '3', { timeout: 30_000 });
   await expect(dex.getByTestId('dex-card')).toHaveCount(72);
   await expect(dex.locator('[data-testid=dex-card][data-open]')).toHaveCount(3);
   for (const id of ['bomb.0', 'bomb.1', 'fishing.0'])

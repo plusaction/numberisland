@@ -75,6 +75,21 @@ for (const vp of VPS)
           }
           // the scene's own roll-ins (a train arriving) run on frame time, slow in the software renderer
           await page.waitForTimeout(moment === 'later' ? 2400 : 900);
+          // …and measure only once nothing moves any more: lamps popping up, a train still rolling in
+          let still = '';
+          for (let k = 0; k < 12; k++) {
+            const now = await page.evaluate(() => {
+              // biome-ignore lint/suspicious/noExplicitAny: test hook
+              const a = (globalThis as any).__stage?.audit?.();
+              type L = { text: string; glyphPx: number; x: number };
+              return ((a?.labels ?? []) as L[])
+                .map((l) => `${l.text}:${Math.round(l.glyphPx / 2)}:${Math.round(l.x / 12)}`)
+                .join('|');
+            });
+            if (now === still) break;
+            still = now;
+            await page.waitForTimeout(900);
+          }
           const data = await page.evaluate((hudSel) => {
             // biome-ignore lint/suspicious/noExplicitAny: test hook
             const s = (globalThis as any).__stage;
