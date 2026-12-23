@@ -94,3 +94,12 @@ export async function openTreasure(page: Page) {
   await page.getByTestId('open-treasure').click();
   await page.getByTestId('treasure').waitFor({ timeout: 30_000 });
 }
+
+/** Skip the boat trip, unless the boat has already arrived by itself (a few seconds; slow machines click late). */
+export async function skipTrip(page: Page) {
+  await page
+    .getByTestId('boat-skip')
+    .click({ timeout: 10_000 })
+    .catch(() => {});
+  await page.getByTestId('boat-trip').waitFor({ state: 'detached', timeout: 30_000 });
+}

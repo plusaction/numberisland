@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors, openGrownUp, openTreasure, startFresh, throughPlacement, url } from './helpers';
+import {
+  collectErrors,
+  openGrownUp,
+  openTreasure,
+  skipTrip,
+  startFresh,
+  throughPlacement,
+  url,
+} from './helpers';
 
 test('[G7] hub: 8 portals selectable by keyboard, info card + medals, intro and back', async ({
   page,
@@ -427,7 +435,7 @@ test('[D64] the boat: locked until each of the 8 games is played once, then it s
   await expect(page.getByTestId('boat-ready')).toBeVisible();
   await page.getByTestId('boat-go').click();
   await expect(page.getByTestId('boat-trip')).toBeVisible();
-  await page.getByTestId('boat-skip').click();
+  await skipTrip(page);
   await expect
     .poll(() => page.evaluate(() => (globalThis as unknown as St).__store.getState().selected))
     .toBe('frog');
@@ -445,7 +453,7 @@ test('[D64] the boat: locked until each of the 8 games is played once, then it s
   // and back home again
   await page.getByTestId('boat').click();
   await page.getByTestId('sail-1').click();
-  await page.getByTestId('boat-skip').click();
+  await skipTrip(page);
   await expect
     .poll(() => page.evaluate(() => (globalThis as unknown as St).__store.getState().selected))
     .toBe('bomb');
@@ -468,7 +476,7 @@ test('[D66] the grown-up switch "모든 섬 열기" opens the boat at once, with
   await expect(boat).toHaveAttribute('data-open', 'true', { timeout: 20_000 });
   await expect(page.getByTestId('boat-ready')).toBeVisible({ timeout: 20_000 });
   await page.getByTestId('boat-go').click();
-  await page.getByTestId('boat-skip').click();
+  await skipTrip(page);
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'frog', { timeout: 30_000 });
   // two islands to sail to from here (D102): one key, then "where to?"; Esc closes it, the choice sails
   await page.getByTestId('boat').click();
@@ -478,7 +486,7 @@ test('[D66] the grown-up switch "모든 섬 열기" opens the boat at once, with
   await expect(page.getByTestId('boat')).toBeFocused();
   await page.getByTestId('boat').click();
   await page.getByTestId('sail-3').click();
-  await page.getByTestId('boat-skip').click();
+  await skipTrip(page);
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'elevator', { timeout: 30_000 });
 });
 
