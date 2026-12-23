@@ -48,7 +48,7 @@ const measure = (p: number, mode: Mode) => {
   };
 };
 
-describe('[V7] 레이스 터보: 쌩쌩과 방패는 서로 다른 것을 얻는다', () => {
+describe('[G3:race] [V7] 레이스 터보: 쌩쌩과 방패는 서로 다른 것을 얻는다', () => {
   for (const p of [0.6, 0.8, 0.95])
     it(`accuracy ${p}`, () => {
       const dash = measure(p, 'dash');

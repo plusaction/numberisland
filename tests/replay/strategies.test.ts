@@ -17,6 +17,8 @@ import { parcelModule } from '../../src/stages/parcel/index';
 import { deliverPlan } from '../../src/stages/parcel/rules';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { COUNT_MAX, countable, solvePizza } from '../../src/stages/pizza/rules';
+import { submarineModule } from '../../src/stages/submarine/index';
+import { subPlan } from '../../src/stages/submarine/rules';
 import type { Any } from './stage-noise';
 
 /**
@@ -27,6 +29,7 @@ import type { Any } from './stage-noise';
  *
  * Measured and left out (V3 V2): 💣 bomb and 🟢 slime have a second right answer on only 8 % / 7 % of
  * puzzles (the rest is the same cuts or merges in another order).
+ * 🐚 shells is left out as well: which take-away comes first is only an order.
  * 🏁 race's turbo choice was dominated and is even now: `race-turbo.test.ts` measures it (V7).
  */
 
@@ -81,6 +84,13 @@ const keyFor = (list: { id: number; step: number }[], step: number) => {
   const k = list.find((x) => x.step === step);
   if (!k) throw new Error(`no key ${step}`);
   return k.id;
+};
+
+/** The lamp with the smallest `cost`, then the keys from there and the light. */
+const dive = (s: Any, cost: (lamp: number) => number): Any[] => {
+  const lamps = s.puzzle.lamps as number[];
+  const id = lamps.reduce((best, l, i) => (cost(l) < cost(lamps[best] as number) ? i : best), 0);
+  return [{ t: 'lamp', id }, ...subPlan({ ...s, phase: 'play', depth: lamps[id] as number })];
 };
 
 const CASES: Case[] = [
@@ -206,6 +216,13 @@ const CASES: Case[] = [
     fill: true,
     a: { name: '10이 되는 짝을 먼저', plan: (s) => octopusPlan(s) },
     b: { name: '앞에서부터 차례로', plan: (s) => octopusPlan(s, [0, 1]) },
+  },
+  {
+    stage: 'submarine',
+    mod: submarineModule,
+    ready: (s) => s.phase === 'pick' || s.phase === 'play',
+    a: { name: '어림해서 가장 가까운 등불부터', plan: (s) => dive(s, (l) => Math.abs(l - s.puzzle.answer)) },
+    b: { name: '늘 맨 위 등불에서 10씩, 1씩', plan: (s) => dive(s, (l) => l) },
   },
 ];
 
