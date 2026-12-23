@@ -18,7 +18,7 @@ import { decorOpen, feedFriend, friendStage, snacksLeft } from '../src/domain/me
 import { defaultProfile, type Profile } from '../src/domain/profile';
 import { type ApplyOutcome, applyRoundResult, rankFor } from '../src/domain/progression/progression';
 import { createRng } from '../src/domain/rng/rng';
-import { ISLAND_STAGES, PLAYABLE, STAGE_STEP_CAP, type StageId } from '../src/domain/stage/types';
+import { islandOf, PLAYABLE, STAGE_STEP_CAP, type StageId } from '../src/domain/stage/types';
 import { openGift } from '../src/domain/tomorrow';
 import { TOY_IDS } from '../src/domain/toys';
 import { type Any, MODULES, noise } from '../tests/replay/stage-noise';
@@ -104,7 +104,7 @@ function playRound(stage: StageId, profile: Profile, seed: string, accuracy: num
 
 /** The stage a child picks next: the first island in order, then everything open, least-played first. */
 function pickStage(p: Profile, rng: ReturnType<typeof createRng>): StageId {
-  const open = PLAYABLE.filter((s) => islandOpen(p, ISLAND_STAGES[2].includes(s) ? 2 : 1));
+  const open = PLAYABLE.filter((s) => islandOpen(p, islandOf(s)));
   const least = Math.min(...open.map((s) => p.stageStats[s].plays));
   const fresh = open.filter((s) => p.stageStats[s].plays === least);
   // mostly the least-played (curiosity), sometimes a favourite again

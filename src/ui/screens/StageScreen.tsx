@@ -91,7 +91,12 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     const t0 = performance.now();
     return () => {
       const p = store.getState().profile;
-      if (p) store.getState().setProfile(addPlayTime(p, performance.now() - t0, new Date().toISOString()));
+      if (p)
+        store
+          .getState()
+          .setProfile(
+            addPlayTime(p, performance.now() - t0, new Date().toISOString(), new Date().getTimezoneOffset()),
+          );
     };
   }, [store]);
 

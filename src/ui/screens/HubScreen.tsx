@@ -178,8 +178,10 @@ export function HubScreen({
   const [rest, setRest] = useState<false | 'eyes' | 'day'>(() => {
     const p = store.getState().profile;
     const now = new Date().toISOString();
-    if (p && dayShown !== now.slice(0, 10) && dayDone(p.dailyPlayMs, p.settings.dailyLimitMinutes, now)) {
-      dayShown = now.slice(0, 10);
+    const tz = new Date().getTimezoneOffset();
+    const day = dayKey(now, tz);
+    if (p && dayShown !== day && dayDone(p.dailyPlayMs, p.settings.dailyLimitMinutes, now, tz)) {
+      dayShown = day;
       return 'day';
     }
     return restDue(performance.now(), restSince, p?.settings.restMinutes ?? 0) ? 'eyes' : false;
@@ -379,11 +381,7 @@ export function HubScreen({
   const name = ko.stages[selected].name;
   const tz = new Date().getTimezoneOffset();
   const today = dayKey(new Date().toISOString(), tz);
-  // the daily adventure walks the first island (always open), so it never asks for a locked boat
-  const course = dailyCourse(
-    today,
-    PLAYABLE.filter((s) => islandOf(s) === 1),
-  );
+  const course = dailyCourse(today, PLAYABLE);
   const courseDone = dailyDone(course, profile, today, tz);
   const courseNext = course.find((_, i) => !courseDone[i]);
   const snacks = snacksLeft(profile);

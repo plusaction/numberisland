@@ -14,7 +14,7 @@ import {
 } from '../../src/domain/meta';
 import { defaultProfile } from '../../src/domain/profile';
 import { applyRoundResult } from '../../src/domain/progression/progression';
-import { PLAYABLE, type RoundResult, STAGE_IDS } from '../../src/domain/stage/types';
+import { islandOf, PLAYABLE, type RoundResult, STAGE_IDS } from '../../src/domain/stage/types';
 
 const round = (over: Partial<RoundResult>): RoundResult =>
   ({
@@ -91,6 +91,21 @@ describe('[P3] [M3] 오늘의 모험', () => {
       ),
     );
     expect(days.size).toBeGreaterThan(10);
+  });
+
+  it('every day of the year, a child on the first island can finish the course and gets the stamp', () => {
+    for (let i = 0; i < 365; i++) {
+      const day = dayKey(new Date(Date.UTC(2026, 0, 1 + i, 3)).toISOString(), -540);
+      const course = dailyCourse(day, PLAYABLE);
+      expect(course.map(islandOf)).toEqual([1, 1, 1]);
+      let p = defaultProfile('p', '나', `${day}T00:00:00.000Z`);
+      const stamps = course.map((stage) => {
+        const o = applyRoundResult(p, round({ stage }), `${day}T03:00:00.000Z`, PLAYABLE, -540);
+        p = o.profile;
+        return o.stamped;
+      });
+      expect(stamps, day).toEqual([false, false, true]);
+    }
   });
 
   it('the local day decides (Korea is UTC+9); the stamp comes once, when the third stage is finished', () => {

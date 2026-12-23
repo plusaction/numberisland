@@ -171,6 +171,8 @@ for (const stage of [
       `[latency:${stage}] frame interval median ${frame.toFixed(0)} ms (in play ${stageFrame.toFixed(0)})`,
     );
     expect(p25).toBeLessThanOrEqual(Math.max(300, frame * 1.5));
+    // G2: input → the sync that shows it, within 100 ms at the median in every game (measured 2–31 ms here)
+    expect(median).toBeLessThanOrEqual(100);
     await page.screenshot({ path: `docs/review/m4/e2e-${stage}-result-${info.project.name}.png` });
     // the round was saved: back on the island the stage shows its stars
     await page.getByTestId('to-hub').click();

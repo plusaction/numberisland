@@ -7,8 +7,9 @@
  */
 import { BALANCE } from './balance';
 import { dayKey } from './day';
+
 import type { Profile } from './profile';
-import type { StageId } from './stage/types';
+import { islandOf, type StageId } from './stage/types';
 
 export { dayKey };
 
@@ -74,12 +75,14 @@ export const DAILY_STAGES = 3;
 /**
  * Today's three stages, chosen by the date alone: the course changes every day but stays the same all day
  * (it must not shift while the child is half-way through it) and for everyone replaying that day.
+ * Only the first island (always open), so it never asks for a locked boat. The island screen and the stamp
+ * both ask here: they once picked from different lists, and the stamp never came (V3 7.3).
  */
 export function dailyCourse(day: string, playable: readonly StageId[]): StageId[] {
-  const rest = [...playable];
+  const rest = playable.filter((s) => islandOf(s) === 1);
   const course: StageId[] = [];
   let h = hashText(day);
-  while (course.length < Math.min(DAILY_STAGES, playable.length) && rest.length) {
+  while (course.length < DAILY_STAGES && rest.length) {
     course.push(...rest.splice(h % rest.length, 1));
     h = hashText(`${day}:${h}`);
   }

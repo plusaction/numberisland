@@ -1,5 +1,6 @@
 /** Saved profile shape (SPEC §15) — pure types + defaults. Validation lives in infra/storage. */
 import type { TermSetting } from './curriculum/curriculum';
+import { dayKey } from './day';
 import { type AdaptiveState, clampLevel, createAdaptiveState, DEFAULT_SETTINGS } from './edu/adaptive';
 import { DEFAULT_STEP, type NumberStep } from './edu/steps';
 import type { LevelId, SkillId } from './edu/types';
@@ -200,10 +201,10 @@ export function fitProfileToTerm(p: Profile): Profile {
 
 /**
  * Count play time for today's total (the grown-up menu shows it; nothing is ever blocked by it).
- * A new day starts the count again.
+ * A new day (the child's own midnight, not UTC's) starts the count again.
  */
-export function addPlayTime(p: Profile, ms: number, nowIso: string): Profile {
-  const date = nowIso.slice(0, 10);
+export function addPlayTime(p: Profile, ms: number, nowIso: string, tzOffsetMin: number): Profile {
+  const date = dayKey(nowIso, tzOffsetMin);
   const add = Math.max(0, Math.round(ms));
   const base = p.dailyPlayMs.date === date ? p.dailyPlayMs.ms : 0;
   return { ...p, dailyPlayMs: { date, ms: base + add } };

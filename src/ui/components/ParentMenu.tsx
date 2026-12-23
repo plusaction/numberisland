@@ -7,6 +7,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
 import type { TermSetting } from '../../domain/curriculum/curriculum';
+import { dayKey } from '../../domain/day';
 import {
   learningReport,
   markLearned,
@@ -58,7 +59,10 @@ function WeekBars({ days }: { days: { date: string; n: number; correct: number }
 function Report({ store }: { store: GameStore }) {
   const s = ko.parent;
   const history = useStore(store, (st) => st.profile?.history);
-  const r = useMemo(() => learningReport(history ?? [], new Date().toISOString()), [history]);
+  const r = useMemo(
+    () => learningReport(history ?? [], new Date().toISOString(), new Date().getTimezoneOffset()),
+    [history],
+  );
   if (r.total === 0)
     return (
       <p className="parent-empty" data-testid="parent-report">
@@ -230,7 +234,9 @@ export function ParentPanel({
     store.getState().setProfile(refit ? fitProfileToTerm(next) : next);
   };
   const todayMin =
-    today && today.date === new Date().toISOString().slice(0, 10) ? Math.round(today.ms / 60_000) : 0;
+    today && today.date === dayKey(new Date().toISOString(), new Date().getTimezoneOffset())
+      ? Math.round(today.ms / 60_000)
+      : 0;
   const limit = settings.dailyLimitMinutes;
   return (
     <div className="parent-panel" data-testid="parent">

@@ -2,6 +2,7 @@
  * Grown-up report + wrong-answer notebook (V2 6.2/6.3) — pure reads of the saved answer history.
  * Nothing here changes a profile; the notebook only hides a question once it was answered right again.
  */
+import { dayKey } from '../day';
 import type { AnswerLog } from '../profile';
 import type { SkillId } from './types';
 
@@ -29,10 +30,14 @@ export interface LearningReport {
 }
 
 const DAY = 86_400_000;
-const dayOf = (iso: string) => iso.slice(0, 10);
 
 /** Skills by how often they came up (most first), the last 7 days (oldest first), the 3 most frequent slips. */
-export function learningReport(history: readonly AnswerLog[], nowIso: string): LearningReport {
+export function learningReport(
+  history: readonly AnswerLog[],
+  nowIso: string,
+  tzOffsetMin: number,
+): LearningReport {
+  const dayOf = (iso: string) => dayKey(iso, tzOffsetMin);
   const bySkill = new Map<SkillId, { n: number; correct: number }>();
   const tags = new Map<string, number>();
   let correct = 0;

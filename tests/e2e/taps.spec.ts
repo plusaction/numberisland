@@ -202,6 +202,8 @@ for (const id of STAGES) {
     console.info(
       `[press:${id}:${info.project.name}] n ${ps.length} median ${ps.length ? (ps[Math.floor(ps.length / 2)] as number).toFixed(0) : '-'} ms max ${ps.length ? (ps[ps.length - 1] as number).toFixed(0) : '-'} ms`,
     );
+    // G2: the pressed toy answers the finger within 100 ms (these are a few ms even on this CPU renderer)
+    if (ps.length) expect(ps[Math.floor(ps.length / 2)]).toBeLessThanOrEqual(100);
     // V2 2.1: a finger landing 20 px beside a target (on the side away from its neighbours) still presses it
     if (id === 'slime') return; // drag merges: no single-target taps
     if (kept) await enter(page, id); // fresh round, so every target can react again
