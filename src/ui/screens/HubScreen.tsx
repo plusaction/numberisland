@@ -39,6 +39,7 @@ import { audio } from '../../infra/audio/audio';
 import { retryImport } from '../../infra/platform/chunk';
 import type { Store } from '../../infra/storage/store';
 import { createIsland, type IslandController, type IslandMeta } from '../../scenes/island/island';
+import { landReady, loadLand } from '../../scenes/island/lands';
 import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
@@ -89,6 +90,14 @@ let restSince = performance.now();
 /** The day the daily-play reminder was last shown (once a day, per visit). */
 let dayShown = '';
 
+/** The next island along, and whether its "the boat is ready" card was seen. */
+const NEXT_ISLAND = {
+  1: { to: 2, seen: 'island2Seen' },
+  2: { to: 3, seen: 'island3Seen' },
+  3: { to: 4, seen: 'island4Seen' },
+  4: null,
+} as const;
+
 /** What the island shows of the profile: star pennants, open decorations, how big the friend is. */
 function islandMeta(p: Profile, island: IslandId): IslandMeta {
   const stars: IslandMeta['stars'] = {};
@@ -100,13 +109,6 @@ function islandMeta(p: Profile, island: IslandId): IslandMeta {
     season: seasonWorn(p, island),
   };
 }
-
-/** Portals in the order the ◀ ▶ keys walk them, per island (anticlockwise round the island). */
-const ORDERS: Record<IslandId, StageId[]> = {
-  1: ['bomb', 'zombie', 'fishing', 'slime', 'escape', 'pizza', 'cardbattle', 'race'],
-  2: ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'],
-  3: ['elevator', 'coins', 'kangaroo', 'parcel'],
-};
 
 /** The best thing hanging on the tree and how many of them: "열매 2", else "꽃 3", else "잎 1", else "새싹". */
 function treeLine(growth: string): string {
@@ -137,7 +139,7 @@ export function HubScreen({
     (s) => s.lowRuns >= BALANCE.adapt.easierAfterRounds && (s.profile?.settings.numberStep ?? 1) > 1,
   );
   const island = islandOf(selected);
-  const ORDER = ORDERS[island];
+  const ORDER = ISLAND_STAGES[island];
   /** The boat is crossing to this island (the crossing picture is on screen). */
   const [trip, setTrip] = useState<IslandId | null>(null);
   const tripRef = useRef(false);
@@ -242,6 +244,7 @@ export function HubScreen({
       return;
     }
     audio.play('ui.tap');
+    void loadLand(to); // while the boat sails
     setTrip(to);
   };
   const boatRef = useRef(boat);
@@ -249,35 +252,46 @@ export function HubScreen({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the scene is rebuilt when the island changes
   useEffect(() => {
     if (!api) return;
-    const island = createIsland(api.world, {
-      selected: store.getState().selected,
-      growth: [...growth].map(Number),
-      reducedMotion,
-      onSelect: (s) => {
-        if (!sheetRef.current) store.getState().select(s);
-      },
-      onEnter: (s) => {
-        if (sheetRef.current) return;
-        store.getState().select(s);
-        store.getState().go('intro');
-      },
-      onFriend: () => feedRef.current(),
-      onBoat: () => boatRef.current(),
-      onTree: () => {
-        if (sheetRef.current) return;
-        audio.play('ui.tap');
-        treeFromIsland.current = true;
-        setTreeShown(true);
-      },
-      island: islandOf(store.getState().selected),
-    });
-    islandRef.current = island;
-    const now = store.getState().profile;
-    if (now) island.setMeta(islandMeta(now, islandOf(store.getState().selected)));
-    api.setController(island);
-    api.world.camera.fov = 40;
-    api.world.camera.updateProjectionMatrix();
+    const here = islandOf(store.getState().selected);
+    let gone = false;
+    const build = () => {
+      const island = createIsland(api.world, {
+        selected: store.getState().selected,
+        growth: [...growth].map(Number),
+        reducedMotion,
+        onSelect: (s) => {
+          if (!sheetRef.current) store.getState().select(s);
+        },
+        onEnter: (s) => {
+          if (sheetRef.current) return;
+          store.getState().select(s);
+          store.getState().go('intro');
+        },
+        onFriend: () => feedRef.current(),
+        onBoat: () => boatRef.current(),
+        onTree: () => {
+          if (sheetRef.current) return;
+          audio.play('ui.tap');
+          treeFromIsland.current = true;
+          setTreeShown(true);
+        },
+        island: here,
+      });
+      islandRef.current = island;
+      const now = store.getState().profile;
+      if (now) island.setMeta(islandMeta(now, here));
+      api.setController(island);
+      api.world.camera.fov = 40;
+      api.world.camera.updateProjectionMatrix();
+    };
+    // the other islands are fetched on the way there (the boat trip starts it), so this is usually at once
+    if (landReady(here)) build();
+    else
+      void loadLand(here).then(() => {
+        if (!gone) build();
+      });
     return () => {
+      gone = true;
       api.setController(null);
       islandRef.current = null;
     };
@@ -290,7 +304,7 @@ export function HubScreen({
     return api.input.onAction((a) => {
       const st = store.getState();
       if (st.screen !== 'hub' || sheetRef.current) return;
-      const order = ORDERS[islandOf(st.selected)];
+      const order = ISLAND_STAGES[islandOf(st.selected)];
       const i = order.indexOf(st.selected);
       // the order runs anticlockwise round the island, which is right-to-left on screen: ◀ / ← takes the next one
       if (a === 'left') st.select(order[(i + 1) % order.length] as StageId);
@@ -381,9 +395,10 @@ export function HubScreen({
   const gift = profile.gift && giftStands(profile) ? mapName(profile.gift) : '';
   // one card at a time: rest first, then the easier offer, the boats, and last the present
   const calm = !rest && !easier && !trip && !whereTo;
-  const boat3 = calm && island === 2 && !profile.island3Seen && islandOpen(profile, 3);
-  const boat2 = calm && island === 1 && !profile.island2Seen && islandOpen(profile, 2);
-  const fest = calm && !boat2 && !boat3 && !festLater ? festivalDue(profile, island) : null;
+  // shown once per island, on the island before it
+  const next = NEXT_ISLAND[island];
+  const boatTo = calm && next && !profile[next.seen] && islandOpen(profile, next.to) ? next : null;
+  const fest = calm && !boatTo && !festLater ? festivalDue(profile, island) : null;
   const openFestival = () => {
     const p = store.getState().profile;
     if (!p) return;
@@ -522,47 +537,25 @@ export function HubScreen({
           </Button>
         </div>
       )}
-      {boat3 && (
-        <div className="rest-card card" role="status" data-testid="boat-ready-3">
+      {boatTo && (
+        <div className="rest-card card" role="status" data-testid="boat-ready" data-to={boatTo.to}>
           <p className="stage-name">
             <Icon e="⛵" /> {ko.islands.ready}
           </p>
-          <p className="mt-1 text-xl">{ko.islands.readyBody3}</p>
-          <div className="mt-3 flex justify-center gap-3">
-            <Button
-              tone="primary"
-              data-testid="boat-go-3"
-              onClick={() => {
-                store.getState().setProfile({ ...profile, island3Seen: true });
-                setTrip(3);
-              }}
-            >
-              {ko.islands.go}
-            </Button>
-            <Button onClick={() => store.getState().setProfile({ ...profile, island3Seen: true })}>
-              {ko.islands.later}
-            </Button>
-          </div>
-        </div>
-      )}
-      {boat2 && (
-        <div className="rest-card card" role="status" data-testid="boat-ready">
-          <p className="stage-name">
-            <Icon e="⛵" /> {ko.islands.ready}
-          </p>
-          <p className="mt-1 text-xl">{ko.islands.readyBody}</p>
+          <p className="mt-1 text-xl">{ko.islands.readyBody[boatTo.to]}</p>
           <div className="mt-3 flex justify-center gap-3">
             <Button
               tone="primary"
               data-testid="boat-go"
               onClick={() => {
-                store.getState().setProfile({ ...profile, island2Seen: true });
-                setTrip(2);
+                store.getState().setProfile({ ...profile, [boatTo.seen]: true });
+                void loadLand(boatTo.to);
+                setTrip(boatTo.to);
               }}
             >
               {ko.islands.go}
             </Button>
-            <Button onClick={() => store.getState().setProfile({ ...profile, island2Seen: true })}>
+            <Button onClick={() => store.getState().setProfile({ ...profile, [boatTo.seen]: true })}>
               {ko.islands.later}
             </Button>
           </div>
@@ -582,7 +575,7 @@ export function HubScreen({
           </div>
         </div>
       )}
-      {present && calm && !boat2 && !boat3 && !fest && (
+      {present && calm && !boatTo && !fest && (
         <div className="rest-card card" role="status" data-testid="gift-open">
           <p className="stage-name">
             <Icon e="🎁" /> {ko.tomorrow.title}
@@ -614,6 +607,7 @@ export function HubScreen({
         <Suspense fallback={null}>
           <BoatTrip
             to={trip}
+            from={island}
             reducedMotion={reducedMotion}
             onDone={() => {
               store.getState().sail(trip);

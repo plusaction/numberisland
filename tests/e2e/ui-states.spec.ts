@@ -107,7 +107,7 @@ type Store = {
 /** Still pictures: no jumps, no swaying. */
 const calm = (page: Page) =>
   page.evaluate(`(() => { const st = __store.getState(); const p = structuredClone(st.profile);
-    p.settings.reducedMotion = true; p.settings.allIslands = true; p.island2Seen = p.island3Seen = true;
+    p.settings.reducedMotion = true; p.settings.allIslands = true; p.island2Seen = p.island3Seen = p.island4Seen = true;
     p.tutorialSeen.fishing = true; st.setProfile(p); })()`);
 
 const showResult = (page: Page, ceremony: boolean) =>
@@ -233,7 +233,7 @@ for (const [size, viewport] of Object.entries(SIZES))
   });
 
 for (const [size, viewport] of Object.entries(SIZES))
-  test(`[F7] 가득 찬 상태(${size}): 도감 60·키링 40·큰 숫자에도 넘침·겹침·글꼴 0건`, async ({
+  test(`[F7] 가득 찬 상태(${size}): 도감 72·키링 40·큰 숫자에도 넘침·겹침·글꼴 0건`, async ({
     page,
   }, info) => {
     test.skip(info.project.name !== 'webgl', 'the screens are the same on both renderers');
@@ -265,7 +265,7 @@ for (const [size, viewport] of Object.entries(SIZES))
     for (const sheet of ['tree', 'dex', 'bag', 'festival']) {
       await page.getByTestId(`open-${sheet}`).click();
       await page.getByTestId(sheet).first().waitFor();
-      if (sheet === 'dex') await expect(page.getByTestId('dex')).toHaveAttribute('data-met', '60');
+      if (sheet === 'dex') await expect(page.getByTestId('dex')).toHaveAttribute('data-met', '72');
       if (sheet === 'bag') await expect(page.getByTestId('bag')).toHaveAttribute('data-owned', '40');
       await look(page, size, `${sheet}-full`, found);
       if (sheet === 'tree') {

@@ -4,7 +4,7 @@ import { LEVEL_IDS, SKILLS } from '../../domain/edu/types';
 import { noFestivals } from '../../domain/festival';
 import { seedGrowth } from '../../domain/growth';
 import { allMaps, defaultProfile, PROFILE_VERSION, type Profile } from '../../domain/profile';
-import { STAGE_IDS } from '../../domain/stage/types';
+import { ISLAND_IDS, STAGE_IDS } from '../../domain/stage/types';
 
 const levelId = v.picklist(LEVEL_IDS);
 const skillId = v.picklist(SKILLS);
@@ -95,9 +95,10 @@ export const ProfileSchema = v.object({
   friendFed: nonNeg,
   decorSeen: nonNeg,
   stamps: v.array(v.pipe(v.string(), v.maxLength(10))),
-  lastIsland: v.picklist([1, 2, 3]),
+  lastIsland: v.picklist(ISLAND_IDS),
   island2Seen: v.boolean(),
   island3Seen: v.boolean(),
+  island4Seen: v.boolean(),
   notebookDone: v.array(v.pipe(v.string(), v.maxLength(80))),
   keyringsOn: v.array(v.pipe(v.string(), v.maxLength(12))),
   grown: v.record(skillId, nonNeg),
@@ -109,7 +110,7 @@ export const ProfileSchema = v.object({
       map: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(4)),
     }),
   ),
-  festivals: v.object({ 1: festival, 2: festival, 3: festival }),
+  festivals: v.object({ 1: festival, 2: festival, 3: festival, 4: festival }),
   version: v.literal(PROFILE_VERSION),
 });
 
@@ -172,6 +173,16 @@ const MIGRATIONS: ((p: Raw, tzOffsetMin: number) => Raw)[] = [
   (p) => ({ ...p, gift: null, version: 14 }),
   // v14 → v15 (V3 3.5): no festival was held yet; the stars already won open them one by one on the island
   (p) => ({ ...p, festivals: noFestivals(), version: 15 }),
+  // v15 → v16 (V3 5.1): the coral village — its four stages get empty records, its festivals none held yet
+  (p) => ({
+    ...p,
+    stageStats: fillStages(p.stageStats, () => ({ stars: 0, plays: 0, bestCorrect: 0 })),
+    tutorialSeen: fillStages(p.tutorialSeen, () => false),
+    maps: fillStages(p.maps, () => 1),
+    festivals: { ...noFestivals(), ...((p.festivals as Raw | undefined) ?? {}) },
+    island4Seen: false,
+    version: 16,
+  }),
 ];
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */

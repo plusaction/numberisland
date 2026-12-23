@@ -52,12 +52,12 @@ import { type Grade, OPEN_SKY_GRADE, type RenderWorld, SKIES } from '../../engin
 import type { ActionSnapshot } from '../../infra/input/input';
 import { retryImport } from '../../infra/platform/chunk';
 import type { PointerInfo, SceneController } from '../common/controller';
-import { type CityIsland, cityIsland } from './city-island';
-import { DECOR_SIZE, DECOR_SPOT, type Decor, decorModel } from './decor';
+import { DECOR_SIZE, DECOR_SPOT, decorModel } from './decor';
 import { createFriend } from './friend';
 import { CROWN_BALLS, createGrowthTree } from './growth-tree';
+import { landOf } from './lands';
+import type { Decor } from './lands/land';
 import { portalModel } from './portal-models';
-import { type RainbowIsland, rainbowIsland } from './rainbow-island';
 import type { Fireworks, SeasonDress } from './season';
 import { initWander, type Obstacle, stepWander, type WanderWorld } from './wander';
 
@@ -67,18 +67,8 @@ const ZONE_COLOR = {
   together: PALETTE.lavender,
   rainbow: '#ffc4e1',
   city: '#ffe08a',
+  coral: '#ffb3a8',
 } as const;
-/** The rainbow island's eight pedestals, one soft rainbow colour each, in portal order. */
-const RAINBOW_PEDESTALS = [
-  '#ffa8bf',
-  '#ffc48f',
-  '#ffe07a',
-  '#a8e6b4',
-  '#8fd2ff',
-  '#b9a8ff',
-  '#e8a8f0',
-  '#ff9fd0',
-] as const;
 /** Portal angles: block (left), collect (front-right), together (back). */
 const ANGLES: Record<StageId, number> = {
   bomb: 200,
@@ -103,9 +93,14 @@ const ANGLES: Record<StageId, number> = {
   coins: 0,
   kangaroo: 90,
   parcel: 180,
+  // 바닷속 산호 마을 (V3 5.1): the same four places
+  octopus: 270,
+  shells: 0,
+  shoal: 90,
+  submarine: 180,
 };
 /** Where the boat waits in the sea, per island (between portals, so it never hides one). */
-const BOAT_ANGLE: Record<IslandId, number> = { 1: 117, 2: 247.5, 3: 225 };
+const BOAT_ANGLE: Record<IslandId, number> = { 1: 117, 2: 247.5, 3: 225, 4: 225 };
 /** Move angle `a` (radians) to 16° beside the nearest portal angle when it lies within 14° of it. */
 export function clearOfPortals(a: number, portalAngles: readonly number[]): number {
   const near = (14 * Math.PI) / 180;
@@ -116,19 +111,15 @@ export function clearOfPortals(a: number, portalAngles: readonly number[]): numb
   }
   return a;
 }
-const WING_V = 0.35;
 /** Draw budget (V3 1.4): the least size (world radius) that still casts a shadow / shows in the sea mirror. */
 const SHADOW_MIN_R = 0.45;
 const MIRROR_MIN_R = 1.0;
 /** The rainbow over the island: its size and how far behind the island's centre it stands. */
 const BOW_SCALE = 0.62;
 const BOW_BACK = 4.4;
-const RAINBOW_TAIL = ['#ff6f91', '#ffa94d', '#ffd84d', '#7ee08a', '#4fc3ff', '#9f8cff'] as const;
 /** The hub's UI boxes that floating friends hide behind (V3 1.3), and the margin round them in CSS px. */
 const UI_PANELS = '.hub-overlay .pill, .hub-overlay .card, .hub-overlay button';
 const UI_PAD_PX = 28;
-/** Cloud banks sit this far out, far beyond the camera's orbit (r ≤ 13), so they never block the view. */
-export const CLOUD_R = 44;
 /** How far out the boat waits: the sand rim is r 7.2, the hull is ±0.55 wide (side-on). */
 const BOAT_R = 8.15;
 /** Each island's own look: sand, grass, the tree's crown. */
@@ -136,6 +127,7 @@ const LOOK: Record<IslandId, { sand: string; grass: string; crown: string; house
   1: { sand: PALETTE.sand, grass: '#7cc96f', crown: '#5fb86c', houses: true },
   2: { sand: '#ffe0ef', grass: '#9fe3c4', crown: '#ffb3d1', houses: false },
   3: { sand: '#f3f0ff', grass: '#bfe6a8', crown: '#ffd27a', houses: false },
+  4: { sand: '#f6dfae', grass: '#ffe9bd', crown: '#ff9fb8', houses: false },
 };
 
 export interface IslandOptions {
@@ -201,32 +193,8 @@ function orbitLerp(from: Vector3, to: Vector3, k: number) {
   from.set(Math.cos(a) * r, from.y + (to.y - from.y) * k, Math.sin(a) * r);
 }
 
-export function createIsland(world: RenderWorld, opts: IslandOptions): IslandController {
-  const islandId: IslandId = opts.island ?? 1;
-  /** The rainbow island's own rainbow (the first island earns its rainbow as a decoration). */
-  let decorBow: Decor | null = null;
-  const look = LOOK[islandId];
-  const rng = createRng(islandId === 1 ? 'island' : `island-${islandId}`);
-  const root = new Group();
-  root.name = 'island';
-  world.scene.add(root);
-  world.setGround(0.25, 6.6);
-  const hour = new Date().getHours();
-  world.setSky(hour >= 19 || hour < 6 ? SKIES.night : hour >= 17 ? SKIES.sunset : SKIES.day);
-  // the pastel islands (rainbow, cloud city) take the open-sky look their stages have (V3 4.6), so they do not
-  // wash out to white; an own copy, so leaving takes off only this hub's grade, never a stage's
-  // (D93: under the new tone curve all three hubs looked a stop duller than the games, so each is lifted)
-  const grade: Grade =
-    islandId === 1
-      ? { exposure: 1.18, sun: 1.12, hemi: 1.15, env: 1.05, fog: 1, sky: 0 }
-      : { ...OPEN_SKY_GRADE, exposure: 1.22, sun: 1.04, hemi: 1.05, env: 0.9 };
-  world.setGrade(grade, true);
-
-  // ground
-  // sea: Gerstner swell + sky reflection + sun glints; shallow turquoise near the beach
-  // high tiers: a live mirror of the island in the swell (renders the scene once more at low resolution)
-  const rich = world.governor.tier === 'high' || world.governor.tier === 'ultra';
-  const mirror = rich ? reflector({ resolutionScale: 0.4, bounces: false }) : undefined;
+/** The sea round an island: the near swell (with a mirror on high tiers) and the flat far ring. */
+function openSea(world: RenderWorld, mirror: ReturnType<typeof reflector> | undefined): Mesh[] {
   const sea = new Mesh(waterPlane(22, 96), waterMaterial('#0b5f86', '#2fb4cc', 22, WAVES_SEA, true, mirror));
   if (mirror) {
     // the mirror only sees the island's big shapes (V3 1.4): at 0.4 resolution under the swell small props do
@@ -264,12 +232,89 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   sea.position.y = -0.55;
   sea.receiveShadow = true;
   sea.userData.noMirror = true; // the mirror is the water: it never shows the water itself
-  root.add(sea);
   // far sea to the horizon: same material (flat beyond the wave radius), 1/40 of the vertices
   const farSea = new Mesh(waterRing(22, 140), sea.material);
   farSea.position.y = sea.position.y;
   farSea.userData.noMirror = true;
-  root.add(farSea);
+  return [sea, farSea];
+}
+
+/** The toy sailing boat between the islands (D64), its flag in the island's colour. */
+function sailBoat(islandId: IslandId): Group {
+  const boat = new Group();
+  const hull = new Mesh(capsule(0.42, 1.3), toyMaterial('#ff8a5c', { finish: 'satin' }));
+  hull.rotation.z = Math.PI / 2;
+  hull.scale.set(0.75, 1, 1.25);
+  const deck = new Mesh(roundedBox(1.5, 0.12, 0.62, 0.05), woodMaterial('#e8b07a'));
+  deck.position.y = 0.28;
+  const mast = new Mesh(new CylinderGeometry(0.04, 0.05, 1.5, 8), woodMaterial('#a0643c'));
+  mast.position.y = 1.0;
+  // a real triangle sail whose straight edge hangs on the mast (it used to float beside it)
+  const sailShape = new Shape();
+  sailShape.moveTo(0.05, 0.42);
+  sailShape.lineTo(0.05, 1.62);
+  sailShape.quadraticCurveTo(0.42, 0.95, 0.78, 0.46);
+  sailShape.lineTo(0.05, 0.42);
+  const sailGeo = new ExtrudeGeometry(sailShape, {
+    depth: 0.03,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  sailGeo.translate(0, 0, -0.015);
+  const sail = new Mesh(sailGeo, toyMaterial(PALETTE.white, { finish: 'satin' }));
+  const flag = new Mesh(
+    roundedBox(0.3, 0.18, 0.02, 0.01),
+    toyMaterial(islandId === 1 ? '#ff7fa8' : islandId === 2 ? '#4fc3ff' : '#ffd84d', { finish: 'satin' }),
+  );
+  flag.position.set(0.17, 1.66, 0);
+  for (const m of [hull, deck, mast, sail, flag]) {
+    m.castShadow = true;
+    boat.add(m);
+  }
+  // a rainbow stripe on the hull: this boat goes to the rainbow island
+  ['#ff5f7e', '#ffd23f', '#4fc3ff'].forEach((c, i) => {
+    const band = new Mesh(roundedBox(1.62, 0.05, 0.9, 0.02), toyMaterial(c, { finish: 'satin' }));
+    band.position.y = 0.05 - i * 0.07;
+    boat.add(band);
+  });
+  // hull, sail, flag and stripes share one satin look; deck and mast are wood: 8 draws → 3 (V3 1.6)
+  bakeParts(boat);
+  return boat;
+}
+
+export function createIsland(world: RenderWorld, opts: IslandOptions): IslandController {
+  const islandId: IslandId = opts.island ?? 1;
+  /** The rainbow island's own rainbow (the first island earns its rainbow as a decoration). */
+  let decorBow: Decor | null = null;
+  const look = LOOK[islandId];
+  const land = landOf(islandId);
+  const rng = createRng(islandId === 1 ? 'island' : `island-${islandId}`);
+  const root = new Group();
+  root.name = 'island';
+  world.scene.add(root);
+  world.setGround(0.25, 6.6);
+  const hour = new Date().getHours();
+  if (land?.underwater) world.setMood(land.underwater);
+  else world.setSky(hour >= 19 || hour < 6 ? SKIES.night : hour >= 17 ? SKIES.sunset : SKIES.day);
+  // the pastel islands (rainbow, cloud city) take the open-sky look their stages have (V3 4.6), so they do not
+  // wash out to white; an own copy, so leaving takes off only this hub's grade, never a stage's
+  // (D93: under the new tone curve all three hubs looked a stop duller than the games, so each is lifted)
+  const grade: Grade = land?.underwater
+    ? { exposure: 1.1, sun: 1.02, hemi: 1.05, env: 0.8, fog: 1, sky: 0 }
+    : islandId === 1
+      ? { exposure: 1.18, sun: 1.12, hemi: 1.15, env: 1.05, fog: 1, sky: 0 }
+      : { ...OPEN_SKY_GRADE, exposure: 1.22, sun: 1.04, hemi: 1.05, env: 0.9 };
+  world.setGrade(grade, true);
+
+  // ground
+  // sea: Gerstner swell + sky reflection + sun glints; shallow turquoise near the beach
+  // high tiers: a live mirror of the island in the swell (renders the scene once more at low resolution)
+  const rich = world.governor.tier === 'high' || world.governor.tier === 'ultra';
+  const mirror = rich && !land?.underwater ? reflector({ resolutionScale: 0.4, bounces: false }) : undefined;
+  if (!land?.underwater) root.add(...openSea(world, mirror));
   const base = new Mesh(disc(7.2, 1.4, 96), sandMaterial(look.sand));
   base.position.y = -0.7;
   base.receiveShadow = true;
@@ -292,10 +337,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     g.rotateY(Math.PI);
     // the rainbow island's pedestals and stepping stones go round in rainbow order (V3 1.3): all one pink, they
     // sank into the pink-and-mint ground and the island read as the first one repainted
-    const zone =
-      islandId === 2
-        ? (RAINBOW_PEDESTALS[ISLAND_STAGES[2].indexOf(id) % RAINBOW_PEDESTALS.length] as string)
-        : ZONE_COLOR[STAGE_GROUP[id]];
+    const zone = land?.pedestals?.[ISLAND_STAGES[islandId].indexOf(id)] ?? ZONE_COLOR[STAGE_GROUP[id]];
     const pedestal = new Mesh(disc(0.85, 0.3), toyMaterial(zone));
     pedestal.position.y = 0.15;
     pedestal.receiveShadow = true;
@@ -338,7 +380,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       tp.setZ(i, tp.getZ(i) - k * k * 0.05);
     }
     tg.computeVertexNormals();
-    const bark = woodMaterial('#8a5a3c');
+    const bark = land?.trunk ? toyMaterial(land.trunk, { finish: 'satin' }) : woodMaterial('#8a5a3c');
     const trunk = new Mesh(tg, bark);
     trunk.position.y = 1.0;
     trunk.castShadow = true;
@@ -521,52 +563,14 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   root.add(bushes);
 
   // the boat between the islands (D64): bobbing in the sea by the beach, tap it to sail
-  const boat = new Group();
+  const boatY = land?.underwater ? 0.5 : -0.35;
+  const boat = land?.boat?.() ?? sailBoat(islandId);
   {
-    const hull = new Mesh(capsule(0.42, 1.3), toyMaterial('#ff8a5c', { finish: 'satin' }));
-    hull.rotation.z = Math.PI / 2;
-    hull.scale.set(0.75, 1, 1.25);
-    const deck = new Mesh(roundedBox(1.5, 0.12, 0.62, 0.05), woodMaterial('#e8b07a'));
-    deck.position.y = 0.28;
-    const mast = new Mesh(new CylinderGeometry(0.04, 0.05, 1.5, 8), woodMaterial('#a0643c'));
-    mast.position.y = 1.0;
-    // a real triangle sail whose straight edge hangs on the mast (it used to float beside it)
-    const sailShape = new Shape();
-    sailShape.moveTo(0.05, 0.42);
-    sailShape.lineTo(0.05, 1.62);
-    sailShape.quadraticCurveTo(0.42, 0.95, 0.78, 0.46);
-    sailShape.lineTo(0.05, 0.42);
-    const sailGeo = new ExtrudeGeometry(sailShape, {
-      depth: 0.03,
-      bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.012,
-      bevelSegments: 2,
-      curveSegments: 10,
-    });
-    sailGeo.translate(0, 0, -0.015);
-    const sail = new Mesh(sailGeo, toyMaterial(PALETTE.white, { finish: 'satin' }));
-    const flag = new Mesh(
-      roundedBox(0.3, 0.18, 0.02, 0.01),
-      toyMaterial(islandId === 1 ? '#ff7fa8' : islandId === 2 ? '#4fc3ff' : '#ffd84d', { finish: 'satin' }),
-    );
-    flag.position.set(0.17, 1.66, 0);
-    for (const m of [hull, deck, mast, sail, flag]) {
-      m.castShadow = true;
-      boat.add(m);
-    }
-    // a rainbow stripe on the hull: this boat goes to the rainbow island
-    ['#ff5f7e', '#ffd23f', '#4fc3ff'].forEach((c, i) => {
-      const band = new Mesh(roundedBox(1.62, 0.05, 0.9, 0.02), toyMaterial(c, { finish: 'satin' }));
-      band.position.y = 0.05 - i * 0.07;
-      boat.add(band);
-    });
-    // hull, sail, flag and stripes share one satin look; deck and mast are wood: 8 draws → 3 (V3 1.6)
-    bakeParts(boat);
     const ba = (BOAT_ANGLE[islandId] * Math.PI) / 180;
     // side-on to the beach and clear of the sand rim (r 7.2): the hull no longer pokes into the island
-    boat.position.set(Math.cos(ba) * BOAT_R, -0.35, Math.sin(ba) * BOAT_R);
-    boat.rotation.y = -ba + Math.PI / 2;
+    boat.position.set(Math.cos(ba) * BOAT_R, boatY, Math.sin(ba) * BOAT_R);
+    // the submarine's nose is along +Z, the hull along X: both lie side-on
+    boat.rotation.y = land?.boat ? -ba : -ba + Math.PI / 2;
     const boatProxy = new Mesh(
       new CylinderGeometry(1.2, 1.2, 2.4, 10),
       new MeshBasicNodeMaterial({ transparent: true, opacity: 0, depthWrite: false }),
@@ -578,175 +582,26 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     if (!opts.showcase) proxies.push(boatProxy);
     root.add(boat);
   }
-  // the rainbow island: a rainbow over it from the start, balloons and cloud puffs drifting round
-  const floaters: { o: Object3D; y: number; ph: number }[] = [];
-  const friends2: { o: Object3D; r: number; y: number; speed: number; ph: number; flap: Object3D[] }[] = [];
   /** Balloons, sheep and birds that drift into the view toward a portal turn see-through (D68). */
   const inTheWay: Object3D[] = [];
-  let land: RainbowIsland | null = null;
-  let city: CityIsland | null = null;
-  if (islandId === 3) {
-    // the toy town on a cloud (V2 7.3)
-    city = cityIsland({
-      portalDegs: ISLAND_STAGES[3].map((id) => ANGLES[id]),
-      boatDeg: BOAT_ANGLE[3],
-      calm: opts.reducedMotion,
-    });
-    root.add(city.group);
-    obstacles.push(...city.obstacles);
-  }
-  if (islandId === 2) {
-    // the island's own landscape: ring path, waterfall pond + rainbow bridge, candy trees (V2 4.2)
-    land = rainbowIsland({
-      portalDegs: ISLAND_STAGES[2].map((id) => ANGLES[id]),
+  // the other islands bring their own landscape (V2 4.2, 7.3; V3 5.1)
+  const scenery =
+    land?.build({
+      portalDegs: ISLAND_STAGES[islandId].map((id) => ANGLES[id]),
+      boatDeg: BOAT_ANGLE[islandId],
       low: world.governor.tier === 'low',
       calm: opts.reducedMotion,
-      emit: (at, n) => world.particles.emit('sparkle', at, n),
-    });
-    root.add(land.group);
-    obstacles.push(...land.obstacles);
-    const bow = decorModel('rainbow');
-    root.add(bow.group);
-    decorBow = bow;
-    const colors = ['#ff7fa8', '#ffd23f', '#4fc3ff', '#7ee08a', '#c49bff'];
-    // the low tier keeps fewer floating friends (V3 1.4 draw budget)
-    const lowTier = world.governor.tier === 'low';
-    for (let i = 0; i < 7; i++) {
-      if (lowTier && i % 2) continue;
-      // between portals (22.5° + k·45°), skipping the boat's gap
-      const gaps = [22.5, 67.5, 112.5, 157.5, 202.5, 292.5, 337.5];
-      const a = ((gaps[i] as number) * Math.PI) / 180;
-      const b = new Group();
-      const orb = new Mesh(
-        ball(0.3, 14),
-        toyMaterial(colors[i % colors.length] as string, { rimStrength: 0.4 }),
-      );
-      orb.scale.set(1, 1.15, 1);
-      // the string has the balloon's look in white, so the two merge into one mesh (V3 1.4: was two draws)
-      const str = new Mesh(
-        new CylinderGeometry(0.01, 0.01, 1.1, 4),
-        toyMaterial(PALETTE.white, { rimStrength: 0.4 }),
-      );
-      str.position.y = -0.8;
-      b.add(orb, str);
-      mergeStatic(markStatic(b), { colors: true });
-      const y = 2.6 + (i % 3) * 0.5;
-      // over the sand rim (r 7.2), well outside the portal ring (r 4.7), so a balloon never stands on a portal
-      b.position.set(Math.cos(a) * 7.0, y, Math.sin(a) * 7.0);
-      root.add(b);
-      floaters.push({ o: b, y, ph: i * 1.3 });
-      inTheWay.push(b);
-    }
-    // cloud banks far out over the sea (D68): well outside the camera's orbit (r ≤ 13), so one can never come
-    // between the camera and the island — they only ever show behind it, low on the horizon
-    // all seven banks are one mesh (V3 1.4: was one draw each) that bobs as a whole, slowly
-    const banks = new Group();
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 + 0.2;
-      const c = new Group();
-      for (let k = 0; k < 4; k++) {
-        const puff = new Mesh(
-          ball(0.42 - (k % 2) * 0.08, 12),
-          toyMaterial(PALETTE.white, { finish: 'matte' }),
-        );
-        puff.position.set(k * 0.42 - 0.63, k === 1 || k === 2 ? 0.2 : 0, 0);
-        c.add(puff);
-      }
-      c.scale.setScalar(5 + (i % 3) * 1.2);
-      const r = CLOUD_R + (i % 3) * 4;
-      const y = 4 + (i % 2) * 3;
-      c.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
-      c.lookAt(0, y, 0);
-      banks.add(c);
-    }
-    mergeStatic(markStatic(banks), { colors: true });
-    root.add(banks);
-    floaters.push({ o: banks, y: 0, ph: 0 });
-    // island friends (D65): two fluffy cloud sheep riding little clouds round the shore, three rainbow birds
-    for (let i = 0; i < 2; i++) {
-      const sheep = new Group();
-      const fleece = toyMaterial(PALETTE.white, { finish: 'matte' });
-      for (let k = 0; k < 5; k++) {
-        const puff = new Mesh(ball(0.2, 10), fleece);
-        puff.position.set(Math.cos(k * 1.26) * 0.16, 0.42 + (k % 2) * 0.08, Math.sin(k * 1.26) * 0.12);
-        sheep.add(puff);
-      }
-      const face = new Mesh(ball(0.13, 10), toyMaterial('#ffd9e6'));
-      face.position.set(0, 0.46, 0.24);
-      sheep.add(face);
-      for (const sx of [-1, 1]) {
-        const eye = new Mesh(ball(0.025, 6), toyMaterial(PALETTE.ink));
-        eye.position.set(sx * 0.05, 0.5, 0.35);
-        sheep.add(eye);
-      }
-      const cloud = new Group();
-      for (let k = 0; k < 3; k++) {
-        const puff = new Mesh(ball(0.3 - (k % 2) * 0.06, 10), toyMaterial('#eaf6ff', { finish: 'matte' }));
-        puff.position.set(k * 0.34 - 0.34, 0.12, 0);
-        cloud.add(puff);
-      }
-      sheep.add(cloud);
-      mergeStatic(markStatic(sheep), { colors: true }); // 11 parts → one mesh per material (V2 4.4)
-      root.add(sheep);
-      inTheWay.push(sheep);
-      friends2.push({ o: sheep, r: 7.4, y: 0.9, speed: 0.12, ph: i * Math.PI, flap: [] });
-    }
-    // rainbow birds (V3 1.3): round body with eyes, rounded wings held up in a soft V, and a fan of rainbow
-    // tail feathers, so from the side they read as birds, not little planes
-    const birdColors = ['#ff7fa8', '#ffd23f', '#4fc3ff'];
-    for (let i = 0; i < (lowTier ? 1 : 3); i++) {
-      const bird = new Group();
-      const mat = toyMaterial(birdColors[i] as string);
-      const body = new Mesh(ball(0.15, 12), mat);
-      body.scale.set(1, 0.95, 1.3);
-      const head = new Mesh(ball(0.1, 10), mat);
-      head.position.set(0, 0.09, 0.15);
-      const beak = new Mesh(ball(0.035, 6), toyMaterial('#ff9a3c'));
-      beak.scale.set(1, 0.8, 1.5);
-      beak.position.set(0, 0.08, 0.26);
-      bird.add(markStatic(body), markStatic(head), markStatic(beak));
-      for (const sx of [-1, 1]) {
-        const eye = new Mesh(ball(0.022, 6), toyMaterial(PALETTE.ink));
-        eye.position.set(sx * 0.055, 0.12, 0.23);
-        bird.add(markStatic(eye));
-      }
-      for (let k = 0; k < 5; k++) {
-        const fan = (k - 2) * 0.28;
-        const tail = new Mesh(
-          ball(0.06, 8),
-          toyMaterial(RAINBOW_TAIL[(i + k) % RAINBOW_TAIL.length] as string),
-        );
-        tail.scale.set(0.55, 0.3, 2);
-        tail.position.set(Math.sin(fan) * 0.08, 0.03, -0.2 - Math.cos(fan) * 0.06);
-        tail.rotation.y = fan;
-        bird.add(markStatic(tail));
-      }
-      const flap: Object3D[] = [];
-      for (const sx of [-1, 1]) {
-        const wing = new Group();
-        // a flattened teardrop, wider at the shoulder
-        const feather = new Mesh(ball(0.12, 10), mat);
-        feather.scale.set(1.7, 0.28, 1);
-        feather.position.x = sx * 0.17;
-        wing.add(feather);
-        wing.position.set(sx * 0.07, 0.04, 0);
-        wing.userData.side = sx;
-        bird.add(wing);
-        flap.push(wing);
-      }
-      mergeStatic(bird, { colors: true });
-      root.add(bird);
-      inTheWay.push(bird);
-      friends2.push({
-        o: bird,
-        r: 4.6 + i * 0.6,
-        // under the HUD band at the hub's camera height (was 4.2–4.9: they flew among the rank bar and buttons)
-        y: 3.0 + i * 0.25,
-        speed: 0.35 + i * 0.05,
-        ph: i * 2.1,
-        flap,
-      });
-    }
+      emit: (at, n) => world.particles.emit('sparkle', new Vector3(at.x, at.y, at.z), n),
+    }) ?? null;
+  if (scenery) {
+    root.add(scenery.group);
+    obstacles.push(...scenery.obstacles);
+    inTheWay.push(...(scenery.inTheWay ?? []));
+  }
+  if (islandId === 2) {
+    // the rainbow island has its rainbow from the start
+    decorBow = decorModel('rainbow');
+    root.add(decorBow.group);
   }
   const batch = mergeStatic(root, { colors: true });
   root.userData.batch = batch;
@@ -875,12 +730,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     outer: 6.35,
     y: 0.25,
     tier: world.governor.tier,
-    grass:
-      islandId === 2
-        ? ['#7fd8a8', '#9be6be', '#6ccb98']
-        : islandId === 3
-          ? ['#9fd884', '#b4e391']
-          : ['#5fbf58', '#78cc62', '#52b04e'],
+    grass: land?.grass ?? ['#5fbf58', '#78cc62', '#52b04e'],
     flowers: ['#ffffff', '#ffd23f', '#ff9ec4', '#c49bff'],
     avoid: bare,
     ...(islandId === 1 ? {} : { bareRings: [{ r: 4.7, w: 0.36 }] }),
@@ -1108,32 +958,15 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         if (!opts.reducedMotion) p.group.rotation.y += dt * (sid === selected ? 0.8 : 0.15);
       }
       crown.scale.setScalar(1 + Math.sin(t * 1.3) * 0.015 + treeSpring.update(dt) * 0.05);
-      land?.update(dt);
-      city?.update(dt);
+      scenery?.update(dt, Math.atan2(camPos.x, camPos.z));
       if (!opts.reducedMotion) dress?.update(t);
       if (fire && !fire.update(dt)) {
         releaseTree(fire.mesh);
         fire = null;
       }
       if (!opts.reducedMotion) {
-        boat.position.y = -0.35 + Math.sin(t * 1.4) * 0.06;
+        boat.position.y = boatY + Math.sin(t * 1.4) * 0.06;
         boat.rotation.x = Math.sin(t * 1.1) * 0.05;
-        for (const f of floaters) f.o.position.y = f.y + Math.sin(t * 0.9 + f.ph) * 0.18;
-      }
-      // the rainbow island's friends go round (with reduced motion they stay put, facing along their path)
-      for (const f of friends2) {
-        const a = f.ph + (opts.reducedMotion ? 0 : t * f.speed);
-        f.o.position.set(
-          Math.cos(a) * f.r,
-          f.y + (opts.reducedMotion ? 0 : Math.sin(t * 2 + f.ph) * 0.12),
-          Math.sin(a) * f.r,
-        );
-        f.o.rotation.y = -a;
-        // held up in a soft V, flapping round it (still under reduced motion, wings up)
-        for (const w of f.flap)
-          w.rotation.z =
-            (WING_V + (opts.reducedMotion ? 0 : Math.sin(t * 12 + f.ph) * 0.55)) *
-            (w.userData.side as number);
       }
       if (opts.showcase) {
         // keep the friend in the lower-right corner of the screen (beside the card) on any aspect ratio
@@ -1275,7 +1108,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     dispose() {
       gone = true;
       if (world.currentGrade === grade) world.setGrade(null);
-      land?.dispose();
+      if (land?.underwater) world.clearMood();
+      scenery?.dispose?.();
       releaseTree(root);
       mirror?.dispose();
     },

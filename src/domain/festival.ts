@@ -23,6 +23,7 @@ export const noFestivals = (): Festivals => ({
   1: { held: 0, worn: 0 },
   2: { held: 0, worn: 0 },
   3: { held: 0, worn: 0 },
+  4: { held: 0, worn: 0 },
 });
 
 interface Starred {

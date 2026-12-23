@@ -40,7 +40,10 @@ export const BALANCE = {
    * second one everywhere; the third asks for a few three-star games, never for all of them. Design estimate.
    */
   orbs: {
-    festivalAt: { 1: [8, 14, 20], 2: [8, 14, 20], 3: [4, 7, 10] } as Record<1 | 2 | 3, readonly number[]>,
+    festivalAt: { 1: [8, 14, 20], 2: [8, 14, 20], 3: [4, 7, 10], 4: [4, 7, 10] } as Record<
+      1 | 2 | 3 | 4,
+      readonly number[]
+    >,
   },
   medals: { twoStarMaxHints: 2, threeStarMaxWrong: 1 },
   round: { puzzles: 8 },

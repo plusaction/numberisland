@@ -1,9 +1,9 @@
 /**
- * 괴물 도감 (V3 3.1, P1·F2): every stage has three guests, 20 stages × 3 = 60. A stage's guests open one by
+ * 괴물 도감 (V3 3.1, P1·F2): every stage has three guests, 24 stages × 3 = 72. A stage's guests open one by
  * one as rounds of that stage are finished (BALANCE.dex.plays): a fixed order, no chance draw, and because
  * finished rounds only ever grow, a guest never closes again (P2, expectation ethics).
  * The shapes were picked once from every body × top × side × low combination so that the closest two
- * silhouettes still differ by ≥ 14% (`tools/silhouette-diff.ts` measures it again, F2).
+ * silhouettes still differ by ≥ 12% (`tools/silhouette-diff.ts` measures it again, F2).
  */
 import { BALANCE } from '../balance';
 import { STAGE_IDS, type StageId } from '../stage/types';
@@ -70,6 +70,19 @@ const SHAPES: readonly (readonly [Body, Top, Side, Low])[] = [
   ['drop', 'none', 'none', 'none'],
   ['box', 'ears', 'none', 'tail'],
   ['wide', 'none', 'fins', 'feet'],
+  // 바닷속 산호 마을 (V3 5.1)
+  ['tall', 'bunny', 'fins', 'feet'],
+  ['tall', 'horn', 'fins', 'none'],
+  ['wide', 'horn', 'none', 'tail'],
+  ['drop', 'ears', 'arms', 'feet'],
+  ['tall', 'crest', 'arms', 'tail'],
+  ['pear', 'antenna', 'none', 'feet'],
+  ['wide', 'antenna', 'none', 'feet'],
+  ['pear', 'bunny', 'none', 'feet'],
+  ['tall', 'antenna', 'fins', 'tail'],
+  ['box', 'antenna', 'none', 'feet'],
+  ['box', 'crest', 'fins', 'feet'],
+  ['drop', 'pointy', 'arms', 'none'],
 ];
 
 /** Eye counts cycle so that neighbours on the shelf rarely share a face. */
@@ -83,7 +96,7 @@ export interface DexEntry {
   stage: StageId;
   /** 0, 1, 2: which of the stage's guests. */
   k: number;
-  /** Place on the shelf (0–59). */
+  /** Place on the shelf (0–71). */
   index: number;
   look: Look;
 }

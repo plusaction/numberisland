@@ -5,7 +5,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test } from '@playwright/test';
-import { STAGE_IDS } from '../../src/domain/stage/types';
+import { islandOf, PLAYABLE, type StageId } from '../../src/domain/stage/types';
 import { startFresh, throughPlacement } from '../../tests/e2e/helpers';
 
 const VIEWPORTS = {
@@ -14,7 +14,7 @@ const VIEWPORTS = {
   desktop: { width: 1440, height: 900 },
 } as const;
 type Vp = keyof typeof VIEWPORTS;
-const STAGES = process.env.STG ? process.env.STG.split(',') : [...STAGE_IDS];
+const STAGES = process.env.STG ? process.env.STG.split(',') : [...PLAYABLE];
 const MAPS = (process.env.MAPS ?? '0,1,2,3,4').split(',').map(Number);
 const VPS = (process.env.VPS ?? 'phone,tablet,desktop').split(',') as Vp[];
 const OUT = process.env.AUDIT_OUT ?? 'reports/scene-audit';
@@ -37,7 +37,7 @@ for (const vp of VPS)
       for (const map of MAPS) {
         errors.length = 0;
         await page.evaluate(
-          ([s, m]) => {
+          ([s, m, isl]) => {
             // biome-ignore lint/suspicious/noExplicitAny: test hook
             const st = (globalThis as any).__store.getState();
             const p = structuredClone(st.profile);
@@ -47,13 +47,12 @@ for (const vp of VPS)
             p.settings.allIslands = true;
             st.setProfile(p);
             st.go('hub');
-            const two = ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'].includes(s);
-            st.sail(['elevator', 'coins', 'kangaroo', 'parcel'].includes(s) ? 3 : two ? 2 : 1);
+            st.sail(isl);
             st.select(s);
             st.pickMap(s, m);
             st.go('intro');
           },
-          [stage, map] as const,
+          [stage, map, islandOf(stage as StageId)] as const,
         );
         await page.getByTestId('go').click();
         const snaps = [];

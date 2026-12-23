@@ -17,7 +17,7 @@ import { ko } from '../../src/i18n/ko';
 import { simulate } from '../../tools/sim-economy';
 
 const NOW = '2026-07-20T03:00:00.000Z';
-const ISLANDS: IslandId[] = [1, 2, 3];
+const ISLANDS: IslandId[] = [1, 2, 3, 4];
 /** A child with `stars[i]` stars in the island's i-th game. */
 function withStars(island: IslandId, stars: number[]): Profile {
   const p = defaultProfile('p', '나', NOW);

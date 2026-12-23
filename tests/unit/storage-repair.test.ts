@@ -156,6 +156,7 @@ describe('[P4] 저장 데이터: 필드마다 망가뜨려 보기 (V3 6.4)', () 
       13: ['grown', 'rightDays'],
       14: ['gift'],
       15: ['festivals'],
+      16: ['island4Seen'],
     };
     for (let version = 1; version < PROFILE_VERSION; version++) {
       const old = structuredClone(good);

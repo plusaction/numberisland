@@ -64,7 +64,7 @@ test('[S2] a crashing screen shows the friendly retry card, not a blank page', a
   await expect(page.getByRole('button', { name: '다시 해 볼까?' })).toBeVisible();
 });
 
-import { ISLAND_STAGES } from '../../src/domain/stage/types';
+import { ISLAND_IDS, ISLAND_STAGES, PLAYABLE } from '../../src/domain/stage/types';
 
 type Hook = {
   __store: {
@@ -98,15 +98,15 @@ async function openStage(page: Page, stage: string, island: number) {
   await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', stage, { timeout: 30_000 });
 }
 
-/** V2 R7: every stage (all three islands) and the result screen pass axe; one run per renderer is enough. */
+/** V2 R7: every stage (all islands) and the result screen pass axe; one run per renderer is enough. */
 test('[V2 R7] axe: all stages and the result screen', async ({ page }, info) => {
   test.skip(info.project.name !== 'webgl', 'one renderer is enough for the DOM checks');
   test.setTimeout(900_000);
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
   const found: string[] = [];
-  for (const island of [1, 2, 3] as const) {
-    for (const stage of ISLAND_STAGES[island]) {
+  for (const island of ISLAND_IDS) {
+    for (const stage of ISLAND_STAGES[island].filter((s) => PLAYABLE.includes(s))) {
       await openStage(page, stage, island);
       await page.waitForTimeout(2200); // past the intro cut
       for (const v of await violations(page)) found.push(`${stage}: ${v}`);

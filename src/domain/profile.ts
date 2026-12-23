@@ -8,7 +8,7 @@ import { type DayCount, noGrowth } from './growth';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 15;
+export const PROFILE_VERSION = 16;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -100,6 +100,8 @@ export interface Profile {
   island2Seen: boolean;
   /** The same card for the toy-town cloud island (V2 7.3). */
   island3Seen: boolean;
+  /** The same card for the coral village under the sea (V3 5.1). */
+  island4Seen: boolean;
   /** Wrong-answer notebook (V2 6.3): questions answered right again from the notebook (newest 200). */
   notebookDone: string[];
   /** Keyrings hanging on the bag (V3 3.2; only decoration — which ones are owned comes from `badges`). */
@@ -163,6 +165,7 @@ export function defaultProfile(id: string, nickname: string, now: string): Profi
     lastIsland: 1,
     island2Seen: false,
     island3Seen: false,
+    island4Seen: false,
     notebookDone: [],
     keyringsOn: [],
     grown: noGrowth(),

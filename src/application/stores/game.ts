@@ -65,11 +65,11 @@ export function createGameStore() {
           console.warn(`[screens] refused ${s.screen} → ${screen}`);
           return s;
         }),
-      // a profile just loaded that was last on the rainbow island: the hub opens there again
+      // a profile just loaded that was last on another island: the hub opens there again
       setProfile: (profile) =>
         set((s) =>
-          !s.profile && profile.lastIsland === 2
-            ? { profile, selected: ISLAND_STAGES[2][0] as StageId }
+          !s.profile && profile.lastIsland !== 1
+            ? { profile, selected: ISLAND_STAGES[profile.lastIsland][0] as StageId }
             : { profile },
         ),
       sail: (island) =>

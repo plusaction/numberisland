@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { island2Progress, islandOpen } from '../../src/domain/islands';
+import { createGameStore } from '../../src/application/stores/game';
+import { boatRoutes, island2Progress, islandOpen } from '../../src/domain/islands';
 import { defaultProfile } from '../../src/domain/profile';
-import { ISLAND_STAGES, islandOf, STAGE_IDS } from '../../src/domain/stage/types';
+import { ISLAND_IDS, ISLAND_STAGES, type IslandId, islandOf, STAGE_IDS } from '../../src/domain/stage/types';
 
 const now = '2026-01-01T00:00:00.000Z';
 
 describe('[D64] 두 번째 섬', () => {
   it('every stage lives on exactly one island', () => {
-    const all = [...ISLAND_STAGES[1], ...ISLAND_STAGES[2], ...ISLAND_STAGES[3]];
+    const all = ISLAND_IDS.flatMap((i) => ISLAND_STAGES[i]);
     expect(new Set(all).size).toBe(all.length);
     expect([...all].sort()).toEqual([...STAGE_IDS].sort());
-    for (const s of ISLAND_STAGES[2]) expect(islandOf(s)).toBe(2);
-    for (const s of ISLAND_STAGES[1]) expect(islandOf(s)).toBe(1);
-    for (const s of ISLAND_STAGES[3]) expect(islandOf(s)).toBe(3);
+    for (const i of ISLAND_IDS) for (const s of ISLAND_STAGES[i]) expect(islandOf(s)).toBe(i);
   });
 
   it('opens only after each first-island game is played once, and never closes again', () => {
@@ -41,6 +40,26 @@ describe('[D64] 두 번째 섬', () => {
     expect(islandOpen(p, 2)).toBe(true);
     p.settings.allIslands = false;
     expect(islandOpen(p, 2)).toBe(false);
+  });
+
+  it('[V3 5.1] the islands open one after another; the boat goes to every open one and shows the next', () => {
+    const p = defaultProfile('t', '해', now);
+    for (const i of [2, 3, 4] as const) {
+      expect(islandOpen(p, i)).toBe(false);
+      expect(boatRoutes(p, 1).map((r) => r.to)).toEqual(ISLAND_IDS.filter((k) => k > 1 && k <= i));
+      expect(boatRoutes(p, 1).at(-1)).toEqual({ to: i, open: false });
+      for (const s of ISLAND_STAGES[(i - 1) as IslandId]) p.stageStats[s].plays = 1;
+      expect(islandOpen(p, i)).toBe(true);
+    }
+    expect(boatRoutes(p, 4)).toEqual([1, 2, 3].map((to) => ({ to, open: true })));
+  });
+
+  it('[V3 5.1] the hub opens again on the island it last showed, whichever it is', () => {
+    for (const i of ISLAND_IDS) {
+      const store = createGameStore();
+      store.getState().setProfile({ ...defaultProfile('t', '해', now), lastIsland: i });
+      expect(islandOf(store.getState().selected)).toBe(i);
+    }
   });
 
   it('island-2 plays do not count toward opening it', () => {

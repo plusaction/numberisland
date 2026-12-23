@@ -7,10 +7,10 @@
  */
 import { appendFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { STAGE_IDS } from '../../src/domain/stage/types';
+import { islandOf, PLAYABLE, type StageId } from '../../src/domain/stage/types';
 import { collectErrors, startFresh, throughPlacement, url } from './helpers';
 
-const STAGES = process.env.CHAOS_STG ? process.env.CHAOS_STG.split(',') : [...STAGE_IDS];
+const STAGES = process.env.CHAOS_STG ? process.env.CHAOS_STG.split(',') : [...PLAYABLE];
 const N = Number(process.env.CHAOS_N ?? 90);
 const SEED = Number(process.env.CHAOS_SEED ?? 7);
 const SIZES = [
@@ -57,7 +57,7 @@ const snap = (page: Page) =>
 
 async function enter(page: Page, stage: string, step: number) {
   await page.evaluate(
-    ([s, n]) => {
+    ([s, n, isl]) => {
       // biome-ignore lint/suspicious/noExplicitAny: test hook
       const st = (globalThis as any).__store.getState();
       const p = structuredClone(st.profile);
@@ -66,14 +66,11 @@ async function enter(page: Page, stage: string, step: number) {
       p.settings.allIslands = true;
       st.setProfile(p);
       st.go('hub');
-      const two = ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'].includes(
-        s as string,
-      );
-      st.sail(['elevator', 'coins', 'kangaroo', 'parcel'].includes(s) ? 3 : two ? 2 : 1);
+      st.sail(isl);
       st.select(s);
       st.go('intro');
     },
-    [stage, step] as const,
+    [stage, step, islandOf(stage as StageId)] as const,
   );
   await page.getByTestId('go').click();
   await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', stage, { timeout: 30_000 });

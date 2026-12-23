@@ -2174,6 +2174,14 @@
     background: linear-gradient(#bfe6ff 0%, #e9f7ff 55%, #6fd0e3 55%, #3fb6d9 100%);
     animation: boat-trip-in 0.3s ease-out;
   }
+  /* down to the coral village: the whole picture is under the water */
+  .boat-trip-dive {
+    background: linear-gradient(#a8ecf7 0%, #4fb6dc 45%, #2f86b8 80%, #e8d9a6 80%, #d9c48c 100%);
+  }
+  .boat-trip-dive .boat-trip-rainbow,
+  .boat-trip-dive .boat-trip-waves {
+    display: none;
+  }
   .boat-trip-sky {
     position: relative;
     width: min(92vw, 640px);

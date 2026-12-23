@@ -13,7 +13,12 @@ import subsetFont from 'subset-font';
 const ROOT = new URL('..', import.meta.url).pathname;
 const OUT = join(ROOT, 'src/assets/fonts');
 
-/** Every non-ASCII character in the source (strings live in ko.ts; a few symbols live in components). */
+/**
+ * Every non-ASCII character the game can show (strings live in ko.ts; a few symbols live in components).
+ * Comments are left out: Korean notes in the code used to add letters nobody ever sees (V3 5.1).
+ */
+const withoutComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+
 function sourceChars() {
   const chars = new Set();
   const walk = (dir) => {
@@ -21,7 +26,7 @@ function sourceChars() {
       const p = join(dir, f);
       if (statSync(p).isDirectory()) walk(p);
       else if (/\.(ts|tsx)$/.test(f))
-        for (const c of readFileSync(p, 'utf8')) if (c.codePointAt(0) > 0x7e) chars.add(c);
+        for (const c of withoutComments(readFileSync(p, 'utf8'))) if (c.codePointAt(0) > 0x7e) chars.add(c);
     }
   };
   walk(join(ROOT, 'src'));

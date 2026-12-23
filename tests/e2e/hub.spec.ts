@@ -479,9 +479,9 @@ test('[D66] the grown-up switch "모든 섬 열기" opens the boat at once, with
   await page.getByTestId('boat-go').click();
   await skipTrip(page);
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'frog', { timeout: 30_000 });
-  // two islands to sail to from here (D102): one key, then "where to?"; Esc closes it, the choice sails
+  // three islands to sail to from here (D102): one key, then "where to?"; Esc closes it, the choice sails
   await page.getByTestId('boat').click();
-  await expect(page.getByTestId('where-to').getByRole('button')).toHaveCount(3);
+  await expect(page.getByTestId('where-to').getByRole('button')).toHaveCount(4);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('where-to')).toHaveCount(0);
   await expect(page.getByTestId('boat')).toBeFocused();
@@ -489,6 +489,16 @@ test('[D66] the grown-up switch "모든 섬 열기" opens the boat at once, with
   await page.getByTestId('sail-3').click();
   await skipTrip(page);
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'elevator', { timeout: 30_000 });
+  // [V3 5.1] from the cloud city down to the coral village: its card, the submarine, and the hub opens there again
+  await expect(page.getByTestId('boat-ready')).toHaveAttribute('data-to', '4');
+  await page.getByTestId('boat-go').click();
+  await expect(page.locator('.boat-trip-dive')).toBeVisible();
+  await skipTrip(page);
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'octopus', { timeout: 30_000 });
+  await expect(page.getByTestId('boat-ready')).toHaveCount(0);
+  await page.waitForTimeout(1200); // the save is written after a short pause
+  await page.reload();
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'octopus', { timeout: 60_000 });
 });
 
 test('[V2 6.1-6.4] grown-up menu: a 3-second hold opens it, report + notebook work, nothing earned changes', async ({
@@ -612,7 +622,7 @@ test('[V2 R2] three hard rounds → "한 단계 쉽게?" offer; yes lowers the s
   expect(errors).toEqual([]);
 });
 
-test('[P1] 괴물 도감: 60 cards by island, met ones in colour, a silhouette tells the rounds left; 놀러 가기 picks the stage', async ({
+test('[P1] 괴물 도감: 72 cards by island, met ones in colour, a silhouette tells the rounds left; 놀러 가기 picks the stage', async ({
   page,
 }, info) => {
   test.setTimeout(180_000);
@@ -642,11 +652,11 @@ test('[P1] 괴물 도감: 60 cards by island, met ones in colour, a silhouette t
     });
   });
   await openTreasure(page);
-  await expect(page.getByTestId('open-dex')).toContainText('3/60');
+  await expect(page.getByTestId('open-dex')).toContainText('3/72');
   await page.getByTestId('open-dex').click();
   const dex = page.getByTestId('dex');
   await expect(dex).toHaveAttribute('data-met', '3');
-  await expect(dex.getByTestId('dex-card')).toHaveCount(60);
+  await expect(dex.getByTestId('dex-card')).toHaveCount(72);
   await expect(dex.locator('[data-testid=dex-card][data-open]')).toHaveCount(3);
   for (const id of ['bomb.0', 'bomb.1', 'fishing.0'])
     await expect(dex.locator(`[data-id="${id}"]`)).toHaveAttribute('data-open', 'true');

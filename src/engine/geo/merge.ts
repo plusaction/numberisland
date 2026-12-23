@@ -39,8 +39,10 @@ export function mergeStatic(
     if (!(o instanceof Mesh) || o instanceof InstancedMesh || !o.userData.static || Array.isArray(o.material))
       return;
     const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()) as BufferGeometry;
+    // a toy baked before keeps its colours when it is baked again into something bigger
+    const painted = (o.material as MeshStandardNodeMaterial).vertexColors === true;
     for (const name of Object.keys(g.attributes))
-      if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+      if (name !== 'position' && name !== 'normal' && !(painted && name === 'color')) g.deleteAttribute(name);
     g.applyMatrix4(new Matrix4().multiplyMatrices(inv, o.matrixWorld));
     let mat: Material = o.material;
     const look = mat.userData.toyLook as string | undefined;

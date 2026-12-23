@@ -14,10 +14,11 @@ import {
   TubeGeometry,
   Vector3,
 } from 'three/webgpu';
-import type { DecorId } from '../../domain/meta';
-import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
-import { PALETTE } from '../../engine/palette';
-import { toyMaterial } from '../../engine/tsl/materials';
+import type { DecorId } from '../../../domain/meta';
+import { ball, capsule, disc, roundedBox } from '../../../engine/geo/shapes';
+import { PALETTE } from '../../../engine/palette';
+import { toyMaterial } from '../../../engine/tsl/materials';
+import type { Decor } from './land';
 
 const CANDY = ['#ff8fb8', '#ffd166', '#8ee6a8', '#7fd3f0', '#c7b3ff'] as const;
 const pick = (i: number) => CANDY[i % CANDY.length] as string;
@@ -28,12 +29,6 @@ const stick = (h: number, color: string = PALETTE.white) => {
   m.castShadow = true;
   return m;
 };
-
-/** Same shape as `Decor` in decor.ts (not imported: decor.ts imports this file). */
-interface Decor {
-  group: Group;
-  update?(t: number): void;
-}
 
 /** A two-turn spiral lying on the front of a flattened ball (radius 0.3, 0.42 deep). */
 function swirlGeometry() {

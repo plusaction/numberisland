@@ -7,11 +7,11 @@
  * Static parts are merged per look by the hub's batch pass; only the far clouds move.
  */
 import { ConeGeometry, Group, Mesh } from 'three/webgpu';
-import { createRng } from '../../domain/rng/rng';
-import { markStatic } from '../../engine/geo/merge';
-import { ball, roundedBox } from '../../engine/geo/shapes';
-import { toyMaterial } from '../../engine/tsl/materials';
-import type { Obstacle } from './wander';
+import { createRng } from '../../../domain/rng/rng';
+import { markStatic } from '../../../engine/geo/merge';
+import { ball, roundedBox } from '../../../engine/geo/shapes';
+import { toyMaterial } from '../../../engine/tsl/materials';
+import type { Obstacle } from '../wander';
 
 const PATH_R = 4.7;
 const BLOCKS = ['#ff8fa3', '#ffd166', '#7fd3f0', '#8ee6a8', '#c7b3ff', '#ffb38a'] as const;

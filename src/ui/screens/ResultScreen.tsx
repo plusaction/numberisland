@@ -9,8 +9,10 @@ import type { BadgeKind } from '../../domain/badges';
 import { bestStreak } from '../../domain/combo';
 import { DEX, eggOf } from '../../domain/dex/dex';
 import { KEYRINGS } from '../../domain/keyrings';
+import { islandOf } from '../../domain/stage/types';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
+import { landReady, loadLand } from '../../scenes/island/lands';
 import { createPodium, type FreeArea, type Podium } from '../../scenes/result/podium';
 import { achievementText } from '../achievementText';
 import { KeyringIcon } from '../bag/KeyringIcon';
@@ -70,14 +72,25 @@ export function ResultScreen(props: ResultProps) {
   useEffect(() => {
     const r = store.getState().lastResult;
     if (!api || !r) return;
-    const p = createPodium(api.world, { stage: r.stage, stars: r.stars, still: reducedMotion });
-    podium.current = p;
-    api.setController(p);
-    if (card.current) {
-      p.setFree(freeBeside(card.current));
-      p.play();
-    }
+    let gone = false;
+    const build = () => {
+      const p = createPodium(api.world, { stage: r.stage, stars: r.stars, still: reducedMotion });
+      podium.current = p;
+      api.setController(p);
+      if (card.current) {
+        p.setFree(freeBeside(card.current));
+        p.play();
+      }
+    };
+    // the game's island is already here, unless the screen was opened straight away
+    const home = islandOf(r.stage);
+    if (landReady(home)) build();
+    else
+      void loadLand(home).then(() => {
+        if (!gone) build();
+      });
     return () => {
+      gone = true;
       api.setController(null);
       podium.current = null;
     };

@@ -14,13 +14,13 @@ const statsWith = (plays: Partial<Record<StageId, number>>) =>
     { plays: number }
   >;
 
-describe('[F2] 괴물 도감 60: 흑백 실루엣이 쌍마다 다름', () => {
-  it('60 guests, three per stage, unique ids and unique shapes', () => {
-    expect(DEX).toHaveLength(60);
-    expect(new Set(DEX.map((e) => e.id)).size).toBe(60);
+describe('[F2] 괴물 도감 72: 흑백 실루엣이 쌍마다 다름', () => {
+  it('72 guests, three per stage, unique ids and unique shapes', () => {
+    expect(DEX).toHaveLength(72);
+    expect(new Set(DEX.map((e) => e.id)).size).toBe(72);
     for (const s of STAGE_IDS) expect(DEX.filter((e) => e.stage === s)).toHaveLength(3);
     const keys = DEX.map((e) => `${e.look.body}/${e.look.top}/${e.look.side}/${e.look.low}`);
-    expect(new Set(keys).size).toBe(60);
+    expect(new Set(keys).size).toBe(72);
   });
 
   it('every pair of silhouettes differs by at least 12% (closest pair)', () => {

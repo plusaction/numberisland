@@ -21,12 +21,12 @@ import {
   TubeGeometry,
   Vector3,
 } from 'three/webgpu';
-import { createRng } from '../../domain/rng/rng';
-import { markStatic } from '../../engine/geo/merge';
-import { ball, blob, disc } from '../../engine/geo/shapes';
-import { rainbowDress } from '../../engine/rainbow/dress';
-import { toyMaterial, waterMaterial } from '../../engine/tsl/materials';
-import type { Obstacle } from './wander';
+import { createRng } from '../../../domain/rng/rng';
+import { markStatic } from '../../../engine/geo/merge';
+import { ball, blob, disc } from '../../../engine/geo/shapes';
+import { rainbowDress } from '../../../engine/rainbow/dress';
+import { toyMaterial, waterMaterial } from '../../../engine/tsl/materials';
+import type { Obstacle } from '../wander';
 
 const PATH_R = 4.7;
 /** The waterfall cliff, inside the portal ring (behind the pond as the camera sees it from outside). */

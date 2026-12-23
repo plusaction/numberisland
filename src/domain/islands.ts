@@ -1,10 +1,10 @@
 /**
  * Opening the islands (D64, V2 7.3): island n opens once every stage of island n − 1 has been played through
- * once (the rainbow island after the first, the toy city after the rainbow island). Pure. Opening only ever
+ * once (the rainbow island after the first, then the toy city, then the coral village). Pure. Opening only ever
  * goes one way — nothing earned can close it again (P2) — and there is no timer or luck in it (the
  * anticipation rules): just "play each game once".
  */
-import { ISLAND_STAGES, type IslandId, type StageId } from './stage/types';
+import { ISLAND_IDS, ISLAND_STAGES, type IslandId, type StageId } from './stage/types';
 
 interface Played {
   stageStats: Record<StageId, { plays: number }>;
@@ -34,7 +34,7 @@ export function islandOpen(p: Played, island: IslandId): boolean {
  */
 export function boatRoutes(p: Played, here: IslandId): { to: IslandId; open: boolean }[] {
   const out: { to: IslandId; open: boolean }[] = [];
-  for (const to of [1, 2, 3] as const) {
+  for (const to of ISLAND_IDS) {
     if (to === here) continue;
     const open = islandOpen(p, to);
     if (open || islandOpen(p, (to - 1) as IslandId)) out.push({ to, open });

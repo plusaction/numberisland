@@ -31,6 +31,10 @@ const FAMILY: Record<StageId, readonly [string, string]> = {
   coins: ['#f7d070', '#8bd48f'],
   kangaroo: ['#e0a884', '#a8ebd8'],
   parcel: ['#d9b48a', '#ff8fab'],
+  octopus: ['#ff8f9f', '#ffd166'],
+  shells: ['#ffc4d6', '#bfe6ff'],
+  shoal: ['#ffb14d', '#6fd0e3'],
+  submarine: ['#ffd84d', '#7fb2ff'],
 };
 
 /** A shade of a hex colour: k < 0 darker, k > 0 lighter. */

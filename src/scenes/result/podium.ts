@@ -52,6 +52,14 @@ const LOOKS: Readonly<Record<IslandId, Look>> = {
     drum: '#5f9bea',
     trim: '#ffd35a',
   },
+  4: {
+    top: '#a8ecf7',
+    bottom: '#5fbfe0',
+    ground: '#f3dca6',
+    hills: ['#ff9fb0', '#ffc27a', '#a9b8f2'],
+    drum: '#ff8f8a',
+    trim: '#8fe6dc',
+  },
 };
 
 /** The part of the screen left free by the card, as fractions from the top-left corner. */

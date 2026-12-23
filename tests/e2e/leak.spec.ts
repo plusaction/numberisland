@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { ISLAND_IDS, ISLAND_STAGES } from '../../src/domain/stage/types';
+import { ISLAND_IDS, ISLAND_STAGES, PLAYABLE } from '../../src/domain/stage/types';
 import { startFresh, throughPlacement } from './helpers';
 
 /** Scene objects, GPU geometries/textures and the JS heap, once nothing is pending. */
@@ -34,14 +34,14 @@ async function counts(page: Page) {
 }
 
 /**
- * [S5] Enter and leave every stage (all 20) several times: scene graph, GPU geometry/texture counts and the JS
+ * [S5] Enter and leave every stage (all of them) several times: scene graph, GPU geometry/texture counts and the JS
  * heap must plateau (V3 6.1). The counts do not depend on the GPU, so this runs once (WebGL2 project).
  * Two rounds warm the caches: the first visit of a stage shows the tutorial, and the second is the first that
  * builds the puzzle scenery (measured per stage: 💣 +61 and 🐸 +46 geometries on visit 2, then 0 on visit 3).
  * Round 4 is compared with round 2, so anything that still grows per visit fails.
- * One test per island (together all 20 stages), so that they can run side by side.
+ * One test per island (together every stage), so that they can run side by side.
  */
-for (const isl of ISLAND_IDS)
+for (const isl of ISLAND_IDS.filter((i) => ISLAND_STAGES[i].some((s) => PLAYABLE.includes(s))))
   test(`[S5] 섬 ${isl} 놀이 입·퇴장 반복 — 장면·지오메트리·텍스처·힙이 늘지 않음`, async ({ page }, info) => {
     test.skip(info.project.name !== 'webgl', 'counts are GPU independent: one renderer is enough');
     test.setTimeout(900_000);
@@ -49,7 +49,7 @@ for (const isl of ISLAND_IDS)
     await throughPlacement(page);
     const rows: unknown[] = [await counts(page)];
     for (let round = 0; round < Number(process.env.ROUNDS ?? 4); round++) {
-      for (const stage of ISLAND_STAGES[isl]) {
+      for (const stage of ISLAND_STAGES[isl].filter((s) => PLAYABLE.includes(s))) {
         await page.evaluate((s) => {
           const st = (
             globalThis as { __store?: { getState(): { select(s: string): void; go(s: string): void } } }
