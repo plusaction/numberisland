@@ -60,7 +60,9 @@ for (const isl of ISLAND_IDS.filter((i) => ISLAND_STAGES[i].some((s) => PLAYABLE
         await page.getByTestId('go').click();
         await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', stage, { timeout: 30_000 });
         const skip = page.getByTestId('skip-tutorial');
-        if (await skip.isVisible().catch(() => false)) await skip.click();
+        // the tutorial may end by itself in the middle of the click: then there is nothing left to skip
+        if (await skip.isVisible().catch(() => false))
+          await skip.dispatchEvent('click', undefined, { timeout: 3000 }).catch(() => {});
         await page.waitForTimeout(800);
         await page.getByTestId('exit').click();
         await expect(page.getByTestId('hub')).toBeVisible();
