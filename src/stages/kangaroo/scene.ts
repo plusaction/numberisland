@@ -376,6 +376,8 @@ export function createKangarooScene(
       }
       // joy jumps on the right spot, a look down at the number on a wrong one
       let joy = 0;
+      // there: the kangaroo's own number says it, and the flag's "?" would only stand behind it
+      flagLabel.visible = state.phase !== 'land' && state.phase !== 'done';
       if (state.phase === 'land' && !ctx.reducedMotion) joy = Math.abs(Math.sin(t * 9)) * 0.45;
       roo.position.set(shownX, 0.12 + lift + joy, LINE_Z);
       roo.rotation.x = state.phase === 'oops' ? 0.35 : 0;
