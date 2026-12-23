@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useLayoutEffect, useRef } from 'react';
 
 /**
  * A modal sheet's keys: Esc closes it, Tab stays inside it (wraps at both ends). Shared by the ⚙ settings
@@ -7,7 +7,9 @@ import { type RefObject, useEffect, useRef } from 'react';
 export function useSheetKeys(sheet: RefObject<HTMLElement | null>, onClose: () => void): void {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  useEffect(() => {
+  // before the first picture: a lazily loaded sheet is on screen a moment before its passive effects run, and
+  // an Esc pressed in that moment was lost
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Escape') closeRef.current();
       if (e.code !== 'Tab' || !sheet.current) return;

@@ -154,3 +154,5 @@ Vite 8.3 + TS 6.0 strict + React 19.3(Compiler) + Tailwind 4.3, Biome, Vitest 5,
 - V7 레이스 터보: 쌩쌩·방패가 서로 다른 것을 얻음(`tests/replay/race-turbo.test.ts`).
 - V4 크래시 카드: 원인(`preventDefault`로 재시도가 죽음) 찾아 고침. 1.5초 끊긴 인터넷 e2e.
 - 다음: V3_PLAN 7.1(장면 검사기·장난꾸러기 봇 24놀이) → 7.2 → 7.3 → 8.
+- 7.1 진행 중: 산호 마을 4놀이는 장난꾸러기 봇 통과, 장면 검사 60장면 결함 0(등불이 나타나는 중간을 찍은 3건은 다시 재서 확인). 옛 20놀이는 검사 중. e2e는 접근성 13개 모두 통과.
+- 고침: 늦게 불러온 시트에서 첫 Esc가 사라지던 것(`useSheetKeys`를 `useLayoutEffect`로).

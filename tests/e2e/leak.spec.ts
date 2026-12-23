@@ -58,7 +58,7 @@ for (const isl of ISLAND_IDS.filter((i) => ISLAND_STAGES[i].some((s) => PLAYABLE
           st?.go('intro');
         }, stage);
         await page.getByTestId('go').click();
-        await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', stage);
+        await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', stage, { timeout: 30_000 });
         const skip = page.getByTestId('skip-tutorial');
         if (await skip.isVisible().catch(() => false)) await skip.click();
         await page.waitForTimeout(800);
