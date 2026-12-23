@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { openTreasure, startFresh, throughPlacement, url } from './helpers';
+import { openTreasure, showCeremony, startFresh, throughPlacement, url } from './helpers';
 
 /** Serious / critical axe violations on the current screen (the 3D canvas is decoration for axe). */
 async function violations(page: Page) {
@@ -178,6 +178,20 @@ test('[S2] 괴물 도감 sheet: no serious axe violations, Tab stays inside, Esc
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('dex')).toHaveCount(0);
   await expect(page.getByTestId('open-dex')).toBeFocused();
+});
+
+test('[S2] [A3] big moments: no serious axe violations while they are up', async ({ page }, info) => {
+  await startFresh(page, url(info, '/?tier=low'));
+  await throughPlacement(page);
+  for (const kind of ['first', 'course', 'record', 'evolve'] as const) {
+    // standing still, so the check reads the finished picture and not a letter half faded in
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await showCeremony(page, kind);
+    await expect(page.getByTestId('ceremony')).toBeVisible();
+    expect(await violations(page), kind).toEqual([]);
+    await expect(page.getByTestId('ceremony')).toHaveCount(0, { timeout: 10_000 });
+    if (kind !== 'evolve') await page.getByTestId('to-hub').click();
+  }
 });
 
 test('[S2] 🎒 가방 sheet: no serious axe violations, Tab stays inside, Esc gives focus back', async ({

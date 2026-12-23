@@ -17,16 +17,10 @@ import { coinsForClear, type Stars, trophiesFor } from '../scoring/medals';
 import { islandOf, type RoundResult, type StageId } from '../stage/types';
 import { planGift } from '../tomorrow';
 import { nextToy, type ToyId } from '../toys';
+import type { Achievement } from './achievement';
+import { type Ceremony, ceremonyFor } from './ceremony';
 
-export type Achievement =
-  | { kind: 'firstSkill'; skill: SkillId }
-  | { kind: 'firstClear'; stage: StageId }
-  | { kind: 'moreStars'; stage: StageId; stars: Stars }
-  | { kind: 'fewerHints'; diff: number }
-  | { kind: 'moreCorrect'; diff: number }
-  | { kind: 'perfect' }
-  | { kind: 'effort'; correct: number }
-  | { kind: 'rankUp'; rank: number };
+export type { Achievement } from './achievement';
 
 export type NextGoal =
   | { kind: 'rank'; have: number; need: number; rank: number }
@@ -48,6 +42,8 @@ export function rankFor(trophies: number): number {
 export interface ApplyOutcome {
   profile: Profile;
   achievement: Achievement;
+  /** The big moment shown before the result card (V3 4.1), at most one a round. */
+  ceremony: Ceremony | null;
   next: NextGoal;
   coins: number;
   trophies: number;
@@ -198,9 +194,11 @@ export function applyRoundResult(
   const reached = festivalsReached(profile, isl);
   const weekBefore = weekCompare(before.rightDays, today);
   const week = weekCompare(growth.rightDays, today);
+  const achievement = pickAchievement(before, result, newFirsts, rankBefore, rankAfter);
   return {
     profile,
-    achievement: pickAchievement(before, result, newFirsts, rankBefore, rankAfter),
+    achievement,
+    ceremony: ceremonyFor(before.adaptive.best, profile.adaptive.best, achievement, prev.plays > 0),
     next: nextGoal(profile, result.stage, playable),
     coins,
     trophies,

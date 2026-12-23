@@ -3,6 +3,7 @@ import {
   collectErrors,
   openGrownUp,
   openTreasure,
+  showCeremony,
   skipTrip,
   startFresh,
   throughPlacement,
@@ -996,6 +997,47 @@ test('[P6] 🎆 number festival: enough orbs open it, the island wears the seaso
   await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
   await expect.poll(names, { timeout: 30_000 }).toBe('season-autumn');
   await expect(page.getByTestId('festival-ready')).toHaveCount(0);
+  expect(errors.filter((e) => !/Device Lost|Instance|popErrorScope|\[render\]|experimental/.test(e))).toEqual(
+    [],
+  );
+});
+
+test('[A3] a big moment is skipped by any key, a click or its button, and the key does not press what comes next', async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000);
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/?tier=low'));
+  await throughPlacement(page);
+  const moment = page.getByTestId('ceremony');
+  await showCeremony(page, 'record');
+  await expect(moment).toContainText('신기록');
+  await page.waitForTimeout(450);
+  await page.keyboard.press('Enter');
+  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  // Enter ended the moment only: the card is there, "again" is ready but was not pressed
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('again')).toBeFocused();
+  await page.getByTestId('to-hub').click();
+  await showCeremony(page, 'course');
+  await expect(moment).toContainText('새 코스');
+  await page.waitForTimeout(450);
+  await page.getByTestId('ceremony-skip').click();
+  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  await page.getByTestId('to-hub').click();
+  await showCeremony(page, 'evolve');
+  await expect(moment).toContainText('친구가 자랐어요');
+  await page.waitForTimeout(450);
+  await page.keyboard.press('ArrowRight');
+  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'fishing');
+  // reduced motion: the same moment, standing still
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await showCeremony(page, 'first');
+  await expect(moment).toHaveAttribute('data-still', 'true');
+  await expect(moment).toContainText('첫 성공');
+  expect(await moment.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 8000 });
   expect(errors.filter((e) => !/Device Lost|Instance|popErrorScope|\[render\]|experimental/.test(e))).toEqual(
     [],
   );

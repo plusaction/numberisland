@@ -884,6 +884,14 @@ export const ko = {
     speak: '읽어 주기',
     close: '닫기',
   },
+  /** Big moments (V3 4.1): a title and, where there is one, what it was for. */
+  ceremony: {
+    first: '첫 성공!',
+    course: '새 코스가 열렸어요!',
+    record: '신기록!',
+    evolve: '친구가 자랐어요!',
+    skip: '건너뛰기',
+  },
   levelEvents: {
     promote: '새 코스가 열렸어요!',
     demote: '쉬운 코스 열렸어요',

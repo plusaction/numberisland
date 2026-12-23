@@ -20,6 +20,7 @@ import {
   snacksLeft,
 } from '../../domain/meta';
 import type { MapGift, Profile } from '../../domain/profile';
+import type { Ceremony as Moment } from '../../domain/progression/ceremony';
 import { rankFor } from '../../domain/progression/progression';
 import { dayDone, restDue } from '../../domain/rest';
 import {
@@ -68,6 +69,11 @@ const TreasureSheet = lazy(() =>
 /** The number festival's orbs and outfits (V3 3.5). */
 const FestivalSheet = lazy(() =>
   retryImport(() => import('../festival/FestivalSheet')).then((m) => ({ default: m.FestivalSheet })),
+);
+
+/** The friend grows up (V3 4.1). */
+const Ceremony = lazy(() =>
+  retryImport(() => import('../ceremony/Ceremony')).then((m) => ({ default: m.Ceremony })),
 );
 
 /** The settings and the boat crossing: not on the first screen either, but warmed up once the island is up. */
@@ -147,6 +153,7 @@ export function HubScreen({
   const [bagShown, setBagShown] = useState(false);
   const [treeShown, setTreeShown] = useState(false);
   const [festShown, setFestShown] = useState(false);
+  const [grown, setGrown] = useState<Extract<Moment, { kind: 'evolve' }> | null>(null);
   /** "나중에" on the festival card: it asks again on the next visit to the island. */
   const [festLater, setFestLater] = useState(false);
   /** The treasure sheet: closed, just opened, or opened again when the child leaves one of its sheets. */
@@ -180,6 +187,7 @@ export function HubScreen({
     bagShown ||
     treeShown ||
     festShown ||
+    grown !== null ||
     treasure !== false ||
     whereTo ||
     quiet ||
@@ -204,7 +212,9 @@ export function HubScreen({
     store.getState().setProfile(fed);
     islandRef.current?.feed();
     audio.play('star', { pitch: 1.2 });
-    say(friendStage(fed.friendFed) > friendStage(p.friendFed) ? ko.friend.grew : ko.friend.yum);
+    const stage = friendStage(fed.friendFed);
+    if (stage > friendStage(p.friendFed) && stage !== 0) setGrown({ kind: 'evolve', stage });
+    else say(ko.friend.yum);
   };
   const feedRef = useRef(feed);
   feedRef.current = feed;
@@ -653,6 +663,18 @@ export function HubScreen({
             onClose={() => {
               setTreasure(false);
               treasureKey.current?.focus();
+            }}
+          />
+        </Suspense>
+      )}
+      {grown && (
+        <Suspense fallback={null}>
+          <Ceremony
+            moment={grown}
+            still={reducedMotion}
+            onDone={() => {
+              setGrown(null);
+              say(ko.friend.grew);
             }}
           />
         </Suspense>

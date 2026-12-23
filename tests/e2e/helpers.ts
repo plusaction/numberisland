@@ -103,3 +103,62 @@ export async function skipTrip(page: Page) {
     .catch(() => {});
   await page.getByTestId('boat-trip').waitFor({ state: 'detached', timeout: 30_000 });
 }
+
+/** Bring up one of the four big moments (V3 4.1): three before a result card, the friend's on the island. */
+export async function showCeremony(page: Page, kind: 'first' | 'course' | 'record' | 'evolve') {
+  await page.evaluate((kind) => {
+    interface P {
+      economy: { coins: number; snacks: number };
+      friendFed: number;
+    }
+    const store = (
+      globalThis as unknown as {
+        __store: { getState(): { profile: P; setProfile(p: P): void }; setState(s: object): void };
+      }
+    ).__store;
+    const { profile, setProfile } = store.getState();
+    if (kind === 'evolve') {
+      // one snack short of growing up
+      setProfile({ ...profile, friendFed: 4, economy: { ...profile.economy, snacks: 10 } });
+      return;
+    }
+    const achievement = { kind: 'moreStars', stage: 'fishing', stars: 3 };
+    store.setState({
+      screen: 'result',
+      lastResult: {
+        stage: 'fishing',
+        cleared: true,
+        stars: 3,
+        correct: 8,
+        wrong: 0,
+        hintsUsed: 0,
+        puzzles: 8,
+        highlights: [],
+        coins: 0,
+        answers: [],
+      },
+      lastOutcome: {
+        profile,
+        achievement,
+        ceremony:
+          kind === 'first'
+            ? { kind, skill: 'ADD_CARRY' }
+            : kind === 'record'
+              ? { kind, achievement }
+              : { kind },
+        next: { kind: 'allDone' },
+        coins: 10,
+        trophies: 5,
+        newFirsts: [],
+        newBadges: [],
+        newDex: [],
+        newKeyrings: [],
+        newGrowth: [],
+        newOrbs: 0,
+        stamped: false,
+        missionMet: false,
+      },
+    });
+  }, kind);
+  if (kind === 'evolve') await page.getByTestId('feed').click();
+}

@@ -7,10 +7,12 @@ import type { BadgeKind } from '../../domain/badges';
 import { bestStreak } from '../../domain/combo';
 import { DEX, eggOf } from '../../domain/dex/dex';
 import { KEYRINGS } from '../../domain/keyrings';
-import type { Achievement, NextGoal } from '../../domain/progression/progression';
+import type { NextGoal } from '../../domain/progression/progression';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
+import { achievementText } from '../achievementText';
 import { KeyringIcon } from '../bag/KeyringIcon';
+import { Ceremony } from '../ceremony/Ceremony';
 import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
@@ -18,27 +20,6 @@ import { EggHatch } from '../dex/EggHatch';
 import { EggIcon } from '../dex/EggIcon';
 import { GrowthIcon } from '../growth/GrowthIcon';
 import { mapName } from '../mapName';
-
-export function achievementText(a: Achievement): string {
-  switch (a.kind) {
-    case 'firstSkill':
-      return fmt(ko.achievements.firstSkill, { skill: ko.skills[a.skill] });
-    case 'firstClear':
-      return fmt(ko.achievements.firstClear, { stage: ko.stages[a.stage].name });
-    case 'moreStars':
-      return fmt(ko.achievements.moreStars, { stars: a.stars });
-    case 'fewerHints':
-      return fmt(ko.achievements.fewerHints, { diff: a.diff });
-    case 'moreCorrect':
-      return fmt(ko.achievements.moreCorrect, { diff: a.diff });
-    case 'perfect':
-      return ko.achievements.perfect;
-    case 'effort':
-      return fmt(ko.achievements.effort, { correct: a.correct });
-    case 'rankUp':
-      return fmt(ko.achievements.rankUp, { rank: ko.ranks[a.rank] ?? '' });
-  }
-}
 
 export function goalText(g: NextGoal): string {
   switch (g.kind) {
@@ -105,14 +86,23 @@ function Confetti() {
   );
 }
 
-export function ResultScreen({
-  store,
-  reducedMotion: reduce,
-}: {
+interface ResultProps {
   store: GameStore;
   /** The child's own setting, else the system's. */
   reducedMotion: boolean;
-}) {
+}
+
+/** The round's big moment first, if it had one (V3 4.1), then the card. */
+export function ResultScreen(props: ResultProps) {
+  const [moment, setMoment] = useState(() => props.store.getState().lastOutcome?.ceremony ?? null);
+  return moment ? (
+    <Ceremony moment={moment} still={props.reducedMotion} onDone={() => setMoment(null)} />
+  ) : (
+    <ResultCard {...props} />
+  );
+}
+
+function ResultCard({ store, reducedMotion: reduce }: ResultProps) {
   const result = useStore(store, (s) => s.lastResult);
   const outcome = useStore(store, (s) => s.lastOutcome);
   useEffect(() => {
