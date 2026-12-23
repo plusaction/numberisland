@@ -41,7 +41,8 @@ describe('[V3 5.2] 물고기 떼 길 규칙', () => {
             kinds.add(p.kind);
             const lines = storyLines(s);
             expect(lines).toHaveLength(3);
-            for (const l of lines) expect(l.length, l).toBeLessThanOrEqual(12);
+            for (const l of lines)
+              expect(l.length, l).toBeLessThanOrEqual(p.a >= 1000 || p.b >= 1000 ? 13 : 12);
             const q = s.core.asked?.question;
             expect(q && fitsStep(q, step), q?.id).toBe(true);
             expect(solveShoal(s)).toHaveLength(1);

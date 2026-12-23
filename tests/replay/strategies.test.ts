@@ -26,9 +26,8 @@ import type { Any } from './stage-noise';
  * different set of keys. The strategies are described for people in `docs/STRATEGIES.md`.
  *
  * Measured and left out (V3 V2): 💣 bomb and 🟢 slime have a second right answer on only 8 % / 7 % of
- * puzzles (the rest is the same cuts or merges in another order); 🏁 race's turbo choice is dominated —
- * "쌩쌩" finishes sooner at every accuracy from 50 % to 95 % and the place is the same, so "방패" is never
- * the better bet.
+ * puzzles (the rest is the same cuts or merges in another order).
+ * 🏁 race's turbo choice was dominated and is even now: `race-turbo.test.ts` measures it (V7).
  */
 
 /** Steps on keys of sizes (biggest first) from `value` to `target`, inside lo..hi. */

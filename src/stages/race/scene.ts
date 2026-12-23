@@ -450,6 +450,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         if (turbo) {
           ringT = 0;
           world.particles.emit('confetti', tmp.set(0, 2, -2), 60);
+          // the dash's own gem
+          world.particles.emit('sparkle', tmp.set(0, 2.2, -1), 30);
+          audio.play('coin', { delay: 0.25 });
         }
       }
       if (prev && prev.phase !== 'slip' && state.phase === 'slip') {

@@ -96,12 +96,17 @@ export const noise: Record<string, (s: Any, r: Rand, m: Any) => Any[]> = {
       : r.chance(0.05)
         ? [{ t: 'hint' }]
         : [r.chance(0.5) ? { t: 'basket', id: r.int(0, 2) } : { t: 'plate', id: 20 + r.int(0, 2) }],
-  submarine: (_s, r) =>
+  // half the time a step towards the answer, else any lamp or key — and the light now and then, often too early
+  submarine: (s, r, m) =>
     r.chance(0.05)
       ? [{ t: 'hint' }]
-      : r.chance(0.3)
+      : r.chance(0.2)
         ? [{ t: 'lamp', id: r.int(0, 2) }]
-        : [{ t: 'press', id: r.chance(0.15) ? 399 : 300 + r.int(0, 3) }],
+        : r.chance(0.15)
+          ? [{ t: 'press', id: 399 }]
+          : r.chance(0.6)
+            ? m.solution(s).slice(0, 1)
+            : [{ t: 'press', id: 300 + r.int(0, 3) }],
   shoal: (_s, r) => (r.chance(0.06) ? [{ t: 'hint' }] : [{ t: 'gate', id: r.int(0, 2) }]),
   shells: (_s, r) =>
     r.chance(0.08) ? [{ t: 'undo' }] : r.chance(0.05) ? [{ t: 'hint' }] : [{ t: 'pearl', id: r.int(0, 3) }],

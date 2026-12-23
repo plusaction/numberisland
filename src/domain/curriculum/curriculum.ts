@@ -15,6 +15,11 @@ export interface ArithSpec {
   multipleOf?: number;
   /** Alternative multiple picked half the time (e.g. 10 for 1230+40 — 백·십 단위). */
   multipleOfAlt?: number;
+  /**
+   * One jump on the number line: b is hundreds or tens, never both, and at most one place carries
+   * (6700 + 900, 3480 + 50; not 8530 + 570 or 3980 + 40).
+   */
+  oneJump?: boolean;
 }
 
 export interface LevelSpec {
@@ -291,6 +296,7 @@ export const CURRICULUM: readonly LevelSpec[] = [
       maxResult: 9900,
       multipleOf: 100,
       multipleOfAlt: 10,
+      oneJump: true,
     },
     sub: {
       a: [1100, 9900],
@@ -299,6 +305,7 @@ export const CURRICULUM: readonly LevelSpec[] = [
       maxResult: 9800,
       multipleOf: 100,
       multipleOfAlt: 10,
+      oneJump: true,
     },
     challenge: false,
     verified: 'assumed',

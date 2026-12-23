@@ -84,7 +84,7 @@ describe('[V3 5.2] 조개 가족 규칙', () => {
     // the small number first
     s = put(s, [two[1] as number, two[0] as number, two[2] as number]);
     expect(s.phase).toBe('spit');
-    expect(s.lastWrong?.tag).toBe('BORROW_REVERSED');
+    expect(s.lastWrong?.tag).toBeUndefined();
     s = wait(s, SPIT_TICKS);
     expect([s.phase, s.placed.length, s.made.length]).toEqual(['play', 0, 1]);
     expect(s.core.coins).toBe(coins);

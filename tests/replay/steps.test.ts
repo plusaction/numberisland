@@ -115,8 +115,9 @@ for (const [name, mod] of MODULES) {
         }
         expect(total).toBeGreaterThan(0);
         // carrying joins in for a child who keeps answering right (not in step 1 subtraction-only stages)
-        if (!(step === 1 && PLAIN_AT_ONE.includes(name)))
-          expect(carried, `${name} step ${step} carries`).toBeGreaterThan(0);
+        // families are 2-1 already: with a grade-1 term ③ keeps them without carrying (V3 5.3)
+        const plain = (step === 1 && PLAIN_AT_ONE.includes(name)) || (step === 3 && name === 'shells');
+        if (!plain) expect(carried, `${name} step ${step} carries`).toBeGreaterThan(0);
       });
     }
   });

@@ -49,6 +49,8 @@ export function storyQuestion(
     const src = rng.pick(usable.concat());
     const q = generateQuestion({ level: src.level, skill: src.skill, rng, forceSkill: src.force ?? false });
     const [a = 0, b = 0] = q.operands;
+    // 103 − 39 borrows through an empty tens place: past grade 2
+    if (op === '-' && a >= 100 && Math.floor(a / 10) % 10 === 0 && a % 10 < b % 10) continue;
     // a story needs fish on both sides, and some left over
     if (q.skill !== src.skill || q.operands.length !== 2 || a < 1 || b < 1 || q.result < 1) continue;
     if (!fitsStep(q, step)) continue;
@@ -75,7 +77,16 @@ export function sentencesFor(q: Pick<Question, 'operands' | 'ops'>, rng: Rng): S
   const op = q.ops[0] ?? '+';
   const right: Sentence = { a, op, b };
   const other: Sentence = op === '-' ? { a, op: '+', b } : { a: Math.max(a, b), op: '-', b: Math.min(a, b) };
-  const by = Math.max(a, b) >= 20 ? [10, -10, 1, -1] : [1, -1, 2];
+  // round numbers stay round: 450 + 19 beside 450 + 20 would stand out without reading the story
+  const round = a % 10 === 0 && b % 10 === 0;
+  const big = Math.max(a, b);
+  const by = round
+    ? a % 100 === 0 && b % 100 === 0
+      ? [100, -100]
+      : [10, -10]
+    : big >= 20
+      ? [10, -10, 1, -1]
+      : [1, -1, 2];
   const near = rng
     .shuffle(
       by.flatMap((d): Sentence[] => [

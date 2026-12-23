@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CARRY_AFTER_STREAK } from '../../src/domain/edu/steps';
 import { submarineGoal, submarineModule } from '../../src/stages/submarine/index';
 import {
   DIVE_TICKS,
@@ -21,12 +22,13 @@ const wait = (s: SubState, n: number) => {
   for (let i = 0; i < n; i++) x = act(x);
   return x;
 };
-const twice = (p: SubPuzzle) =>
+const shape = (p: SubPuzzle) =>
   p.op === '+'
     ? (p.a % 10) + (p.b % 10) >= 10 && p.answer >= 100
     : p.a % 10 < p.b % 10 && p.a >= 100 && p.answer < 100;
 
 describe('[V3 5.2] 잠수함 깊이 규칙', () => {
+  const place: number[] = [];
   it('every puzzle: three lamps in order, exactly one close, the answer inside the sea, the plan gets there', () => {
     for (const [step, term] of [
       [1, '1-2'],
@@ -51,11 +53,15 @@ describe('[V3 5.2] 잠수함 깊이 규칙', () => {
               `${p.answer}: ${p.lamps}`,
             ).toHaveLength(1);
             expect(p.answer).toBeLessThanOrEqual(p.floor);
-            // ④ is the two carries of 2-1, never three-digit ± three-digit
+            // ④: a sum past 100 first, two carries (and their inverses) on a roll; no 102 + 89, no 103 − 68
             if (step === 4) {
-              expect(twice(p), `${p.a}${p.op}${p.b}`).toBe(true);
+              const roll = s.core.streak >= CARRY_AFTER_STREAK;
+              expect(shape(p), `${p.a}${p.op}${p.b}`).toBe(roll);
               expect(p.b).toBeLessThan(100);
+              if (p.op === '+') expect(p.a).toBeLessThan(100);
+              else expect(Math.floor(p.a / 10) % 10).toBeGreaterThan(0);
             }
+            place.push(p.lamps.findIndex((l) => isClose(p, l)));
             expect(submarineGoal(s)).toContain('?');
           }
           s = act(s, ...subPlan(s));
@@ -64,6 +70,14 @@ describe('[V3 5.2] 잠수함 깊이 규칙', () => {
         expect(s.core.wrong).toBe(0);
         expect(s.close).toBe(8);
       }
+  });
+
+  it('the close lamp stands first, in the middle and last: no place is the safe guess', () => {
+    for (const at of [0, 1, 2]) {
+      const share = place.filter((x) => x === at).length / place.length;
+      expect(share, `place ${at}`).toBeGreaterThan(0.2);
+      expect(share, `place ${at}`).toBeLessThan(0.5);
+    }
   });
 
   it('a far estimate is no miss; a wrong light keeps the submarine where it is', () => {

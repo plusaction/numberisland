@@ -35,6 +35,16 @@ function sample(rng: Rng, [lo, hi]: Range, multipleOf = 1): number {
 
 type CarryWant = boolean | null;
 
+/** `ArithSpec.oneJump`: hundreds or tens alone, and no carry that runs on into the next place. */
+function isOneJump(a: number, b: number, op: Op): boolean {
+  if (b % 100 !== 0 && b >= 100) return false;
+  const unit = b >= 100 ? 100 : 10;
+  const low = Math.floor(a / unit) % 10;
+  const next = Math.floor(a / (unit * 10)) % 10;
+  if (op === '+') return low + b / unit < 10 || next < 9;
+  return low >= b / unit || next > 0;
+}
+
 function genAdd(rng: Rng, spec: ArithSpec, carry: CarryWant): [number, number] | null {
   for (let i = 0; i < 400; i++) {
     const m = spec.multipleOfAlt && rng.chance(0.5) ? spec.multipleOfAlt : spec.multipleOf;
@@ -43,6 +53,7 @@ function genAdd(rng: Rng, spec: ArithSpec, carry: CarryWant): [number, number] |
     const r = a + b;
     if (r < spec.minResult || r > spec.maxResult) continue;
     if (carry !== null && hasCarry(a, b) !== carry) continue;
+    if (spec.oneJump && !isOneJump(a, b, '+')) continue;
     return [a, b];
   }
   return null;
@@ -57,6 +68,7 @@ function genSub(rng: Rng, spec: ArithSpec, borrow: CarryWant): [number, number] 
     const r = a - b;
     if (r < spec.minResult || r > spec.maxResult) continue;
     if (borrow !== null && hasBorrow(a, b) !== borrow) continue;
+    if (spec.oneJump && !isOneJump(a, b, '-')) continue;
     return [a, b];
   }
   return null;

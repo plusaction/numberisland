@@ -90,6 +90,9 @@ export const BALANCE = {
     length: 12,
     turboEvery: 3,
     starCoin: 1,
+    /** V7: a coin at once for a dash, two for a bubble that is still whole at the finish line. */
+    dashGem: 1,
+    bubbleGem: 2,
     /** Cruising speed on a full tank (squares / s); the tank lasts `fuelSeconds` after a right answer. */
     cruise: 0.3,
     fuelSeconds: 6,

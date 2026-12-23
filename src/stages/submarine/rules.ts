@@ -2,14 +2,14 @@
  * 🤿 잠수함 깊이 — pure rules (V3 5.2): estimate first, then exact. "85 + 47 = ?" is the depth of a friend.
  * Three lamps carry round depths (100 · 130 · 160): the child picks the one the answer is close to and the
  * submarine dives there. Then −10 −1 +1 +10 bring it to the exact depth, and the light shows who lives there.
- *   • an estimate is never a miss: from a far lamp there are only more keys to press (2-1 어림하기),
+ *   • an estimate is never a miss: from a far lamp there are only more keys to press (계산 전에 어림해 보기),
  *   • the light on a wrong depth finds a silly fish that says hello; the submarine stays where it is (P2).
- * Step ④ asks for the two-digit sums and differences that carry twice (85 + 47, 132 − 47).
+ * Step ④ asks for two-digit sums past 100 (91 + 41), then the ones that carry twice and their inverses
+ * (85 + 47, 132 − 47).
  */
 
-import { BALANCE } from '../../domain/balance';
 import { tagMistake } from '../../domain/edu/distractors';
-import type { NumberStep } from '../../domain/edu/steps';
+import { CARRY_AFTER_STREAK, type NumberStep } from '../../domain/edu/steps';
 import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
@@ -94,28 +94,40 @@ export function lampsFor(answer: number, unit: number, floor: number, rng: Rng):
   const far = [2, 3, 4, -2, -3, -4].map((k) => near + k * unit).filter((v) => v >= 0 && v <= floor);
   const below = rng.shuffle(far.filter((v) => v < near));
   const above = rng.shuffle(far.filter((v) => v > near));
-  // one on each side when there is room, so the close one is not always first or last
-  const both = rng.chance(0.6) && below.length > 0 && above.length > 0;
-  const two = both ? [below[0] as number, above[0] as number] : rng.shuffle(far).slice(0, 2);
+  // where the close one stands (first, middle, last) is drawn first, so no place is the safe guess
+  const two =
+    rng
+      .shuffle([above.slice(0, 2), [...below.slice(0, 1), ...above.slice(0, 1)], below.slice(0, 2)])
+      .find((x) => x.length === 2) ?? far.slice(0, 2);
   return [near, ...two].sort((x, y) => x - y);
 }
 
 /** Two-digit sums past 100 that carry in both places, and their inverses. */
 const carriesTwice = (q: Question): boolean => {
   const [a = 0, b = 0] = q.operands;
-  if (q.ops[0] === '+') return (a % 10) + (b % 10) >= 10 && q.result >= 100;
-  return a % 10 < b % 10 && a >= 100 && q.result < 100;
+  if (q.ops[0] === '+') return a < 100 && b < 100 && (a % 10) + (b % 10) >= 10 && q.result >= 100;
+  // not through an empty tens place (103 − 68)
+  return a % 10 < b % 10 && a >= 110 && q.result < 100;
+};
+
+/** 91 + 41 = 132: two-digit numbers, only the tens carry. */
+const passesHundred = (q: Question): boolean => {
+  const [a = 0, b = 0] = q.operands;
+  return q.ops[0] === '+' && a < 100 && b < 100 && (a % 10) + (b % 10) < 10 && q.result >= 100;
 };
 
 const wanted = (core: RoundCore) => {
   const deep = core.step === 4;
-  // two misses in a row: one carry is enough for a while
-  const twice = deep && core.missRun < BALANCE.adapt.gentleAfterMisses;
+  // ④ starts with sums that pass 100 without a second carry (91 + 41); two carries once the child is on a
+  // roll. Take-aways from past 100 are the inverse of those sums and come only then.
+  const twice = deep && core.streak >= CARRY_AFTER_STREAK;
   const top = floorFor(core.step || 1);
   return {
     skills: deep ? TWICE : SUBMARINE_SKILLS,
     fits: (q: Question) =>
-      q.operands.length === 2 && Math.max(...q.operands, q.result) < top && (!twice || carriesTwice(q)),
+      q.operands.length === 2 &&
+      Math.max(...q.operands, q.result) < top &&
+      (!deep || (twice ? carriesTwice(q) : passesHundred(q))),
   };
 };
 
@@ -173,7 +185,7 @@ function shine(s: SubState, p: SubPuzzle): SubState {
       core: finaleBonus(recordAttempt(s.core, true, s.depth)),
     };
   const q = s.core.asked?.question;
-  const tag = q?.choices.find((c) => c.value === s.depth)?.tag ?? tagMistake(s.depth, p.answer);
+  const tag = q?.choices.find((c) => c.value === s.depth)?.tag ?? tagMistake(s.depth, p.answer, q);
   return {
     ...s,
     core: recordAttempt(s.core, false, s.depth, tag),

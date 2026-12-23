@@ -37,22 +37,46 @@ export const roundPair = (x: number, y: number): boolean => x > 0 && y > 0 && (x
 const twoDigits = (step: NumberStep, term: TermSetting): number =>
   termRank(term) < termRank('2-1') || step === 1 ? 0 : step === 2 ? 1 : 2;
 
-/** One planned question, or null when the plan has no fresh numbers (the caller tries another kind). */
+/**
+ * One planned question, or null when the plan has no fresh numbers (the caller tries another kind). The worked
+ * example and the retry of its hints are drawn from the same plan: same kind, same step, same signs.
+ */
 export function threeTermQuestion(o: ThreeArgs): Question | null {
+  const core = threeCore(o);
+  if (!core) return null;
+  const level: LevelId = twoDigits(o.step, o.term) ? 'B3' : 'A6';
+  const q = questionFromCore(core, 'THREE_TERM', levelSpec(level), o.rng, new Set(o.avoid));
+  const like = (avoid: readonly string[]) =>
+    threeCore({ ...o, rng: o.rng.fork(`demo-${avoid.length}`), avoid }, core.ops) ?? core;
+  const demo = like([mathKey(core)]);
+  const retry = like([mathKey(core), mathKey(demo)]);
+  const told = (c: Core) => ({ operands: c.operands, ops: c.ops, answer: c.answer, form: c.form });
+  return {
+    ...q,
+    hintPlan: q.hintPlan.map((h) =>
+      h.kind === 'demo' ? { ...h, example: told(demo), retry: told(retry) } : h,
+    ),
+  };
+}
+
+function threeCore(o: ThreeArgs, signs?: readonly Op[]): Core | null {
   const { rng } = o;
   const big = twoDigits(o.step, o.term);
-  const level: LevelId = big ? 'B3' : 'A6';
   const top = big ? 99 : (levelSpec('A6').three?.max ?? 20);
   const num = (two: boolean) => (two ? rng.int(11, big === 2 ? 48 : 79) : rng.int(1, 9));
-  let spare: Question | null = null;
+  let spare: Core | null = null;
   for (let i = 0; i < 240; i++) {
-    const ops: Op[] =
-      o.kind === 'minus'
-        ? rng.pick([
-            ['-', '+'],
-            ['+', '-'],
-            ['-', '-'],
-          ] as Op[][])
+    const ops: Op[] = signs
+      ? [...signs]
+      : o.kind === 'minus'
+        ? // + and − in one sentence is 2-1; grade 1 takes away twice (9 − 3 − 2)
+          termRank(o.term) < termRank('2-1')
+          ? ['-', '-']
+          : rng.pick([
+              ['-', '+'],
+              ['+', '-'],
+              ['-', '-'],
+            ] as Op[][])
         : ['+', '+'];
     // the big number comes first when something is taken away; else anywhere
     let sizes = [big > 0, big > 1, false];
@@ -86,10 +110,10 @@ export function threeTermQuestion(o: ThreeArgs): Question | null {
     const value = evaluate(operands, ops);
     const core: Core = { skill: 'THREE_TERM', form: 'EXPR', operands, ops, answer: value, result: value };
     if (o.avoid.includes(mathKey(core))) {
-      spare ??= questionFromCore(core, 'THREE_TERM', levelSpec(level), rng, new Set(o.avoid));
+      spare ??= core;
       continue;
     }
-    return questionFromCore(core, 'THREE_TERM', levelSpec(level), rng, new Set(o.avoid));
+    return core;
   }
   return spare;
 }

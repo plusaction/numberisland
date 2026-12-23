@@ -148,3 +148,9 @@ Vite 8.3 + TS 6.0 strict + React 19.3(Compiler) + Tailwind 4.3, Biome, Vitest 5,
 - 🐙 문어 계산대(세 수), 🐚 조개 가족(식 가족), 🐠 물고기 떼 길(이야기 문제), 🤿 잠수함 깊이(어림 → 정확히, 받아올림 두 번). 놀이 24개가 모두 열림.
 - 공용: 물속 무대 `src/stages/_shared/reef.ts`, 문제 생성 `src/domain/edu/{three,family,story}.ts`, 이야기 카드 `StoryCard`(`hud.story`).
 - 첫 JS 403.1 / 410 kB, 놀이 묶음 6~8.5 kB(상한 16), 그리기 수 높음 68~108. 단위·리플레이·속성 테스트 930개 통과.
+
+### v3 5.3 · V4 · V7 (2026-12-23)
+- 5.3 교과 검토(curriculum-checker) 지적 반영: 1학년 진도 세 수, 잠수함 ④, 한 자리 오답, 이야기 글, ⑤ 제한(D108). `tests/unit/coral-curriculum.test.ts`가 지킴.
+- V7 레이스 터보: 쌩쌩·방패가 서로 다른 것을 얻음(`tests/replay/race-turbo.test.ts`).
+- V4 크래시 카드: 원인(`preventDefault`로 재시도가 죽음) 찾아 고침. 1.5초 끊긴 인터넷 e2e.
+- 다음: V3_PLAN 7.1(장면 검사기·장난꾸러기 봇 24놀이) → 7.2 → 7.3 → 8.

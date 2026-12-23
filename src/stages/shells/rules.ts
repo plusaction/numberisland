@@ -9,6 +9,7 @@
  */
 
 import { BALANCE } from '../../domain/balance';
+import { termRank } from '../../domain/curriculum/curriculum';
 import { tagMistake } from '../../domain/edu/distractors';
 import { type FamilyKind, familyQuestion } from '../../domain/edu/family';
 import { CARRY_AFTER_STREAK } from '../../domain/edu/steps';
@@ -98,7 +99,7 @@ export function pearlsFor(q: Question, extra: boolean, rng: Rng): number[] {
     const top = Math.max(...nums);
     const near = rng
       .shuffle([a + 1, b + 1, a - 1, b - 1, c + 1, c - 1, ...(top >= 20 ? [a + 10, b + 10, c - 10] : [])])
-      .filter((v) => v >= 1 && v <= Math.max(9, Math.min(99, top + 10)) && !nums.includes(v));
+      .filter((v) => v >= 1 && v <= (top <= 9 ? 9 : Math.min(99, top + 10)) && !nums.includes(v));
     // the look-alike may never make a third true sentence with two of the others
     const ok = near.find((v) =>
       nums.every((x) => nums.every((y) => x === y || (x + y !== v && x + v !== y && y + v !== x))),
@@ -112,8 +113,13 @@ const planned =
   (core: RoundCore, kind?: FamilyKind) =>
   (rng: Rng, avoid: readonly string[]): Question | null => {
     const want = kind ?? (PLAN[core.index % PLAN.length] as FamilyKind);
+    // a relation (2-1) and carrying (2-1) at once is too much for the grade-1 terms at ③
+    const late = core.step === 3 && core.term !== undefined && termRank(core.term) < termRank('2-1');
     const carry =
-      core.missRun < BALANCE.adapt.gentleAfterMisses && core.streak >= CARRY_AFTER_STREAK && rng.chance(0.6);
+      !late &&
+      core.missRun < BALANCE.adapt.gentleAfterMisses &&
+      core.streak >= CARRY_AFTER_STREAK &&
+      rng.chance(0.6);
     const step = core.step || 1;
     return (
       familyQuestion(want, step, carry, rng, avoid) ??
@@ -164,7 +170,8 @@ export function initShells(
 function slipOf(p: ShellsPuzzle, said: readonly number[]): MisconceptionTag | undefined {
   const [x = 0, y = 0, z = 0] = said;
   const whole = Math.max(p.fact.a, p.fact.c);
-  if (p.op === '-' && x < y) return 'BORROW_REVERSED';
+  // 5 − 13 = 8 swaps a part with the whole: no slip of columns, so it gets no (wrong) name
+  if (p.op === '-' && x < y) return undefined;
   if (p.op === '+' && (x === whole || y === whole)) return 'OP_CONFUSED';
   return tagMistake(z, p.op === '+' ? x + y : x - y);
 }

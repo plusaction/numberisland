@@ -81,12 +81,17 @@ export interface RaceState {
   lane: number;
   /**
    * What a turbo (every third right answer in a row) is used for — the child's choice, changeable any time:
-   * 'dash' = two squares at once; 'shield' = one square and a bubble that shrugs off the next banana.
+   * 'dash' = two squares and a gem at once; 'shield' = one square and a bubble that shrugs off the next banana,
+   * keeps the run of right answers and, carried whole over the line, holds two gems (V7).
    */
   turboMode: 'dash' | 'shield';
   shield: boolean;
   /** Bananas the shield took (for the result badge), and the tick of the last one (the friend says so). */
   blocked: number;
+  /** The bubble was still whole at the line: its gem is won. */
+  bubbleGem: boolean;
+  /** Gems picked up by dashing. */
+  dashGems: number;
   blockedAt: number;
   /** The wrong-answer count right after that block: any later miss ends the "blocked" line. */
   blockedWrong: number;
@@ -190,6 +195,8 @@ export function initRace(
     turboMode: 'dash',
     shield: false,
     blocked: 0,
+    bubbleGem: false,
+    dashGems: 0,
     blockedAt: -1,
     blockedWrong: -1,
     think: 0,
@@ -198,6 +205,8 @@ export function initRace(
     phaseLeft: START_TICKS,
   });
 }
+
+const withCoins = (core: RoundCore, n: number): RoundCore => ({ ...core, coins: core.coins + n });
 
 export function solveRace(s: RaceState): RaceAction[] {
   const q = s.core.asked?.question;
@@ -264,10 +273,15 @@ export function stepRace(state: RaceState, input: InputFrame<RaceAction>): RaceS
         const streak = s.streak + 1;
         const turbo = streak % BALANCE.race.turboEvery === 0;
         const saved = turbo && s.turboMode === 'shield' && !s.shield;
-        const gain = turbo && !saved ? 2 : 1;
+        // in bubble mode a turbo with the bubble still whole is a plain square: it is a choice, not both
+        const dash = turbo && s.turboMode === 'dash';
+        const gain = dash ? 2 : 1;
         s = {
           ...s,
-          core: recordAttempt(s.core, true, a.value),
+          core: dash
+            ? withCoins(recordAttempt(s.core, true, a.value), BALANCE.race.dashGem)
+            : recordAttempt(s.core, true, a.value),
+          dashGems: s.dashGems + (dash ? 1 : 0),
           streak,
           gain,
           fuel: 1,
@@ -282,7 +296,8 @@ export function stepRace(state: RaceState, input: InputFrame<RaceAction>): RaceS
         s = {
           ...s,
           core: recordAttempt(s.core, false, a.value, tag),
-          streak: 0,
+          // the bubble keeps the run going too: not a reward, only nothing lost
+          streak: s.shield ? s.streak : 0,
           gain: 0,
           tried: [...s.tried, a.value],
           lastWrong: tag ? { value: a.value, made: a.value, tag } : { value: a.value, made: a.value },
@@ -324,8 +339,11 @@ export function stepRace(state: RaceState, input: InputFrame<RaceAction>): RaceS
     { ...s, core, me, fuel, think, stars: got.length ? [...s.stars, ...got] : s.stars },
     mySpeed,
   );
+  // a bubble carried over the line holds two gems (V7): a dash has its one gem at once
   const finish = (x: RaceState): RaceState => ({
     ...x,
+    core: x.shield ? withCoins(x.core, BALANCE.race.bubbleGem) : x.core,
+    bubbleGem: x.shield,
     me: length,
     // rivals already on the line came in first
     place: 1 + x.rivals.filter((r) => r >= length).length,
@@ -354,7 +372,15 @@ export const raceRules: StageRules<RaceState, RaceAction> = {
     if (s.place === 1) highlights.push('raceWin');
     if (s.turbos > 0) highlights.push('raceTurbo');
     if (s.blocked > 0) highlights.push('raceShield');
-    return { ...r, highlights, stats: { place: s.place ?? 9, turbos: s.turbos, gems: s.stars.length } };
+    return {
+      ...r,
+      highlights,
+      stats: {
+        place: s.place ?? 9,
+        turbos: s.turbos,
+        gems: s.stars.length + s.dashGems + (s.bubbleGem ? 2 : 0),
+      },
+    };
   },
 };
 

@@ -32,6 +32,7 @@ function goal(s: RaceState): string {
 
 function say(s: RaceState): HudView['say'] {
   const at = s.core.index;
+  if (s.phase === 'finish' && s.bubbleGem) return { key: 'finish', text: ko.race.kept };
   if (s.phase === 'finish')
     return { key: 'finish', text: s.place === 1 ? ko.race.win : fmt(ko.race.finish, { n: s.place ?? 2 }) };
   if (s.phase === 'slip') return { key: `slip-${s.core.wrong}`, text: ko.race.slip };
@@ -41,7 +42,7 @@ function say(s: RaceState): HudView['say'] {
   if (s.phase === 'boost')
     return s.gain > 1
       ? { key: `turbo-${at}`, text: ko.race.turbo }
-      : s.shield && s.streak % 3 === 0
+      : s.shield && s.streak % 3 === 0 && s.turboMode === 'shield'
         ? { key: `shield-${at}`, text: ko.race.gotShield }
         : { key: `boost-${at}`, text: ko.race.boost };
   if (s.phase === 'start' || (at === 0 && s.me < 0.5)) return { key: 'intro', text: ko.race.intro };
