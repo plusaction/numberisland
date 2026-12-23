@@ -236,6 +236,9 @@ type Schemaish = v.GenericSchema & {
   value?: v.GenericSchema;
 };
 
+/** Picked, not earned: a broken choice goes back to its default, never to the hardest step or a far island. */
+const CHOICES = /^(settings\.(numberStep|restMinutes)|lastIsland)$/;
+
 /** Repair one value against its schema, recursing into objects, arrays (drop bad items) and records (per key). */
 function repairValue(
   schema: v.GenericSchema,
@@ -277,12 +280,16 @@ function repairValue(
     }
     return out;
   }
-  // numbers that went negative are clamped instead of wiped
+  // a number out of its range goes to the nearest one that fits instead of being wiped (six open maps → five, not one)
   if (typeof value === 'number' && Number.isFinite(value) && typeof fallback === 'number') {
-    const clamped = Math.max(0, value);
-    if (v.safeParse(schema, clamped).success) {
+    const floor = Math.floor(Math.max(0, value));
+    const near = CHOICES.test(path)
+      ? []
+      : Array.from({ length: Math.min(floor, 5) + 1 }, (_, i) => Math.min(floor, 5) - i);
+    for (const n of [Math.max(0, value), floor, ...near]) {
+      if (!v.safeParse(schema, n).success) continue;
       log.push(`clamped ${path}`);
-      return clamped;
+      return n;
     }
   }
   log.push(`reset ${path}`);

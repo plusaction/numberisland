@@ -320,7 +320,7 @@ describe('[P4] 데이터 안정성', () => {
     };
     const back = parseProfile(hurt, now).profile.festivals;
     expect(back[1]).toEqual({ held: 2, worn: 1 });
-    expect(back[2]).toEqual({ held: 0, worn: 1 });
+    expect(back[2]).toEqual({ held: 3, worn: 1 }); // past the top: the top (P2)
     expect(back[3]).toEqual({ held: 0, worn: 0 });
   });
 
@@ -385,7 +385,7 @@ describe('[P4] 데이터 안정성', () => {
     expect(profile.history).toHaveLength(2);
     expect(profile.economy).toEqual({ coins: 0, snacks: 50 });
     expect(profile.stageStats.fishing.stars).toBe(3);
-    expect(profile.stageStats.bomb.stars).toBe(0);
+    expect(profile.stageStats.bomb.stars).toBe(3); // past the top: the top (P2)
     expect(profile.adaptive.level).toBe('B3');
     expect(profile.adaptive.mastery.SUB_BORROW).toBe(base.adaptive.mastery.SUB_BORROW);
   });
