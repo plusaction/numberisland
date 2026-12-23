@@ -57,6 +57,15 @@ async function signature(page: Page) {
   });
 }
 
+/** Did the stage move on from `was`? Gives a slow frame (CPU-rendered, busy machine) time to take the press in. */
+async function changed(page: Page, was: string): Promise<boolean> {
+  for (let k = 0; k < 10; k++) {
+    if ((await signature(page)) !== was) return true;
+    await page.waitForTimeout(200);
+  }
+  return false;
+}
+
 /** Takes input now, or within a few seconds (a banner, a tutorial that started a beat late). */
 async function ready(page: Page) {
   return page
@@ -149,7 +158,7 @@ for (const id of STAGES) {
         }
       }
       tried++;
-      let same = (await signature(page)) === before;
+      let same = !(await changed(page, before));
       if (same) {
         // already chosen (parcel: the box the cursor is in) — choose another first, then this one again
         const other = ids.find((o) => Math.abs(o - tid) === 1) ?? ids.find((o) => o !== tid); // a sibling (next box)
@@ -160,7 +169,7 @@ for (const id of STAGES) {
           const mid = await signature(page);
           await page.mouse.click(at.x, at.y);
           await page.waitForTimeout(350);
-          same = (await signature(page)) === mid;
+          same = !(await changed(page, mid));
           kept = true; // two taps in: start the near-tap pass from a fresh round
         }
       }
