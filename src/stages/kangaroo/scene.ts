@@ -286,7 +286,8 @@ export function createKangarooScene(
     tall = now;
     W = now ? NARROW : WIDE;
     strip.scale.x = (W + 1.2) / (WIDE + 1.2);
-    panel.scale.setScalar(now ? 1.3 : 1); // bigger keys on a phone: the numbers grow there, and covered them
+    panel.position.z = now ? 2.2 : 1.8;
+    panel.scale.setScalar(now ? 1.3 : 1.4); // big keys: the numbers grow on a small screen, and covered them
     if (puzzleRef) {
       layoutLine(puzzleRef, lastSpot);
       trailRef = [];

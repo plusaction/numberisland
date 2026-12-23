@@ -288,12 +288,14 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
     const now = world.camera.aspect < 0.8;
     if (now === tall) return;
     tall = now;
+    // big parcels on the wide table: small ones' numbers touched in a low window
+    keys.scale.setScalar(now ? 1 : 1.25);
     // the shelf (with its carry circles at the top) and the parcels both fill the screen between the HUD bars
     fitCameraToPoints(
       world,
       [
         ...boxPoints({ x: -2.7, y: 0, z: -3.3 }, { x: 2.7, y: 3.9, z: -0.4 }),
-        ...boxPoints({ x: -2.5, y: 0, z: 1.6 }, { x: now ? 3.4 : 5.2, y: 0.8, z: 3.2 }),
+        ...boxPoints({ x: -2.5, y: 0, z: 1.6 }, { x: now ? 3.4 : 5.2, y: 0.8, z: now ? 3.2 : 3.45 }),
       ],
       now ? 40 : 34,
       now ? { top: 0.2, bottom: 0.14, side: 0.02 } : { top: 0.24, bottom: 0.13, side: 0.04 },

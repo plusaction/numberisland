@@ -398,8 +398,13 @@ export function waterMaterial(
    * its toys wobble in the waves. High tiers only — it renders the scene a second time. Not cached.
    */
   mirror?: ReflectorNode,
+  /**
+   * An island in the middle: inside this radius the swell lies down (shallow water in its lee), so the foam
+   * round the beach is one soft band. Full swell there cut the flat foam into white shards (D100).
+   */
+  lee = 0,
 ): MeshStandardNodeMaterial {
-  const key = `water|${new Color(deep).getHexString()}|${new Color(shallow).getHexString()}|${radius}|${waves.name}|${opaque}`;
+  const key = `water|${new Color(deep).getHexString()}|${new Color(shallow).getHexString()}|${radius}|${waves.name}|${opaque}|${lee}`;
   const build = () => {
     const m = new MeshStandardNodeMaterial({ roughness: 0.05, metalness: 0, transparent: !opaque });
     m.userData.lowColor = new Color(opaque ? deep : shallow).getHex();
@@ -440,7 +445,15 @@ export function waterMaterial(
     const r = xz.length();
     // keep the shoreline still so the water never pulls away from the bank
     const shore = smoothstep(radius, radius * 0.82, r);
-    m.positionNode = p.add(vec3(dx, dy, dz).mul(shore));
+    const swell =
+      lee > 0
+        ? shore.mul(
+            smoothstep(lee, lee * 1.7, r)
+              .mul(0.9)
+              .add(0.1),
+          )
+        : shore;
+    m.positionNode = p.add(vec3(dx, dy, dz).mul(swell));
     // fine ripples running over the swell: two noise layers scrolling against each other tilt the normal
     // (cheap: two texture reads), so light and reflections shimmer all over the surface
     const rippleA = texture(noiseTexture(), xz.mul(0.9).add(vec2(waterTime.mul(0.07), waterTime.mul(0.045))));
@@ -450,7 +463,7 @@ export function waterMaterial(
       float(0),
       rippleA.g.add(rippleB.r).sub(1).mul(0.45),
     ).mul(shore);
-    const n = vec3(nx.mul(shore), ny, nz.mul(shore)).add(chop).normalize();
+    const n = vec3(nx.mul(swell), ny, nz.mul(swell)).add(chop).normalize();
     m.normalNode = transformNormalToView(n);
     const facing = normalView.dot(positionViewDirection).abs().clamp(0, 1);
     const fresnel = float(0.02).add(float(0.98).mul(float(1).sub(facing).pow(5)));

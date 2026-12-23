@@ -282,8 +282,9 @@ export function createElevatorScene(
       );
     } else {
       tower.position.set(-2.8, 0, -1.2);
-      panel.position.set(1.9, 0, 1.6);
-      panel.scale.setScalar(1);
+      // big keys: small ones looked lost on the wide floor, and in a low window their numbers touched
+      panel.position.set(1.9, 0, 1.35);
+      panel.scale.setScalar((puzzleRef?.places.length ?? 2) > 2 ? 1.2 : 1.45);
       flag.position.set(-0.8, 0, -0.4);
       world.camera.position.set(0, CAM_H, CAM_D);
       world.camera.lookAt(0, 1.6, 0);

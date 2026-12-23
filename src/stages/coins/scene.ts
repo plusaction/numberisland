@@ -184,7 +184,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
     // stacks on the tray, biggest coin on the left (like the digits of the number)
     stacks = p.coins.map((coin, i) => {
       const g = new Group();
-      g.position.set((i - (n - 1) / 2) * 0.62, 0.1, 0);
+      g.position.set((i - (n - 1) / 2) * 0.82, 0.1, 0);
       tray.add(g);
       const discs: Mesh[] = [];
       for (let k = 0; k < 9; k++) {
@@ -262,6 +262,8 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
     if (now) {
       // the stall (posts to awning) and the key rows fill the narrow screen between the HUD bars (D65)
       root.scale.setScalar(1);
+      panel.position.z = 2.3;
+      panel.scale.setScalar(1);
       fitCameraToPoints(
         world,
         [
@@ -273,6 +275,8 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       );
     } else {
       root.scale.setScalar(1);
+      panel.position.z = 1.85; // big keys on the wide table (the numbers of small ones touched in a low window)
+      panel.scale.setScalar(1.4);
       world.camera.position.set(0, CAM_H, CAM_D);
       world.camera.lookAt(0, 0.8, 0);
     }

@@ -29,8 +29,9 @@ export function PlacementScreen({
   const island = useIslandBackdrop(reducedMotion);
   const rng = useMemo(() => createRng(`placement-${seed}`), [seed]);
   const [state, setState] = useState(() => startPlacement(settings));
-  const [_n, setN] = useState(0);
-  const question = useMemo(() => generateQuestion({ level: state.current, rng }), [state.current, rng]);
+  // a new one after every answer, not only when the level moves: at the easiest and hardest level it stays,
+  // and the very same question came again
+  const question = useMemo(() => generateQuestion({ level: state.current, rng }), [state, rng]);
   const text = questionText(question);
   const pick = (v: number) => {
     const ok = v === question.answer;
@@ -38,10 +39,7 @@ export function PlacementScreen({
     island.current?.cheer(ok);
     const next = placementAnswer(state, ok, settings);
     if (next.done && next.result) onDone(next.result);
-    else {
-      setState(next);
-      setN((x) => x + 1);
-    }
+    else setState(next);
   };
   return (
     <div className="screen-center screen-over-3d">

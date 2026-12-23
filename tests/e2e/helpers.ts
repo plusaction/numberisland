@@ -57,7 +57,11 @@ export async function startFresh(page: Page, path: string) {
 
 export async function throughPlacement(page: Page) {
   await page.getByText('모험 시작!').click();
-  for (let i = 0; i < 6; i++) {
+  // the placement loads on its own (V3 3.3): wait for whichever screen comes, then answer until the island
+  await expect(page.getByTestId('placement').or(page.getByTestId('hub')).first()).toBeVisible({
+    timeout: 30_000,
+  });
+  for (let i = 0; i < 12; i++) {
     if (await page.getByTestId('hub').isVisible()) break;
     const btn = page.locator('[data-testid=choices] button').first();
     if (await btn.isVisible()) await btn.click();

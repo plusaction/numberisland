@@ -171,7 +171,7 @@ function floorOf(floor: DioramaFloor, ground: string): Object3D[] {
     return [sheet, puffs];
   }
   // the hub's sea (no live mirror here: one less full render per frame), flat to the horizon beyond r 22
-  const mat = waterMaterial('#0b5f86', '#2fb4cc', 22, WAVES_SEA, true);
+  const mat = waterMaterial('#0b5f86', '#2fb4cc', 22, WAVES_SEA, true, undefined, 8.6);
   const sea = new Mesh(waterPlane(22, 64), mat);
   sea.position.y = -0.8;
   sea.receiveShadow = true;
