@@ -330,6 +330,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
             p,
             unbanked(mod.rules.summary(rt.state), bankedRef.current),
             new Date().toISOString(),
+            new Date().getTimezoneOffset(),
           ),
         );
     }

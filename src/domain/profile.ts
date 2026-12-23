@@ -3,10 +3,11 @@ import type { TermSetting } from './curriculum/curriculum';
 import { type AdaptiveState, clampLevel, createAdaptiveState, DEFAULT_SETTINGS } from './edu/adaptive';
 import { DEFAULT_STEP, type NumberStep } from './edu/steps';
 import type { LevelId, SkillId } from './edu/types';
+import { type DayCount, noGrowth } from './growth';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 12;
+export const PROFILE_VERSION = 13;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -93,6 +94,10 @@ export interface Profile {
   notebookDone: string[];
   /** Keyrings hanging on the bag (V3 3.2; only decoration — which ones are owned comes from `badges`). */
   keyringsOn: string[];
+  /** Right answers so far per skill (V3 3.3: the number tree); only ever grows. */
+  grown: Record<SkillId, number>;
+  /** Right answers per local day, oldest first, the newest 28 play days ("last week's me"). */
+  rightDays: DayCount[];
   version: number;
 }
 
@@ -146,6 +151,8 @@ export function defaultProfile(id: string, nickname: string, now: string): Profi
     island3Seen: false,
     notebookDone: [],
     keyringsOn: [],
+    grown: noGrowth(),
+    rightDays: [],
     version: PROFILE_VERSION,
   };
 }

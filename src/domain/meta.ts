@@ -6,8 +6,11 @@
  *   calendar. A missed day costs nothing and no streak is shown (no FOMO).
  */
 import { BALANCE } from './balance';
+import { dayKey } from './day';
 import type { Profile } from './profile';
 import type { StageId } from './stage/types';
+
+export { dayKey };
 
 export const DECOR = [
   'flags',
@@ -55,11 +58,6 @@ export function friendStage(fed: number): 0 | 1 | 2 {
 /** Feed one snack if there is one (returns the same profile otherwise). */
 export function feedFriend<P extends Pick<Profile, 'economy' | 'friendFed'>>(p: P): P {
   return snacksLeft(p) > 0 ? { ...p, friendFed: p.friendFed + 1 } : p;
-}
-
-/** Local calendar day of an ISO time ("2026-11-16"), given the device's timezone offset in minutes. */
-export function dayKey(iso: string, tzOffsetMin: number): string {
-  return new Date(new Date(iso).getTime() - tzOffsetMin * 60_000).toISOString().slice(0, 10);
 }
 
 function hash(text: string): number {

@@ -1,6 +1,7 @@
 /** Valibot schema + migrations for saved profiles (SPEC §8.3). */
 import * as v from 'valibot';
 import { LEVEL_IDS, SKILLS } from '../../domain/edu/types';
+import { seedGrowth } from '../../domain/growth';
 import { allMaps, defaultProfile, PROFILE_VERSION, type Profile } from '../../domain/profile';
 import { STAGE_IDS } from '../../domain/stage/types';
 
@@ -96,13 +97,15 @@ export const ProfileSchema = v.object({
   island3Seen: v.boolean(),
   notebookDone: v.array(v.pipe(v.string(), v.maxLength(80))),
   keyringsOn: v.array(v.pipe(v.string(), v.maxLength(12))),
+  grown: v.record(skillId, nonNeg),
+  rightDays: v.array(v.object({ d: v.pipe(v.string(), v.maxLength(10)), n: nonNeg })),
   version: v.literal(PROFILE_VERSION),
 });
 
 type Raw = Record<string, unknown>;
 
 /** Ordered migrations: index n migrates version n → n+1. Version 0 = pre-release drafts. */
-const MIGRATIONS: ((p: Raw) => Raw)[] = [
+const MIGRATIONS: ((p: Raw, tzOffsetMin: number) => Raw)[] = [
   (p) => ({ ...p, firsts: Array.isArray(p.firsts) ? p.firsts : [], version: 1 }),
   (p) => ({ ...p, toys: Array.isArray(p.toys) ? p.toys : [], version: 2 }),
   (p) => ({ ...p, bombEasyStep: 1, version: 3 }),
@@ -148,6 +151,12 @@ const MIGRATIONS: ((p: Raw) => Raw)[] = [
   }),
   // v11 → v12 (V3 3.2): nothing hangs on the bag yet; the keyrings themselves come from the badges already kept
   (p) => ({ ...p, keyringsOn: [], version: 12 }),
+  // v12 → v13 (V3 3.3): the number tree counts right answers — filled from the kept answers; old fruits stay
+  (p, tz) => ({
+    ...p,
+    ...seedGrowth(p.history, (p.adaptive as Raw | undefined)?.mastery, tz),
+    version: 13,
+  }),
 ];
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */
@@ -167,7 +176,11 @@ export interface LoadResult {
  * Migrate + validate. Corrupt fields are repaired from defaults instead of throwing away progress:
  * counters never go down (P2) and unknown levels fall back to the nearest valid default.
  */
-export function parseProfile(input: unknown, now = new Date().toISOString()): LoadResult {
+export function parseProfile(
+  input: unknown,
+  now = new Date().toISOString(),
+  tzOffsetMin = new Date().getTimezoneOffset(),
+): LoadResult {
   const repaired: string[] = [];
   if (typeof input !== 'object' || input === null) throw new Error('profile is not an object');
   let raw = { ...(input as Raw) };
@@ -176,7 +189,7 @@ export function parseProfile(input: unknown, now = new Date().toISOString()): Lo
   while (version < PROFILE_VERSION) {
     const m = MIGRATIONS[version];
     if (!m) throw new Error(`no migration from ${version}`);
-    raw = m(raw);
+    raw = m(raw, tzOffsetMin);
     version++;
     repaired.push(`migrated to v${version}`);
   }

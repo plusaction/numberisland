@@ -26,6 +26,11 @@ export const BALANCE = {
   dex: { plays: [1, 3, 6] as const },
   /** Keyrings (V3 3.2): the first `oneEach` open one per badge, the rest one per two badges; `slots` on the bag. */
   keyrings: { oneEach: 20, slots: 6 },
+  /**
+   * Number tree (V3 3.3): right answers of a skill for its leaf / blossom / fruit; how many play days are kept for
+   * "last week's me"; the mastery that hung a fruit on the tree before answers were counted (migration only).
+   */
+  growth: { at: [1, 10, 30] as const, keepDays: 28, oldFruitMastery: 0.85 },
   trophies: { byStars: [1, 2, 3, 5] as const },
   // eight ranks of the first weeks, then six more for the long run (V2 R5 / D81); a rank is never lost
   ranks: [0, 10, 30, 60, 100, 160, 240, 350, 500, 700, 950, 1250, 1600, 2000] as const,

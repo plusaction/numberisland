@@ -7,6 +7,7 @@ import { newBadges } from '../badges';
 import { BALANCE } from '../balance';
 import { dexNewlyOpen } from '../dex/dex';
 import type { SkillId } from '../edu/types';
+import { addRight, type GrowthStage, newGrowth, weekCompare } from '../growth';
 import { keyringsNewlyOpen } from '../keyrings';
 import { MAP_COUNT, mapsOpenAfter, missionMet } from '../maps';
 import { dailyCourse, dailyDone, dayKey } from '../meta';
@@ -57,6 +58,10 @@ export interface ApplyOutcome {
   newDex: string[];
   /** Keyrings the new badges opened (ids like `fruit.0`, V3 3.2). */
   newKeyrings: string[];
+  /** Skills whose branch grew a leaf (1), a blossom (2) or a fruit (3) with this round (V3 3.3). */
+  newGrowth: { skill: SkillId; stage: GrowthStage }[];
+  /** This round took the week past the whole of the child's own last week: by how many right answers. */
+  beatLastWeek?: number;
   /** This round completed today's adventure (a new stamp). */
   stamped: boolean;
   /** This round's map mission was met. */
@@ -122,23 +127,12 @@ export function applyRoundResult(
   const coins = result.coins + coinsForClear(result.stars);
   const trophies = trophiesFor(result.stars);
   const rankBefore = rankFor(before.trophies.total);
-  let history = before.history;
+  const history = logAnswers(before, result, nowIso);
+  const today = dayKey(nowIso, tzOffsetMin ?? 0);
+  const growth = addRight(before, result.answers, today);
   const newFirsts: SkillId[] = [];
   const firsts = new Set(before.firsts);
   for (const a of result.answers) {
-    history = pushHistory(history, {
-      qid: a.questionId,
-      skill: a.skill,
-      level: a.level,
-      correct: a.correct,
-      hints: a.hintsUsed,
-      ms: Math.round((a.ticks / 60) * 1000),
-      given: a.given,
-      answer: a.answer,
-      ...(a.misconception ? { misconception: a.misconception } : {}),
-      at: nowIso,
-      stage: result.stage,
-    });
     if (a.correct && !firsts.has(a.skill)) {
       firsts.add(a.skill);
       newFirsts.push(a.skill);
@@ -167,6 +161,7 @@ export function applyRoundResult(
       },
     },
     history,
+    ...growth,
     firsts: [...firsts],
     toys: newToy ? [...before.toys, newToy] : before.toys,
     maps: { ...before.maps, [result.stage]: mapsAfter },
@@ -189,6 +184,8 @@ export function applyRoundResult(
     }
   }
   const rankAfter = rankFor(profile.trophies.total);
+  const weekBefore = weekCompare(before.rightDays, today);
+  const week = weekCompare(growth.rightDays, today);
   return {
     profile,
     achievement: pickAchievement(before, result, newFirsts, rankBefore, rankAfter),
@@ -200,6 +197,9 @@ export function applyRoundResult(
     newBadges: earned,
     newDex: dexNewlyOpen(result.stage, prev.plays, prev.plays + 1).map((e) => e.id),
     newKeyrings: keyringsNewlyOpen(before.badges.length, profile.badges.length).map((r) => r.id),
+    newGrowth: newGrowth(before.grown, growth.grown),
+    // said once a week, in the round that passes last week's count
+    ...(week.more > 0 && weekBefore.more === 0 ? { beatLastWeek: week.more } : {}),
     stamped,
     missionMet: missionMet(result.stage, result.map ?? 0, result),
     ...(mapsAfter > mapsBefore ? { mapUnlocked: mapsAfter - 1 } : {}),
@@ -225,11 +225,8 @@ export function recommendedStage(
   return best;
 }
 
-/**
- * Leaving mid-round keeps what was learned (adaptive state + answer log) but gives no clear reward.
- * Nothing decreases (P2).
- */
-export function applyPartialRound(before: Profile, result: RoundResult, nowIso: string): Profile {
+/** The answer log with a round's answers added. */
+function logAnswers(before: Profile, result: RoundResult, nowIso: string): Profile['history'] {
   let history = before.history;
   for (const a of result.answers) {
     history = pushHistory(history, {
@@ -246,9 +243,23 @@ export function applyPartialRound(before: Profile, result: RoundResult, nowIso: 
       stage: result.stage,
     });
   }
+  return history;
+}
+
+/**
+ * Leaving mid-round keeps what was learned (adaptive state, answer log, the tree) but gives no clear reward.
+ * Nothing decreases (P2).
+ */
+export function applyPartialRound(
+  before: Profile,
+  result: RoundResult,
+  nowIso: string,
+  tzOffsetMin: number,
+): Profile {
   return {
     ...before,
-    history,
+    history: logAnswers(before, result, nowIso),
+    ...addRight(before, result.answers, dayKey(nowIso, tzOffsetMin)),
     economy: { ...before.economy, coins: before.economy.coins + result.coins },
     ...(result.adaptiveAfter ? { adaptive: result.adaptiveAfter } : {}),
   };
