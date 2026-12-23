@@ -1,15 +1,17 @@
 /** Result screen — fixed order (SPEC §12.2): ① stars one by one ② "새로 해낸 것" ③ next goal. */
+
 import { motion } from 'motion/react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
+import { useWorld } from '../../app/WorldHost';
 import type { GameStore } from '../../application/stores/game';
 import type { BadgeKind } from '../../domain/badges';
 import { bestStreak } from '../../domain/combo';
 import { DEX, eggOf } from '../../domain/dex/dex';
 import { KEYRINGS } from '../../domain/keyrings';
-import type { NextGoal } from '../../domain/progression/progression';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
+import { createPodium, type FreeArea, type Podium } from '../../scenes/result/podium';
 import { achievementText } from '../achievementText';
 import { KeyringIcon } from '../bag/KeyringIcon';
 import { Ceremony } from '../ceremony/Ceremony';
@@ -18,23 +20,10 @@ import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
 import { EggHatch } from '../dex/EggHatch';
 import { EggIcon } from '../dex/EggIcon';
+import { goalText } from '../goalText';
 import { GrowthIcon } from '../growth/GrowthIcon';
+import { Icon } from '../icons/Icon';
 import { mapName } from '../mapName';
-
-export function goalText(g: NextGoal): string {
-  switch (g.kind) {
-    case 'rank':
-      return fmt(ko.goals.rank, { have: g.have, need: g.need, rank: ko.ranks[g.rank] ?? '' });
-    case 'stars':
-      return fmt(ko.goals.stars, { stage: ko.stages[g.stage].name, stars: g.stars });
-    case 'tryStage':
-      return fmt(ko.goals.tryStage, { stage: ko.stages[g.stage].name });
-    case 'map':
-      return fmt(ko.goals.map, { stage: ko.stages[g.stage].name, map: g.map });
-    case 'allDone':
-      return ko.goals.allDone;
-  }
-}
 
 /** Gems counted up one by one with a soft clink (shown at once with reduced motion). */
 function CountUp({ to, delay, still }: { to: number; delay: number; still: boolean }) {
@@ -64,45 +53,70 @@ function CountUp({ to, delay, still }: { to: number; delay: number; still: boole
   return <span data-testid="gem-count">{n}</span>;
 }
 
-/** A shower of paper confetti over the card for a three-star round (DOM only, skipped with reduced motion). */
-function Confetti() {
-  const bits = Array.from({ length: 28 }, (_, i) => i);
-  const colours = ['#ff7fa8', '#ffd84d', '#3ddc97', '#4a9fe0', '#b18cff', '#ffb347'];
-  return (
-    <div className="result-confetti" aria-hidden="true">
-      {bits.map((i) => (
-        <i
-          key={i}
-          style={{
-            left: `${(i * 37) % 100}%`,
-            background: colours[i % colours.length],
-            animationDelay: `${1.5 + (i % 7) * 0.08}s`,
-            animationDuration: `${1.6 + (i % 5) * 0.25}s`,
-            rotate: `${(i * 53) % 360}deg`,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
 interface ResultProps {
   store: GameStore;
   /** The child's own setting, else the system's. */
   reducedMotion: boolean;
 }
 
-/** The round's big moment first, if it had one (V3 4.1), then the card. */
+/** The round's big moment first, if it had one (V3 4.1), then the card beside its 3D podium (V3 4.3). */
 export function ResultScreen(props: ResultProps) {
   const [moment, setMoment] = useState(() => props.store.getState().lastOutcome?.ceremony ?? null);
+  const api = useWorld();
+  const podium = useRef<Podium | null>(null);
+  const card = useRef<HTMLDivElement | null>(null);
+  const { store, reducedMotion } = props;
+  // built while the big moment plays, so it is ready when the card comes up
+  useEffect(() => {
+    const r = store.getState().lastResult;
+    if (!api || !r) return;
+    const p = createPodium(api.world, { stage: r.stage, stars: r.stars, still: reducedMotion });
+    podium.current = p;
+    api.setController(p);
+    if (card.current) {
+      p.setFree(freeBeside(card.current));
+      p.play();
+    }
+    return () => {
+      api.setController(null);
+      podium.current = null;
+    };
+  }, [api, store, reducedMotion]);
+  // the podium takes the room the card leaves, whatever the screen's shape and the card's height
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (moment || !el) return;
+    const fit = () => podium.current?.setFree(freeBeside(el));
+    fit();
+    podium.current?.play();
+    const seen = new ResizeObserver(fit);
+    seen.observe(el);
+    window.addEventListener('resize', fit);
+    return () => {
+      seen.disconnect();
+      window.removeEventListener('resize', fit);
+    };
+  }, [moment]);
   return moment ? (
-    <Ceremony moment={moment} still={props.reducedMotion} onDone={() => setMoment(null)} />
+    <Ceremony moment={moment} still={reducedMotion} onDone={() => setMoment(null)} />
   ) : (
-    <ResultCard {...props} />
+    <ResultCard {...props} cardRef={card} />
   );
 }
 
-function ResultCard({ store, reducedMotion: reduce }: ResultProps) {
+/** The free part of the screen beside the card (a wide screen) or above it (a tall one), as fractions. */
+function freeBeside(card: HTMLElement): FreeArea {
+  const r = card.getBoundingClientRect();
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  return w > h ? { x0: 0, y0: 0.03, x1: r.left / w, y1: 0.97 } : { x0: 0, y0: 0.01, x1: 1, y1: r.top / h };
+}
+
+function ResultCard({
+  store,
+  reducedMotion: reduce,
+  cardRef,
+}: ResultProps & { cardRef: Ref<HTMLDivElement> }) {
   const result = useStore(store, (s) => s.lastResult);
   const outcome = useStore(store, (s) => s.lastOutcome);
   useEffect(() => {
@@ -127,9 +141,8 @@ function ResultCard({ store, reducedMotion: reduce }: ResultProps) {
     outcome.mapUnlocked !== undefined ? ko.maps.stages[result.stage][outcome.mapUnlocked] : undefined;
   const kinds = outcome.newBadges.map((id) => id.split('.')[1] as BadgeKind);
   return (
-    <div className="screen-center" data-testid="result">
-      <div className="card result-card">
-        {result.stars === 3 && !reduce && <Confetti />}
+    <div className="screen-center result-back" data-testid="result">
+      <div className="card result-card" ref={cardRef}>
         <SpeakButton text={`${newThing}. ${ko.result.nextGoal}: ${goal}`} className="result-speak" />
         <h2 className="sr-only">{ko.result.title}</h2>
         <div
@@ -148,7 +161,7 @@ function ResultCard({ store, reducedMotion: reduce }: ResultProps) {
               animate={{ scale: 1, rotate: 0 }}
               transition={{ type: 'spring', stiffness: 260, damping: 12, delay: delay(i) }}
             >
-              {i < result.stars ? '★' : '☆'}
+              <Icon e={i < result.stars ? '★' : '☆'} />
             </motion.span>
           ))}
         </div>
@@ -186,10 +199,22 @@ function ResultCard({ store, reducedMotion: reduce }: ResultProps) {
             />
           )}
           {outcome.newFestival && (
-            <Prize id="new-festival" tone="pink" at={at(1)} icon="🎆" label={ko.festival.opens} />
+            <Prize
+              id="new-festival"
+              tone="pink"
+              at={at(1)}
+              icon={<Icon e="🎆" />}
+              label={ko.festival.opens}
+            />
           )}
           {outcome.newToy && (
-            <Prize id="new-toy" tone="sun" at={at(1)} icon="🧸" label={ko.toys[outcome.newToy]} />
+            <Prize
+              id="new-toy"
+              tone="sun"
+              at={at(1)}
+              icon={<Icon e="🧸" />}
+              label={ko.toys[outcome.newToy]}
+            />
           )}
           {grew[0] && (
             <Prize
@@ -207,7 +232,7 @@ function ResultCard({ store, reducedMotion: reduce }: ResultProps) {
               n={kinds.length}
               tone="sun"
               at={at(3)}
-              icon={kinds.map((k) => ko.badges.icons[k]).join('')}
+              icon={kinds.map((k) => <Icon key={k} e={ko.badges.icons[k]} />)}
               label={ko.badges.fresh}
             />
           )}
@@ -222,15 +247,17 @@ function ResultCard({ store, reducedMotion: reduce }: ResultProps) {
             />
           )}
           {outcome.beatLastWeek !== undefined && (
-            <Prize id="beat-last-week" tone="sky" at={at(4)} icon="🌟" label={ko.tree.beat} />
+            <Prize id="beat-last-week" tone="sky" at={at(4)} icon={<Icon e="🌟" />} label={ko.tree.beat} />
           )}
-          {outcome.stamped && <Prize id="stamped" tone="sky" at={at(4)} icon="🧭" label={ko.daily.stamped} />}
+          {outcome.stamped && (
+            <Prize id="stamped" tone="sky" at={at(4)} icon={<Icon e="🧭" />} label={ko.daily.stamped} />
+          )}
           {best >= 3 && (
             <Prize
               id="best-streak"
               tone="peach"
               at={at(4)}
-              icon="🔥"
+              icon={<Icon e="🔥" />}
               label={fmt(ko.result.best, { n: best })}
             />
           )}
@@ -239,23 +266,26 @@ function ResultCard({ store, reducedMotion: reduce }: ResultProps) {
               id="new-gift"
               tone="pink"
               at={at(5)}
-              icon="🎁"
+              icon={<Icon e="🎁" />}
               label={fmt(ko.tomorrow.pill, { name: mapName(gift) })}
             />
           )}
         </div>
         <p className="result-goal" data-testid="next-goal">
-          🎯 {ko.result.nextGoal}: <b>{goal}</b>
+          <Icon e="🎯" /> {ko.result.nextGoal}: <b>{goal}</b>
         </p>
         <div className="result-foot">
           <span className="result-got">
-            <GemIcon /> +<CountUp to={outcome.coins} delay={delay(3)} still={reduce} />
+            <GemIcon />{' '}
+            <span>
+              +<CountUp to={outcome.coins} delay={delay(3)} still={reduce} />
+            </span>
             <span className="sr-only">{ko.result.gems}</span>
-            <span aria-hidden="true">🏆</span> +{outcome.trophies}
+            <Icon e="🏆" /> +{outcome.trophies}
             <span className="sr-only">{ko.hub.trophies}</span>
             {outcome.newOrbs > 0 && (
               <span data-testid="new-orbs">
-                <span aria-hidden="true">🔮</span> +{outcome.newOrbs}
+                <Icon e="🔮" /> +{outcome.newOrbs}
                 <span className="sr-only">{ko.festival.orb}</span>
               </span>
             )}

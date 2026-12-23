@@ -1,8 +1,10 @@
 /** 4-step hints (SPEC §9.5): picture → strategy → column steps → worked demo, then the child solves. */
+
 import type { HintStep, Op, Question } from '../../domain/edu/types';
 import { fmt, ko } from '../../i18n/ko';
 import { Button } from '../components/Button';
 import { SpeakButton } from '../components/SpeakButton';
+import { Icon } from '../icons/Icon';
 import { exprText } from '../question/format';
 import { MathText } from '../question/MathText';
 import { Blocks, Column, RepresentationView } from './Representations';
@@ -133,7 +135,12 @@ export function PairHint({
         </p>
       </div>
     );
-  if (level === 3) return <p className="text-center text-3xl font-extrabold">✨ {ko.hint.pair.glow}</p>;
+  if (level === 3)
+    return (
+      <p className="text-center text-3xl font-extrabold">
+        <Icon e="✨" /> {ko.hint.pair.glow}
+      </p>
+    );
   return <HintBody q={q} level={4} />;
 }
 
@@ -161,7 +168,7 @@ export function HintPanel({
     >
       <div className="flex items-center justify-between gap-3">
         <p className="text-2xl font-extrabold">
-          💡 {title} <span className="text-lg opacity-60">{fmt('{n}/4', { n: level })}</span>
+          <Icon e="💡" /> {title} <span className="text-lg opacity-60">{fmt('{n}/4', { n: level })}</span>
         </p>
         <SpeakButton text={title} />
       </div>

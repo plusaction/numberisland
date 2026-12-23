@@ -6,7 +6,7 @@ import { defaultProfile, type Profile } from '../../src/domain/profile';
 import { applyRoundResult } from '../../src/domain/progression/progression';
 import { ISLAND_STAGES, PLAYABLE, type RoundResult } from '../../src/domain/stage/types';
 import { giftDue, openGift, planGift } from '../../src/domain/tomorrow';
-import { goalText } from '../../src/ui/screens/ResultScreen';
+import { goalText } from '../../src/ui/goalText';
 import { simulate } from '../../tools/sim-economy';
 
 const NOW = '2026-12-20T03:00:00.000Z';

@@ -4,6 +4,7 @@
  * luck, nothing that closes or runs out (P2, expectation ethics). Picking a card shows it big; a guest of a
  * stage the child can reach has a "놀러 가기" key that picks that stage on the island.
  */
+
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
@@ -14,6 +15,7 @@ import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
 import { Button } from '../components/Button';
 import { useSheetKeys } from '../components/useSheetKeys';
+import { Icon } from '../icons/Icon';
 import { DexPortrait } from './DexPortrait';
 import { dexName } from './names';
 
@@ -66,7 +68,9 @@ export function DexSheet({
         data-met={met.length}
       >
         <header className="dex-head">
-          <h2 className="stage-name">📖 {ko.dex.title}</h2>
+          <h2 className="stage-name">
+            <Icon e="📖" /> {ko.dex.title}
+          </h2>
           <span className="pill dex-count" data-testid="dex-count">
             {met.length === DEX.length
               ? ko.dex.allMet
@@ -90,7 +94,7 @@ export function DexSheet({
           {ISLAND_IDS.map((isl) => (
             <section key={isl} className="dex-island" aria-label={ko.islands.names[isl - 1]}>
               <h3 className="dex-island-name">
-                {ko.islands.icons[isl - 1]} {ko.islands.names[isl - 1]}
+                <Icon e={ko.islands.icons[isl - 1] ?? '🏝'} /> {ko.islands.names[isl - 1]}
               </h3>
               <div className="dex-families">
                 {ISLAND_STAGES[isl].map((stage) => (

@@ -1,4 +1,5 @@
 /** Hosts a stage plugin: runtime + 3D scene + HUD + hints + tutorial + result hand-off. */
+
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useStore } from 'zustand';
@@ -36,6 +37,7 @@ import { HintBody, HintPanel, PairHint } from '../hints/HintPanel';
 import { CheerFriend, cheerWho } from '../hud/CheerFriend';
 import { FingerPreview } from '../hud/FingerPreview';
 import { RaceBar, RoomCut, SayBubble, StepGuide } from '../hud/StageGuide';
+import { Icon } from '../icons/Icon';
 import { ChoiceCross } from '../question/ChoiceCross';
 import { flyToGoal } from '../question/flyToGoal';
 import { GoalTiles } from '../question/GoalTiles';
@@ -528,7 +530,12 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
               transition={{ type: 'spring', stiffness: 420, damping: 12 }}
             >
               <CheerFriend who={cheerWho(selected, combo.level)} />
-              <span aria-hidden="true">{'★'.repeat(combo.level)}</span>{' '}
+              <span aria-hidden="true">
+                {Array.from({ length: combo.level }, (_, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length decorative list
+                  <Icon key={i} e="★" />
+                ))}
+              </span>{' '}
               {fmt(ko.stageHud.combo, { n: combo.n })}
             </motion.p>
           )}
@@ -583,7 +590,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
           </Button>
         )}
         <Button tone="sun" onClick={openHint} disabled={!q} data-testid="hint" aria-keyshortcuts="H">
-          💡 {ko.hint.button}
+          <Icon e="💡" /> {ko.hint.button}
         </Button>
       </div>
 

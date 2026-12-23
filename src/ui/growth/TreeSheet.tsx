@@ -3,6 +3,7 @@
  * and it never goes back (P2). Below it, this week beside last week: the child compared with themself only, and
  * put into words only when it is more.
  */
+
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
@@ -14,6 +15,7 @@ import { audio } from '../../infra/audio/audio';
 import { Button } from '../components/Button';
 import { SpeakButton } from '../components/SpeakButton';
 import { useSheetKeys } from '../components/useSheetKeys';
+import { Icon } from '../icons/Icon';
 import { GrowthIcon } from './GrowthIcon';
 
 /** Rows of up to three branches, the short row on top, so the crown is round. */
@@ -67,7 +69,9 @@ export function TreeSheet({ store, onClose }: { store: GameStore; onClose(): voi
         data-testid="tree"
       >
         <header className="dex-head">
-          <h2 className="stage-name">🌳 {t.title}</h2>
+          <h2 className="stage-name">
+            <Icon e="🌳" /> {t.title}
+          </h2>
         </header>
         <div className="tree-body">
           <div className="tree-view">

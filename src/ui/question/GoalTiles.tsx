@@ -3,7 +3,9 @@
  * (ones green, tens blue — the same as the 3D badges), operators are small round tokens, and an empty "?"/"□"
  * is a dashed slot. When a picked number fills a slot the tile drops in (motion answers the child's action).
  */
+
 import { useRef } from 'react';
+import { Icon } from '../icons/Icon';
 
 /** Digit colour by place: ones · tens · hundreds · thousands (V2 art review: big numbers had ink hundreds). */
 const PLACE_CLASS = ['d-ones', 'd-tens', 'd-hundreds', 'd-thousands'];
@@ -76,7 +78,7 @@ export function GoalTiles({ goal, hideNew = false }: { goal: string; hideNew?: b
         if (t.kind === 'icon')
           return (
             <span key={key} className="gt-icon" aria-hidden="true">
-              {t.text}
+              <Icon e={t.text} />
             </span>
           );
         if (t.kind === 'slot')

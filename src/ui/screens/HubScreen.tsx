@@ -1,4 +1,5 @@
 /** Hub overlay (SPEC §10): info card, stage arrows, next-reward bar, coins/trophies, random adventure. */
+
 import { type ButtonHTMLAttributes, lazy, type Ref, Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { useWorld } from '../../app/WorldHost';
@@ -44,6 +45,7 @@ import { SpeakButton } from '../components/SpeakButton';
 import { Stars } from '../components/Stars';
 import { EggIcon } from '../dex/EggIcon';
 import type { TreasureId } from '../hud/TreasureSheet';
+import { Icon } from '../icons/Icon';
 import { mapName } from '../mapName';
 
 /** The monster dex is fetched when its key is first pressed — not in the first bundle. */
@@ -404,7 +406,7 @@ export function HubScreen({
         </div>
         <div className="pill res-pill" data-testid="trophies">
           <span className="res-icon res-cup" aria-hidden="true">
-            🏆
+            <Icon e="🏆" />
           </span>
           <span className="res-num">{profile.trophies.total}</span>
           <span className="sr-only">{ko.hub.trophies}</span>
@@ -419,7 +421,7 @@ export function HubScreen({
           data-testid="open-settings"
           onClick={() => setSettingsOpen(true)}
         >
-          <span aria-hidden="true">⚙️</span>
+          <Icon e="⚙" />
         </button>
       </header>
       <aside className="hub-dock">
@@ -504,7 +506,7 @@ export function HubScreen({
           <p className="mt-1 text-xl">{rest === 'day' ? ko.rest.dayBody : ko.rest.body}</p>
           {rest === 'day' && gift && (
             <p className="mt-1 text-xl font-bold" data-testid="rest-tomorrow">
-              🎁 {fmt(ko.tomorrow.promise, { name: gift })}
+              <Icon e="🎁" /> {fmt(ko.tomorrow.promise, { name: gift })}
             </p>
           )}
           <Button
@@ -522,7 +524,9 @@ export function HubScreen({
       )}
       {boat3 && (
         <div className="rest-card card" role="status" data-testid="boat-ready-3">
-          <p className="stage-name">⛵ {ko.islands.ready}</p>
+          <p className="stage-name">
+            <Icon e="⛵" /> {ko.islands.ready}
+          </p>
           <p className="mt-1 text-xl">{ko.islands.readyBody3}</p>
           <div className="mt-3 flex justify-center gap-3">
             <Button
@@ -543,7 +547,9 @@ export function HubScreen({
       )}
       {boat2 && (
         <div className="rest-card card" role="status" data-testid="boat-ready">
-          <p className="stage-name">⛵ {ko.islands.ready}</p>
+          <p className="stage-name">
+            <Icon e="⛵" /> {ko.islands.ready}
+          </p>
           <p className="mt-1 text-xl">{ko.islands.readyBody}</p>
           <div className="mt-3 flex justify-center gap-3">
             <Button
@@ -564,7 +570,9 @@ export function HubScreen({
       )}
       {fest && (
         <div className="rest-card card" role="status" data-testid="festival-ready">
-          <p className="stage-name">🎆 {ko.festival.names[fest]}</p>
+          <p className="stage-name">
+            <Icon e="🎆" /> {ko.festival.names[fest]}
+          </p>
           <p className="mt-1 text-xl">{ko.festival.ready}</p>
           <div className="mt-3 flex justify-center gap-3">
             <Button tone="primary" data-testid="festival-start" onClick={openFestival}>
@@ -576,7 +584,9 @@ export function HubScreen({
       )}
       {present && calm && !boat2 && !boat3 && !fest && (
         <div className="rest-card card" role="status" data-testid="gift-open">
-          <p className="stage-name">🎁 {ko.tomorrow.title}</p>
+          <p className="stage-name">
+            <Icon e="🎁" /> {ko.tomorrow.title}
+          </p>
           <p className="mt-1 text-xl">
             {fmt(ko.tomorrow.body, { stage: ko.stages[present.stage].name, name: mapName(present) })}
           </p>
@@ -625,7 +635,9 @@ export function HubScreen({
             stay();
           }}
         >
-          <p className="stage-name">⛵ {ko.islands.where}</p>
+          <p className="stage-name">
+            <Icon e="⛵" /> {ko.islands.where}
+          </p>
           <div className="mt-3 flex flex-wrap justify-center gap-3">
             {routes.map((r, i) => (
               <Button
@@ -638,7 +650,7 @@ export function HubScreen({
                   boat(r.to);
                 }}
               >
-                {r.open ? ko.islands.icons[r.to - 1] : '🔒'} {ko.islands.names[r.to - 1]}
+                <Icon e={r.open ? (ko.islands.icons[r.to - 1] ?? '⛵') : '🔒'} /> {ko.islands.names[r.to - 1]}
               </Button>
             ))}
             <Button onClick={stay}>{ko.dex.close}</Button>
@@ -812,7 +824,7 @@ function DockKey({
   return (
     <button type="button" className="dock-key" {...rest}>
       <span className="dock-icon" aria-hidden="true">
-        {icon}
+        <Icon e={icon} />
       </span>
       <span className="dock-label">{label}</span>
       {says && <span className="dock-says">{says}</span>}

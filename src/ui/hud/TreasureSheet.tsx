@@ -2,6 +2,7 @@
  * 🎁 내 보물: everything the child has collected behind one key (D102). The island itself keeps only what is needed
  * to pick a game and start; the tree, the dex and the bag are three big tiles here, with what comes next below.
  */
+
 import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
@@ -18,6 +19,7 @@ import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { ProgressBar } from '../components/ProgressBar';
 import { useSheetKeys } from '../components/useSheetKeys';
+import { Icon } from '../icons/Icon';
 import { mapName } from '../mapName';
 
 export type TreasureId = 'tree' | 'dex' | 'bag' | 'festival';
@@ -97,7 +99,7 @@ export function TreasureSheet({
               onClick={() => onPick(id)}
             >
               <span className="treasure-icon" aria-hidden="true">
-                {icon}
+                <Icon e={icon} />
               </span>
               <span className="treasure-name">{name}</span>
               <span className="treasure-says">{says}</span>
@@ -107,7 +109,7 @@ export function TreasureSheet({
         <ul className="treasure-next">
           {nextNeed !== undefined && (
             <li data-testid="next-reward">
-              <span aria-hidden="true">🏆</span> {ko.ranks[rank]}
+              <Icon e="🏆" /> {ko.ranks[rank]}
               <ProgressBar value={profile.trophies.total} max={nextNeed} label={ko.hub.nextReward} />
               {ko.ranks[rank + 1]}
             </li>
@@ -118,9 +120,15 @@ export function TreasureSheet({
               ? fmt(ko.decor.next, { n: decorNext, name: ko.decor.names[decorId] })
               : ko.decor.all}
           </li>
-          {gift && <li data-testid="tomorrow">🎁 {fmt(ko.tomorrow.pill, { name: gift })}</li>}
+          {gift && (
+            <li data-testid="tomorrow">
+              <Icon e="🎁" /> {fmt(ko.tomorrow.pill, { name: gift })}
+            </li>
+          )}
           {profile.stamps.length > 0 && (
-            <li data-testid="stamps">🧭 {fmt(ko.daily.stamps, { n: profile.stamps.length })}</li>
+            <li data-testid="stamps">
+              <Icon e="🧭" /> {fmt(ko.daily.stamps, { n: profile.stamps.length })}
+            </li>
           )}
         </ul>
         <Button tone="primary" className="mx-auto mt-3 block" onClick={onClose} data-testid="treasure-close">

@@ -3,6 +3,7 @@
  * hangs it on the bag, pressing it again puts it back on the shelf; it is never lost (P2). The ones still to come
  * are silhouettes that say how many more badges open them — a fixed path, no luck, nothing that runs out.
  */
+
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
@@ -19,6 +20,7 @@ import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
 import { Button } from '../components/Button';
 import { useSheetKeys } from '../components/useSheetKeys';
+import { Icon } from '../icons/Icon';
 import { KeyringIcon } from './KeyringIcon';
 
 /** "숫자 블록 7" (a digit block is called by its digit, the others are counted from 1). */
@@ -63,7 +65,9 @@ export function BagSheet({ store, onClose }: { store: GameStore; onClose(): void
         data-worn={worn.length}
       >
         <header className="dex-head">
-          <h2 className="stage-name">🎒 {ko.bag.title}</h2>
+          <h2 className="stage-name">
+            <Icon e="🎒" /> {ko.bag.title}
+          </h2>
           <span className="pill dex-count" data-testid="bag-count">
             {owned.length === KEYRINGS.length
               ? ko.bag.allGot

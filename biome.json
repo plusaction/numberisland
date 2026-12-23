@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!dist", "!reports", "!node_modules", "!public/fonts", "!test-results", "!docs/review"]
+    "includes": ["**", "!dist", "!reports", "!node_modules", "!public/fonts", "!test-results", "!docs/review", "!src/ui/icons/icons.svg"]
   },
   "formatter": {
     "enabled": true,

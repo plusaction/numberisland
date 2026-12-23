@@ -4,11 +4,13 @@
  * - RoomCut: an iris wipe with a big room title while the camera swoops into a new room.
  * - StepGuide: three icon chips — find → think → pick — with the current one lit.
  */
+
 import { useEffect, useState } from 'react';
 import { fmt, ko } from '../../i18n/ko';
 import { speak } from '../../infra/tts/tts';
 import type { HudView } from '../../stages/_shared/module';
 import { GemIcon } from '../components/GemIcon';
+import { Icon } from '../icons/Icon';
 
 export function SayBubble({ say, voice }: { say: NonNullable<HudView['say']>; voice: boolean }) {
   const [small, setSmall] = useState(false);
@@ -55,7 +57,7 @@ export function StepGuide({ steps }: { steps: NonNullable<HudView['steps']> }) {
         const now = i === steps.at || (i === 1 && steps.at === 2);
         return (
           <li key={name} className={`step ${now ? 'step-now' : ''} ${done ? 'step-done' : ''}`}>
-            <span aria-hidden="true">{done ? '✓' : STEP_ICONS[i]}</span>
+            <span aria-hidden="true">{done ? '✓' : <Icon e={STEP_ICONS[i] ?? '🔍'} />}</span>
             {name}
             {i === 0 && (
               <b className="step-count">
@@ -93,17 +95,19 @@ export function RaceBar({ race }: { race: NonNullable<HudView['race']> }) {
             className="race-dot race-rival"
             style={{ left: at(pos) }}
           >
-            {i === 0 ? '🚀' : '☁️'}
+            <Icon e={i === 0 ? '🚀' : '☁'} />
           </span>
         ))}
         <span className="race-dot race-me" style={{ left: at(race.me) }}>
-          🏎️
+          <Icon e="🏎" />
         </span>
-        <span className="race-flag">🏁</span>
+        <span className="race-flag">
+          <Icon e="🏁" />
+        </span>
       </span>
       {race.fuel !== undefined && (
         <span className={`race-fuel${race.fuel < 0.25 ? ' race-fuel-low' : ''}`} aria-hidden="true">
-          ⚡
+          <Icon e="⚡" />
           <span className="race-fuel-bar">
             <span className="race-fuel-fill" style={{ width: `${Math.round(race.fuel * 100)}%` }} />
           </span>

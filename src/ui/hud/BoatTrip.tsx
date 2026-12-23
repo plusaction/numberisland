@@ -4,10 +4,12 @@
  * Every crossing is the same little show (nothing random). Skippable at once; with reduced motion it is a quick
  * fade. Nothing counts down.
  */
+
 import { useEffect, useRef, useState } from 'react';
 import type { IslandId } from '../../domain/stage/types';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
+import { Icon } from '../icons/Icon';
 
 const SAIL_MS = 3400;
 const ARRIVE_MS = 900;
@@ -65,8 +67,12 @@ export function BoatTrip({
     >
       <div className="boat-trip-sky" aria-hidden="true">
         <span className="boat-trip-rainbow" />
-        <span className="boat-trip-isle boat-trip-isle-from">{ko.islands.icons[2 - to]}</span>
-        <span className="boat-trip-isle boat-trip-isle-to">{ko.islands.icons[to - 1]}</span>
+        <span className="boat-trip-isle boat-trip-isle-from">
+          <Icon e={ko.islands.icons[2 - to] ?? '🏝'} />
+        </span>
+        <span className="boat-trip-isle boat-trip-isle-to">
+          <Icon e={ko.islands.icons[to - 1] ?? '🏝'} />
+        </span>
         <svg className="boat-trip-dolphin" viewBox="0 0 60 40" width="60" height="40" aria-hidden="true">
           <title>{ko.islands.dolphin}</title>
           <path d="M4 26 Q22 6 44 14 Q52 17 56 12 L55 20 Q50 22 46 21 Q30 34 4 26 Z" fill="#7fb8e8" />

@@ -145,7 +145,11 @@ export function WorldHost({ children }: { children: ReactNode }) {
         w.dispose();
         host.replaceChildren();
       };
-    })();
+    })().catch((e) => {
+      // no way to draw 3D on this device (or the start failed): say so instead of an empty sea
+      console.error('[render] could not start', e);
+      if (!disposed) setFatal(true);
+    });
     return () => {
       disposed = true;
       cleanup();

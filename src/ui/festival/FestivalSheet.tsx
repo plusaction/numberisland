@@ -2,6 +2,7 @@
  * 🎆 숫자 축제 (V3 3.5): the orbs of the island the child is on, and its three festivals. An opened one can be put
  * on the island and taken off again at any time; one to come says how many orbs are left (no date, no countdown).
  */
+
 import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
@@ -12,6 +13,7 @@ import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
 import { Button } from '../components/Button';
 import { useSheetKeys } from '../components/useSheetKeys';
+import { Icon } from '../icons/Icon';
 
 export const SEASON_ICON = { spring: '🌸', autumn: '🍁', winter: '⛄' } as const;
 
@@ -60,7 +62,7 @@ export function FestivalSheet({
         data-worn={worn ?? ''}
       >
         <h2 className="stage-name">
-          🎆 {ko.festival.title} · {ko.islands.names[island - 1]}
+          <Icon e="🎆" /> {ko.festival.title} · {ko.islands.names[island - 1]}
         </h2>
         {next ? (
           <div className="orb-row" role="img" aria-label={fmt(ko.festival.orbs, { n: orbs, at: next.at })}>
@@ -97,7 +99,7 @@ export function FestivalSheet({
                   className={open || waiting ? 'treasure-icon' : 'treasure-icon season-shut'}
                   aria-hidden="true"
                 >
-                  {SEASON_ICON[s]}
+                  <Icon e={SEASON_ICON[s]} />
                 </span>
                 <span className="treasure-name">{ko.festival.names[s]}</span>
                 <span className="treasure-says">
@@ -113,7 +115,9 @@ export function FestivalSheet({
             );
           })}
         </div>
-        <p className="mt-3 text-center text-xl font-bold">⭐ {ko.festival.hint}</p>
+        <p className="mt-3 text-center text-xl font-bold">
+          <Icon e="⭐" /> {ko.festival.hint}
+        </p>
         <Button tone="primary" className="mx-auto mt-3 block" onClick={onClose} data-testid="festival-close">
           {ko.dex.close}
         </Button>

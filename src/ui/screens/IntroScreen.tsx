@@ -2,6 +2,7 @@
  * Getting ready (D102): the last card before a game. Number step, map and the game's three badges are picked and
  * seen here, big, instead of all being crowded onto the island card.
  */
+
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
 import { stageBadges } from '../../domain/badges';
@@ -11,6 +12,7 @@ import { Button } from '../components/Button';
 import { SpeakButton } from '../components/SpeakButton';
 import { StepPicker } from '../components/StepPicker';
 import { MapRow } from '../hud/MapRow';
+import { Icon } from '../icons/Icon';
 
 export function IntroScreen({ store }: { store: GameStore }) {
   const selected = useStore(store, (s) => s.selected);
@@ -36,7 +38,7 @@ export function IntroScreen({ store }: { store: GameStore }) {
         <ul className="badge-row" aria-label={ko.badges.title} data-testid="badges">
           {stageBadges(owned ?? [], selected).map((b) => (
             <li key={b.id} className={b.owned ? 'badge badge-on' : 'badge'} data-owned={b.owned}>
-              <span aria-hidden="true">{b.owned ? ko.badges.icons[b.kind] : '○'}</span>
+              <span aria-hidden="true">{b.owned ? <Icon e={ko.badges.icons[b.kind]} /> : '○'}</span>
               {b.kind === 'special' ? ko.badges.special[selected] : ko.badges.kinds[b.kind]}
               {!b.owned && <span className="sr-only"> ({ko.badges.locked})</span>}
             </li>

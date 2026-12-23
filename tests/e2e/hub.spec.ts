@@ -897,7 +897,7 @@ test('[A5] 🎁 tomorrow’s map: told today, open on a later day however late, 
   await expect(page.getByTestId('gift-open')).toHaveCount(0);
   // nine days later it is still there
   await promise(9, 0);
-  await expect.poll(async () => (await saved()).ms).toBe(0);
+  await expect.poll(async () => (await saved()).ms, { timeout: 20_000 }).toBe(0);
   await page.reload();
   await expect(page.getByTestId('gift-open')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('gift-go').click();

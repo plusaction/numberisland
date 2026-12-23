@@ -2,6 +2,7 @@
  * Settings sheet (hub ⚙): the few switches a child or parent needs — music, sound effects, read-aloud,
  * screen shake, reduced motion. Every change applies at once and is saved with the profile (P7: local only).
  */
+
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
@@ -12,6 +13,7 @@ import { audio } from '../../infra/audio/audio';
 import { retryImport } from '../../infra/platform/chunk';
 import { blobToProfile, profileToBlob } from '../../infra/storage/savefile';
 import type { Store } from '../../infra/storage/store';
+import { Icon } from '../icons/Icon';
 import { Button } from './Button';
 import { ParentGate } from './ParentGate';
 import { Seg } from './Seg';
@@ -201,7 +203,13 @@ export function SettingsSheet({ store, db, onClose }: { store: GameStore; db?: S
         data-testid="settings"
       >
         {parent ? (
-          <Suspense fallback={<p className="parent-loading">⏳</p>}>
+          <Suspense
+            fallback={
+              <p className="parent-loading">
+                <Icon e="⏳" />
+              </p>
+            }
+          >
             <ParentPanel store={store} onBack={() => setParent(false)}>
               <Seg<Settings['restMinutes']>
                 label={s.rest}

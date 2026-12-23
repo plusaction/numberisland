@@ -1,6 +1,37 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { ISLAND_IDS, ISLAND_STAGES } from '../../src/domain/stage/types';
 import { startFresh, throughPlacement } from './helpers';
+
+/** Scene objects, GPU geometries/textures and the JS heap, once nothing is pending. */
+async function counts(page: Page) {
+  // teardowns wait for a running shader compile (V3 6.1): count once nothing is pending
+  await page.waitForFunction(
+    () => (globalThis as { __world?: { settled: boolean } }).__world?.settled,
+    null,
+    {
+      timeout: 20_000,
+    },
+  );
+  return page.evaluate(async () => {
+    for (let i = 0; i < 3; i++) {
+      (globalThis as { gc?: () => void }).gc?.();
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const w = (globalThis as { __world?: unknown }).__world as {
+      scene: { traverse(cb: () => void): void };
+      renderer: { info: { memory: { geometries: number; textures: number } } };
+    };
+    let objects = 0;
+    w.scene.traverse(() => objects++);
+    const mem = (performance as { memory?: { usedJSHeapSize: number } }).memory;
+    return {
+      objects,
+      geometries: w.renderer.info.memory.geometries,
+      textures: w.renderer.info.memory.textures,
+      heapMB: Math.round((mem?.usedJSHeapSize ?? 0) / 1e6),
+    };
+  });
+}
 
 /**
  * [S5] Enter and leave every stage (all 20) several times: scene graph, GPU geometry/texture counts and the JS
@@ -16,36 +47,7 @@ for (const isl of ISLAND_IDS)
     test.setTimeout(900_000);
     await startFresh(page, '/?renderer=webgl&tier=low');
     await throughPlacement(page);
-    const snap = async () => {
-      // teardowns wait for a running shader compile (V3 6.1): count once nothing is pending
-      await page.waitForFunction(
-        () => (globalThis as { __world?: { settled: boolean } }).__world?.settled,
-        null,
-        {
-          timeout: 20_000,
-        },
-      );
-      return page.evaluate(async () => {
-        for (let i = 0; i < 3; i++) {
-          (globalThis as { gc?: () => void }).gc?.();
-          await new Promise((r) => setTimeout(r, 100));
-        }
-        const w = (globalThis as { __world?: unknown }).__world as {
-          scene: { traverse(cb: () => void): void };
-          renderer: { info: { memory: { geometries: number; textures: number } } };
-        };
-        let objects = 0;
-        w.scene.traverse(() => objects++);
-        const mem = (performance as { memory?: { usedJSHeapSize: number } }).memory;
-        return {
-          objects,
-          geometries: w.renderer.info.memory.geometries,
-          textures: w.renderer.info.memory.textures,
-          heapMB: Math.round((mem?.usedJSHeapSize ?? 0) / 1e6),
-        };
-      });
-    };
-    const rows: unknown[] = [await snap()];
+    const rows: unknown[] = [await counts(page)];
     for (let round = 0; round < Number(process.env.ROUNDS ?? 4); round++) {
       for (const stage of ISLAND_STAGES[isl]) {
         await page.evaluate((s) => {
@@ -64,7 +66,7 @@ for (const isl of ISLAND_IDS)
         await expect(page.getByTestId('hub')).toBeVisible();
       }
       await page.waitForTimeout(800);
-      rows.push(await snap());
+      rows.push(await counts(page));
     }
     console.info(`island ${isl}`, JSON.stringify(rows));
     const [, , first, , last] = rows as { objects: number; geometries: number; textures: number }[];
@@ -76,3 +78,79 @@ for (const isl of ISLAND_IDS)
       (heap[2]?.heapMB ?? 0) * 1.25 + 5,
     );
   });
+
+/** [S5] The 3D podium behind the result card (V3 4.3): ten visits, the counts stay where the second round left them. */
+test('[S5] 결과 화면을 10번 오가도 장면·지오메트리·텍스처가 늘지 않음', async ({ page }, info) => {
+  test.skip(info.project.name !== 'webgl', 'counts are GPU independent: one renderer is enough');
+  test.setTimeout(300_000);
+  await startFresh(page, '/?renderer=webgl&tier=low');
+  await throughPlacement(page);
+  const visit = async (stage: string, stars: number) => {
+    await page.evaluate(
+      ([stage, stars]) => {
+        // biome-ignore lint/suspicious/noExplicitAny: test hook
+        const st = (globalThis as any).__store;
+        st.setState({
+          screen: 'result',
+          lastResult: {
+            stage,
+            cleared: true,
+            stars,
+            correct: 8,
+            wrong: 0,
+            hintsUsed: 0,
+            puzzles: 8,
+            highlights: [],
+            coins: 0,
+            answers: [],
+          },
+          lastOutcome: {
+            profile: st.getState().profile,
+            achievement: { kind: 'moreStars', stage, stars },
+            next: { kind: 'allDone' },
+            coins: 10,
+            trophies: 5,
+            newFirsts: [],
+            newBadges: [],
+            newDex: [],
+            newKeyrings: [],
+            newGrowth: [],
+            newOrbs: 0,
+            stamped: false,
+            missionMet: false,
+          },
+        });
+      },
+      [stage, stars] as const,
+    );
+    await expect(page.getByTestId('result')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          let podium = 0;
+          // biome-ignore lint/suspicious/noExplicitAny: test hook
+          (globalThis as any).__world.scene.traverse((o: { name: string }) => {
+            if (o.name === 'podium') podium++;
+          });
+          return podium;
+        }),
+      )
+      .toBe(1);
+    await page.waitForTimeout(500);
+    await page.getByTestId('to-hub').click();
+    await expect(page.getByTestId('hub')).toBeVisible();
+  };
+  const rows: Awaited<ReturnType<typeof counts>>[] = [];
+  for (let round = 0; round < 5; round++) {
+    await visit('fishing', 3);
+    await visit('castle', 0);
+    await page.waitForTimeout(500);
+    rows.push(await counts(page));
+  }
+  console.info('result', JSON.stringify(rows));
+  const first = rows[1];
+  const last = rows[4];
+  expect(last?.objects).toBe(first?.objects);
+  expect(last?.geometries).toBeLessThanOrEqual((first?.geometries ?? 0) + 2);
+  expect(last?.textures).toBeLessThanOrEqual((first?.textures ?? 0) + 1);
+});

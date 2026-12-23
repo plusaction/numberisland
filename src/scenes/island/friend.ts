@@ -2,13 +2,13 @@
  * "괴물 친구" — the friendly jelly monster who greets the child on the first screens and reacts to
  * placement answers (jump + sparkles when right, a puzzled wobble when not — never scary, P2).
  */
-import { ConeGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
+import { ConeGeometry, Group, Mesh, TorusGeometry, Vector3 } from 'three/webgpu';
 
 const FORWARD = new Vector3(0, 0, 1);
 
 import { Spring } from '../../engine/fx/juice';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
-import { ball, capsule } from '../../engine/geo/shapes';
+import { ball } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
 import { jellyMaterial, toyMaterial } from '../../engine/tsl/materials';
 
@@ -64,11 +64,12 @@ export function createFriend(): Friend {
     onSurface(cheekHold, x * 1.45, -0.08, 0.01);
     face.add(cheekHold);
   }
-  const mouth = new Mesh(capsule(0.03, 0.12), toyMaterial(PALETTE.ink));
-  mouth.rotation.z = Math.PI / 2;
+  // a smile (the lower half of a ring), on every screen it shows up (P2)
+  const mouth = new Mesh(new TorusGeometry(0.085, 0.024, 8, 16, Math.PI), toyMaterial(PALETTE.ink));
+  mouth.rotation.z = Math.PI;
   const mouthHold = new Group();
   mouthHold.add(mouth);
-  onSurface(mouthHold, 0, -0.16, 0.0);
+  onSurface(mouthHold, 0, -0.1, 0.0);
   face.add(mouthHold);
   body.add(face);
   for (const x of [-0.3, 0.3]) {
@@ -109,7 +110,9 @@ export function createFriend(): Friend {
       body.scale.set(1 - s * 0.12 - breathe, 0.88 + s * 0.16 + breathe, 1 - s * 0.12 - breathe);
       jumpT = Math.min(1, jumpT + dt * 1.6);
       shakeT = Math.min(1, shakeT + dt * 1.8);
-      body.position.y = 0.6 + (reduced ? 0 : Math.sin(jumpT * Math.PI) * 0.9);
+      const hop = reduced ? 0 : Math.sin(jumpT * Math.PI) * 0.9;
+      body.position.y = 0.6 + hop;
+      feet.position.y = hop * 0.9; // the feet leave the ground with it, dangling a little
       g.rotation.z = reduced ? 0 : Math.sin(shakeT * Math.PI * 4) * (1 - shakeT) * 0.25;
       // blinking (now and then, sometimes twice) and the pupils gliding toward what it looks at
       blinkIn -= dt;
