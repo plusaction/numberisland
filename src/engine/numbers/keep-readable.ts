@@ -2,8 +2,9 @@
  * V2 3.1 — one rule for every 3D number: on screen, a digit is never shorter than a child can read at arm's
  * length (phone 28 px, bigger screens 24 px). Each frame, a label that would come out smaller grows (its
  * inner `fit` group, up to MAX_BOOST, eased so nothing pops); one that is big enough is left at its size.
+ * And it is always one straight line across the screen, however the toy under it turns (V3 7.1).
  */
-import { type Object3D, type PerspectiveCamera, type Scene, Vector3 } from 'three/webgpu';
+import { type Object3D, type PerspectiveCamera, type Quaternion, type Scene, Vector3 } from 'three/webgpu';
 import { NumberLabel } from './number-label';
 
 export const MIN_GLYPH_PX = { phone: 28, other: 24 } as const;
@@ -37,6 +38,15 @@ export function plateOffset(
   return to.multiplyScalar(Math.max(o.size * boost * PLATE_LIFT, o.out));
 }
 
+/**
+ * The turn (in the label's own space) that lays its digits along the screen. Digits are sprites, always upright
+ * to the screen, but they stand side by side along the label's own axis: on a toy that turns or sways they slid
+ * over each other ("46" on a waddling zombie's balloon). This undoes the toy's turn.
+ */
+export function screenTurn(o: Object3D, camera: PerspectiveCamera, to: Quaternion): Quaternion {
+  return o.getWorldQuaternion(to).invert().multiply(camera.quaternion);
+}
+
 export function keepReadable(
   scene: Scene,
   camera: PerspectiveCamera,
@@ -54,6 +64,7 @@ export function keepReadable(
     const depth = -v.z;
     if (depth <= 0.01) return;
     o.getWorldScale(ws);
+    screenTurn(o, camera, o.fit.quaternion);
     const glyphPx = (o.size * ws.y * viewH) / (2 * depth * tanHalf);
     // aim a little above the bar: the eased grow and pixel rounding must still land on or over it
     const want = readableBoost(glyphPx, minPx * 1.05);
