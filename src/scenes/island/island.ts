@@ -53,6 +53,7 @@ import type { PointerInfo, SceneController } from '../common/controller';
 import { type CityIsland, cityIsland } from './city-island';
 import { DECOR_SIZE, DECOR_SPOT, type Decor, decorModel } from './decor';
 import { createFriend } from './friend';
+import { CROWN_BALLS, createGrowthTree } from './growth-tree';
 import { portalModel } from './portal-models';
 import { type RainbowIsland, rainbowIsland } from './rainbow-island';
 import { initWander, type Obstacle, stepWander, type WanderWorld } from './wander';
@@ -136,7 +137,8 @@ const LOOK: Record<IslandId, { sand: string; grass: string; crown: string; house
 
 export interface IslandOptions {
   selected: StageId;
-  fruits: number;
+  /** One growth stage (0–3) per skill on the number tree (V3 3.3). */
+  growth: readonly number[];
   /** Which island to build (default the first). */
   island?: IslandId;
   /** The boat in the sea was tapped (hub: sail to the other island, or say how to open it). */
@@ -148,6 +150,8 @@ export interface IslandOptions {
   onEnter(stage: StageId): void;
   /** The roaming monster friend was tapped (hub: feed it). */
   onFriend?(): void;
+  /** The number tree was tapped (hub: open it). */
+  onTree?(): void;
 }
 
 /** What the child has earned so far, as the island shows it. */
@@ -164,7 +168,7 @@ export interface IslandController extends SceneController {
   /** Showcase only: the monster friend reacts to an answer. */
   cheer(ok: boolean): void;
   select(stage: StageId): void;
-  setFruits(n: number): void;
+  setGrowth(stages: readonly number[]): void;
   /** Hub: show earned stars, decorations and the friend's size (new decorations pop in with sparkles). */
   setMeta(meta: IslandMeta): void;
   /** Hub: the friend got a snack. */
@@ -314,7 +318,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     portals.set(id, { group: model, ring: sel, spring: new Spring(0, 160, 10), pos });
   }
 
-  // growth tree (centre): trunk + crown; fruits = mastered skills (SPEC §12.2)
+  // growth tree (centre): trunk + crown; what each skill grew hangs on it (SPEC §12.2)
   const tree = new Group();
   {
     // a gently tapered, slightly leaning trunk with root flares and two branches up into the crown (D66)
@@ -356,21 +360,11 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   {
     const treeRng = createRng(islandId === 1 ? 'island-tree' : `island-${islandId}-tree`);
     const shade = (dl: number) => `#${new Color(look.crown).offsetHSL(0, 0, dl).getHexString()}`;
-    const balls: [number, number, number, number, number][] = [
-      // x, y, z, radius, lightness shift
-      [0, 0.05, 0, 0.95, 0],
-      [0.72, -0.18, 0.18, 0.66, -0.04],
-      [-0.66, -0.12, 0.32, 0.64, 0.03],
-      [0.1, -0.2, -0.74, 0.62, -0.02],
-      [-0.28, -0.25, -0.5, 0.55, 0.05],
-      [0.3, -0.28, 0.68, 0.56, 0.04],
-      [0.08, 0.72, 0.05, 0.62, 0.06],
-    ];
     // all leaf balls are one vertex-coloured mesh: one draw (and one shadow, one mirror draw) instead of seven
     // (V3 1.4)
     const parts: BufferGeometry[] = [];
     const c = new Color();
-    balls.forEach(([x, y, z, r, dl], i) => {
+    CROWN_BALLS.forEach(([x, y, z, r, dl], i) => {
       // the first ball keeps the island's own random stream, so the rest of the island stays where it was
       const src = i === 0 ? blob(r, rng, 0.15) : blob(r, treeRng, 0.16, 3);
       const geo = (src.index ? src.toNonIndexed() : src.clone()) as BufferGeometry;
@@ -395,25 +389,26 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     }
   }
   tree.add(crown);
-  // fruits: one instanced draw call for up to 14 fruits
-  const fruits = new InstancedMesh(ball(0.13, 16), toyMaterial(PALETTE.sun, { rimStrength: 0.5 }), 14);
-  fruits.castShadow = true;
-  tree.add(fruits);
+  // a leaf, a blossom or a fruit per skill, breathing with the crown (one draw call)
+  const growth = createGrowthTree();
+  growth.set(opts.growth);
+  crown.add(growth.mesh);
   root.add(tree);
-  const tmp = new Matrix4();
-  const setFruits = (n: number) => {
-    fruits.count = Math.min(n, 14);
-    for (let i = 0; i < fruits.count; i++) {
-      // spread over the crown's surface (golden angle), poking out of the leaf balls
-      const a = i * 2.4;
-      const h = 1.95 + (i % 3) * 0.36;
-      const r = h > 2.5 ? 1.0 : 1.3;
-      fruits.setMatrixAt(i, tmp.makeTranslation(Math.cos(a) * r, h, Math.sin(a) * r));
+  if (!opts.showcase) {
+    // the crown itself and the trunk, no wider: a portal seen beside the tree must stay easy to press
+    const mat = new MeshBasicNodeMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    for (const [geo, y] of [
+      [ball(1.15, 12), 2.3],
+      [new CylinderGeometry(0.4, 0.4, 1.6, 8), 1.0],
+    ] as const) {
+      const proxy = new Mesh(geo, mat);
+      proxy.position.y = y;
+      proxy.layers.set(1);
+      proxy.userData.tree = true;
+      tree.add(proxy);
+      proxies.push(proxy);
     }
-    fruits.instanceMatrix.needsUpdate = true;
-    fruits.computeBoundingSphere();
-  };
-  setFruits(opts.fruits);
+  }
 
   // buildings (M7/M8 content later): museum, shop, board, home, parent door
   const buildings: [number, string, number][] = [
@@ -493,6 +488,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const portalAngles = ISLAND_STAGES[islandId].map((id) => (ANGLES[id] * Math.PI) / 180);
   // bushes: one shared lumpy geometry, instanced with seeded scale/rotation/tint (1 draw call)
   const bushGeo = blob(0.42, rng, 0.2);
+  const tmp = new Matrix4();
   const bushes = new InstancedMesh(bushGeo, grassMaterial('#ffffff'), 14);
   bushes.castShadow = true;
   bushes.receiveShadow = true;
@@ -896,8 +892,16 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const UP = new Vector3(0, 1, 0);
   /** Drag-to-turn: yaw added to the selected portal's view while a pointer drags (radians). */
   let dragYaw = 0;
-  let drag: { x: number; moved: boolean; id: StageId | undefined; friend: boolean; boat: boolean } | null =
-    null;
+  let drag: {
+    x: number;
+    moved: boolean;
+    id: StageId | undefined;
+    friend: boolean;
+    boat: boolean;
+    tree: boolean;
+  } | null = null;
+  /** The crown bounces when the tree is tapped. */
+  const treeSpring = new Spring(0, 160, 10);
   const DRAG_START = 0.03; // NDC: less than this is a tap
   const TURN = 2.2; // radians per full screen width
 
@@ -928,7 +932,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
 
   return {
     select: (id) => applySelection(id),
-    setFruits,
+    setGrowth: (stages) => growth.set(stages),
     setMeta(meta) {
       // each island shows its own ten: the first island DECOR[0..9], the rainbow island DECOR[10..19] (V2 R5)
       const from = (islandId - 1) * DECOR_PER_ISLAND;
@@ -996,7 +1000,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         p.group.scale.setScalar(sid === selected ? 1.12 * s : s);
         if (!opts.reducedMotion) p.group.rotation.y += dt * (sid === selected ? 0.8 : 0.15);
       }
-      crown.scale.setScalar(1 + Math.sin(t * 1.3) * 0.015);
+      crown.scale.setScalar(1 + Math.sin(t * 1.3) * 0.015 + treeSpring.update(dt) * 0.05);
       land?.update(dt);
       city?.update(dt);
       if (!opts.reducedMotion) {
@@ -1098,6 +1102,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
           id: hit?.object.userData.stage as StageId | undefined,
           friend: hit?.object.userData.friend === true,
           boat: hit?.object.userData.boat === true,
+          tree: hit?.object.userData.tree === true,
         };
         return;
       }
@@ -1111,7 +1116,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         return;
       }
       // up
-      const { moved, id, friend: friendTap, boat: boatTap } = drag;
+      const { moved, id, friend: friendTap, boat: boatTap, tree: treeTap } = drag;
       drag = null;
       if (moved) {
         // settle on the portal the camera now faces
@@ -1139,6 +1144,12 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       }
       if (boatTap) {
         opts.onBoat?.();
+        return;
+      }
+      if (treeTap) {
+        if (!opts.reducedMotion) treeSpring.impulse(9);
+        world.particles.emit('sparkle', new Vector3(0, 3.1, 0), 24);
+        opts.onTree?.();
         return;
       }
       // a plain tap: pick that portal, or enter the one already picked

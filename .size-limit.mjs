@@ -11,7 +11,7 @@ export default [
   {
     name: 'initial JS (gzip): every script index.html loads or preloads (V3 6.2 brings it back to 410 kB)',
     path: first,
-    limit: '418 kB',
+    limit: '414 kB',
     gzip: true,
   },
   ...[

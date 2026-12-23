@@ -10,7 +10,7 @@ export function useIslandBackdrop(reducedMotion: boolean) {
     if (!api) return;
     const island = createIsland(api.world, {
       selected: 'fishing',
-      fruits: 3,
+      growth: [3, 2, 1, 3, 2, 1, 2, 3],
       reducedMotion,
       showcase: true,
       onSelect: () => {},

@@ -704,3 +704,97 @@ test('[P1] 🎒 keyrings come from badges, hang on the bag (six at most) and sta
   await expect(card('num.1')).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });
+
+test('[A2] 🌳 the number tree grows by right answers, opens by key and by tapping it, and compares with last week’s me only', async ({
+  page,
+}, info) => {
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  const key = page.getByTestId('open-tree');
+  await expect(key).toHaveAttribute('data-growth', /^0+$/);
+  await key.click();
+  const tree = page.getByTestId('tree');
+  const spot = (id: string) => tree.locator(`[data-testid=tree-spot][data-skill="${id}"]`);
+  // nothing yet: every branch is a bud, no last week, and no word about it
+  await expect(tree.locator('[data-testid=tree-spot]:not([data-stage="0"])')).toHaveCount(0);
+  await expect(tree.locator('.week-last')).toHaveCount(0);
+  await expect(page.getByTestId('week-say')).toHaveText('한 문제만 맞혀도 자라요');
+  await page.keyboard.press('Escape');
+  await expect(key).toBeFocused();
+
+  type S = { getState(): { profile: Record<string, unknown>; setProfile(p: unknown): void } };
+  /** Right answers `now` this week and `last` last week (local days), and a few grown skills. */
+  const week = (now: number, last: number) =>
+    page.evaluate(
+      ([now, last]) => {
+        const day = (back: number) => {
+          const d = new Date();
+          d.setDate(d.getDate() - back);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        };
+        const sinceMonday = (new Date().getDay() + 6) % 7;
+        const st = (window as unknown as { __store: S }).__store.getState();
+        const grown = { ...(st.profile.grown as object), ADD_CARRY: 14, ADD_NOCARRY: 30, SUB_NOBORROW: 1 };
+        const rightDays = [
+          { d: day(sinceMonday + 7), n: last },
+          { d: day(0), n: now },
+        ];
+        st.setProfile({ ...st.profile, grown, rightDays });
+      },
+      [now, last] as const,
+    );
+  await week(9, 12);
+  // the tree on the island itself opens it too
+  await page
+    .getByRole('button', { name: '숫자 낚시', exact: true })
+    .evaluate((el) => (el as HTMLButtonElement).click());
+  await expect(async () => {
+    const at = await page.evaluate(() => {
+      type Cam = { matrixWorldInverse: { elements: number[] }; projectionMatrix: { elements: number[] } };
+      const cam = (window as unknown as { __world: { camera: Cam } }).__world.camera;
+      const mul = (e: number[], v: number[]) =>
+        [0, 1, 2, 3].map((r) => [0, 1, 2, 3].reduce((s, c) => s + (e[c * 4 + r] ?? 0) * (v[c] ?? 0), 0));
+      const [x = 0, y = 0, , w = 1] = mul(
+        cam.projectionMatrix.elements,
+        mul(cam.matrixWorldInverse.elements, [0, 2.4, 0, 1]),
+      );
+      return { x: ((x / w + 1) / 2) * innerWidth, y: ((1 - y / w) / 2) * innerHeight };
+    });
+    await page.mouse.click(at.x, at.y);
+    await expect(tree).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 30_000 });
+  await expect(spot('ADD_NOCARRY')).toHaveAttribute('data-stage', '3');
+  await expect(spot('ADD_CARRY')).toHaveAttribute('data-stage', '2');
+  await expect(spot('SUB_NOBORROW')).toHaveAttribute('data-stage', '1');
+  await spot('ADD_CARRY').click();
+  await expect(page.getByTestId('tree-say')).toContainText('14번 맞혔어요');
+  await expect(page.getByTestId('tree-say')).toContainText('16번 더 맞히면 열매');
+  // fewer than last week: only what was done, no shortfall
+  await expect(page.getByTestId('week-say')).toHaveText('이번 주 9문제 해냈어!');
+  await page.getByTestId('tree-close').click();
+  await week(15, 12);
+  await key.press('Enter');
+  await expect(page.getByTestId('week-say')).toHaveText('지난주보다 3문제 더!');
+  await expect(page.getByTestId('tree-week')).toHaveAttribute('data-last', '12');
+  await page.keyboard.press('Escape');
+
+  // saved: still there after a reload
+  const saved = () =>
+    page.evaluate(async () => {
+      const open = indexedDB.open('numberisland');
+      const db: IDBDatabase = await new Promise((r) => {
+        open.onsuccess = () => r(open.result);
+      });
+      const all: { grown: Record<string, number> }[] = await new Promise((r) => {
+        const q = db.transaction('profiles').objectStore('profiles').getAll();
+        q.onsuccess = () => r(q.result);
+      });
+      db.close();
+      return all[0]?.grown.ADD_CARRY;
+    });
+  await expect.poll(saved).toBe(14);
+  await page.reload();
+  await expect(key).toHaveAttribute('data-growth', /3/);
+  expect(errors).toEqual([]);
+});

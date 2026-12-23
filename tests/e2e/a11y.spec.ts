@@ -200,3 +200,37 @@ test('[S2] 🎒 가방 sheet: no serious axe violations, Tab stays inside, Esc g
   await expect(page.getByTestId('bag')).toHaveCount(0);
   await expect(page.getByTestId('open-bag')).toBeFocused();
 });
+
+test('[S2] 🌳 숫자 나무 sheet: no serious axe violations, Tab stays inside, Esc gives focus back', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  // every stage from bud to fruit and both week bars are on screen
+  await page.evaluate(() => {
+    const st = (
+      globalThis as unknown as {
+        __store: { getState(): { profile: Record<string, unknown>; setProfile(p: unknown): void } };
+      }
+    ).__store.getState();
+    const grown = { ...(st.profile.grown as object), ADD_CARRY: 14, ADD_NOCARRY: 30, SUB_NOBORROW: 1 };
+    const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+    const sinceMonday = (new Date().getUTCDay() + 6) % 7;
+    const rightDays = [
+      { d: day(sinceMonday + 7), n: 5 },
+      { d: day(0), n: 8 },
+    ];
+    st.setProfile({ ...st.profile, grown, rightDays });
+  });
+  await page.getByTestId('open-tree').click();
+  await expect(page.getByTestId('tree-week')).toHaveAttribute('data-last', '5');
+  expect(await violations(page), 'tree').toEqual([]);
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid=tree]'))).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('tree')).toHaveCount(0);
+  await expect(page.getByTestId('open-tree')).toBeFocused();
+});

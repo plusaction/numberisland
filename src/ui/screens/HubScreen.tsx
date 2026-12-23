@@ -6,6 +6,7 @@ import type { GameStore } from '../../application/stores/game';
 import { stageBadges } from '../../domain/badges';
 import { BALANCE } from '../../domain/balance';
 import { DEX, dexOpen } from '../../domain/dex/dex';
+import { growthSkills, growthStage } from '../../domain/growth';
 import { boatRoutes, islandOpen, islandProgress } from '../../domain/islands';
 import { KEYRINGS, keyringsOpen } from '../../domain/keyrings';
 import {
@@ -57,6 +58,11 @@ const BagSheet = lazy(() =>
   retryImport(() => import('../bag/BagSheet')).then((m) => ({ default: m.BagSheet })),
 );
 
+/** And the number tree with last week's me (V3 3.3). */
+const TreeSheet = lazy(() =>
+  retryImport(() => import('../growth/TreeSheet')).then((m) => ({ default: m.TreeSheet })),
+);
+
 /** The settings and the boat crossing: not on the first screen either, but warmed up once the island is up. */
 const loadSettings = () => retryImport(() => import('../components/SettingsSheet'));
 const loadTrip = () => retryImport(() => import('../hud/BoatTrip'));
@@ -81,6 +87,14 @@ const ORDERS: Record<IslandId, StageId[]> = {
   2: ['frog', 'scale', 'fruit', 'bubble', 'train', 'bee', 'castle', 'rocket'],
   3: ['elevator', 'coins', 'kangaroo', 'parcel'],
 };
+
+/** The best thing hanging on the tree and how many of them: "열매 2", else "꽃 3", else "잎 1", else "새싹". */
+function treeLine(growth: string): string {
+  const best = Math.max(0, ...[...growth].map(Number));
+  const n = [...growth].filter((c) => Number(c) === best).length;
+  const name = ko.tree.stages[best] ?? '';
+  return best > 0 ? `${name} ${n}` : name;
+}
 
 export function HubScreen({
   store,
@@ -109,13 +123,20 @@ export function HubScreen({
   const tripRef = useRef(false);
   tripRef.current = trip !== null;
   const islandRef = useRef<IslandController | null>(null);
-  const fruits = profile ? Object.values(profile.adaptive.mastery).filter((m) => m >= 0.85).length : 0;
+  /** One digit (0–3) per branch of the number tree. */
+  const growth = profile
+    ? growthSkills(profile.settings.term, profile.grown)
+        .map((s) => growthStage(profile.grown[s]))
+        .join('')
+    : '';
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dexShown, setDexShown] = useState(false);
   const dexKey = useRef<HTMLButtonElement | null>(null);
   const [bagShown, setBagShown] = useState(false);
   const bagKey = useRef<HTMLButtonElement | null>(null);
+  const [treeShown, setTreeShown] = useState(false);
+  const treeKey = useRef<HTMLButtonElement | null>(null);
   // while the settings sheet is open the island ignores keys and taps
   const gearRef = useRef<HTMLButtonElement | null>(null);
   // back on the island after a while of play: suggest resting the eyes (never blocks, nothing counts down)
@@ -129,7 +150,7 @@ export function HubScreen({
     return restDue(performance.now(), restSince, p?.settings.restMinutes ?? 0) ? 'eyes' : false;
   });
   const sheetRef = useRef(false);
-  sheetRef.current = settingsOpen || dexShown || bagShown || quiet || trip !== null;
+  sheetRef.current = settingsOpen || dexShown || bagShown || treeShown || quiet || trip !== null;
   /** A short cheer line over the island (fed, grew, new decoration). */
   const [note, setNote] = useState<{ key: number; text: string } | null>(null);
   const noteTimer = useRef(0);
@@ -179,7 +200,7 @@ export function HubScreen({
     if (!api) return;
     const island = createIsland(api.world, {
       selected: store.getState().selected,
-      fruits,
+      growth: [...growth].map(Number),
       reducedMotion,
       onSelect: (s) => {
         if (!sheetRef.current) store.getState().select(s);
@@ -191,6 +212,11 @@ export function HubScreen({
       },
       onFriend: () => feedRef.current(),
       onBoat: () => boatRef.current(),
+      onTree: () => {
+        if (sheetRef.current) return;
+        audio.play('ui.tap');
+        setTreeShown(true);
+      },
       island: islandOf(store.getState().selected),
     });
     islandRef.current = island;
@@ -203,11 +229,10 @@ export function HubScreen({
       api.setController(null);
       islandRef.current = null;
     };
-    // fruits is read once at mount; changes re-render the tree via setFruits below
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, store, reducedMotion, fruits, island]);
+    // the tree's growth is read once at mount; later changes only re-hang the tree (setGrowth below)
+  }, [api, store, reducedMotion, island]);
 
-  useEffect(() => islandRef.current?.setFruits(fruits), [fruits]);
+  useEffect(() => islandRef.current?.setGrowth([...growth].map(Number)), [growth]);
   useEffect(() => {
     if (!api) return;
     return api.input.onAction((a) => {
@@ -354,18 +379,36 @@ export function HubScreen({
           </span>
           {courseNext && <span className="meta-go">{ko.stages[courseNext].name} ▶</span>}
         </button>
-        <button
-          type="button"
-          className={`pill meta-pill ${snacks > 0 ? 'meta-ready' : ''}`}
-          data-testid="feed"
-          data-snacks={snacks}
-          data-fed={profile.friendFed}
-          onClick={feed}
-        >
-          <span aria-hidden="true">🍪</span>
-          <span className="meta-text">{fmt(ko.friend.bag, { n: snacks })}</span>
-          <span className="meta-go">{ko.friend.feed}</span>
-        </button>
+        <div className="meta-pair">
+          <button
+            type="button"
+            className={`pill meta-pill ${snacks > 0 ? 'meta-ready' : ''}`}
+            data-testid="feed"
+            data-snacks={snacks}
+            data-fed={profile.friendFed}
+            onClick={feed}
+          >
+            <span aria-hidden="true">🍪</span>
+            <span className="meta-text">{fmt(ko.friend.bag, { n: snacks })}</span>
+            <span className="meta-go">{ko.friend.feed}</span>
+          </button>
+          <button
+            type="button"
+            className="pill meta-pill"
+            data-testid="open-tree"
+            data-growth={growth}
+            ref={treeKey}
+            onClick={() => {
+              if (sheetRef.current) return;
+              audio.play('ui.tap');
+              setTreeShown(true);
+            }}
+          >
+            <span aria-hidden="true">🌳</span>
+            <span className="meta-text">{ko.tree.open}</span>
+            <span className="meta-go">{treeLine(growth)}</span>
+          </button>
+        </div>
         <div className="meta-pair">
           <button
             type="button"
@@ -529,6 +572,17 @@ export function HubScreen({
             onClose={() => {
               setBagShown(false);
               bagKey.current?.focus();
+            }}
+          />
+        </Suspense>
+      )}
+      {treeShown && (
+        <Suspense fallback={null}>
+          <TreeSheet
+            store={store}
+            onClose={() => {
+              setTreeShown(false);
+              treeKey.current?.focus();
             }}
           />
         </Suspense>

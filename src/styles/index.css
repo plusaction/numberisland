@@ -3484,3 +3484,146 @@
     }
   }
 }
+
+/* V3 3.3 🌳 숫자 나무: a branch per skill on a puffy crown, and this week beside last week */
+@layer components {
+  .growth-icon {
+    width: 3.5rem;
+    height: 3.5rem;
+    overflow: visible;
+  }
+  .tree-new .growth-icon {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+  .tree-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.4rem 1.2rem;
+  }
+  .tree-view {
+    position: relative;
+    width: min(25rem, 100%);
+    margin: 0 auto;
+  }
+  .tree-view > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 62dvh;
+  }
+  .tree-crown {
+    position: absolute;
+    inset: 4% 4% 17%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+  .tree-row {
+    display: flex;
+    justify-content: space-evenly;
+  }
+  .tree-row:first-child {
+    padding: 0 14%;
+  }
+  .tree-spot {
+    display: grid;
+    justify-items: center;
+    width: 6.4rem;
+    padding: 0.1rem 0 0.2rem;
+    border-radius: 1rem;
+    cursor: pointer;
+  }
+  .tree-name {
+    padding: 0 0.5rem;
+    border-radius: 0.7rem;
+    background: #fffdf7;
+    color: #1b3550;
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.45;
+    white-space: nowrap;
+  }
+  .tree-spot:hover .growth-icon,
+  .tree-spot[aria-pressed="true"] .growth-icon {
+    scale: 1.12;
+  }
+  .tree-spot[aria-pressed="true"] .tree-name {
+    background: #ffd45e;
+  }
+  .tree-say > span {
+    display: block;
+    font-size: 1.15rem;
+  }
+  .tree-say > span:first-child {
+    font-size: 1.4rem;
+    font-weight: 900;
+  }
+  .tree-say {
+    min-height: 5.4rem;
+    text-align: center;
+    font-size: 1.3rem;
+    font-weight: 800;
+    line-height: 1.35;
+    word-break: keep-all;
+  }
+  .tree-week {
+    margin-top: 0.4rem;
+    padding: 0.6rem 0.9rem 0.7rem;
+    border-radius: 1rem;
+    background: #e8f4ff;
+    box-shadow: inset 0 -4px 0 #cfe3f5;
+  }
+  .week-line {
+    display: grid;
+    grid-template-columns: 4.2rem 1fr 2.6rem;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .week-line b {
+    text-align: right;
+  }
+  .week-bar {
+    height: 1.1rem;
+    border-radius: 0.6rem;
+    background: #ffffff;
+    overflow: hidden;
+  }
+  .week-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #9db8d2;
+  }
+  .week-now .week-bar > span {
+    background: #ffb703;
+  }
+  .week-say {
+    margin-top: 0.3rem;
+    text-align: center;
+    font-size: 1.35rem;
+    font-weight: 900;
+  }
+  .ribbon.tree-new {
+    background: #d6f3b6;
+    box-shadow: 0 3px 0 #8fc46a;
+  }
+  .ribbon.week-new {
+    background: #d5ecff;
+    box-shadow: 0 3px 0 #8fbfe6;
+  }
+  @media (max-width: 640px) {
+    .tree-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tree-spot {
+      width: 5.6rem;
+    }
+    .tree-say {
+      min-height: 5rem;
+    }
+  }
+}

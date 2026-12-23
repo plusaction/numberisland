@@ -8,7 +8,6 @@ import { STAGE_LOADERS } from '../stages/registry';
 import { ErrorBoundary } from '../ui/components/ErrorBoundary';
 import { HubScreen } from '../ui/screens/HubScreen';
 import { IntroScreen } from '../ui/screens/IntroScreen';
-import { PlacementScreen } from '../ui/screens/PlacementScreen';
 import { WelcomeScreen } from '../ui/screens/WelcomeScreen';
 import { type App as AppHandle, bootApp, newProfile } from './bootstrap';
 import { WorldHost } from './WorldHost';
@@ -19,6 +18,9 @@ const params = new URLSearchParams(location.search);
 // so the title screen's own download stays small
 const loadStage = () => retryImport(() => import('../ui/screens/StageScreen'));
 const loadResult = () => retryImport(() => import('../ui/screens/ResultScreen'));
+/** Played once in a profile's life: fetched while the child types their name. */
+const loadPlacement = () => retryImport(() => import('../ui/screens/PlacementScreen'));
+const PlacementScreen = lazy(() => loadPlacement().then((m) => ({ default: m.PlacementScreen })));
 const StageScreen = lazy(() => loadStage().then((m) => ({ default: m.StageScreen })));
 const ResultScreen = lazy(() => loadResult().then((m) => ({ default: m.ResultScreen })));
 const EngineDemo = lazy(() => import('./EngineDemo').then((m) => ({ default: m.EngineDemo })));
@@ -64,6 +66,7 @@ function Screens({ app }: { app: AppHandle }) {
     case 'boot':
       return null;
     case 'welcome':
+      void loadPlacement().catch(() => {});
       return (
         <WelcomeScreen
           reducedMotion={reduced}
@@ -77,21 +80,23 @@ function Screens({ app }: { app: AppHandle }) {
       );
     case 'placement':
       return profile ? (
-        <PlacementScreen
-          reducedMotion={reduced}
-          settings={{
-            ...DEFAULT_SETTINGS,
-            term: profile.settings.term,
-            challengeEnabled: profile.settings.challengeEnabled,
-          }}
-          seed={profile.id}
-          onDone={(level) => {
-            store
-              .getState()
-              .setProfile({ ...profile, placementDone: true, adaptive: createAdaptiveState(level) });
-            store.getState().go('hub');
-          }}
-        />
+        <Suspense fallback={null}>
+          <PlacementScreen
+            reducedMotion={reduced}
+            settings={{
+              ...DEFAULT_SETTINGS,
+              term: profile.settings.term,
+              challengeEnabled: profile.settings.challengeEnabled,
+            }}
+            seed={profile.id}
+            onDone={(level) => {
+              store
+                .getState()
+                .setProfile({ ...profile, placementDone: true, adaptive: createAdaptiveState(level) });
+              store.getState().go('hub');
+            }}
+          />
+        </Suspense>
       ) : null;
     case 'hub':
     case 'intro':

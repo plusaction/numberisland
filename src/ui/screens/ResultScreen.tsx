@@ -16,6 +16,7 @@ import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
 import { DexPortrait } from '../dex/DexPortrait';
 import { dexName } from '../dex/names';
+import { GrowthIcon } from '../growth/GrowthIcon';
 
 export function achievementText(a: Achievement): string {
   switch (a.kind) {
@@ -123,6 +124,7 @@ export function ResultScreen({ store }: { store: GameStore }) {
   const goal = goalText(outcome.next);
   const delay = (i: number) => (reduce ? 0 : 0.35 + i * 0.45);
   const best = bestStreak(result.answers);
+  const grew = outcome.newGrowth;
   return (
     <div className="screen-center" data-testid="result">
       <div className="card relative max-w-2xl text-center">
@@ -278,6 +280,35 @@ export function ResultScreen({ store }: { store: GameStore }) {
               {KEYRINGS.filter((r) => outcome.newKeyrings.includes(r.id)).map((r) => (
                 <KeyringIcon key={r.id} ring={r} />
               ))}
+            </motion.p>
+          )}
+          {grew[0] && (
+            <motion.p
+              className="ribbon key-new tree-new"
+              data-testid="new-growth"
+              data-n={grew.length}
+              initial={reduce ? false : { scale: 0, rotate: 5 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(5.6) }}
+            >
+              🌳{' '}
+              {grew.length === 1
+                ? fmt(ko.tree.grew[grew[0].stage] ?? '', { skill: ko.skills[grew[0].skill] })
+                : ko.tree.grewMany}
+              {grew.map((g) => (
+                <GrowthIcon key={g.skill} stage={g.stage} />
+              ))}
+            </motion.p>
+          )}
+          {outcome.beatLastWeek !== undefined && (
+            <motion.p
+              className="ribbon key-new week-new"
+              data-testid="beat-last-week"
+              initial={reduce ? false : { scale: 0, rotate: -5 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(5.8) }}
+            >
+              🌟 {ko.tree.beat}
             </motion.p>
           )}
         </div>

@@ -120,6 +120,16 @@ for (const stage of [
     // each new challenge badge brings a keyring (V3 3.2; one per badge for the first twenty)
     const fresh = await page.locator('[data-testid=new-badges] > .badge').count();
     if (fresh > 0) await expect(page.getByTestId('new-keyrings')).toHaveAttribute('data-n', String(fresh));
+    // the number tree: every skill that grew a leaf, a blossom or a fruit in this round is told (V3 3.3)
+    const grew = await page.evaluate(
+      () =>
+        (
+          globalThis as unknown as {
+            __store: { getState(): { lastOutcome?: { newGrowth: unknown[] } } };
+          }
+        ).__store.getState().lastOutcome?.newGrowth.length ?? 0,
+    );
+    if (grew > 0) await expect(page.getByTestId('new-growth')).toHaveAttribute('data-n', String(grew));
     await page.waitForTimeout(2500); // let the star animation finish before the screenshot
     const lat = await page.evaluate(() => {
       const rt = (globalThis as { __stage?: { runtime: { latencyTicks: number[]; latencyMs: number[] } } })
