@@ -303,7 +303,7 @@ export function SettingsSheet({ store, db, onClose }: { store: GameStore; db?: S
         <p className="sheet-build" data-testid="build">
           {s.build} v{__APP_VERSION__} ({__APP_BUILD__})
         </p>
-        <div className="mt-5 flex justify-end">
+        <div className="sheet-foot">
           <Button tone="primary" ref={closeKey} onClick={onClose} data-testid="settings-close">
             {s.close}
           </Button>

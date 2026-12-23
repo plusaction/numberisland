@@ -1006,12 +1006,18 @@
     width: min(30rem, 100%);
     max-height: calc(100dvh - 2rem);
     overflow: auto;
+    scroll-padding-bottom: 6.5rem; /* what the keyboard goes to stops above the foot, never under it */
   }
-  /* the way out is always whole and in reach, however short the window (V3 4.2) */
-  .sheet > :last-child:is(.toy-btn, :has(> .toy-btn:only-child)) {
+  /* the way out is always whole and in reach: a band along the sheet's lower edge, the rest scrolls under it */
+  .sheet-foot {
     position: sticky;
-    bottom: 0.5rem;
+    bottom: -1.5rem;
     z-index: 2;
+    display: flex;
+    justify-content: center;
+    margin: 0.9rem -1.75rem -1.5rem;
+    padding: 0.6rem 1.75rem 1.1rem;
+    background: linear-gradient(transparent, var(--color-milk) 0.5rem);
   }
   .sheet-row {
     display: flex;
@@ -1130,6 +1136,9 @@
     gap: 0.5rem;
   }
   .parent-check-keys .seg-btn {
+    flex: none;
+    min-width: 5rem;
+    padding-inline: 1.1rem;
     border: 3px solid var(--ui-line);
     border-radius: 1rem;
     background: #fff;
@@ -2544,6 +2553,12 @@
       0 4px 0 var(--ui-line),
       0 10px 16px -8px rgb(10 25 40 / 0.5);
   }
+  /* phones: long numbers must not push the ⚙ to a second row, under the cards (the rank is in 🎁 as well) */
+  @media (max-width: 480px) {
+    .hub-overlay .res-rank {
+      display: none;
+    }
+  }
   .hub-overlay .hub-gear {
     width: 3.6rem;
     height: 3.6rem;
@@ -3288,6 +3303,41 @@
   }
   .tree-spot[aria-pressed="true"] .tree-name {
     background: #ffd45e;
+  }
+  /* phones: five rows share the width evenly, so the longest name stays in its own place */
+  @media (orientation: portrait) {
+    .tree-view[data-rows="5"] .tree-spot {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+      padding: 0;
+    }
+    .tree-view[data-rows="5"] .growth-icon {
+      width: 3rem;
+      height: 3rem;
+    }
+    .tree-view[data-rows="5"] .tree-name {
+      padding: 0 0.25rem;
+      font-size: 0.85rem;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+  }
+  /* a low window: a tall tree (five rows) keeps its fruit in the crown, off the trunk */
+  @media (max-height: 540px) and (orientation: landscape) {
+    .tree-view[data-rows="5"] > svg {
+      max-height: 72dvh;
+    }
+    .tree-view[data-rows="5"] .growth-icon {
+      width: 2.4rem;
+      height: 2.4rem;
+    }
+    .tree-view[data-rows="5"] .tree-name {
+      line-height: 1.2;
+    }
+    .tree-view[data-rows="5"] .tree-spot {
+      padding: 0;
+    }
   }
   .tree-say > span {
     display: block;

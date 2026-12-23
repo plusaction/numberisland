@@ -73,7 +73,7 @@ export function FestivalSheet({
             ))}
           </div>
         ) : (
-          <p className="treasure-name mt-2">{ko.festival.all}</p>
+          <p className="treasure-name mt-2">{held < SEASONS.length ? ko.festival.ready : ko.festival.all}</p>
         )}
         <div className="treasure-tiles three">
           {SEASONS.map((s, i) => {
@@ -109,7 +109,9 @@ export function FestivalSheet({
                       : ko.festival.wear
                     : waiting
                       ? ko.festival.start
-                      : fmt(ko.festival.left, { n: Math.max(0, (marks[i] ?? 0) - orbs) })}
+                      : (marks[i] ?? 0) <= orbs
+                        ? ko.festival.soon // its orbs are here; the festivals are held one after the other
+                        : fmt(ko.festival.left, { n: (marks[i] ?? 0) - orbs })}
                 </span>
               </button>
             );
@@ -118,9 +120,11 @@ export function FestivalSheet({
         <p className="mt-3 text-center text-xl font-bold">
           <Icon e="⭐" /> {ko.festival.hint}
         </p>
-        <Button tone="primary" className="mx-auto mt-3 block" onClick={onClose} data-testid="festival-close">
-          {ko.dex.close}
-        </Button>
+        <div className="sheet-foot">
+          <Button tone="primary" onClick={onClose} data-testid="festival-close">
+            {ko.dex.close}
+          </Button>
+        </div>
       </section>
     </div>
   );

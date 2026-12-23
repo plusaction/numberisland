@@ -74,7 +74,7 @@ export function TreeSheet({ store, onClose }: { store: GameStore; onClose(): voi
           </h2>
         </header>
         <div className="tree-body">
-          <div className="tree-view">
+          <div className="tree-view" data-rows={rows.length}>
             <TreeArt rows={rows.length} />
             <div className="tree-crown">
               {rows.map((row) => (
@@ -131,7 +131,7 @@ export function TreeSheet({ store, onClose }: { store: GameStore; onClose(): voi
             <SpeakButton text={`${said.join('. ')}. ${weekLine}`} className="mx-auto mt-2 tree-speak" />
           </div>
         </div>
-        <div className="mt-3 flex justify-center">
+        <div className="sheet-foot">
           <Button tone="primary" ref={closeKey} onClick={onClose} data-testid="tree-close">
             {t.close}
           </Button>

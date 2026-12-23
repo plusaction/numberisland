@@ -310,6 +310,7 @@ export const ko = {
     all: '모두 열었어요!',
     hint: '별을 받으면 구슬이 생겨요',
     left: '구슬 {n}개 더',
+    soon: '다음 차례',
     wear: '입히기',
     take: '원래대로',
     orb: '구슬',

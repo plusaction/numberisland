@@ -74,7 +74,7 @@ export async function throughPlacement(page: Page) {
 export async function openGrownUp(page: Page) {
   if (!(await page.getByTestId('settings').isVisible())) await page.getByTestId('open-settings').click();
   const gate = page.getByTestId('parent-gate');
-  await gate.scrollIntoViewIfNeeded();
+  await gate.evaluate((e) => e.scrollIntoView({ block: 'center' })); // clear of the sheet's foot
   const box = await gate.boundingBox();
   if (!box) throw new Error('grown-up door not on screen');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

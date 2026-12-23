@@ -126,7 +126,7 @@ export function DexSheet({
             </section>
           ))}
         </div>
-        <div className="mt-3 flex justify-center">
+        <div className="sheet-foot">
           <Button tone="primary" ref={closeKey} onClick={onClose} data-testid="dex-close">
             {ko.dex.close}
           </Button>

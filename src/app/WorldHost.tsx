@@ -170,7 +170,11 @@ export function WorldHost({ children }: { children: ReactNode }) {
         <div className="screen-center" role="alertdialog" aria-label={ko.errors.title} data-testid="fatal">
           <div className="card text-center">
             <p className="title">{ko.errors.title}</p>
-            <button type="button" className="toy-btn mt-4 bg-white px-8" onClick={() => location.reload()}>
+            <button
+              type="button"
+              className="toy-btn key-sun mt-4 min-h-16 px-8 text-[1.6rem]"
+              onClick={() => location.reload()}
+            >
               {ko.errors.retry}
             </button>
           </div>

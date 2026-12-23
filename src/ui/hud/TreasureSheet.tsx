@@ -8,7 +8,7 @@ import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
 import { BALANCE } from '../../domain/balance';
 import { DEX, dexOpen } from '../../domain/dex/dex';
-import { nextFestival } from '../../domain/festival';
+import { festivalDue, nextFestival } from '../../domain/festival';
 import { KEYRINGS, keyringsOpen } from '../../domain/keyrings';
 import { DECOR, decorOpen, nextDecorAt } from '../../domain/meta';
 import { rankFor } from '../../domain/progression/progression';
@@ -70,7 +70,11 @@ export function TreasureSheet({
       'festival',
       '🎆',
       ko.festival.title,
-      fest ? fmt(ko.festival.orbs, { n: fest.orbs, at: fest.at }) : ko.festival.all,
+      festivalDue(profile, island)
+        ? ko.festival.start
+        : fest
+          ? fmt(ko.festival.orbs, { n: fest.orbs, at: fest.at })
+          : ko.festival.all,
     ],
   ];
   return (
@@ -131,9 +135,11 @@ export function TreasureSheet({
             </li>
           )}
         </ul>
-        <Button tone="primary" className="mx-auto mt-3 block" onClick={onClose} data-testid="treasure-close">
-          {ko.dex.close}
-        </Button>
+        <div className="sheet-foot">
+          <Button tone="primary" onClick={onClose} data-testid="treasure-close">
+            {ko.dex.close}
+          </Button>
+        </div>
       </section>
     </div>
   );

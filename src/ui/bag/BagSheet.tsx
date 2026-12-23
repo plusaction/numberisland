@@ -127,7 +127,7 @@ export function BagSheet({ store, onClose }: { store: GameStore; onClose(): void
             );
           })}
         </div>
-        <div className="mt-3 flex justify-center">
+        <div className="sheet-foot">
           <Button tone="primary" ref={closeKey} onClick={onClose} data-testid="bag-close">
             {ko.bag.close}
           </Button>
