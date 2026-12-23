@@ -275,10 +275,18 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       );
     } else {
       root.scale.setScalar(1);
-      panel.position.z = 1.85; // big keys on the wide table (the numbers of small ones touched in a low window)
+      panel.position.z = 1.35; // big keys close to the counter (the numbers of small ones touched in a low window)
       panel.scale.setScalar(1.4);
-      world.camera.position.set(0, CAM_H, CAM_D);
-      world.camera.lookAt(0, 0.8, 0);
+      // the whole stall below the question bar: awning, the cat's face, goods and keys (V3 4.4)
+      fitCameraToPoints(
+        world,
+        [
+          ...boxPoints({ x: -2.7, y: 0, z: -2.3 }, { x: 2.7, y: 3.6, z: -1.2 }),
+          ...boxPoints({ x: -2, y: 0, z: 0.3 }, { x: 2, y: 0.5, z: 3.0 }),
+        ],
+        30,
+        { top: 0.265, bottom: 0.15, side: 0.03 },
+      );
     }
   };
 

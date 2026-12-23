@@ -3,7 +3,17 @@
  * first island's ten are all out (gems only ever grow, so nothing here ever goes away). Procedural and cheap —
  * a handful of meshes each, pastel and light (never dark), a few with a slow idle motion.
  */
-import { ConeGeometry, CylinderGeometry, Group as G, type Group, Mesh, TorusGeometry } from 'three/webgpu';
+import {
+  CatmullRomCurve3,
+  ConeGeometry,
+  CylinderGeometry,
+  Group as G,
+  type Group,
+  Mesh,
+  TorusGeometry,
+  TubeGeometry,
+  Vector3,
+} from 'three/webgpu';
 import type { DecorId } from '../../domain/meta';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
@@ -25,6 +35,17 @@ interface Decor {
   update?(t: number): void;
 }
 
+/** A two-turn spiral lying on the front of a flattened ball (radius 0.3, 0.42 deep). */
+function swirlGeometry() {
+  const pts = Array.from({ length: 40 }, (_, k) => {
+    const r = 0.015 + (k / 39) * 0.255;
+    const a = (k / 39) * Math.PI * 4.4;
+    const z = 0.42 * Math.sqrt(Math.max(0, 0.09 - r * r));
+    return new Vector3(Math.cos(a) * r, Math.sin(a) * r, z);
+  });
+  return new TubeGeometry(new CatmullRomCurve3(pts), 64, 0.026, 6);
+}
+
 export function rainbowDecor(id: DecorId, g: Group): Decor {
   switch (id) {
     case 'lollipops': {
@@ -32,12 +53,21 @@ export function rainbowDecor(id: DecorId, g: Group): Decor {
         const h = 0.9 + (i % 2) * 0.35;
         const s = stick(h);
         s.position.x = x;
-        const pop = new Mesh(disc(0.26, 0.1, 20), toyMaterial(pick(i), { rimStrength: 0.6 }));
-        pop.rotation.x = Math.PI / 2;
-        pop.position.set(x, h + 0.25, 0);
-        const swirl = new Mesh(new TorusGeometry(0.15, 0.03, 6, 20), toyMaterial(PALETTE.white));
-        swirl.position.set(x, h + 0.25, 0.06);
+        // clear candy colours and a wound-up swirl on a fat disc, so it is a sweet and not a road sign (V3 4.4)
+        const hex = ['#ff4f8b', '#ffa51f', '#22b8a0'][i] as string;
+        const pop = new Mesh(ball(0.3, 22), toyMaterial(hex));
+        pop.scale.set(1, 1, 0.42);
+        pop.position.set(x, h + 0.28, 0);
+        const swirl = new Mesh(swirlGeometry(), toyMaterial(PALETTE.white));
+        swirl.position.set(x, h + 0.28, 0);
         g.add(s, pop, swirl);
+        for (const side of [-1, 1]) {
+          const bow = new Mesh(ball(0.085, 10), toyMaterial(hex));
+          bow.scale.set(1.25, 0.8, 0.6);
+          bow.position.set(x + side * 0.09, h - 0.04, 0.05);
+          bow.rotation.z = side * 0.35;
+          g.add(bow);
+        }
       });
       return { group: g };
     }
