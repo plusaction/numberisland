@@ -523,5 +523,3 @@ export const songTiming = (id: BgmId) => {
   const stepsPerBeat = s.steps / beatsPerBar;
   return { loop: s.steps * s.chords.length, stepDur: 60 / s.bpm / stepsPerBeat, swing: s.swing };
 };
-
-export const midiToFreq = (m: number) => 440 * 2 ** ((m - 69) / 12);

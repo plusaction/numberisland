@@ -117,7 +117,7 @@ function Screens({ app }: { app: AppHandle }) {
     case 'result':
       return (
         <Suspense fallback={null}>
-          <ResultScreen store={store} />
+          <ResultScreen store={store} reducedMotion={reduced} />
         </Suspense>
       );
   }

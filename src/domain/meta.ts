@@ -60,7 +60,8 @@ export function feedFriend<P extends Pick<Profile, 'economy' | 'friendFed'>>(p: 
   return snacksLeft(p) > 0 ? { ...p, friendFed: p.friendFed + 1 } : p;
 }
 
-function hash(text: string): number {
+/** A plain text hash (FNV-1a): the same day always picks the same things. */
+export function hashText(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
@@ -77,10 +78,10 @@ export const DAILY_STAGES = 3;
 export function dailyCourse(day: string, playable: readonly StageId[]): StageId[] {
   const rest = [...playable];
   const course: StageId[] = [];
-  let h = hash(day);
+  let h = hashText(day);
   while (course.length < Math.min(DAILY_STAGES, playable.length) && rest.length) {
     course.push(...rest.splice(h % rest.length, 1));
-    h = hash(`${day}:${h}`);
+    h = hashText(`${day}:${h}`);
   }
   return course;
 }

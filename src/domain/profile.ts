@@ -7,7 +7,7 @@ import { type DayCount, noGrowth } from './growth';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 13;
+export const PROFILE_VERSION = 14;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -55,6 +55,15 @@ export interface StageStat {
   lastPlayed?: string;
 }
 
+/** A map promised for a later day (V3 3.4, rules in `tomorrow.ts`). */
+export interface MapGift {
+  /** Local day it was promised ("YYYY-MM-DD"): it opens on any later day. */
+  day: string;
+  stage: StageId;
+  /** The map (1–4, counted from 0) it opens. */
+  map: number;
+}
+
 export interface Profile {
   id: string;
   nickname: string;
@@ -98,6 +107,8 @@ export interface Profile {
   grown: Record<SkillId, number>;
   /** Right answers per local day, oldest first, the newest 28 play days ("last week's me"). */
   rightDays: DayCount[];
+  /** The map promised for "tomorrow" (V3 3.4): opens on the first visit of a later day, however late. */
+  gift: MapGift | null;
   version: number;
 }
 
@@ -153,6 +164,7 @@ export function defaultProfile(id: string, nickname: string, now: string): Profi
     keyringsOn: [],
     grown: noGrowth(),
     rightDays: [],
+    gift: null,
     version: PROFILE_VERSION,
   };
 }

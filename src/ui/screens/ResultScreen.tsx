@@ -1,11 +1,11 @@
 /** Result screen — fixed order (SPEC §12.2): ① stars one by one ② "새로 해낸 것" ③ next goal. */
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
 import type { BadgeKind } from '../../domain/badges';
 import { bestStreak } from '../../domain/combo';
-import { DEX } from '../../domain/dex/dex';
+import { DEX, eggOf } from '../../domain/dex/dex';
 import { KEYRINGS } from '../../domain/keyrings';
 import type { Achievement, NextGoal } from '../../domain/progression/progression';
 import { fmt, ko } from '../../i18n/ko';
@@ -14,9 +14,10 @@ import { KeyringIcon } from '../bag/KeyringIcon';
 import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
-import { DexPortrait } from '../dex/DexPortrait';
-import { dexName } from '../dex/names';
+import { EggHatch } from '../dex/EggHatch';
+import { EggIcon } from '../dex/EggIcon';
 import { GrowthIcon } from '../growth/GrowthIcon';
+import { mapName } from '../mapName';
 
 export function achievementText(a: Achievement): string {
   switch (a.kind) {
@@ -104,10 +105,16 @@ function Confetti() {
   );
 }
 
-export function ResultScreen({ store }: { store: GameStore }) {
+export function ResultScreen({
+  store,
+  reducedMotion: reduce,
+}: {
+  store: GameStore;
+  /** The child's own setting, else the system's. */
+  reducedMotion: boolean;
+}) {
   const result = useStore(store, (s) => s.lastResult);
   const outcome = useStore(store, (s) => s.lastOutcome);
-  const reduce = useReducedMotion();
   useEffect(() => {
     if (!result) return;
     audio.playBgm('result', result.correct);
@@ -125,6 +132,9 @@ export function ResultScreen({ store }: { store: GameStore }) {
   const delay = (i: number) => (reduce ? 0 : 0.35 + i * 0.45);
   const best = bestStreak(result.answers);
   const grew = outcome.newGrowth;
+  /** The next guest of this stage, still in its egg. */
+  const egg = eggOf(outcome.profile.stageStats[result.stage].plays);
+  const gift = outcome.newGift;
   return (
     <div className="screen-center" data-testid="result">
       <div className="card relative max-w-2xl text-center">
@@ -254,19 +264,21 @@ export function ResultScreen({ store }: { store: GameStore }) {
           {outcome.newDex.map((id) => {
             const e = DEX.find((d) => d.id === id);
             if (!e) return null;
-            return (
-              <motion.p
-                key={id}
-                className="ribbon dex-new"
-                data-testid="new-dex"
-                initial={reduce ? false : { scale: 0, rotate: 6 }}
-                animate={{ scale: 1, rotate: 0 }}
-                transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(5.2) }}
-              >
-                <DexPortrait entry={e} open size={44} />📖 {fmt(ko.dex.newFriend, { name: dexName(e) })}
-              </motion.p>
-            );
+            return <EggHatch key={id} entry={e} delay={delay(3)} still={reduce} />;
           })}
+          {egg && outcome.newDex.length === 0 && (
+            <motion.p
+              className="ribbon dex-new"
+              data-testid="egg"
+              data-left={egg.left}
+              initial={reduce ? false : { scale: 0, rotate: 6 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(5.2) }}
+            >
+              <EggIcon cracks={egg.cracks} />
+              {fmt(ko.dex.egg, { n: egg.left })}
+            </motion.p>
+          )}
           {outcome.newKeyrings.length > 0 && (
             <motion.p
               className="ribbon key-new"
@@ -311,9 +323,20 @@ export function ResultScreen({ store }: { store: GameStore }) {
               🌟 {ko.tree.beat}
             </motion.p>
           )}
+          {gift && (
+            <motion.p
+              className="ribbon key-new gift-new"
+              data-testid="new-gift"
+              initial={reduce ? false : { scale: 0, rotate: 4 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(6) }}
+            >
+              🎁 {fmt(ko.tomorrow.promise, { name: mapName(gift) })}
+            </motion.p>
+          )}
         </div>
         <p className="mt-3 text-xl">
-          <GemIcon /> +<CountUp to={outcome.coins} delay={delay(3)} still={!!reduce} /> {ko.result.gems} ·{' '}
+          <GemIcon /> +<CountUp to={outcome.coins} delay={delay(3)} still={reduce} /> {ko.result.gems} ·{' '}
           {fmt(ko.result.trophies, { n: outcome.trophies })}
         </p>
         <SpeakButton text={`${newThing}. ${ko.result.nextGoal}: ${goal}`} className="mx-auto mt-2" />

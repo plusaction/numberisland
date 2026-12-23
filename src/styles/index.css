@@ -3627,3 +3627,58 @@
     }
   }
 }
+
+/* V3 3.4 🥚 the next guest's egg and 🎁 tomorrow's map */
+@layer components {
+  .egg-icon {
+    flex: none;
+    width: 2.1rem;
+    height: 2.1rem;
+  }
+  .egg-line {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.3rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .dex-new .egg-icon {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+  .egg-shake {
+    cursor: pointer;
+  }
+  .egg-shake .egg-icon {
+    transform-origin: 50% 92%;
+    animation: egg-rock 0.7s ease-in-out infinite;
+  }
+  .egg-pop {
+    animation: egg-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .ribbon.gift-new {
+    background: #ffd9e4;
+    box-shadow: 0 3px 0 #ee9fb6;
+  }
+  @keyframes egg-rock {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    25% {
+      transform: rotate(-13deg);
+    }
+    70% {
+      transform: rotate(11deg);
+    }
+  }
+  @keyframes egg-pop {
+    from {
+      transform: scale(0.6);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+}

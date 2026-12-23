@@ -21,8 +21,10 @@ export const BALANCE = {
     // the rainbow island's ten (V2 R5 / D81): a long tail so there is still something ahead after a month
     1300, 1800, 2500, 3400, 4500, 6000, 8000, 10500, 14000, 19000,
   ] as const,
-  eggs: { playsToHatch: 3 },
-  /** Monster dex (V3 3.1): a stage's three guests open after this many finished rounds of it (never closes). */
+  /**
+   * Monster dex (V3 3.1): a stage's three guests hatch after this many finished rounds of it (never closes).
+   * The next one waits as an egg that cracks a little more with every round (V3 3.4).
+   */
   dex: { plays: [1, 3, 6] as const },
   /** Keyrings (V3 3.2): the first `oneEach` open one per badge, the rest one per two badges; `slots` on the bag. */
   keyrings: { oneEach: 20, slots: 6 },

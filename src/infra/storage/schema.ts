@@ -99,6 +99,13 @@ export const ProfileSchema = v.object({
   keyringsOn: v.array(v.pipe(v.string(), v.maxLength(12))),
   grown: v.record(skillId, nonNeg),
   rightDays: v.array(v.object({ d: v.pipe(v.string(), v.maxLength(10)), n: nonNeg })),
+  gift: v.nullable(
+    v.object({
+      day: v.pipe(v.string(), v.maxLength(10)),
+      stage: stageId,
+      map: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(4)),
+    }),
+  ),
   version: v.literal(PROFILE_VERSION),
 });
 
@@ -157,6 +164,8 @@ const MIGRATIONS: ((p: Raw, tzOffsetMin: number) => Raw)[] = [
     ...seedGrowth(p.history, (p.adaptive as Raw | undefined)?.mastery, tz),
     version: 13,
   }),
+  // v13 → v14 (V3 3.4): no map is promised yet (the first finished round promises one)
+  (p) => ({ ...p, gift: null, version: 14 }),
 ];
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */

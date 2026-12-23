@@ -2,8 +2,11 @@
  * Web Audio engine (SPEC §8.2): master limiter (no clipping), BGM/SFX/voice buses with separate volumes,
  * AudioWorklet monster voices, procedural BGM with ducking. Unlocked on the first user gesture.
  */
-import { type BgmEvent, type BgmId, expandSong, midiToFreq, songTiming } from './bgm';
+import type { BgmEvent, BgmId } from './bgm';
 import { type Note, SFX, type SfxId } from './sfx';
+
+/** The songs are not in the first download: no music can sound before the first tap anyway (V3 3.4). */
+const loadSongs = () => import('./bgm');
 
 export interface Volumes {
   bgm: number;
@@ -172,8 +175,22 @@ export class AudioEngine {
     if (this.bgmId === id && this.bgmTimer) return;
     this.stopBgm();
     this.bgmId = id;
-    const events = expandSong(id, seed);
-    const { loop, stepDur, swing } = songTiming(id);
+    loadSongs().then(
+      (songs) => {
+        // another tune (or silence) may have been asked for meanwhile
+        if (this.bgmId === id && !this.bgmTimer) this.startSong(songs, id, seed);
+      },
+      () => {
+        // no song this time: the next playBgm tries again, the game goes on
+        if (this.bgmId === id) this.bgmId = null;
+      },
+    );
+  }
+
+  private startSong(songs: Awaited<ReturnType<typeof loadSongs>>, id: BgmId, seed: number | string) {
+    if (!this.ctx) return;
+    const events = songs.expandSong(id, seed);
+    const { loop, stepDur, swing } = songs.songTiming(id);
     let loopStart = this.ctx.currentTime + 0.1;
     let i = 0;
     const schedule = () => {
@@ -205,7 +222,7 @@ export class AudioEngine {
   private instrument(ev: BgmEvent, at: number, stepDur: number) {
     const ctx = this.ctx as AudioContext;
     const out = this.bus.bgm;
-    const f = midiToFreq(ev.midi);
+    const f = 440 * 2 ** ((ev.midi - 69) / 12);
     const len = ev.len * stepDur;
     const env = (g: GainNode, peak: number, attack: number, hold: number, release: number) => {
       g.gain.setValueAtTime(0.0001, at);

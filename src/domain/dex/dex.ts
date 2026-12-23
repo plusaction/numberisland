@@ -131,6 +131,12 @@ export function dexRoundsToNext(plays: number): number | null {
   return need === undefined ? null : need - plays;
 }
 
+/** The next guest's egg (V3 3.4): rounds left until it hatches and its cracks (0–2; the last round shows 2). */
+export function eggOf(plays: number): { left: number; cracks: 0 | 1 | 2 } | null {
+  const left = dexRoundsToNext(plays);
+  return left === null ? null : { left, cracks: left <= 1 ? 2 : left === 2 ? 1 : 0 };
+}
+
 /** Rounds of its stage still to finish to meet this guest (0 = already met). */
 export function dexRoundsFor(e: DexEntry, plays: number): number {
   return Math.max(0, (BALANCE.dex.plays[e.k] ?? 0) - plays);

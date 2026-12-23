@@ -16,9 +16,10 @@ import { islandOpen } from '../src/domain/islands';
 import { MAP_COUNT } from '../src/domain/maps';
 import { decorOpen, feedFriend, friendStage, snacksLeft } from '../src/domain/meta';
 import { defaultProfile, type Profile } from '../src/domain/profile';
-import { applyRoundResult, rankFor } from '../src/domain/progression/progression';
+import { type ApplyOutcome, applyRoundResult, rankFor } from '../src/domain/progression/progression';
 import { createRng } from '../src/domain/rng/rng';
 import { ISLAND_STAGES, PLAYABLE, STAGE_STEP_CAP, type StageId } from '../src/domain/stage/types';
+import { openGift } from '../src/domain/tomorrow';
 import { TOY_IDS } from '../src/domain/toys';
 import { type Any, MODULES, noise } from '../tests/replay/stage-noise';
 
@@ -110,7 +111,13 @@ function pickStage(p: Profile, rng: ReturnType<typeof createRng>): StageId {
   return rng.chance(0.7) ? rng.pick(fresh) : rng.pick(open);
 }
 
-export function simulate(days: number, accuracy: number, seed = 'sim'): DaySnapshot[] {
+export function simulate(
+  days: number,
+  accuracy: number,
+  seed = 'sim',
+  /** Sees every finished round (tests look at its goals). */
+  onRound?: (o: ApplyOutcome, day: number) => void,
+): DaySnapshot[] {
   let p: Profile = { ...defaultProfile('sim', '시뮬', '2026-01-01T09:00:00Z'), placementDone: true };
   p = { ...p, settings: { ...p.settings, numberStep: 2 } };
   const rng = createRng(`${seed}:${accuracy}`);
@@ -121,12 +128,16 @@ export function simulate(days: number, accuracy: number, seed = 'sim'): DaySnaps
   for (let day = 1; day <= days; day++) {
     let left = DAY_MINUTES * 60;
     const coinsStart = p.economy.coins;
+    // the island opens yesterday's promised map first (V3 3.4)
+    p = openGift(p, new Date(Date.UTC(2026, 0, day)).toISOString().slice(0, 10));
     while (left > 60) {
       const stage = pickStage(p, rng);
       const { result, seconds } = playRound(stage, p, `${seed}-${accuracy}-${day}-${rounds}`, accuracy);
       const now = new Date(Date.UTC(2026, 0, day, 9, 0, rounds % 60)).toISOString();
       const map = Math.max(0, (p.maps[stage] ?? 1) - 1);
-      p = applyRoundResult(p, { ...result, map }, now, PLAYABLE, -540).profile;
+      const o = applyRoundResult(p, { ...result, map }, now, PLAYABLE, -540);
+      onRound?.(o, day);
+      p = o.profile;
       // the child feeds every snack in the bag to the monster friend
       while (snacksLeft(p) > 0) p = feedFriend(p);
       for (const a of result.answers) {

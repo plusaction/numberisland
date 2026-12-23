@@ -5,7 +5,7 @@ import { useWorld } from '../../app/WorldHost';
 import type { GameStore } from '../../application/stores/game';
 import { stageBadges } from '../../domain/badges';
 import { BALANCE } from '../../domain/balance';
-import { DEX, dexOpen } from '../../domain/dex/dex';
+import { DEX, dexOpen, eggOf } from '../../domain/dex/dex';
 import { growthSkills, growthStage } from '../../domain/growth';
 import { boatRoutes, islandOpen, islandProgress } from '../../domain/islands';
 import { KEYRINGS, keyringsOpen } from '../../domain/keyrings';
@@ -21,7 +21,7 @@ import {
   nextDecorAt,
   snacksLeft,
 } from '../../domain/meta';
-import type { Profile } from '../../domain/profile';
+import type { MapGift, Profile } from '../../domain/profile';
 import { rankFor, recommendedStage } from '../../domain/progression/progression';
 import { dayDone, restDue } from '../../domain/rest';
 import { STAGE_SKILLS } from '../../domain/stage/catalog';
@@ -35,6 +35,7 @@ import {
   STAGE_STEP_CAP,
   type StageId,
 } from '../../domain/stage/types';
+import { giftDue, giftStands, openGift } from '../../domain/tomorrow';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
 import { retryImport } from '../../infra/platform/chunk';
@@ -46,7 +47,9 @@ import { ProgressBar } from '../components/ProgressBar';
 import { SpeakButton } from '../components/SpeakButton';
 import { Stars } from '../components/Stars';
 import { StepPicker } from '../components/StepPicker';
+import { EggIcon } from '../dex/EggIcon';
 import { MapRow } from '../hud/MapRow';
+import { mapName } from '../mapName';
 
 /** The monster dex is fetched when its key is first pressed — not in the first bundle. */
 const DexSheet = lazy(() =>
@@ -269,6 +272,25 @@ export function HubScreen({
     store.getState().setProfile({ ...p, decorSeen: opened });
   }, [opened, seen, quiet, store, island]);
 
+  /** Yesterday's promise (V3 3.4): the map opens on the first visit of any later day; the card only tells it. */
+  const [present, setPresent] = useState<MapGift | null>(null);
+  useEffect(() => {
+    if (quiet) return;
+    const look = () => {
+      const p = store.getState().profile;
+      const day = dayKey(new Date().toISOString(), new Date().getTimezoneOffset());
+      const due = p && giftDue(p, day);
+      if (!due) return;
+      store.getState().setProfile(openGift(p, day));
+      setPresent(due);
+      audio.play('levelup');
+    };
+    look();
+    // left open overnight: look again when the child comes back to the page
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [quiet, store]);
+
   useEffect(() => {
     const t = window.setTimeout(() => {
       void loadSettings();
@@ -312,6 +334,12 @@ export function HubScreen({
   const decorNext = nextDecorAt(profile.economy.coins);
   const decorNextId = DECOR[opened];
   const badges = stageBadges(profile.badges, selected);
+  const egg = eggOf(stat.plays);
+  const gift = profile.gift && giftStands(profile) ? mapName(profile.gift) : '';
+  // one card at a time: rest first, then the easier offer, the boats, and last the present
+  const calm = !rest && !easier && !trip;
+  const boat3 = calm && island === 2 && !profile.island3Seen && islandOpen(profile, 3);
+  const boat2 = calm && island === 1 && !profile.island2Seen && islandOpen(profile, 2);
 
   return (
     <div className="hub-overlay" data-testid="hub" data-calm={reducedMotion || undefined}>
@@ -450,6 +478,11 @@ export function HubScreen({
             ? fmt(ko.decor.next, { n: decorNext, name: ko.decor.names[decorNextId] })
             : ko.decor.all}
         </p>
+        {gift && (
+          <p className="pill meta-pill meta-quiet" data-testid="tomorrow">
+            🎁 {fmt(ko.tomorrow.pill, { name: gift })}
+          </p>
+        )}
         {profile.stamps.length > 0 && (
           <p className="pill meta-pill meta-quiet" data-testid="stamps">
             📅 {fmt(ko.daily.stamps, { n: profile.stamps.length })}
@@ -486,6 +519,11 @@ export function HubScreen({
         <div className="rest-card card" role="status" data-testid="rest" data-kind={rest}>
           <p className="stage-name">{rest === 'day' ? ko.rest.dayTitle : ko.rest.title}</p>
           <p className="mt-1 text-xl">{rest === 'day' ? ko.rest.dayBody : ko.rest.body}</p>
+          {rest === 'day' && gift && (
+            <p className="mt-1 text-xl font-bold" data-testid="rest-tomorrow">
+              🎁 {fmt(ko.tomorrow.promise, { name: gift })}
+            </p>
+          )}
           <Button
             tone="primary"
             className="mt-3"
@@ -499,7 +537,7 @@ export function HubScreen({
           </Button>
         </div>
       )}
-      {island === 2 && !trip && !profile.island3Seen && islandOpen(profile, 3) && (
+      {boat3 && (
         <div className="rest-card card" role="status" data-testid="boat-ready-3">
           <p className="stage-name">⛵ {ko.islands.ready}</p>
           <p className="mt-1 text-xl">{ko.islands.readyBody3}</p>
@@ -520,7 +558,7 @@ export function HubScreen({
           </div>
         </div>
       )}
-      {island === 1 && !trip && !profile.island2Seen && islandOpen(profile, 2) && (
+      {boat2 && (
         <div className="rest-card card" role="status" data-testid="boat-ready">
           <p className="stage-name">⛵ {ko.islands.ready}</p>
           <p className="mt-1 text-xl">{ko.islands.readyBody}</p>
@@ -537,6 +575,32 @@ export function HubScreen({
             </Button>
             <Button onClick={() => store.getState().setProfile({ ...profile, island2Seen: true })}>
               {ko.islands.later}
+            </Button>
+          </div>
+        </div>
+      )}
+      {present && calm && !boat2 && !boat3 && (
+        <div className="rest-card card" role="status" data-testid="gift-open">
+          <p className="stage-name">🎁 {ko.tomorrow.title}</p>
+          <p className="mt-1 text-xl">
+            {fmt(ko.tomorrow.body, { stage: ko.stages[present.stage].name, name: mapName(present) })}
+          </p>
+          <div className="mt-3 flex justify-center gap-3">
+            <Button
+              tone="primary"
+              data-testid="gift-go"
+              onClick={() => {
+                const to = islandOf(present.stage);
+                if (to !== island) store.getState().sail(to);
+                store.getState().select(present.stage);
+                store.getState().pickMap(present.stage, present.map);
+                setPresent(null);
+              }}
+            >
+              {ko.tomorrow.go}
+            </Button>
+            <Button data-testid="gift-later" onClick={() => setPresent(null)}>
+              {ko.tomorrow.later}
             </Button>
           </div>
         </div>
@@ -635,6 +699,18 @@ export function HubScreen({
                 </span>
               )}
             </div>
+            <p className="egg-line" data-testid="egg" data-left={egg?.left ?? 0}>
+              {egg ? (
+                <>
+                  <EggIcon cracks={egg.cracks} />
+                  {fmt(ko.dex.egg, { n: egg.left })}
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true">📖</span> {ko.dex.eggDone}
+                </>
+              )}
+            </p>
             <ul className="badge-row" aria-label={ko.badges.title} data-testid="badges">
               {badges.map((b) => {
                 const label = b.kind === 'special' ? ko.badges.special[selected] : ko.badges.kinds[b.kind];

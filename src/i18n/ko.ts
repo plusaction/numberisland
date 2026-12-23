@@ -294,6 +294,15 @@ export const ko = {
     yes: '좋아, 쉽게!',
     no: '그대로 할래',
   },
+  /** Tomorrow's present (V3 3.4): a promised map that waits however long it takes. */
+  tomorrow: {
+    pill: '내일: {name}',
+    promise: '내일은 {name} 맵이 열려요!',
+    title: '선물 맵이 열렸어!',
+    body: '{stage} · {name}',
+    go: '가 보기',
+    later: '나중에',
+  },
   rest: {
     title: '눈 쉬는 시간!',
     body: '창밖 먼 곳을 스무 번 세며 봐요.',
@@ -552,6 +561,10 @@ export const ko = {
     title: '괴물 도감',
     count: '{n}/{all}명',
     newFriend: '새 친구: {name}!',
+    /** The next guest's egg (V3 3.4): hatches after finished rounds, never by the clock. */
+    egg: '알: {n}판 더 하면 나와요',
+    eggDone: '친구를 다 만났어요',
+    hatching: '알이 움직여요!',
     locked: '{n}판 더 하면 만나요',
     allMet: '모두 모았어요!',
     open: '괴물 도감',
