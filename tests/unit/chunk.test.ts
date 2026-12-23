@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { retryImport } from '../../src/infra/platform/chunk';
+import { extraImport, retryImport } from '../../src/infra/platform/chunk';
 
 describe('지연 조각 로드 실패 — 다시 시도 (V3 V4)', () => {
   afterEach(() => vi.useRealTimers());
@@ -30,5 +30,21 @@ describe('지연 조각 로드 실패 — 다시 시도 (V3 V4)', () => {
     await vi.runAllTimersAsync();
     await done;
     expect(n).toBe(2);
+  });
+  it('an extra (music, physics, glow) gives up quietly: it rejects and never reloads the page', async () => {
+    vi.useFakeTimers();
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    vi.stubGlobal('sessionStorage', { getItem: () => null, setItem: () => {} });
+    const gone = () => Promise.reject(new Error('gone'));
+    const quiet = expect(extraImport(gone, 2, 10)).rejects.toThrow('gone');
+    await vi.runAllTimersAsync();
+    await quiet;
+    expect(reload).not.toHaveBeenCalled();
+    const loud = expect(retryImport(gone, 2, 10)).rejects.toThrow('gone');
+    await vi.runAllTimersAsync();
+    await loud;
+    expect(reload).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });

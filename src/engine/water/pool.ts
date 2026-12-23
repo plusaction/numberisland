@@ -6,6 +6,7 @@
  * P5: decoration only. Until the module is loaded — or where WebAssembly is missing — the texture is simply
  * flat and `ready` stays false, so a scene can bob its pads the plain way.
  */
+
 import {
   ClampToEdgeWrapping,
   DataTexture,
@@ -14,6 +15,7 @@ import {
   NoColorSpace,
   RGBAFormat,
 } from 'three/webgpu';
+import { extraImport } from '../../infra/platform/chunk';
 import type { ToyPhys } from '../physics/toyphys';
 
 /** x, z where it is now; y above the calm surface; how the surface leans along x and z. */
@@ -70,7 +72,11 @@ export function createPool(rx: number, rz: number, solve = true, nx = CELLS): Po
   let out = new Float32Array(0);
   let homes: { x: number; z: number; r: number; load: number }[] = [];
 
-  const loading = (solve ? import('../physics/toyphys').then((m) => m.loadToyPhys()) : Promise.resolve(null))
+  const loading = (
+    solve
+      ? extraImport(() => import('../physics/toyphys')).then((m) => m.loadToyPhys())
+      : Promise.resolve(null)
+  )
     .then((m) => {
       if (gone || !m) return;
       phys = m;

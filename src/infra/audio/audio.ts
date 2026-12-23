@@ -2,11 +2,12 @@
  * Web Audio engine (SPEC §8.2): master limiter (no clipping), BGM/SFX/voice buses with separate volumes,
  * AudioWorklet monster voices, procedural BGM with ducking. Unlocked on the first user gesture.
  */
+import { extraImport } from '../platform/chunk';
 import type { BgmEvent, BgmId } from './bgm';
 import { type Note, SFX, type SfxId } from './sfx';
 
 /** The songs are not in the first download: no music can sound before the first tap anyway (V3 3.4). */
-const loadSongs = () => import('./bgm');
+const loadSongs = () => extraImport(() => import('./bgm'));
 
 export interface Volumes {
   bgm: number;

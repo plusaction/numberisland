@@ -18,21 +18,24 @@ export function reloadOnce(now = Date.now()): boolean {
   return true;
 }
 
-export function retryImport<T>(load: () => Promise<T>, tries = 3, waitMs = 300): Promise<T> {
-  return load().catch((err: unknown) => {
-    if (tries > 1)
-      return new Promise<void>((r) => setTimeout(r, waitMs)).then(() =>
-        retryImport(load, tries - 1, waitMs * 2),
-      );
+/**
+ * Vite throws a failed chunk on to its caller only while nobody calls preventDefault on `vite:preloadError`;
+ * with it, the import *resolves with undefined* and the screen crashes on the missing module. So there is no
+ * listener for that event: every lazy import goes through one of these two.
+ */
+export function retryImport<T>(load: () => Promise<T>, tries = 4, waitMs = 300): Promise<T> {
+  return extraImport(load, tries, waitMs).catch((err: unknown) => {
     reloadOnce();
     throw err;
   });
 }
 
-/** Vite's own signal that a preloaded dependency of a chunk failed: same cure. */
-export function watchPreloadErrors() {
-  window.addEventListener('vite:preloadError', (e) => {
-    e.preventDefault();
-    reloadOnce();
+/** For extras the game can do without (music, physics, glow): tries again, never reloads a round in play. */
+export function extraImport<T>(load: () => Promise<T>, tries = 4, waitMs = 300): Promise<T> {
+  return load().catch((err: unknown) => {
+    if (tries <= 1) throw err;
+    return new Promise<void>((r) => setTimeout(r, waitMs)).then(() =>
+      extraImport(load, tries - 1, waitMs * 2),
+    );
   });
 }

@@ -50,6 +50,33 @@ test('[S2] no serious accessibility violations: welcome, island, settings, stage
   }
 });
 
+test.describe('without the offline copy', () => {
+  // the service worker would hand the chunk over from its cache
+  test.use({ serviceWorkers: 'block' });
+  test('[V4] chunks lost in a short outage are fetched again: no crash card, no reload', async ({
+    page,
+  }, info) => {
+    await startFresh(page, url(info, '/'));
+    await throughPlacement(page);
+    await page.evaluate(() => {
+      (globalThis as { __sameTab?: boolean }).__sameTab = true;
+    });
+    // the connection drops for a second and a half, from the first chunk the game asks for
+    let from = 0;
+    let lost = 0;
+    await page.route(/\/assets\/.*\.js/, (route) => {
+      from ||= Date.now();
+      if (Date.now() - from > 1500) return route.continue();
+      lost++;
+      return route.abort();
+    });
+    await openStage(page, 'fishing', 1);
+    expect(lost).toBeGreaterThan(1);
+    await expect(page.getByTestId('ui-crash')).toHaveCount(0);
+    expect(await page.evaluate(() => (globalThis as { __sameTab?: boolean }).__sameTab)).toBe(true);
+  });
+});
+
 test('[S2] a crashing screen shows the friendly retry card, not a blank page', async ({ page }, info) => {
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
@@ -98,14 +125,17 @@ async function openStage(page: Page, stage: string, island: number) {
   await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', stage, { timeout: 30_000 });
 }
 
-/** V2 R7: every stage (all islands) and the result screen pass axe; one run per renderer is enough. */
-test('[V2 R7] axe: all stages and the result screen', async ({ page }, info) => {
-  test.skip(info.project.name !== 'webgl', 'one renderer is enough for the DOM checks');
-  test.setTimeout(900_000);
-  await startFresh(page, url(info, '/'));
-  await throughPlacement(page);
-  const found: string[] = [];
-  for (const island of ISLAND_IDS) {
+/**
+ * V2 R7: every stage (all islands) and the result screen pass axe; one run per renderer is enough.
+ * One test per island (together every stage), so that they can run side by side.
+ */
+for (const island of ISLAND_IDS)
+  test(`[V2 R7] axe: 섬 ${island} every stage`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'webgl', 'one renderer is enough for the DOM checks');
+    test.setTimeout(600_000);
+    await startFresh(page, url(info, '/'));
+    await throughPlacement(page);
+    const found: string[] = [];
     for (const stage of ISLAND_STAGES[island].filter((s) => PLAYABLE.includes(s))) {
       await openStage(page, stage, island);
       await page.waitForTimeout(2200); // past the intro cut
@@ -113,8 +143,16 @@ test('[V2 R7] axe: all stages and the result screen', async ({ page }, info) => 
       await page.getByTestId('exit').click();
       await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
     }
-  }
-  // the result screen: play one round of bubble by the solution
+    expect(found).toEqual([]);
+  });
+
+test('[V2 R7] axe: the result screen', async ({ page }, info) => {
+  test.skip(info.project.name !== 'webgl', 'one renderer is enough for the DOM checks');
+  test.setTimeout(300_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  const found: string[] = [];
+  // play one round of bubble by the solution
   await openStage(page, 'bubble', 2);
   for (let k = 0; k < 40; k++) {
     if (await page.getByTestId('result').isVisible()) break;

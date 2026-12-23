@@ -35,6 +35,7 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu';
 import { createRng } from '../domain/rng/rng';
+import { extraImport } from '../infra/platform/chunk';
 import { type Backend, createRenderer, type RendererHandle } from '../infra/render/renderer';
 import { createPost, type Post } from './fx/post';
 import { setDisposeGate } from './geo/release';
@@ -533,7 +534,7 @@ export class RenderWorld {
     if (this.physicsLoading || this.disposed || !TIER_CONFIG[this.governor.tier].physics) {
       return this.physicsLoading ?? Promise.resolve();
     }
-    this.physicsLoading = import('./physics/physics')
+    this.physicsLoading = extraImport(() => import('./physics/physics'))
       .then(({ createPhysicsFx }) => createPhysicsFx())
       .then((fx) => {
         if (this.disposed) {
