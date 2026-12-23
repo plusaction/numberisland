@@ -9,9 +9,9 @@ const first = [...new Set(html.match(/assets\/[^"]+\.js/g))].map((f) => `dist/${
 
 export default [
   {
-    name: 'initial JS (gzip): every script index.html loads or preloads (V3 6.2 brings it back to 410 kB)',
+    name: 'initial JS (gzip): every script index.html loads or preloads (D87, V3 6.2)',
     path: first,
-    limit: '414 kB',
+    limit: '410 kB',
     gzip: true,
   },
   ...[

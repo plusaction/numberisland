@@ -8,7 +8,7 @@ import { ConeGeometry, CylinderGeometry, Group, Mesh, TorusGeometry } from 'thre
 import type { StageId } from '../../domain/stage/types';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule, disc, roundedBox, waterPlane } from '../../engine/geo/shapes';
-import { kangaroo } from '../../engine/life/critters';
+import { kangaroo } from '../../engine/life/kangaroo';
 import { PALETTE } from '../../engine/palette';
 import {
   jellyMaterial,

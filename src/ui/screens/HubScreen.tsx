@@ -665,6 +665,10 @@ export function HubScreen({
               setFestShown(false);
               setTreasure('festival');
             }}
+            onHold={() => {
+              setFestShown(false);
+              openFestival();
+            }}
           />
         </Suspense>
       )}

@@ -15,7 +15,16 @@ import { useSheetKeys } from '../components/useSheetKeys';
 
 export const SEASON_ICON = { spring: '🌸', autumn: '🍁', winter: '⛄' } as const;
 
-export function FestivalSheet({ store, onClose }: { store: GameStore; onClose(): void }) {
+export function FestivalSheet({
+  store,
+  onClose,
+  onHold,
+}: {
+  store: GameStore;
+  onClose(): void;
+  /** Enough orbs: hold the waiting festival now (the sheet makes room for the fireworks). */
+  onHold(): void;
+}) {
   const profile = useStore(store, (s) => s.profile);
   const island = useStore(store, (s) => islandOf(s.selected));
   const sheet = useRef<HTMLElement | null>(null);
@@ -76,14 +85,18 @@ export function FestivalSheet({ store, onClose }: { store: GameStore; onClose():
                 data-testid={`season-${s}`}
                 data-open={open}
                 aria-pressed={open ? worn === s : undefined}
-                aria-disabled={!open}
+                aria-disabled={!open && !waiting}
                 onClick={() => {
+                  if (waiting) onHold();
                   if (!open) return;
                   audio.play(worn === s ? 'ui.tap' : 'star');
                   store.getState().setProfile(wearSeason(profile, island, s));
                 }}
               >
-                <span className={open ? 'treasure-icon' : 'treasure-icon season-shut'} aria-hidden="true">
+                <span
+                  className={open || waiting ? 'treasure-icon' : 'treasure-icon season-shut'}
+                  aria-hidden="true"
+                >
                   {SEASON_ICON[s]}
                 </span>
                 <span className="treasure-name">{ko.festival.names[s]}</span>
@@ -93,7 +106,7 @@ export function FestivalSheet({ store, onClose }: { store: GameStore; onClose():
                       ? ko.festival.take
                       : ko.festival.wear
                     : waiting
-                      ? ko.festival.ready
+                      ? ko.festival.start
                       : fmt(ko.festival.left, { n: Math.max(0, (marks[i] ?? 0) - orbs) })}
                 </span>
               </button>

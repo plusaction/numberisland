@@ -10,7 +10,7 @@
 import { ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three/webgpu';
 import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
 import { ball, roundedBox } from '../../engine/geo/shapes';
-import { kangaroo } from '../../engine/life/critters';
+import { kangaroo } from '../../engine/life/kangaroo';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { placeColor } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';

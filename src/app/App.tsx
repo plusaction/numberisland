@@ -7,7 +7,7 @@ import { retryImport } from '../infra/platform/chunk';
 import { STAGE_LOADERS } from '../stages/registry';
 import { ErrorBoundary } from '../ui/components/ErrorBoundary';
 import { HubScreen } from '../ui/screens/HubScreen';
-import { IntroScreen } from '../ui/screens/IntroScreen';
+import type { IntroScreen } from '../ui/screens/IntroScreen';
 import { WelcomeScreen } from '../ui/screens/WelcomeScreen';
 import { type App as AppHandle, bootApp, newProfile } from './bootstrap';
 import { WorldHost } from './WorldHost';
@@ -39,6 +39,26 @@ export function prefetchPlay(stage?: StageId) {
   else globalThis.setTimeout(go, 300);
 }
 
+type Intro = typeof IntroScreen;
+let introReady: Intro | null = null;
+/**
+ * The getting-ready card, fetched as soon as the island is up. No Suspense: until it is here the island's own card
+ * stays, so a slow device never shows an island with nothing to press.
+ */
+function useIntro(wanted: boolean): Intro | null {
+  const [card, setCard] = useState<Intro | null>(() => introReady);
+  useEffect(() => {
+    if (!wanted || card) return;
+    void retryImport(() => import('../ui/screens/IntroScreen'))
+      .then((m) => {
+        introReady = m.IntroScreen;
+        setCard(() => m.IntroScreen);
+      })
+      .catch(() => {}); // retryImport has already reloaded the page once
+  }, [wanted, card]);
+  return card;
+}
+
 function usePrefersReducedMotion(): boolean {
   const [r, setR] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
@@ -55,6 +75,7 @@ function Screens({ app }: { app: AppHandle }) {
   const screen = useStore(store, (s) => s.screen);
   const profile = useStore(store, (s) => s.profile);
   const system = usePrefersReducedMotion();
+  const Intro = useIntro(screen === 'hub' || screen === 'intro');
   // the child's own setting wins over the system preference (설정 → 움직임 줄이기)
   const pref = profile?.settings.reducedMotion ?? 'system';
   const reduced = pref === 'system' ? system : pref;
@@ -104,8 +125,13 @@ function Screens({ app }: { app: AppHandle }) {
       // the intro card floats over the living island (same HubScreen instance: the 3D scene stays up)
       return (
         <>
-          <HubScreen store={store} db={db} reducedMotion={reduced} quiet={screen === 'intro'} />
-          {screen === 'intro' && <IntroScreen store={store} />}
+          <HubScreen
+            store={store}
+            db={db}
+            reducedMotion={reduced}
+            quiet={screen === 'intro' && Intro !== null}
+          />
+          {screen === 'intro' && Intro && <Intro store={store} />}
         </>
       );
     case 'stage':

@@ -956,7 +956,8 @@ test('[P6] 🎆 number festival: enough orbs open it, the island wears the seaso
   const sheet = page.getByTestId('festival');
   await expect(sheet).toHaveAttribute('data-worn', 'spring');
   await expect(page.getByTestId('season-autumn')).toContainText('구슬 5개 더');
-  await page.getByTestId('season-autumn').click();
+  // a locked one does nothing (forced: Playwright would wait for it to become enabled)
+  await page.getByTestId('season-autumn').click({ force: true });
   await expect(sheet).toHaveAttribute('data-worn', 'spring');
   await page.getByTestId('season-spring').click();
   await expect(sheet).toHaveAttribute('data-worn', '');
@@ -965,6 +966,15 @@ test('[P6] 🎆 number festival: enough orbs open it, the island wears the seaso
   await expect(sheet).toHaveAttribute('data-worn', 'spring');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('open-festival')).toBeFocused();
+  await page.keyboard.press('Escape');
+  // "나중에" is not the end: the waiting festival can be opened from the sheet too
+  await stars(5);
+  await page.getByTestId('festival-ready').getByRole('button').nth(1).click();
+  await openTreasure(page);
+  await page.getByTestId('open-festival').click();
+  await page.getByTestId('season-autumn').click();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(names, { timeout: 20_000 }).toBe('season-autumn');
   // saved: the island still wears it after a reload, and the festival does not ask again
   await expect
     .poll(() =>
@@ -981,10 +991,10 @@ test('[P6] 🎆 number festival: enough orbs open it, the island wears the seaso
         return all[0]?.festivals[1]?.worn;
       }),
     )
-    .toBe(1);
+    .toBe(2);
   await page.reload();
   await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
-  await expect.poll(names, { timeout: 30_000 }).toBe('season-spring');
+  await expect.poll(names, { timeout: 30_000 }).toBe('season-autumn');
   await expect(page.getByTestId('festival-ready')).toHaveCount(0);
   expect(errors.filter((e) => !/Device Lost|Instance|popErrorScope|\[render\]|experimental/.test(e))).toEqual(
     [],
