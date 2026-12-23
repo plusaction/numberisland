@@ -27,6 +27,7 @@ const STAGES = [
   'coins',
   'kangaroo',
   'parcel',
+  'octopus',
 ] as const;
 
 interface StageHook {

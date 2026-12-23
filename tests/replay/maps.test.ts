@@ -13,6 +13,7 @@ import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { fruitModule } from '../../src/stages/fruit/index';
 import { kangarooModule } from '../../src/stages/kangaroo/index';
+import { octopusModule } from '../../src/stages/octopus/index';
 import { parcelModule } from '../../src/stages/parcel/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
@@ -43,6 +44,7 @@ const MODULES = [
   ['coins', coinsModule],
   ['kangaroo', kangarooModule],
   ['parcel', parcelModule],
+  ['octopus', octopusModule],
 ] as const;
 
 function playOut(mod: unknown, seed: string, step: 1 | 2 | 3): RoundResult {

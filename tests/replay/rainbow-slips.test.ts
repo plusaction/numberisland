@@ -36,6 +36,7 @@ describe('[V2 R3] 만든 답의 실수 이름', () => {
     'coins',
     'kangaroo',
     'parcel',
+    'octopus',
   ];
   for (const mod of MODULES as readonly Any[]) {
     if (!RAINBOW.includes(mod.id)) continue;

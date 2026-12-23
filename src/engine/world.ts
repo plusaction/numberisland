@@ -122,6 +122,16 @@ export interface Grade {
   sky: number;
 }
 
+/** Under the sea (V3 5.1, the coral village and its games): bright sand, a soft fill, the mood's own blue fog. */
+export const UNDERWATER_GRADE: Readonly<Grade> = {
+  exposure: 1.1,
+  sun: 1.02,
+  hemi: 1.05,
+  env: 0.8,
+  fog: 1,
+  sky: 0,
+};
+
 /**
  * The open-sky look (V3 4.6, D88) for the rainbow island and the cloud city: a little less sun, flat sky fill and
  * mirror light (those lift every shadow towards white; the neutral tone curve of D93 needs far less of a cut), fog pushed out so the sea or cloud stays coloured to the horizon.

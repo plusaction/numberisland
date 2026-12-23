@@ -12,6 +12,7 @@ import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { fruitModule } from '../../src/stages/fruit/index';
 import { kangarooModule } from '../../src/stages/kangaroo/index';
+import { octopusModule } from '../../src/stages/octopus/index';
 import { parcelModule } from '../../src/stages/parcel/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
@@ -43,6 +44,7 @@ const MODULES = [
   ['coins', coinsModule],
   ['kangaroo', kangarooModule],
   ['parcel', parcelModule],
+  ['octopus', octopusModule],
 ] as const;
 
 type Q = { operands: number[]; result: number; answer: number; skill: string; ops: string[] };
@@ -79,9 +81,10 @@ for (const [name, mod] of MODULES) {
           for (const start of ['L0_1', 'A1', 'A4', 'A6']) {
             for (const q of play(mod, step, seed, start)) {
               total++;
-              expect(fitsStep(q, step), `${name} ${start}/${seed}: ${q.operands.join(` ${q.ops[0]} `)}`).toBe(
-                true,
-              );
+              expect(
+                fitsStep(q, step, THREE_TERM_STAGES.includes(name) ? '1-2' : undefined),
+                `${name} ${start}/${seed}: ${q.operands.join(` ${q.ops[0]} `)}`,
+              ).toBe(true);
               if (step === 1) expect(Math.max(...q.operands)).toBeLessThan(10);
               if (q.skill === 'ADD_CARRY' || q.skill === 'SUB_BORROW') carried++;
             }
@@ -89,7 +92,7 @@ for (const [name, mod] of MODULES) {
         }
         expect(total).toBeGreaterThan(0);
         // carrying joins in for a child who keeps answering right (not in step 1 subtraction-only stages)
-        if (!(step === 1 && (name === 'zombie' || name === 'rocket')))
+        if (!(step === 1 && (name === 'zombie' || name === 'rocket')) && !THREE_TERM_STAGES.includes(name))
           expect(carried, `${name} step ${step} carries`).toBeGreaterThan(0);
       });
     }
@@ -97,7 +100,7 @@ for (const [name, mod] of MODULES) {
 }
 
 import { maxStepForTerm, stageStep } from '../../src/domain/edu/steps';
-import { STAGE_STEP_CAP } from '../../src/domain/stage/types';
+import { STAGE_STEP_CAP, THREE_TERM_STAGES } from '../../src/domain/stage/types';
 
 /** V2 7.1/7.2: grade 2 adds ④ three-digit and ⑤ four-digit — the stages built for them play them fully. */
 for (const [name, mod] of MODULES) {

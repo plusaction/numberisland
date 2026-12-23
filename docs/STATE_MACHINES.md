@@ -371,6 +371,36 @@ stateDiagram-v2
 | oops | — | 예 | play | wrong: honk, the parcels stay to fix |
 | done | — | — | — | round over |
 
+### 🐙 문어 계산대 (`octopus`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> pick
+  pick --> part
+  part --> pick
+  part --> join
+  part --> ink
+  join --> last
+  last --> sold
+  last --> ink
+  last --> pick
+  sold --> pick
+  sold --> done
+  ink --> part
+  ink --> last
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| pick | 예 | — | part | choose the two baskets that go together first |
+| part | 예 | — | pick, join, ink | what do the two make? |
+| join | — | 예 | last | right: the two baskets slide together |
+| last | 예 | — | sold, ink, pick | and with the last basket? |
+| sold | — | 예 | pick, done | right: wrapped, the octopus waves |
+| ink | — | 예 | part, last | wrong: a puff of ink, the same sum again |
+| done | — | — | — | round over |
+
 ### ③ 숫자 낚시 (`fishing`)
 
 ```mermaid

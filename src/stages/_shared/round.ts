@@ -37,7 +37,12 @@ import {
 import type { LevelId, Question, SkillId } from '../../domain/edu/types';
 import { createRng, type Rng, type RngState } from '../../domain/rng/rng';
 import { coinsForAnswer, starsFor } from '../../domain/scoring/medals';
-import type { AnswerRecord, RoundResult, StageId } from '../../domain/stage/types';
+import {
+  type AnswerRecord,
+  type RoundResult,
+  type StageId,
+  THREE_TERM_STAGES,
+} from '../../domain/stage/types';
 
 export interface RoundOptions {
   puzzles?: number;
@@ -126,6 +131,10 @@ export function initRound(
     done: false,
   };
 }
+
+/** The term only shapes the numbers of the three-number stages. */
+const shapeTerm = (core: Pick<RoundCore, 'stage' | 'term'>) =>
+  THREE_TERM_STAGES.includes(core.stage) ? core.term : undefined;
 
 function emptyAdaptive(start: LevelId): AdaptiveState {
   return createAdaptiveState(start);
@@ -287,7 +296,7 @@ export function nextStageQuestion(
     const pick = r.asked.pick;
     const own0 = custom?.(rng, r.session.recentKeys) ?? null;
     // a stage's own question still has to have the island step's shape
-    const own = own0 && core.step && !fitsStep(own0, core.step) ? null : own0;
+    const own = own0 && core.step && !fitsStep(own0, core.step, shapeTerm(core)) ? null : own0;
     if (!own && core.step) {
       const q = stepQuestion(core, core.step, rng, r.session.recentKeys, usable, pick.skill, prefer);
       return {
@@ -495,6 +504,8 @@ export function sameKindQuestion(
   prefer?: (q: Question) => boolean,
   /** Pair-finding puzzles whose kind fixes the answer (e.g. "make 10"): new parts are enough. */
   sameAnswerOk = false,
+  /** A stage's own question source (the same one it gives `nextStageQuestion`). */
+  custom?: (rng: Rng, avoid: readonly string[]) => Question | null,
 ): RoundCore {
   const asked = core.asked;
   if (!asked) return core;
@@ -502,14 +513,11 @@ export function sameKindQuestion(
   return withRng(core, (rng) => {
     let q = old;
     for (let i = 0; i < 200; i++) {
-      const cand = generateQuestion({
-        level: old.level,
-        skill: old.skill,
-        rng,
-        avoid: [...core.session.recentKeys, old.key],
-        forceSkill: true,
-      });
-      if (core.step && !fitsStep(cand, core.step)) continue;
+      const avoid = [...core.session.recentKeys, old.key];
+      const cand =
+        custom?.(rng, avoid) ??
+        generateQuestion({ level: old.level, skill: old.skill, rng, avoid, forceSkill: true });
+      if (core.step && !fitsStep(cand, core.step, shapeTerm(core))) continue;
       const sameShape =
         cand.form === old.form &&
         cand.missingIndex === old.missingIndex &&

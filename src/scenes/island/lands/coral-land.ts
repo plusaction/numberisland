@@ -7,51 +7,30 @@
  * No sea surface and no mirror: the hub leaves them out for an underwater land.
  */
 
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { uniform } from 'three/tsl';
 import {
-  float,
-  instanceIndex,
-  materialColor,
-  mix,
-  normalView,
-  positionLocal,
-  positionViewDirection,
-  sin,
-  smoothstep,
-  texture,
-  uniform,
-  uv,
-  vec2,
-  vec3,
-} from 'three/tsl';
-import {
-  AdditiveBlending,
-  type BufferGeometry,
   CircleGeometry,
-  Color,
   ConeGeometry,
   CylinderGeometry,
-  DoubleSide,
   Group,
-  InstancedMesh,
-  Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
-  MeshLambertNodeMaterial,
-  MeshStandardNodeMaterial,
   type Object3D,
-  PlaneGeometry,
-  Quaternion,
-  RingGeometry,
   TorusGeometry,
-  Vector3,
 } from 'three/webgpu';
 import { createRng } from '../../../domain/rng/rng';
 import { markStatic } from '../../../engine/geo/merge';
 import { ball, blob, disc, roundedBox } from '../../../engine/geo/shapes';
 import { branchCoral, jellyfish, reefFish } from '../../../engine/life/sea';
+import {
+  lightNet,
+  lightShafts,
+  risingBubbles,
+  seaweed,
+  tubeCoral,
+  WEED_GREENS,
+} from '../../../engine/life/underwater';
 import { sandMaterial, toyMaterial } from '../../../engine/tsl/materials';
-import { noiseTexture } from '../../../engine/tsl/noise-texture';
 import type { Obstacle } from '../wander';
 import type { LandOptions, LandScene } from './land';
 
@@ -66,90 +45,6 @@ const at = (deg: number, r: number) => {
   return { x: Math.cos(a) * r, z: Math.sin(a) * r, a };
 };
 const gap = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
-
-/** Light added over the picture (no surface of its own). */
-const glow = () =>
-  new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
-
-/** The wandering net of light the waves throw on the village's sand and, fainter, on the bed: one draw. */
-function lightNet(flow: ReturnType<typeof uniform<'float', number>>): Mesh {
-  const m = glow();
-  const p = positionLocal;
-  const xz = vec2(p.x, p.z);
-  const a = texture(noiseTexture(), xz.mul(0.085).add(vec2(flow.mul(0.012), flow.mul(0.008)))).a;
-  const b = texture(noiseTexture(), xz.yx.mul(0.105).sub(vec2(flow.mul(0.01), flow.mul(0.014)))).a;
-  const far = xz.length();
-  const how = mix(float(0.3), smoothstep(24, 8, far).mul(0.13), smoothstep(6.6, 6.9, far));
-  m.colorNode = vec3(1, 0.98, 0.86).mul(smoothstep(0.4, 0.95, a.min(b)).mul(how));
-  const top = new CircleGeometry(6.6, 48).rotateX(-Math.PI / 2).translate(0, 0.262, 0);
-  const bed = new RingGeometry(7.2, 24, 48).rotateX(-Math.PI / 2).translate(0, -1.13, 0);
-  const net = new Mesh(mergeGeometries([top, bed], false) ?? top, m);
-  net.renderOrder = 1;
-  return net;
-}
-
-/** Shafts of light behind the village: five soft planes, one draw. */
-function lightShafts(): Mesh {
-  const geos: BufferGeometry[] = [];
-  [-13, -6.5, 0.5, 7, 14].forEach((x, i) => {
-    const g = new PlaneGeometry(2.6 + (i % 3) * 1.1, 26);
-    g.rotateZ(-0.24 + i * 0.03);
-    g.translate(x, 9, -19 - (i % 2) * 4);
-    // the shading pass reads a see-through surface's normal over what is behind it: give it the bed's (straight
-    // up), or it takes each shaft for a wall and darkens it
-    const nor = g.getAttribute('normal');
-    for (let k = 0; k < nor.count; k++) nor.setXYZ(k, 0, 1, 0);
-    geos.push(g);
-  });
-  const geo = mergeGeometries(geos, false) ?? new PlaneGeometry(1, 1);
-  for (const g of geos) g.dispose();
-  const m = glow();
-  m.side = DoubleSide;
-  m.fog = false;
-  const u = uv();
-  const across = float(1).sub(u.x.sub(0.5).abs().mul(2)).clamp(0, 1);
-  m.colorNode = vec3(0.75, 0.95, 1).mul(across.mul(across).mul(u.y.mul(u.y)).mul(0.42));
-  return new Mesh(geo, m);
-}
-
-/** Seaweed ribbons that sway from the root up: one instanced draw. */
-function seaweed(
-  spots: { x: number; z: number; h: number; hex: string }[],
-  flow: ReturnType<typeof uniform<'float', number>>,
-) {
-  const strip = new PlaneGeometry(0.16, 1, 1, 8);
-  strip.translate(0, 0.5, 0);
-  // narrower toward the tip, a gentle S along the way
-  const pos = strip.getAttribute('position');
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    pos.setX(i, pos.getX(i) * (1 - y * y * 0.75));
-    pos.setZ(i, Math.sin(y * 7) * 0.05);
-  }
-  strip.computeVertexNormals();
-  const m = new MeshStandardNodeMaterial({ roughness: 0.75, side: DoubleSide });
-  const sway = (scale: number) =>
-    sin(flow.mul(1.1).add(instanceIndex.toFloat().mul(1.9)).add(positionLocal.y.mul(2.4)))
-      .mul(positionLocal.y.mul(positionLocal.y))
-      .mul(scale);
-  const bend = positionLocal.add(vec3(sway(0.2), 0, sway(0.12)));
-  m.positionNode = bend;
-  m.colorNode = materialColor.mul(mix(float(0.62), float(1.12), positionLocal.y));
-  const low = new MeshLambertNodeMaterial({ side: DoubleSide });
-  low.positionNode = bend;
-  m.userData.lowMaterial = low;
-  const mesh = new InstancedMesh(strip, m, spots.length);
-  const mat = new Matrix4();
-  const q = new Quaternion();
-  const up = new Vector3(0, 1, 0);
-  const c = new Color();
-  spots.forEach((s, i) => {
-    q.setFromAxisAngle(up, i * 2.4);
-    mesh.setMatrixAt(i, mat.compose(new Vector3(s.x, 0.2, s.z), q, new Vector3(1.25, s.h, 1.25)));
-    mesh.setColorAt(i, c.set(s.hex));
-  });
-  return { mesh, low };
-}
 
 export function coralLand(o: LandOptions): LandScene {
   const rng = createRng('coral-island-land');
@@ -275,19 +170,7 @@ export function coralLand(o: LandOptions): LandScene {
     const hex = CORAL[(k * 5) % CORAL.length] as string;
     if (k % 3 === 0) put(branchCoral(1.1 + rng.float() * 0.7, hex, k), p.x, -1.2, p.z, 0, false);
     else if (k % 3 === 1) {
-      // tube corals: a bunch of open pipes
-      const g = new Group();
-      for (let j = 0; j < 5; j++) {
-        const hgt = 0.6 + ((j * 37) % 10) * 0.09;
-        const [x, z] = [Math.cos(j * 1.3) * 0.26, Math.sin(j * 1.3) * 0.26];
-        const tube = new Mesh(new CylinderGeometry(0.17, 0.12, hgt, 12), toy(hex));
-        tube.position.set(x, hgt / 2, z);
-        const lip = new Mesh(new TorusGeometry(0.15, 0.045, 8, 16), toy('#fff2e0'));
-        lip.rotation.x = Math.PI / 2;
-        lip.position.set(x, hgt, z);
-        g.add(tube, lip);
-      }
-      put(g, p.x, -1.15, p.z, k, false);
+      put(tubeCoral(hex), p.x, -1.15, p.z, k, false);
     } else {
       const rock = new Mesh(blob(0.6 + rng.float() * 0.5, rng, 0.2, 3), toy(k % 2 ? '#8fb7c9' : '#a9c6b8'));
       rock.scale.y = 0.7;
@@ -298,7 +181,6 @@ export function coralLand(o: LandOptions): LandScene {
 
   // ── seaweed: a small wood behind each house and clumps on the bed
   const weeds: { x: number; z: number; h: number; hex: string }[] = [];
-  const GREEN = ['#2fb39a', '#5fcf8a', '#1f9fa0', '#9adf6a'] as const;
   for (let k = 0; k < (o.low ? 10 : 20); k++) {
     const out = k % 2 === 1;
     const deg = k * 47 + 33;
@@ -309,42 +191,21 @@ export function coralLand(o: LandOptions): LandScene {
         x: c.x + (rng.float() - 0.5) * 0.9,
         z: c.z + (rng.float() - 0.5) * 0.9,
         h: (out ? 1.7 : 0.9) + rng.float() * 0.8,
-        hex: rng.pick(GREEN),
+        hex: rng.pick(WEED_GREENS),
       });
   }
   const weed = seaweed(weeds, flow);
   group.add(weed.mesh);
 
   // ── light
-  const net = o.low ? null : lightNet(flow);
+  const net = o.low ? null : lightNet(flow, { r: 6.6, y: 0.262 }, { from: 7.2, to: 24, y: -1.13 });
   if (net) group.add(net);
   const shafts = lightShafts();
   group.add(shafts);
 
   // ── bubbles from four springs in the sand
-  const bubbleMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-  const facing = normalView.dot(positionViewDirection).abs().clamp(0, 1);
-  bubbleMat.colorNode = vec3(0.92, 0.99, 1);
-  bubbleMat.opacityNode = mix(float(0.95), float(0.16), smoothstep(0.15, 0.7, facing));
-  const bubbles = new InstancedMesh(ball(1, 12), bubbleMat, o.low ? 16 : 32);
-  bubbles.frustumCulled = false;
-  const SPRINGS = [at(75, 3.3), at(195, 3.2), at(320, 3.4), at(15, 7.6)];
-  const m4 = new Matrix4();
-  const placeBubbles = (t: number) => {
-    for (let i = 0; i < bubbles.count; i++) {
-      const s = SPRINGS[i % SPRINGS.length] as { x: number; z: number };
-      const k = (t * (0.09 + (i % 5) * 0.012) + i * 0.618) % 1;
-      const r = (0.035 + (i % 4) * 0.018) * Math.min(1, k * 8) * (k > 0.93 ? (1 - k) / 0.07 : 1);
-      m4.makeScale(r, r, r).setPosition(
-        s.x + Math.sin(t * 1.3 + i) * 0.12 + Math.cos(i * 2.2) * 0.14,
-        0.3 + k * 5.2,
-        s.z + Math.cos(t * 1.1 + i * 1.7) * 0.12,
-      );
-      bubbles.setMatrixAt(i, m4);
-    }
-    bubbles.instanceMatrix.needsUpdate = true;
-  };
-  group.add(bubbles);
+  const bubbles = risingBubbles([at(75, 3.3), at(195, 3.2), at(320, 3.4), at(15, 7.6)], o.low ? 16 : 32);
+  group.add(bubbles.mesh);
 
   // ── swimmers: fish schools round the village, jellyfish higher up
   const inTheWay: Object3D[] = [];
@@ -443,7 +304,7 @@ export function coralLand(o: LandOptions): LandScene {
     whale.position.set(Math.cos(w) * 34, 7 + Math.sin(t * 0.2) * 0.8, Math.sin(w) * 34);
     whale.rotation.y = -w;
   };
-  placeBubbles(0);
+  bubbles.place(0);
   place();
   return {
     group,
@@ -455,7 +316,7 @@ export function coralLand(o: LandOptions): LandScene {
       if (o.calm) return;
       t += dt;
       flow.value = t;
-      placeBubbles(t);
+      bubbles.place(t);
       place();
     },
     dispose() {

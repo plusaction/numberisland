@@ -5,6 +5,7 @@
  * the child answers well, and goes away again after a miss — the size of the numbers never leaves the step.
  * Grade 2 adds ④ three-digit and ⑤ four-digit (V2 7.1); sources above the grown-up's term are skipped.
  */
+import { type TermSetting, termRank } from '../curriculum/curriculum';
 import type { LevelId, Question, SkillId } from './types';
 
 export type NumberStep = 1 | 2 | 3 | 4 | 5;
@@ -127,8 +128,13 @@ const two = (n: number) => n >= 10 && n <= 99;
 /**
  * Do the numbers the child combines have this step's shape? Looks at the operands (the hidden one too):
  * ①~③ keep every number within 0..99, ④/⑤ within 999/9999 with at least one number of that many digits.
+ * Three numbers in one sentence (V3 5.2) are one-digit in grade 1 whatever the step (two-digit ones are 2-1).
  */
-export function fitsStep(q: Pick<Question, 'operands' | 'result' | 'answer'>, step: NumberStep): boolean {
+export function fitsStep(
+  q: Pick<Question, 'operands' | 'result' | 'answer'>,
+  step: NumberStep,
+  term?: TermSetting,
+): boolean {
   const ops = q.operands;
   if (ops.length < 2) return false;
   if (step >= 4) {
@@ -144,6 +150,10 @@ export function fitsStep(q: Pick<Question, 'operands' | 'result' | 'answer'>, st
   const twos = ops.filter(two).length;
   if (ones + twos !== ops.length) return false;
   if (step === 1) return twos === 0;
+  if (ops.length === 3 && term) {
+    if (termRank(term) < termRank('2-1')) return twos === 0;
+    if (step === 3) return twos >= 2;
+  }
   if (step === 2) return twos === 1 && ones >= 1;
   return ops.length === 2 && twos === 2;
 }

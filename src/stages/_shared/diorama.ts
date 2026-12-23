@@ -134,15 +134,29 @@ export function fitCameraToPoints(world: RenderWorld, pts: readonly P3[], pitchD
 const BEACH = '#ffe0ef';
 
 /** 'cloud': the cloud city's games float on a soft cloud sea (V2 art review — the brown table read as dirt). */
-export type DioramaFloor = 'table' | 'sea' | 'cloud';
+/** 'reef': the coral village's games stand on the sea bed (V3 5.2); `reefStage` adds what lives round it. */
+export type DioramaFloor = 'table' | 'sea' | 'cloud' | 'reef';
 
 const CLOUD_PUFFS = 26;
 /** The cloud sea is a clear sky blue and its puffs are tinted white, so it reads as sky and not as grey floor. */
 const CLOUD_SHEET = '#a9d4ff';
+/** The sea bed: the coral village's own (a blue-green sand). */
+const REEF_BED = '#a8d3cc';
+const REEF_RIM = '#f6dfae';
 const PUFF_TINTS = ['#ffffff', '#ffeaf4', '#e6f3ff', '#fff6e2'] as const;
 
 const tint = new Color();
 const hsl = { h: 0, s: 0, l: 0 };
+
+/** The band under the play top: beach, cloud, sea sand or wood. */
+const rimMaterial = (floor: DioramaFloor, wood: string) =>
+  floor === 'sea'
+    ? sandMaterial(BEACH)
+    : floor === 'cloud'
+      ? sandMaterial('#ffffff')
+      : floor === 'reef'
+        ? sandMaterial(REEF_RIM)
+        : woodMaterial(wood);
 
 function floorOf(floor: DioramaFloor, ground: string): Object3D[] {
   if (floor === 'table') {
@@ -169,6 +183,12 @@ function floorOf(floor: DioramaFloor, ground: string): Object3D[] {
     }
     puffs.receiveShadow = true;
     return [sheet, puffs];
+  }
+  if (floor === 'reef') {
+    const bed = new Mesh(disc(60, 0.3, 48), sandMaterial(REEF_BED));
+    bed.position.y = -1.3;
+    bed.receiveShadow = true;
+    return [bed];
   }
   // the hub's sea (no live mirror here: one less full render per frame), flat to the horizon beyond r 22
   const mat = waterMaterial('#0b5f86', '#2fb4cc', 22, WAVES_SEA, true, undefined, 8.6);
@@ -205,14 +225,7 @@ export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: Dio
   base.position.y = -0.45;
   base.receiveShadow = true;
   g.add(base);
-  const rim = new Mesh(
-    disc(radius + 0.25, 0.4, 96),
-    floor === 'sea'
-      ? sandMaterial(BEACH)
-      : floor === 'cloud'
-        ? sandMaterial('#ffffff')
-        : woodMaterial('#9a6a48'),
-  );
+  const rim = new Mesh(disc(radius + 0.25, 0.4, 96), rimMaterial(floor, '#9a6a48'));
   rim.position.y = -0.95;
   rim.castShadow = true;
   g.add(rim);
@@ -275,15 +288,7 @@ export function mapDiorama(
   });
   g.add(base);
   // in the sea the rim is a sandy beach; on the table it is wood
-  const rim = top(
-    radius + 0.25,
-    0.4,
-    floor === 'sea'
-      ? sandMaterial(BEACH)
-      : floor === 'cloud'
-        ? sandMaterial('#ffffff')
-        : woodMaterial(rimColor),
-  );
+  const rim = top(radius + 0.25, 0.4, rimMaterial(floor, rimColor));
   rim.position.y = -0.95;
   rim.castShadow = true;
   g.add(rim);

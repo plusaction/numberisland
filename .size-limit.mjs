@@ -130,6 +130,36 @@ export default [
       gzip: true,
     },
     {
+      name: 'stage elevator (gzip)',
+      path: 'dist/assets/elevator-*.js',
+      limit: '16 kB',
+      gzip: true,
+    },
+    {
+      name: 'stage coins (gzip)',
+      path: 'dist/assets/coins-*.js',
+      limit: '16 kB',
+      gzip: true,
+    },
+    {
+      name: 'stage kangaroo (gzip)',
+      path: 'dist/assets/kangaroo-*.js',
+      limit: '16 kB',
+      gzip: true,
+    },
+    {
+      name: 'stage parcel (gzip)',
+      path: 'dist/assets/parcel-*.js',
+      limit: '16 kB',
+      gzip: true,
+    },
+    {
+      name: 'stage octopus (gzip)',
+      path: 'dist/assets/octopus-*.js',
+      limit: '16 kB',
+      gzip: true,
+    },
+    {
       name: 'lazy: advanced post (GTAO+SSR+bloom, high/ultra only)',
       path: 'dist/assets/post-advanced-*.js',
       limit: '14 kB',

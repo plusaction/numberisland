@@ -95,7 +95,14 @@ export const PLAYABLE: readonly StageId[] = [
   'coins',
   'kangaroo',
   'parcel',
+  'octopus',
 ];
+
+/**
+ * Stages built round three numbers in one sentence (V3 5.2): there the term decides how big the numbers are
+ * (one-digit in grade 1 at every step), so the step's own two-number shape does not apply.
+ */
+export const THREE_TERM_STAGES: readonly StageId[] = ['octopus'];
 
 /** One simulation tick of semantic input (already resolved from pointer/keys/pad by the scene). */
 export interface InputFrame<A> {

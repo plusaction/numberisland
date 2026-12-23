@@ -48,7 +48,7 @@ import {
   woodMaterial,
 } from '../../engine/tsl/materials';
 import { WAVES_SEA } from '../../engine/water/waves';
-import { type Grade, OPEN_SKY_GRADE, type RenderWorld, SKIES } from '../../engine/world';
+import { type Grade, OPEN_SKY_GRADE, type RenderWorld, SKIES, UNDERWATER_GRADE } from '../../engine/world';
 import type { ActionSnapshot } from '../../infra/input/input';
 import { retryImport } from '../../infra/platform/chunk';
 import type { PointerInfo, SceneController } from '../common/controller';
@@ -303,7 +303,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   // wash out to white; an own copy, so leaving takes off only this hub's grade, never a stage's
   // (D93: under the new tone curve all three hubs looked a stop duller than the games, so each is lifted)
   const grade: Grade = land?.underwater
-    ? { exposure: 1.1, sun: 1.02, hemi: 1.05, env: 0.8, fog: 1, sky: 0 }
+    ? { ...UNDERWATER_GRADE }
     : islandId === 1
       ? { exposure: 1.18, sun: 1.12, hemi: 1.15, env: 1.05, fog: 1, sky: 0 }
       : { ...OPEN_SKY_GRADE, exposure: 1.22, sun: 1.04, hemi: 1.05, env: 0.9 };

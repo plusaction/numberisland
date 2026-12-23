@@ -11,6 +11,8 @@ import { fishingModule } from '../../src/stages/fishing/index';
 import { solveFishing } from '../../src/stages/fishing/rules';
 import { kangarooModule } from '../../src/stages/kangaroo/index';
 import { hopKeys, hopPlan, LINE_END } from '../../src/stages/kangaroo/rules';
+import { octopusModule } from '../../src/stages/octopus/index';
+import { octopusPlan } from '../../src/stages/octopus/rules';
 import { parcelModule } from '../../src/stages/parcel/index';
 import { deliverPlan } from '../../src/stages/parcel/rules';
 import { pizzaModule } from '../../src/stages/pizza/index';
@@ -196,6 +198,15 @@ const CASES: Case[] = [
       name: '표시 없이 머릿속으로 기억하며',
       plan: (s) => deliverPlan(s.puzzle, s).filter((a: Any) => a.t !== 'mark'),
     },
+  },
+  {
+    stage: 'octopus',
+    mod: octopusModule,
+    // the choice is which two go first; the little sums after it are answered the same way
+    ready: (s) => s.phase === 'pick' && !!s.puzzle,
+    fill: true,
+    a: { name: '10이 되는 짝을 먼저', plan: (s) => octopusPlan(s) },
+    b: { name: '앞에서부터 차례로', plan: (s) => octopusPlan(s, [0, 1]) },
   },
 ];
 

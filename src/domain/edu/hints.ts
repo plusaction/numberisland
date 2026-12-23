@@ -57,10 +57,9 @@ export function strategyFor(core: Core): { strategy: StrategyId; parts: number[]
     case 'ESTIMATE_CLOSE':
       return { strategy: 'JUMP_STEP', parts: core.items?.map((i) => i.value) ?? [] };
     case 'THREE_TERM': {
-      const tenPair = core.operands.findIndex(
-        (v, i) => i < core.operands.length - 1 && v + (core.operands[i + 1] ?? 0) === 10,
-      );
-      if (tenPair >= 0 && core.ops.every((o) => o === '+'))
+      // any two of them: with only + the order is free (7 + 5 + 3)
+      const tenPair = core.operands.some((v, i) => core.operands.some((w, j) => j > i && v + w === 10));
+      if (tenPair && core.ops.every((o) => o === '+'))
         return { strategy: 'MAKE_TEN', parts: core.operands.slice() };
       return { strategy: 'PLACE_SPLIT', parts: core.operands.slice() };
     }
