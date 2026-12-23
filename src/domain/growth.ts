@@ -106,7 +106,8 @@ const NEVER_ASKED: readonly SkillId[] = ['COMPARE_EXPR'];
 
 /**
  * The branches a child's tree has: the skills the stages can really ask at the grown-up's term (so no branch
- * stays bare for ever), plus any skill that already grew — in the fixed order of `SKILLS`.
+ * stays bare for ever), plus any skill that already grew — in the fixed order of `SKILLS`. What only the fourth
+ * island asks (RELATION, WORD) joins with its first leaf: before the island opens it could not grow.
  */
 export function growthSkills(term: '1-1' | '1-2' | '2-1' | '2-2', grown: Record<SkillId, number>): SkillId[] {
   const asked = new Set<SkillId>();

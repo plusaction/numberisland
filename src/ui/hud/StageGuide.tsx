@@ -10,7 +10,9 @@ import { fmt, ko } from '../../i18n/ko';
 import { speak } from '../../infra/tts/tts';
 import type { HudView } from '../../stages/_shared/module';
 import { GemIcon } from '../components/GemIcon';
+import { SpeakButton } from '../components/SpeakButton';
 import { Icon } from '../icons/Icon';
+import { Digits } from '../question/GoalTiles';
 
 export function SayBubble({ say, voice }: { say: NonNullable<HudView['say']>; voice: boolean }) {
   const [small, setSmall] = useState(false);
@@ -35,6 +37,30 @@ export function SayBubble({ say, voice }: { say: NonNullable<HudView['say']>; vo
       </span>
       <span className="say-text">{say.text}</span>
     </button>
+  );
+}
+
+/** A story in the goal box: short lines with the numbers in their place colours, read aloud when it is new. */
+export function StoryCard({ story, voice }: { story: NonNullable<HudView['story']>; voice: boolean }) {
+  const text = story.lines.join(' ');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new key is a new story even with the same words
+  useEffect(() => {
+    if (voice) speak(text);
+  }, [story.key, text, voice]);
+  return (
+    <div className="story-card" data-testid="story">
+      <div>
+        {story.lines.map((line) => (
+          <p key={line}>
+            {line.split(/(\d+)/).map((t, i) =>
+              // biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed line
+              /^\d+$/.test(t) ? <Digits key={i} text={t} /> : t,
+            )}
+          </p>
+        ))}
+      </div>
+      <SpeakButton text={text} />
+    </div>
   );
 }
 

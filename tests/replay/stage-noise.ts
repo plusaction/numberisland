@@ -18,7 +18,10 @@ import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
 import { rocketModule } from '../../src/stages/rocket/index';
 import { scaleModule } from '../../src/stages/scale/index';
+import { shellsModule } from '../../src/stages/shells/index';
+import { shoalModule } from '../../src/stages/shoal/index';
 import { slimeModule } from '../../src/stages/slime/index';
+import { submarineModule } from '../../src/stages/submarine/index';
 import { trainModule } from '../../src/stages/train/index';
 import { zombieModule } from '../../src/stages/zombie/index';
 
@@ -93,6 +96,15 @@ export const noise: Record<string, (s: Any, r: Rand, m: Any) => Any[]> = {
       : r.chance(0.05)
         ? [{ t: 'hint' }]
         : [r.chance(0.5) ? { t: 'basket', id: r.int(0, 2) } : { t: 'plate', id: 20 + r.int(0, 2) }],
+  submarine: (_s, r) =>
+    r.chance(0.05)
+      ? [{ t: 'hint' }]
+      : r.chance(0.3)
+        ? [{ t: 'lamp', id: r.int(0, 2) }]
+        : [{ t: 'press', id: r.chance(0.15) ? 399 : 300 + r.int(0, 3) }],
+  shoal: (_s, r) => (r.chance(0.06) ? [{ t: 'hint' }] : [{ t: 'gate', id: r.int(0, 2) }]),
+  shells: (_s, r) =>
+    r.chance(0.08) ? [{ t: 'undo' }] : r.chance(0.05) ? [{ t: 'hint' }] : [{ t: 'pearl', id: r.int(0, 3) }],
   zombie: (_s, r) => [
     r.chance(0.25) ? { t: 'aim', who: r.chance(0.5) ? 1 : 0 } : { t: 'card', id: r.int(0, 3) },
   ],
@@ -120,4 +132,7 @@ export const MODULES = [
   kangarooModule,
   parcelModule,
   octopusModule,
+  shellsModule,
+  shoalModule,
+  submarineModule,
 ] as const;

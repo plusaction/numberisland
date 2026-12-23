@@ -401,6 +401,82 @@ stateDiagram-v2
 | ink | — | 예 | part, last | wrong: a puff of ink, the same sum again |
 | done | — | — | — | round over |
 
+### 🐚 조개 가족 (`shells`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> play
+  play --> first
+  play --> family
+  play --> spit
+  play --> twice
+  first --> play
+  family --> play
+  family --> done
+  spit --> play
+  twice --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| play | 예 | — | first, family, spit, twice | pearls into the sentence, first pearl first; the third one checks it |
+| first | — | 예 | play | one true sentence: it goes up on the shell |
+| family | — | 예 | play, done | both sentences: the family is whole |
+| spit | — | 예 | play | not true: the shell spits the pearls back |
+| twice | — | 예 | play | the same sentence again: never a miss |
+| done | — | — | — | round over |
+
+### 🐠 물고기 떼 길 (`shoal`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> pick
+  pick --> told
+  pick --> lost
+  told --> last
+  last --> home
+  last --> lost
+  home --> pick
+  home --> done
+  lost --> pick
+  lost --> last
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| pick | 예 | — | told, lost | the story is read; which sentence tells it? |
+| told | — | 예 | last | the right sentence: the shoals act it out |
+| last | 예 | — | home, lost | the gates carry numbers: which is the answer? |
+| home | — | 예 | pick, done | home through the right gate |
+| lost | — | 예 | pick, last | a wrong gate: lost and back again |
+| done | — | — | — | round over |
+
+### 🤿 잠수함 깊이 (`submarine`)
+
+```mermaid
+stateDiagram-v2
+  [*] --> pick
+  pick --> dive
+  dive --> play
+  play --> found
+  play --> silly
+  found --> pick
+  found --> done
+  silly --> play
+  done --> [*]
+```
+
+| 단계 | 입력 | 연출 | 다음 | 설명 |
+|---|---|---|---|---|
+| pick | 예 | — | dive | which lamp is the answer close to? (never a miss) |
+| dive | — | 예 | play | down to the lamp |
+| play | 예 | — | found, silly | −10 −1 +1 +10 to the exact depth, then light |
+| found | — | 예 | pick, done | the friend of that depth |
+| silly | — | 예 | play | somebody else says hello; the submarine stays |
+| done | — | — | — | round over |
+
 ### ③ 숫자 낚시 (`fishing`)
 
 ```mermaid

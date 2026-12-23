@@ -25,6 +25,6 @@ export const STAGE_SKILLS: Record<StageId, readonly SkillId[]> = {
   octopus: ['THREE_TERM', 'COMPOSE_10', 'ADD_CARRY'],
   shells: ['RELATION', 'MISSING_TERM'],
   shoal: ['WORD', 'ADD_CARRY', 'SUB_BORROW'],
-  submarine: ['ESTIMATE_CLOSE', 'ADD_CARRY', 'SUB_BORROW'],
+  submarine: ['ADD_NOCARRY', 'ADD_CARRY', 'SUB_NOBORROW', 'SUB_BORROW'],
   elevator: ['ADD_NOCARRY', 'ADD_CARRY', 'SUB_NOBORROW', 'SUB_BORROW', 'MISSING_TERM'],
 };

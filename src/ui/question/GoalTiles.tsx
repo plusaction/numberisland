@@ -38,7 +38,7 @@ const OP_CLASS: Record<string, string> = {
   '>': 'gt-op--cmp',
 };
 
-function Digits({ text }: { text: string }) {
+export function Digits({ text }: { text: string }) {
   const neg = text.startsWith('-');
   const digits = neg ? text.slice(1) : text;
   return (

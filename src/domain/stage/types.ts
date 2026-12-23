@@ -96,6 +96,9 @@ export const PLAYABLE: readonly StageId[] = [
   'kangaroo',
   'parcel',
   'octopus',
+  'shells',
+  'shoal',
+  'submarine',
 ];
 
 /**
@@ -163,7 +166,7 @@ export interface StageRules<S, A> {
  * or whose decoys are built for two-digit sums (bubble, scale, bee, pizza, zombie) keep their ③ shape when
  * the island is on ④/⑤. The rest play three- and four-digit numbers too.
  */
-export const STAGE_STEP_CAP: Record<StageId, 3 | 5> = {
+export const STAGE_STEP_CAP: Record<StageId, 3 | 4 | 5> = {
   fishing: 5,
   bomb: 5,
   slime: 5,
@@ -187,5 +190,5 @@ export const STAGE_STEP_CAP: Record<StageId, 3 | 5> = {
   octopus: 3,
   shells: 3,
   shoal: 5,
-  submarine: 3,
+  submarine: 4,
 };

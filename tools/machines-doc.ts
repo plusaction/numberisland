@@ -19,7 +19,10 @@ import { PIZZA_PHASES, PIZZA_PHASES_INITIAL } from '../src/stages/pizza/rules';
 import { RACE_PHASES, RACE_PHASES_INITIAL } from '../src/stages/race/rules';
 import { ROCKET_PHASES, ROCKET_PHASES_INITIAL } from '../src/stages/rocket/rules';
 import { SCALE_PHASES, SCALE_PHASES_INITIAL } from '../src/stages/scale/rules';
+import { SHELLS_PHASES, SHELLS_PHASES_INITIAL } from '../src/stages/shells/rules';
+import { SHOAL_PHASES, SHOAL_PHASES_INITIAL } from '../src/stages/shoal/rules';
 import { SLIME_PHASES, SLIME_PHASES_INITIAL } from '../src/stages/slime/rules';
+import { SUBMARINE_PHASES, SUBMARINE_PHASES_INITIAL } from '../src/stages/submarine/rules';
 import { TRAIN_PHASES, TRAIN_PHASES_INITIAL } from '../src/stages/train/rules';
 import { ZOMBIE_PHASES, ZOMBIE_PHASES_INITIAL } from '../src/stages/zombie/rules';
 
@@ -39,6 +42,9 @@ const STAGES: [string, string, string, PhaseTable<string>][] = [
   ['kangaroo', '🦘 캥거루 뛰어 세기', KANGAROO_PHASES_INITIAL, KANGAROO_PHASES],
   ['parcel', '📦 택배 배달', PARCEL_PHASES_INITIAL, PARCEL_PHASES],
   ['octopus', '🐙 문어 계산대', OCTOPUS_PHASES_INITIAL, OCTOPUS_PHASES],
+  ['shells', '🐚 조개 가족', SHELLS_PHASES_INITIAL, SHELLS_PHASES],
+  ['shoal', '🐠 물고기 떼 길', SHOAL_PHASES_INITIAL, SHOAL_PHASES],
+  ['submarine', '🤿 잠수함 깊이', SUBMARINE_PHASES_INITIAL, SUBMARINE_PHASES],
   ['fishing', '③ 숫자 낚시', FISHING_PHASES_INITIAL, FISHING_PHASES],
   ['slime', '④ 슬라임 합체', SLIME_PHASES_INITIAL, SLIME_PHASES],
   ['escape', '⑤ 이상한 자물쇠 방탈출', ESCAPE_PHASES_INITIAL, ESCAPE_PHASES],

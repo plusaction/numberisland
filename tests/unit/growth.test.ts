@@ -107,7 +107,10 @@ describe('[A2] 성장 나무: 맞힌 수로만 자라고 줄지 않음', () => {
           for (const a of m.rules.summary(s).answers) seen.add(a.skill);
         }
     const tree = growthSkills('1-2', noGrowth());
-    expect([...seen].filter((s) => !tree.includes(s))).toEqual([]);
+    // asked only on the fourth island: their branch comes with its first leaf, not bare before the island opens
+    const late: readonly SkillId[] = ['RELATION', 'WORD'];
+    expect([...seen].filter((s) => !tree.includes(s) && !late.includes(s))).toEqual([]);
+    for (const s of late) expect(growthSkills('1-2', { ...noGrowth(), [s]: 1 })).toContain(s);
     expect(tree.filter((s) => !seen.has(s))).toEqual([]);
   });
 

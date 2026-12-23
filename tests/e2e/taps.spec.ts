@@ -28,6 +28,9 @@ const STAGES = [
   'kangaroo',
   'parcel',
   'octopus',
+  'shells',
+  'shoal',
+  'submarine',
 ] as const;
 
 interface StageHook {
@@ -108,10 +111,19 @@ for (const id of STAGES) {
     await startFresh(page, url(info, '/?tier=low'));
     await throughPlacement(page);
     await enter(page, id);
-    const ids = await page.evaluate(() =>
-      (globalThis as unknown as { __stage: StageHook }).__stage.targets(),
-    );
+    const targets = () =>
+      page.evaluate(() => (globalThis as unknown as { __stage: StageHook }).__stage.targets());
+    let ids = await targets();
     expect(ids.length).toBeGreaterThan(0);
+    if (id === 'submarine') {
+      // a lamp takes the boat down for good: tap one for real, then try every key that comes up
+      const lamp = await spot(page, 1);
+      const was = await signature(page);
+      if (lamp) await page.mouse.click(lamp.x, lamp.y);
+      await expect.poll(() => signature(page)).not.toBe(was);
+      await expect.poll(async () => (await targets()).length, { timeout: 20_000 }).toBeGreaterThan(3);
+      ids = await targets();
+    }
     const dead: string[] = [];
     let tried = 0;
     let fingerShown = 0;

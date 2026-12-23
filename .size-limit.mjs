@@ -160,6 +160,24 @@ export default [
       gzip: true,
     },
     {
+      name: 'stage shells (gzip)',
+      path: 'dist/assets/shells-*.js',
+      limit: '16 kB',
+      gzip: true,
+    },
+    {
+      name: 'stage shoal (gzip)',
+      path: 'dist/assets/shoal-*.js',
+      limit: '16 kB',
+      gzip: true,
+    },
+    {
+      name: 'stage submarine (gzip)',
+      path: 'dist/assets/submarine-*.js',
+      limit: '16 kB',
+      gzip: true,
+    },
+    {
       name: 'lazy: advanced post (GTAO+SSR+bloom, high/ultra only)',
       path: 'dist/assets/post-advanced-*.js',
       limit: '14 kB',

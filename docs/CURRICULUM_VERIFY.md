@@ -64,7 +64,7 @@
 | 문어 계산대 | ③ | THREE_TERM, COMPOSE_10, ADD_CARRY |
 | 조개 가족 | ③ | RELATION, MISSING_TERM |
 | 물고기 떼 길 | ⑤ | WORD, ADD_CARRY, SUB_BORROW |
-| 잠수함 깊이 | ③ | ESTIMATE_CLOSE, ADD_CARRY, SUB_BORROW |
+| 잠수함 깊이 | ④ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW |
 
 ## 사람 확인 (E2b)
 

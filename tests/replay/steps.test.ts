@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fitsStep, type NumberStep } from '../../src/domain/edu/steps';
+import { carries } from '../../src/domain/edu/three';
+import type { Op } from '../../src/domain/edu/types';
 import { beeModule } from '../../src/stages/bee/index';
 import { bombModule } from '../../src/stages/bomb/index';
 import { bubbleModule } from '../../src/stages/bubble/index';
@@ -18,11 +20,29 @@ import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
 import { rocketModule } from '../../src/stages/rocket/index';
 import { scaleModule } from '../../src/stages/scale/index';
+import { shellsModule } from '../../src/stages/shells/index';
+import { shoalModule } from '../../src/stages/shoal/index';
 import { slimeModule } from '../../src/stages/slime/index';
+import { submarineModule } from '../../src/stages/submarine/index';
 import { trainModule } from '../../src/stages/train/index';
 import { zombieModule } from '../../src/stages/zombie/index';
 
 /** D61: the island's number step decides the shape of every number the child combines, in every stage. */
+/** Carries by its skill's name, or by its numbers (a story, a family, three numbers in a row). */
+const doesCarry = (q: { skill: string; operands: readonly number[]; ops: readonly string[] }): boolean => {
+  if (q.skill === 'ADD_CARRY' || q.skill === 'SUB_BORROW') return true;
+  const inSomePlace = (x: number, op: Op, y: number) =>
+    [1, 10, 100, 1000].some((p) => carries(Math.floor(x / p), op, Math.floor(y / p)));
+  let acc = q.operands[0] ?? 0;
+  return q.ops.some((op, i) => {
+    const y = q.operands[i + 1] ?? 0;
+    const c = inSomePlace(acc, op === '-' ? '-' : '+', y);
+    acc = op === '+' ? acc + y : acc - y;
+    return c;
+  });
+};
+/** Nothing to carry at ①: take-aways only, or families that stay within one digit. */
+const PLAIN_AT_ONE: readonly string[] = ['zombie', 'rocket', 'shells'];
 const MODULES = [
   ['fishing', fishingModule],
   ['bomb', bombModule],
@@ -45,6 +65,9 @@ const MODULES = [
   ['kangaroo', kangarooModule],
   ['parcel', parcelModule],
   ['octopus', octopusModule],
+  ['shells', shellsModule],
+  ['shoal', shoalModule],
+  ['submarine', submarineModule],
 ] as const;
 
 type Q = { operands: number[]; result: number; answer: number; skill: string; ops: string[] };
@@ -86,13 +109,13 @@ for (const [name, mod] of MODULES) {
                 `${name} ${start}/${seed}: ${q.operands.join(` ${q.ops[0]} `)}`,
               ).toBe(true);
               if (step === 1) expect(Math.max(...q.operands)).toBeLessThan(10);
-              if (q.skill === 'ADD_CARRY' || q.skill === 'SUB_BORROW') carried++;
+              if (doesCarry(q)) carried++;
             }
           }
         }
         expect(total).toBeGreaterThan(0);
         // carrying joins in for a child who keeps answering right (not in step 1 subtraction-only stages)
-        if (!(step === 1 && (name === 'zombie' || name === 'rocket')) && !THREE_TERM_STAGES.includes(name))
+        if (!(step === 1 && PLAIN_AT_ONE.includes(name)))
           expect(carried, `${name} step ${step} carries`).toBeGreaterThan(0);
       });
     }
@@ -114,7 +137,7 @@ for (const [name, mod] of MODULES) {
           for (const q of play(mod, step, seed)) {
             expect(fitsStep(q, step), `${name}/${seed}: ${q.operands.join(` ${q.ops[0]} `)}`).toBe(true);
             if (Math.max(...q.operands, q.result) >= (step === 4 ? 100 : 1000)) big++;
-            if (q.skill === 'ADD_CARRY' || q.skill === 'SUB_BORROW') carried++;
+            if (doesCarry(q)) carried++;
           }
         }
         expect(big).toBeGreaterThan(0);

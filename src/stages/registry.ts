@@ -30,6 +30,10 @@ export const STAGE_LOADERS: Partial<Record<StageId, () => Promise<AnyStageModule
     retryImport(() => import('./kangaroo/index')).then((m) => m.kangarooModule as AnyStageModule),
   coins: () => retryImport(() => import('./coins/index')).then((m) => m.coinsModule as AnyStageModule),
   octopus: () => retryImport(() => import('./octopus/index')).then((m) => m.octopusModule as AnyStageModule),
+  shells: () => retryImport(() => import('./shells/index')).then((m) => m.shellsModule as AnyStageModule),
+  shoal: () => retryImport(() => import('./shoal/index')).then((m) => m.shoalModule as AnyStageModule),
+  submarine: () =>
+    retryImport(() => import('./submarine/index')).then((m) => m.submarineModule as AnyStageModule),
   elevator: () =>
     retryImport(() => import('./elevator/index')).then((m) => m.elevatorModule as AnyStageModule),
 };

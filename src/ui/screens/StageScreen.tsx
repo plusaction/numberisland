@@ -36,7 +36,7 @@ import { FeedbackOverlay } from '../hints/FeedbackOverlay';
 import { HintBody, HintPanel, PairHint } from '../hints/HintPanel';
 import { CheerFriend, cheerWho } from '../hud/CheerFriend';
 import { FingerPreview } from '../hud/FingerPreview';
-import { RaceBar, RoomCut, SayBubble, StepGuide } from '../hud/StageGuide';
+import { RaceBar, RoomCut, SayBubble, StepGuide, StoryCard } from '../hud/StageGuide';
 import { Icon } from '../icons/Icon';
 import { ChoiceCross } from '../question/ChoiceCross';
 import { flyToGoal } from '../question/flyToGoal';
@@ -485,7 +485,11 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
             {fmt(ko.stageHud.bonus, { n: BALANCE.bonus.coins })}
           </p>
         )}
-        <GoalTiles goal={hud.goal} hideNew={flyHold} />
+        {hud.story ? (
+          <StoryCard story={hud.story} voice={voice} />
+        ) : (
+          <GoalTiles goal={hud.goal} hideNew={flyHold} />
+        )}
         {hud.steps && <StepGuide steps={hud.steps} />}
         {hud.race && <RaceBar race={hud.race} />}
         {/* two misses on one puzzle: the picture comes by itself (no hint is spent) */}

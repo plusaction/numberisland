@@ -19,7 +19,10 @@ import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
 import { rocketModule } from '../../src/stages/rocket/index';
 import { scaleModule } from '../../src/stages/scale/index';
+import { shellsModule } from '../../src/stages/shells/index';
+import { shoalModule } from '../../src/stages/shoal/index';
 import { slimeModule } from '../../src/stages/slime/index';
+import { submarineModule } from '../../src/stages/submarine/index';
 import { trainModule } from '../../src/stages/train/index';
 import { zombieModule } from '../../src/stages/zombie/index';
 
@@ -45,6 +48,9 @@ const MODULES = [
   ['kangaroo', kangarooModule],
   ['parcel', parcelModule],
   ['octopus', octopusModule],
+  ['shells', shellsModule],
+  ['shoal', shoalModule],
+  ['submarine', submarineModule],
 ] as const;
 
 function playOut(mod: unknown, seed: string, step: 1 | 2 | 3): RoundResult {

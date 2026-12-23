@@ -79,6 +79,8 @@ export interface HudView {
   };
   /** The friend says this (speech bubble + read-aloud); spoken again only when `key` changes. */
   say?: { key: string; text: string };
+  /** A story in short lines, shown in the goal box instead of the sentence and read aloud once per `key`. */
+  story?: { key: string; lines: readonly string[] };
   /** Scene-change card (iris wipe + big title) while `key` is the same. */
   cut?: { key: string; title: string };
   /** Big on-screen toggle keys (e.g. + / −); the stage maps an id to an action with `toggleAction`. */
