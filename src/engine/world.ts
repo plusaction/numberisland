@@ -384,10 +384,11 @@ export class RenderWorld {
 
   /**
    * The grade's sky-fill cut is there to offset the mirror light of the environment map; the low tier has none,
-   * and cutting the fill there only made the picture dim.
+   * and cutting the fill there only made the picture dim — it gets more instead, or every shaded side (the
+   * island's rim, the trees) went almost black.
    */
   private gradeHemi(g: Grade): number {
-    return this.scene.environment ? g.hemi : 1;
+    return this.scene.environment ? g.hemi : LOW_TIER_FILL;
   }
 
   /** The grade laid over the light now (a scene only takes off its own). */
@@ -831,6 +832,7 @@ export { PALETTE };
 const ENV_CACHE_MAX = 8;
 /** How strongly the baked sky lights glossy toys (a grade may scale it). */
 const ENV_INTENSITY = 0.6;
-const LOW_TIER_EXPOSURE = 1.2;
+const LOW_TIER_EXPOSURE = 1.1;
+const LOW_TIER_FILL = 2;
 /** Longest a scene teardown waits for a shader compile before letting go anyway. */
 const HOLD_MAX_MS = 15_000;

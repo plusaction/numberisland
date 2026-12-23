@@ -117,6 +117,9 @@ for (const stage of [
     await expect(page.getByTestId('next-goal')).not.toBeEmpty();
     // the first finished round of a stage meets its first monster-dex guest (V3 3.1)
     await expect(page.getByTestId('new-dex')).toHaveCount(1);
+    // A5: the egg opens by itself, a next goal is named, and the day's first round promises tomorrow's map
+    await expect(page.locator('[data-testid=new-dex][data-open]')).toHaveCount(1, { timeout: 20_000 });
+    await expect(page.getByTestId('new-gift')).toContainText('내일은');
     // each new challenge badge brings a keyring (V3 3.2; one per badge for the first twenty)
     const fresh = await page.locator('[data-testid=new-badges] > .badge').count();
     if (fresh > 0) await expect(page.getByTestId('new-keyrings')).toHaveAttribute('data-n', String(fresh));

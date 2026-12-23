@@ -277,6 +277,8 @@ export function HubScreen({
   useEffect(() => {
     if (quiet) return;
     const look = () => {
+      // leaving the page fires this too: the present waits until the child can see it
+      if (document.hidden) return;
       const p = store.getState().profile;
       const day = dayKey(new Date().toISOString(), new Date().getTimezoneOffset());
       const due = p && giftDue(p, day);

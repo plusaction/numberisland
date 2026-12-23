@@ -543,8 +543,12 @@ export function waterLow(
       : mix(color(new Color(deep)), color(new Color(shallow)), smoothstep(radius * 0.45, radius * 1.05, rr));
     const toEye = cameraPosition.sub(positionWorld).normalize();
     const grazing = float(1).sub(toEye.y.abs()).pow(3);
-    const n = texture(noiseTexture(), xz.mul(0.6).add(vec2(waterTime.mul(0.05), waterTime.mul(0.03))));
-    const lines = smoothstep(0.62, 0.72, n.r).mul(0.35);
+    // on the open sea long soft swells: a fine hard-edged pattern there read as white grit (V3 3.4)
+    const n = texture(
+      noiseTexture(),
+      xz.mul(opaque ? vec2(0.08, 0.17) : vec2(0.6, 0.6)).add(vec2(waterTime.mul(0.03), waterTime.mul(0.02))),
+    );
+    const lines = opaque ? smoothstep(0.45, 0.9, n.r).mul(0.24) : smoothstep(0.58, 0.74, n.r).mul(0.3);
     m.colorNode = mix(body, waterSkyTop, grazing.mul(0.55)).add(vec3(lines, lines, lines));
     if (!opaque) m.opacityNode = float(0.9).mul(smoothstep(radius, radius * 0.97, rr));
     m.userData.shared = true;

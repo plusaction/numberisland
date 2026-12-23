@@ -798,3 +798,77 @@ test('[A2] 🌳 the number tree grows by right answers, opens by key and by tapp
   await expect(key).toHaveAttribute('data-growth', /3/);
   expect(errors).toEqual([]);
 });
+
+interface HubState {
+  profile: { maps: Record<string, number> };
+  setProfile(p: object): void;
+}
+
+test('[A5] 🎁 tomorrow’s map: told today, open on a later day however late, kept after a reload', async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000);
+  await startFresh(page, url(info, '/?tier=low'));
+  await throughPlacement(page);
+  await expect(page.getByTestId('tomorrow')).toHaveCount(0);
+  await expect(page.getByTestId('egg')).toContainText('1판 더');
+  /** Promise pizza's second map on the day `ago` days back, with today's play time used up or not. */
+  const promise = (ago: number, playedMs: number) =>
+    page.evaluate(
+      ([ago, playedMs]) => {
+        const st = (globalThis as unknown as { __store: { getState(): HubState } }).__store.getState();
+        const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000 - ago * 86_400_000);
+        st.setProfile({
+          ...st.profile,
+          gift: { day: local.toISOString().slice(0, 10), stage: 'pizza', map: 1 },
+          dailyPlayMs: { date: new Date().toISOString().slice(0, 10), ms: playedMs },
+        });
+      },
+      [ago, playedMs] as const,
+    );
+  /** The profile on disk (a reload right after a change must not race the save on a busy machine). */
+  const saved = () =>
+    page.evaluate(
+      () =>
+        new Promise<{ gift: { day: string } | null; maps: Record<string, number>; ms: number }>((ok, no) => {
+          const open = indexedDB.open('numberisland');
+          open.onerror = () => no(open.error);
+          open.onsuccess = () => {
+            const all = open.result.transaction('profiles').objectStore('profiles').getAll();
+            all.onsuccess = () => {
+              const p = all.result[0];
+              open.result.close();
+              ok({ gift: p.gift, maps: p.maps, ms: p.dailyPlayMs.ms });
+            };
+          };
+        }),
+    );
+  await promise(0, 9_000_000);
+  await expect(page.getByTestId('tomorrow')).toContainText('내일');
+  await expect(page.getByTestId('gift-open')).toHaveCount(0);
+  await expect.poll(async () => (await saved()).ms).toBe(9_000_000);
+  // the day's play time is used up: the rest card says what comes tomorrow
+  await page.reload();
+  await expect(page.getByTestId('rest-tomorrow')).toContainText('내일은', { timeout: 30_000 });
+  await page.getByTestId('rest-ok').click();
+  await expect(page.getByTestId('gift-open')).toHaveCount(0);
+  // nine days later it is still there
+  await promise(9, 0);
+  await expect.poll(async () => (await saved()).ms).toBe(0);
+  await page.reload();
+  await expect(page.getByTestId('gift-open')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('tomorrow')).toHaveCount(0);
+  await page.getByTestId('gift-go').click();
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'pizza');
+  await expect(page.getByTestId('maps')).toHaveAttribute('data-open', '2');
+  await expect(page.getByTestId('maps')).toHaveAttribute('data-map', '1');
+  await expect.poll(async () => (await saved()).maps.pizza).toBe(2);
+  await page.reload();
+  await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('gift-open')).toHaveCount(0);
+  const kept = await page.evaluate(
+    () =>
+      (globalThis as unknown as { __store: { getState(): HubState } }).__store.getState().profile.maps.pizza,
+  );
+  expect(kept).toBe(2);
+});

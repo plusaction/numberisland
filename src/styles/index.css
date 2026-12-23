@@ -3657,6 +3657,22 @@
   .egg-pop {
     animation: egg-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
+  /* the island's news cards sit between the left keys and the game card, never under it */
+  .rest-card {
+    z-index: 6;
+    word-break: keep-all;
+    text-wrap: balance;
+  }
+  .rest-card .stage-name {
+    font-size: 1.6rem;
+  }
+  @media (min-width: 700px) and (orientation: landscape) {
+    .rest-card {
+      right: 6.5%;
+      width: 22rem;
+      padding-inline: 1rem;
+    }
+  }
   .ribbon.gift-new {
     background: #ffd9e4;
     box-shadow: 0 3px 0 #ee9fb6;
