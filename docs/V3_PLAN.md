@@ -161,7 +161,7 @@
 - [ ] 7.3 adversarial-reviewer·art-reviewer·curriculum-checker 재채점 → 가장 낮은 3개를 개선한다.
 
 ## Phase 8 — 배포
-- [ ] 8.1 `docs/PLAYTEST.md` v3 체크리스트를 쓴다(사람 할 일). 도감 반응을 관찰한다.
+- [x] 8.1 `docs/PLAYTEST.md` v3 체크리스트를 쓴다(사람 할 일). 도감 반응을 관찰한다. → 체크리스트를 썼음(관찰은 사람 몫). 삭제한 2인 놀이·터치 항목은 뺌.
 - [ ] 8.2 `package.json` 3.0.0, DECISIONS·PROGRESS·AUDIT를 고친다. `v3` → `main`으로 합치고 푸시한다(Vercel). 한국어로 보고하고 🔗 https://numberisland.vercel.app 를 넣는다.
 
 ## 사람이 할 일 (v3 동안 언제든)
