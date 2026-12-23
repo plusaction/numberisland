@@ -326,7 +326,8 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
     beam.position.y = 3.8;
     g.add(markStatic(beam));
     mergeStatic(g, { colors: true }); // posts + balloons + beam: 5 draws → 2
-    const label = new NumberLabel(1, { size: 0.7, placeColors: true });
+    // phones see the arch from further back: a bigger sign, so its number stays readable (V3 7.1)
+    const label = new NumberLabel(1, { size: world.camera.aspect < 0.7 ? 1.1 : 0.7, placeColors: true });
     label.position.set(0, 3.8, 0.3);
     g.add(label);
     root.add(g);
@@ -675,7 +676,8 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         slot.label.visible = n === numbered;
         // … and on wide screens it hangs under the beam: the chase camera's top edge cuts the beam at the start
         // (only there: on tall screens a nearer beam would cover a hanging number)
-        slot.label.position.y = wide ? 3.0 : 3.8;
+        // phones: it stands on top of the beam, clear of the nearer arch's beam that crosses in front (V3 7.1)
+        slot.label.position.y = wide ? 3.0 : world.camera.aspect < 0.7 ? 4.75 : 3.8;
         onRoad(slot.g, n * SEG, 0);
         slot.g.rotation.x = 0;
       }

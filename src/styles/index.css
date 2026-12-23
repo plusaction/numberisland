@@ -1782,6 +1782,13 @@
     top: 5.25rem;
     bottom: auto;
   }
+  /* tall screens, zombies: the yard is up top and the cards below it, so the friend speaks beside the hint key */
+  @media (max-aspect-ratio: 1 / 1) {
+    .stage-hud[data-stage="zombie"] > .say-bubble {
+      bottom: 1rem;
+      max-width: calc(100vw - 11.5rem);
+    }
+  }
   @media (max-width: 640px) {
     .hide-narrow {
       display: none;
@@ -1856,11 +1863,6 @@
     /* the dash / shield pair rides just above the lane answers */
     .stage-hud[data-stage="race"] > .hud-toggles {
       bottom: 10.5rem;
-    }
-    /* phone, zombies: the cards fill the lower half, so the friend speaks from under the goal */
-    .stage-hud[data-stage="zombie"] > .say-bubble {
-      top: 10.9rem;
-      bottom: auto;
     }
     .race-track {
       min-width: 9rem;
@@ -2414,8 +2416,12 @@
 
 /* combos (D65): 3 · 5 · 8 right answers in a row — a badge under the goal and a soft glowing frame */
 .combo-badge {
-  margin: 0.4rem auto 0;
-  width: fit-content;
+  /* where the praise hangs (it takes its place), so the goal box never grows over the scene */
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
   display: flex;
   align-items: center;
   gap: 0.25em;
@@ -2429,6 +2435,11 @@
   box-shadow: 0 5px 0 #d9577f;
   text-shadow: 0 2px 0 rgb(0 0 0 / 0.18);
   pointer-events: none;
+}
+/* race: the goal box sits at the bottom, so cheering goes above it (like the praise) */
+.stage-hud[data-stage="race"] > .hud-goal > .combo-badge {
+  top: auto;
+  bottom: calc(100% + 0.6rem);
 }
 .combo-badge.combo-2 {
   background: linear-gradient(90deg, #4a9fe0, #3ddc97, #ffd84d);

@@ -515,7 +515,8 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
           )}
         {/* praise hangs right under the goal box: never over the numbers in the scene */}
         <AnimatePresence>
-          {praise && (
+          {/* on a streak the badge takes the praise's place: one line, so the cheering scene stays in view */}
+          {praise && !combo && (
             <motion.p
               key={praise}
               className="toast toast-good"
