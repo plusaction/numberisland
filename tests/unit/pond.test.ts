@@ -160,4 +160,30 @@ describe('[D97] 연못 물결 (Rust 물결 계산)', () => {
     for (let i = 0; i < 20; i++) swimKoi([k], 99, 99, 0, 1 / 60);
     expect(Math.hypot(k.pose.x - 0.3, k.pose.y)).toBeGreaterThan(d);
   });
+
+  it('[D100] the round fishing pond keeps its calm: eight swimmers, a catch and floating leaves for a minute', async () => {
+    const p = createPool(4.6, 4.6, true, 128);
+    await p.loading;
+    p.wind(0.1);
+    p.floats(7);
+    for (let i = 0; i < 7; i++) p.place(i, Math.cos(i) * 4, Math.sin(i) * 4, 0.38);
+    let top = 0;
+    for (let i = 0; i < 60 * 60; i++) {
+      for (let k = 0; k < 8; k++) {
+        const a = i * 0.003 + (k / 8) * Math.PI * 2;
+        p.drop(Math.cos(a) * 3.7, Math.sin(a) * 2.9, 0.3, 0.34);
+      }
+      if (i % 240 === 0) p.drop(0, 0.6, 0.9, 4);
+      p.step(1 / 60);
+      if (i % 30 === 0) top = Math.max(top, ...all(p).map(Math.abs));
+    }
+    expect(top).toBeGreaterThan(0.01); // it lives
+    expect(top).toBeLessThanOrEqual(0.2201); // and never climbs over the bank
+    for (let i = 0; i < 7; i++) {
+      p.at(i, f);
+      expect(Math.hypot(f.x - Math.cos(i) * 4, f.z - Math.sin(i) * 4)).toBeLessThan(0.6);
+    }
+    run(p, 0.1);
+    p.dispose();
+  });
 });

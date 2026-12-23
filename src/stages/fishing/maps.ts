@@ -15,10 +15,11 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
   type Object3D,
+  PlaneGeometry,
 } from 'three/webgpu';
 import { createRng } from '../../domain/rng/rng';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
-import { ball, disc, roundedBox } from '../../engine/geo/shapes';
+import { ball, blob, disc, roundedBox } from '../../engine/geo/shapes';
 import { crab, duck, frog, glowShroom, penguin, tree } from '../../engine/life/critters';
 import {
   bob,
@@ -33,9 +34,11 @@ import {
   sway,
 } from '../../engine/life/life';
 import { PALETTE } from '../../engine/palette';
-import { toyMaterial, waterMaterial, woodMaterial } from '../../engine/tsl/materials';
+import { sandMaterial, toyMaterial, waterMaterial, woodMaterial } from '../../engine/tsl/materials';
+import { WAVES_CALM } from '../../engine/water/waves';
 import type { Mood } from '../../engine/world';
 import type { GroundShape } from '../_shared/diorama';
+import { lilyLeaf } from '../_shared/lily';
 
 export interface FishingLook {
   shape: GroundShape;
@@ -43,6 +46,12 @@ export interface FishingLook {
   bank: string;
   rock: readonly string[];
   water: [deep: string, shallow: string];
+  /** This spot lies in the sea instead of on the play table. */
+  sea?: true;
+  /** Sand under the water, when the bank's own would look muddy in this light. */
+  bed?: string;
+  /** Pebbles along the waterline, when the plain ones would look out of place. */
+  pebbles?: readonly string[];
 }
 
 export const FISHING_LOOKS: readonly FishingLook[] = [
@@ -51,7 +60,7 @@ export const FISHING_LOOKS: readonly FishingLook[] = [
     ground: PALETTE.leaf,
     bank: PALETTE.sand,
     rock: ['#d8cfc4', PALETTE.mint],
-    water: ['#11789e', '#3cc0d6'],
+    water: ['#0d84b8', '#45cfe4'],
   },
   {
     shape: 'blob',
@@ -66,13 +75,16 @@ export const FISHING_LOOKS: readonly FishingLook[] = [
     bank: '#e6eef6',
     rock: ['#ffffff', '#dfe9f3'],
     water: ['#2a5f9a', '#3f7fb8'],
+    pebbles: ['#ffffff', '#dcebf7', '#c3d9ec'],
   },
   {
     shape: 'square',
-    ground: '#f2d39a',
-    bank: '#f7e3b5',
+    ground: '#f4d6c4',
+    bank: '#fbeccb',
     rock: ['#d9b98c', '#c9a77a'],
-    water: ['#0a72e0', '#38c8ff'],
+    water: ['#0a86e0', '#4adcff'],
+    bed: '#b4e4ff',
+    sea: true,
   },
   {
     shape: 'round',
@@ -80,6 +92,7 @@ export const FISHING_LOOKS: readonly FishingLook[] = [
     bank: '#a69ed4',
     rock: ['#b3a9e3', '#9488cf'],
     water: ['#2a8fb0', '#3fc4c9'],
+    pebbles: ['#b3a9e3', '#9488cf', '#c9c1ee'],
   },
 ];
 
@@ -87,7 +100,7 @@ export const FISHING_MOODS: readonly Mood[] = [
   { sky: { top: '#8fd3ff', bottom: '#fff1d6' } },
   { sky: { top: '#7fd0ff', bottom: '#e8fbff' }, sunI: 3.4 },
   { sky: { top: '#b9d7f2', bottom: '#f4f8ff' }, sun: '#eaf4ff', sunI: 2.6, hemi: 0.6 },
-  { sky: { top: '#ff9f8a', bottom: '#ffe2a8' }, sun: '#ffc48a', sunI: 2.8 },
+  { sky: { top: '#ff9f8a', bottom: '#ffe2a8' }, sun: '#ffd2a6', sunI: 2.8 },
   {
     sky: { top: '#1d1b3f', bottom: '#4b4580' },
     sun: '#9fb4ff',
@@ -98,9 +111,24 @@ export const FISHING_MOODS: readonly Mood[] = [
   },
 ];
 
-export function fishingWater(map: number) {
-  const [deep, shallow] = FISHING_LOOKS[map]?.water ?? ['#11789e', '#3cc0d6'];
-  return waterMaterial(deep, shallow);
+/** A small pink water lily, open to the sky: two rings of petals round a yellow heart (one draw). */
+function lotus(turn: number): Group {
+  const g = new Group();
+  for (let i = 0; i < 13; i++) {
+    const inner = i >= 8;
+    const a = turn + (inner ? ((i - 8) / 5) * Math.PI * 2 + 0.4 : (i / 8) * Math.PI * 2);
+    const petal = new Mesh(ball(0.1, 8), toyMaterial(inner ? '#ffd0e4' : '#ff8fc0', { finish: 'satin' }));
+    const r = inner ? 0.055 : 0.11;
+    petal.scale.set(1, 0.3, 0.52);
+    petal.position.set(Math.cos(a) * r, inner ? 0.14 : 0.1, Math.sin(a) * r);
+    petal.rotation.set(0, -a, inner ? 0.95 : 0.45, 'YXZ');
+    g.add(markStatic(petal));
+  }
+  const heart = new Mesh(ball(0.045, 8), toyMaterial('#ffd84a', { finish: 'satin' }));
+  heart.position.y = 0.15;
+  g.add(markStatic(heart));
+  mergeStatic(g, { colors: true });
+  return g;
 }
 
 const shadows = (o: Object3D) =>
@@ -108,8 +136,13 @@ const shadows = (o: Object3D) =>
     c.castShadow = true;
   });
 
-/** Dressing and life for one fishing spot. `root` = the stage root; everything here is decoration. */
-export function dressFishing(map: number, root: Group, life: Life) {
+/**
+ * Dressing and life for one fishing spot. `root` = the stage root; everything here is decoration. Returns what
+ * floats on the pond: the living water carries it.
+ */
+export function dressFishing(map: number, root: Group, life: Life): Object3D[] {
+  const afloat: Object3D[] = [];
+  const look = FISHING_LOOKS[map] as FishingLook;
   const rng = createRng(`fishing-map-${map}`);
   const add = (o: Object3D, x: number, y: number, z: number, ry = 0) => {
     o.position.set(x, y, z);
@@ -121,24 +154,20 @@ export function dressFishing(map: number, root: Group, life: Life) {
   switch (map) {
     case 0: {
       // lily pads floating at the pond's edge, a few with pink flowers
-      const pads: Object3D[] = [];
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2 + 0.4;
+      // (at the front and back: the fish swim close to the bank at the sides)
+      const spots = [0.9, 1.35, 2.35, 3.95, 4.4, 5.15, 5.55];
+      spots.forEach((a, i) => {
         const pad = new Group();
-        const leaf = new Mesh(disc(0.38, 0.03, 20), toyMaterial('#4fbf5c', { finish: 'satin' }));
-        pad.add(markStatic(leaf));
-        if (i % 2 === 0) {
-          const flower = new Mesh(ball(0.12, 10), toyMaterial('#ff8fc0', { finish: 'satin' }));
-          flower.scale.set(1, 0.7, 1);
-          flower.position.y = 0.08;
-          pad.add(markStatic(flower));
-        }
-        mergeStatic(pad, { colors: true });
-        pad.position.set(Math.cos(a) * 4.25, 0.2, Math.sin(a) * 4.0);
+        const size = 0.36 + rng.float() * 0.14;
+        const leaf = lilyLeaf(i % 3 ? '#4fbf5c' : '#6fcf5a');
+        leaf.scale.setScalar(size);
+        leaf.rotation.y = rng.float() * 6;
+        pad.add(leaf);
+        if (i % 2 === 0) pad.add(lotus(rng.float() * 2));
+        pad.position.set(Math.cos(a) * 4.1, 0.2, Math.sin(a) * 4);
         root.add(pad);
-        pads.push(pad);
-      }
-      bob(life, pads, 0.025, 1.1);
+        afloat.push(pad);
+      });
       // reeds and flowers behind the pond
       const reeds: Object3D[] = [];
       for (let i = 0; i < 9; i++) {
@@ -187,19 +216,39 @@ export function dressFishing(map: number, root: Group, life: Life) {
     }
     case 1: {
       // the stream: water flowing in from the back-left and out to the back-right, under a bridge
-      const streamMat = toyMaterial('#52cfd3', { roughness: 0.12 });
+      const streamMat = waterMaterial(...look.water, 3, WAVES_CALM);
+      const bedMat = sandMaterial(look.bank);
+      const strip = new PlaneGeometry(1.3, 2.7, 10, 22).rotateX(-Math.PI / 2);
+      const bedStrip = roundedBox(2.0, 0.1, 2.7, 0.045);
       for (const [x, z, ry] of [
-        [-3.95, -3.95, 0.785],
-        [3.95, -3.95, -0.785],
+        [-4.03, -4.03, 0.785],
+        [4.03, -4.03, -0.785],
       ] as const) {
-        const s = new Mesh(roundedBox(1.5, 0.05, 2.5, 0.02), streamMat);
-        s.position.set(x, 0.14, z);
+        const s = new Mesh(strip, streamMat);
+        s.position.set(x, 0.235, z);
         s.rotation.y = ry;
         root.add(s);
-        const bed = new Mesh(roundedBox(2.1, 0.1, 2.5, 0.04), toyMaterial('#d9c49a', { finish: 'matte' }));
-        bed.position.set(x, 0.06, z);
+        const bed = new Mesh(bedStrip, bedMat);
+        bed.position.set(x, 0.13, z);
         bed.rotation.y = ry;
+        bed.receiveShadow = true;
         root.add(bed);
+        // round stones along both sides of the brook
+        const stones = new Group();
+        for (let i = 0; i < 12; i++) {
+          const side = i % 2 ? 1 : -1;
+          const stone = new Mesh(
+            blob(0.13 + rng.float() * 0.1, rng, 0.2),
+            toyMaterial(look.rock[i % 3 ? 0 : 1] as string),
+          );
+          stone.position.set(side * (0.78 + rng.float() * 0.12), 0.2, -1.2 + Math.floor(i / 2) * 0.48);
+          stone.scale.y = 0.7;
+          stones.add(markStatic(stone));
+        }
+        mergeStatic(stones, { colors: true });
+        stones.position.set(x, 0, z);
+        stones.rotation.y = ry;
+        root.add(stones);
       }
       // a little arched bridge over the outflow
       const bridge = new Group();
@@ -234,7 +283,7 @@ export function dressFishing(map: number, root: Group, life: Life) {
       critters(life, {
         make: (i) => duck(i === 0 ? 1.1 : 0.55, i === 0 ? '#f6f1e0' : '#ffd84a'),
         count: 4,
-        path: { kind: 'loop', center: [0, 0.16, 0], rx: 4.2, rz: 4.0 },
+        path: { kind: 'loop', center: [0, 0.2, 0], rx: 4.2, rz: 4.0 },
         speed: 0.018,
         gait: 'swim',
         spacing: 0.025,
@@ -304,7 +353,7 @@ export function dressFishing(map: number, root: Group, life: Life) {
     case 3: {
       // a plank pier reaching from the right bank into the water
       const pier = new Group();
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < 5; i++) {
         const plank = new Mesh(roundedBox(1.4, 0.1, 0.34, 0.03), woodMaterial(i % 2 ? '#c98a5c' : '#b97a4c'));
         plank.position.set(0, 0.42, i * 0.38);
         pier.add(plank);
@@ -312,8 +361,8 @@ export function dressFishing(map: number, root: Group, life: Life) {
       for (const [x, z] of [
         [-0.65, 0],
         [0.65, 0],
-        [-0.65, 3],
-        [0.65, 3],
+        [-0.65, 1.52],
+        [0.65, 1.52],
       ] as const) {
         const post = new Mesh(new CylinderGeometry(0.09, 0.09, 1.1, 10), woodMaterial('#8a5a3c'));
         post.position.set(x, 0.3, z);
@@ -362,13 +411,10 @@ export function dressFishing(map: number, root: Group, life: Life) {
         sail.scale.set(0.15, 1, 1);
         sail.position.set(0.15, 0.65, 0);
         boat.add(hull, mast, sail);
-        boat.position.set(-12 + i * 9, -0.2, -13 - i * 1.5);
+        boat.position.set(-12 + i * 9, -0.62, -13 - i * 1.5);
         root.add(boat);
         boats.push(boat);
       }
-      const sea = new Mesh(disc(30, 0.1, 64), fishingWater(3));
-      sea.position.y = -1.12;
-      root.add(sea);
       drift(life, boats, 30, 0.6);
       bob(life, boats, 0.08, 1.4);
       critters(life, {
@@ -434,4 +480,5 @@ export function dressFishing(map: number, root: Group, life: Life) {
       break;
     }
   }
+  return afloat;
 }

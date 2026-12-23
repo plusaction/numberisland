@@ -1,12 +1,12 @@
-/** ③ 숫자 낚시 diorama: TSL pond, number fish, rod & line; reel = slow-mo parabola + droplets (signature). */
+/** ③ 숫자 낚시 diorama: living water (D100), number fish, rod & line; reel = slow-mo parabola + droplets (signature). */
 import {
   CylinderGeometry,
   Group,
   InstancedMesh,
   Matrix4,
   Mesh,
+  Plane,
   Quaternion,
-  RingGeometry,
   TorusGeometry,
   Vector3,
 } from 'three/webgpu';
@@ -15,17 +15,10 @@ import { createRng } from '../../domain/rng/rng';
 import { HitStop, Shake, Spring, squashScale } from '../../engine/fx/juice';
 import { createWake } from '../../engine/fx/wake';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
-import { ball, blob, capsule, disc, waterPlane } from '../../engine/geo/shapes';
+import { ball, blob, capsule, disc } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
-import {
-  metalMaterial,
-  sandMaterial,
-  toyMaterial,
-  waterTime,
-  woodMaterial,
-} from '../../engine/tsl/materials';
-import { WAVES_POND, waveHeight } from '../../engine/water/waves';
+import { metalMaterial, toyMaterial, woodMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
@@ -44,8 +37,9 @@ import { celebrate } from '../_shared/fx';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { type FishModel, fishModel } from './fish-model';
-import { dressFishing, FISHING_LOOKS, FISHING_MOODS, fishingWater } from './maps';
+import { dressFishing, FISHING_LOOKS, FISHING_MOODS } from './maps';
 import { createOddItems, oddPath } from './odd-items';
+import { createFishPond, WATER_Y } from './pond';
 import { BOUNCE_TICKS, type FishingAction, type FishingState, REEL_TICKS } from './rules';
 
 const FISH_COLORS = [
@@ -102,21 +96,9 @@ export function createFishingScene(
   // the map (D62): ground shape and colours, water, sky, dressing and life — play stays identical
   const env = startStageMap(world, root, ctx, FISHING_MOODS);
   const look = FISHING_LOOKS[env.map] as (typeof FISHING_LOOKS)[number];
-  root.add(mapDiorama(look.shape, look.ground, 7));
+  root.add(mapDiorama(look.shape, look.ground, 7, undefined, look.sea ? 'sea' : 'table'));
   const rng = createRng('fishing-deco');
-  // the pond bed sits a little lower than the bank, so even the deepest wave troughs stay above it
-  const sand = new Mesh(disc(5.2, 0.12, 64), sandMaterial(look.bank, true));
-  sand.position.y = -0.12;
-  root.add(sand);
-  // the sandy bank round the edge (where the water meets the shore)
-  const bank = new Mesh(new RingGeometry(4.35, 5.25, 72).rotateX(-Math.PI / 2), sandMaterial(look.bank));
-  bank.position.y = 0.075;
-  bank.receiveShadow = true;
-  root.add(bank);
-  const pond = new Mesh(waterPlane(4.6, 96), fishingWater(env.map));
-  pond.position.y = 0.16;
-  pond.receiveShadow = true;
-  root.add(pond);
+  const pond = createFishPond(root, look, env.map, ctx.reducedMotion, world.governor.tier !== 'low');
   const rocks = new Group();
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.3;
@@ -130,7 +112,7 @@ export function createFishingScene(
   }
   mergeStatic(rocks, { colors: true }); // ten shore rocks → one draw (V3 1.6)
   root.add(rocks);
-  dressFishing(env.map, root, env.life);
+  pond.drift(dressFishing(env.map, root, env.life));
   // rod on the near-left shore
   const rod = new Group();
   const pole = new Mesh(new CylinderGeometry(0.06, 0.09, 4.2, 10), woodMaterial('#8a5a3c'));
@@ -158,7 +140,11 @@ export function createFishingScene(
   rod.position.set(-5.2, 0.2, 3.4);
   rod.rotation.y = 0.5;
   root.add(rod);
+  const UP = new Vector3(0, 1, 0);
   const tip = new Vector3();
+  const surface = new Plane(UP, -WATER_Y);
+  const touch = new Vector3();
+  const touched = new Vector3();
   // fishing line: a sagging curve (quadratic) drawn as short segments in ONE instanced draw call
   const line = new InstancedMesh(
     new CylinderGeometry(0.016, 0.016, 1, 5),
@@ -172,7 +158,6 @@ export function createFishingScene(
   const segM = new Matrix4();
   const segQ = new Quaternion();
   const segS = new Vector3();
-  const UP = new Vector3(0, 1, 0);
   const pA = new Vector3();
   const pB = new Vector3();
   const pC = new Vector3();
@@ -249,6 +234,7 @@ export function createFishingScene(
   odd.add(oddProxy);
   odd.visible = false;
   root.add(odd);
+  // painted foam rings: only where the living water does not run (the low tier)
   const wake = createWake();
   root.add(wake.object);
   // the golden fish: leaps out of the pond on every 3rd right answer in a row (a fixed rule, not chance)
@@ -314,6 +300,12 @@ export function createFishingScene(
     });
   };
 
+  /** Something breaks the surface at (x, z): real rings, or painted ones on the low tier. */
+  const ripple = (x: number, z: number, r: number, power: number) => {
+    pond.splash(x, z, r, power);
+    if (!pond.live) for (let i = 0; i < 2; i++) wake.spawn(x, WATER_Y + 0.02, z, i * 1.6, 1);
+  };
+
   const fishPos = (state: FishingState, id: number, time: number, out: Vector3) => {
     const p = state.puzzle;
     const f = p?.fish.find((x) => x.id === id);
@@ -328,7 +320,7 @@ export function createFishingScene(
       (k / Math.max(1, onRing.length)) * Math.PI * 2 +
       (ctx.reducedMotion ? 0 : time * 0.18 * dir) +
       ringIdx * 0.4;
-    return out.set(Math.cos(a) * ring, 0.42 + Math.sin(time * 2 + f.phase) * 0.05, Math.sin(a) * ring * 0.78);
+    return out.set(Math.cos(a) * ring, 0.3 + Math.sin(time * 2 + f.phase) * 0.04, Math.sin(a) * ring * 0.78);
   };
 
   const scene: StageScene<FishingState, FishingAction> = {
@@ -338,6 +330,7 @@ export function createFishingScene(
       wake.update(vdt);
       slowmo = Math.max(0, slowmo - dt);
       t += vdt;
+      pond.step(vdt);
       if (state.puzzle !== puzzleRef) {
         puzzleRef = state.puzzle;
         buildFish(state);
@@ -360,7 +353,7 @@ export function createFishingScene(
           v.orbitSet = false;
           v.spring.impulse(6);
           world.particles.emit('droplet', v.group.position, 30);
-          for (let r = 0; r < 2; r++) wake.spawn(v.pos.x, pond.position.y + 0.02, v.pos.z, r * 1.6, 1);
+          ripple(v.group.position.x, v.group.position.z, 0.55, 2.8);
         }
       }
       if (prev?.phase === 'hook' && (state.reelLeft < prev.reelLeft || state.phase !== 'hook')) {
@@ -375,7 +368,7 @@ export function createFishingScene(
           if (!v) continue;
           v.spring.impulse(5);
           world.particles.emit('droplet', v.group.position, 18);
-          wake.spawn(v.fight.x, pond.position.y + 0.02, v.fight.z, wound, 0.9);
+          ripple(v.fight.x, v.fight.z, 0.45, 2.4);
         }
       }
       if (prev && prev.phase !== 'reel' && state.phase === 'reel') {
@@ -393,7 +386,7 @@ export function createFishingScene(
             v.jumpT = 0;
             world.particles.emit('droplet', v.group.position, 60);
             world.burst('drop', v.group.position, 12);
-            for (let r = 0; r < 3; r++) wake.spawn(v.pos.x, pond.position.y + 0.02, v.pos.z, r * 1.1, 1);
+            ripple(v.group.position.x, v.group.position.z, 0.8, 3.4);
           }
         }
         celebrate(
@@ -407,7 +400,8 @@ export function createFishingScene(
           audio.play('splash', { delay: 0.35 });
           audio.play('star', { delay: 0.55 });
           audio.play('coin', { delay: 1.0 });
-          world.particles.emit('droplet', { x: 0, y: pond.position.y + 0.2, z: 0 }, 50);
+          world.particles.emit('droplet', { x: 0, y: WATER_Y + 0.2, z: 0.6 }, 50);
+          ripple(0, 0.6, 0.6, 2.4);
         }
       }
       if (prev && prev.phase !== 'bounce' && state.phase === 'bounce') {
@@ -419,21 +413,25 @@ export function createFishingScene(
             v.oops = 1.3; // puffed cheeks + wide eyes: a funny "oops", never a punishment
             v.spring.impulse(-6);
             world.particles.emit('droplet', v.group.position, 25);
+            ripple(v.group.position.x, v.group.position.z, 0.5, 3);
           }
         }
       }
       if (prev && state.picked.length > prev.picked.length) {
         audio.play('ui.tap', { pitch: 1.2 });
         const id = state.picked[state.picked.length - 1] as number;
-        fishViews.get(id)?.spring.impulse(5);
+        const v = fishViews.get(id);
+        if (v) {
+          v.spring.impulse(5);
+          ripple(v.group.position.x, v.group.position.z, 0.45, 2.6);
+        }
       }
       if (prev?.odd && !state.odd && state.oddCaught > prev.oddCaught) {
         audio.play('coin');
         audio.play('correct', { delay: 0.1 });
         world.particles.emit('sparkle', odd.position, 60);
         world.burst('coin', { x: odd.position.x, y: odd.position.y + 0.8, z: odd.position.z }, 8);
-        for (let r = 0; r < 2; r++)
-          wake.spawn(odd.position.x, pond.position.y + 0.05, odd.position.z, r * 1.4, 1);
+        ripple(odd.position.x, odd.position.z, 0.6, 3);
       }
       // fish motion
       for (const [id, v] of fishViews) {
@@ -489,11 +487,7 @@ export function createFishingScene(
           if (leap > 0 && (t * 0.62 + f.phase - vdt * 0.62) % 1 > 0.2)
             world.particles.emit('droplet', v.fight, 20);
           v.group.position.copy(v.fight);
-          v.group.position.y +=
-            waveHeight(WAVES_POND, v.fight.x, v.fight.z, waterTime.value) +
-            0.15 +
-            leap +
-            v.spring.update(vdt) * 0.06;
+          v.group.position.y += pond.height(v.fight.x, v.fight.z) + 0.32 + leap + v.spring.update(vdt) * 0.06;
           if (speed > 0.05) v.group.lookAt(pB.copy(v.group.position).add(v.fightVel));
           v.group.rotateY(-Math.PI / 2);
           if (!ctx.reducedMotion) {
@@ -506,12 +500,13 @@ export function createFishingScene(
           v.group.visible = true;
           v.label.visible = true;
           // foam trail while it runs
+          if (leap === 0) pond.swim(v.fight.x, v.fight.z, Math.min(1.1, speed), vdt, 0.34);
           v.wakeT -= vdt;
-          if (speed > 0.3 && v.wakeT <= 0 && leap === 0) {
+          if (!pond.live && speed > 0.3 && v.wakeT <= 0 && leap === 0) {
             v.wakeT = 0.09;
             wake.spawn(
               v.fight.x,
-              pond.position.y + 0.04,
+              WATER_Y + 0.04,
               v.fight.z,
               Math.atan2(-v.fightVel.z, v.fightVel.x),
               Math.min(1, 0.5 + speed * 0.3),
@@ -523,7 +518,7 @@ export function createFishingScene(
         } else {
           v.group.position.copy(v.pos);
           // ride the visible waves (same Gerstner set and clock as the water shader)
-          v.group.position.y += waveHeight(WAVES_POND, v.pos.x, v.pos.z, waterTime.value);
+          v.group.position.y += pond.height(v.pos.x, v.pos.z);
           const ahead = fishPos(state, id, t + 0.05, new Vector3());
           v.group.lookAt(ahead.x, v.group.position.y, ahead.z);
           v.group.rotateY(-Math.PI / 2);
@@ -561,13 +556,14 @@ export function createFishingScene(
             const dx = v.pos.x - v.prev.x;
             const dz = v.pos.z - v.prev.z;
             const speed = Math.hypot(dx, dz) / vdt;
+            if (!picked) pond.swim(v.pos.x, v.pos.z, speed, vdt);
             v.wakeT -= vdt;
-            if (speed > 0.15 && v.wakeT <= 0 && !picked) {
+            if (!pond.live && speed > 0.15 && v.wakeT <= 0 && !picked) {
               v.wakeT = 0.11;
               const len = Math.hypot(dx, dz) || 1;
               const bx = v.pos.x - (dx / len) * 0.55;
               const bz = v.pos.z - (dz / len) * 0.55;
-              const wy = pond.position.y + waveHeight(WAVES_POND, bx, bz, waterTime.value) + 0.05;
+              const wy = WATER_Y + pond.height(bx, bz) + 0.05;
               wake.spawn(bx, wy, bz, Math.atan2(-dz, dx), Math.min(1, 0.45 + speed * 0.35));
             }
           }
@@ -623,12 +619,13 @@ export function createFishingScene(
         const k = Math.min(1, (state.core.tick - state.odd.born) / state.odd.life);
         // a different, gently curving way across the pond every time (from the rules' seeded id/lane)
         const p = oddPath(state.odd.id, state.odd.lane, k);
-        const y = pond.position.y + waveHeight(WAVES_POND, p.x, p.z, waterTime.value);
+        const y = WATER_Y + pond.height(p.x, p.z);
         odd.position.set(p.x, y, p.z);
         odd.rotation.set(0, p.heading + Math.sin(t * 2) * 0.12, Math.sin(t * 2.6) * 0.08);
         oddItems.update(state.odd.kind, t);
+        pond.swim(p.x, p.z, 1, vdt, 0.36);
         oddWakeT -= vdt;
-        if (oddWakeT <= 0) {
+        if (!pond.live && oddWakeT <= 0) {
           oddWakeT = 0.13;
           wake.spawn(p.x, y + 0.05, p.z, p.heading, 0.7);
         }
@@ -648,7 +645,7 @@ export function createFishingScene(
       if (goldenT >= 0) {
         goldenT += vdt;
         const k = Math.min(1, goldenT / GOLDEN_SECS);
-        const y = pond.position.y - 0.4 + Math.sin(k * Math.PI) * 3.4;
+        const y = WATER_Y - 0.4 + Math.sin(k * Math.PI) * 3.4;
         golden.group.position.set(0, y, 0.6);
         golden.group.rotation.set(0, 0.5, ctx.reducedMotion ? 0 : Math.PI * 0.5 - k * Math.PI * 2.2);
         if (!ctx.reducedMotion) golden.tail.rotation.y = Math.sin(t * 18) * 0.6;
@@ -660,8 +657,8 @@ export function createFishingScene(
           goldenT = -1;
           golden.group.visible = false;
           audio.play('splash');
-          world.particles.emit('droplet', { x: 0, y: pond.position.y + 0.1, z: 0.6 }, 60);
-          for (let r = 0; r < 3; r++) wake.spawn(0, pond.position.y + 0.02, 0.6, r * 1.1, 1);
+          world.particles.emit('droplet', { x: 0, y: WATER_Y + 0.1, z: 0.6 }, 60);
+          ripple(0, 0.6, 0.9, 4);
         }
       }
       const sh = shake.update(dt);
@@ -670,6 +667,14 @@ export function createFishingScene(
       void BOUNCE_TICKS;
     },
     pointer(p: PointerInfo, state, emit) {
+      if (p.type !== 'up' && p.raycaster.ray.intersectPlane(surface, touch)) {
+        // the hand trails through the water
+        const down = p.type === 'down';
+        if (down || touch.distanceTo(touched) > 0.14) {
+          pond.splash(touch.x, touch.z, down ? 0.4 : 0.24, down ? 5.5 : 1.8);
+          touched.copy(touch);
+        }
+      }
       if (p.type !== 'down') return;
       if (state.phase === 'hook') {
         emit({ t: 'reel' }); // anywhere on the pond winds the reel
@@ -715,6 +720,8 @@ export function createFishingScene(
     },
     dispose() {
       env.dispose();
+      pond.dispose();
+      wake.dispose();
       for (const v of fishViews.values()) disposeTree(v.group);
       disposeTree(root);
       world.camera.position.set(0, 10, 11.5);

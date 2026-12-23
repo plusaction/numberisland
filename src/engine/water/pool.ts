@@ -43,17 +43,18 @@ export interface Pool {
   dispose(): void;
 }
 
-const NX = 160;
+/** Cells across a long pond; a round one needs fewer for the same ripples. */
+const CELLS = 160;
 const FLOAT_STRIDE = 5;
 
 /**
  * An elliptical pond with half axes `rx`, `rz`; every position is measured from its middle. With `solve` off
  * (the low tier) the solver is never loaded and the water stays calm.
  */
-export function createPool(rx: number, rz: number, solve = true): Pool {
-  const nz = Math.max(16, Math.round((NX * rz) / rx));
-  const data = new Uint16Array(NX * nz * 4);
-  const texture = new DataTexture(data, NX, nz, RGBAFormat, HalfFloatType);
+export function createPool(rx: number, rz: number, solve = true, nx = CELLS): Pool {
+  const nz = Math.max(16, Math.round((nx * rz) / rx));
+  const data = new Uint16Array(nx * nz * 4);
+  const texture = new DataTexture(data, nx, nz, RGBAFormat, HalfFloatType);
   texture.minFilter = texture.magFilter = LinearFilter;
   texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
   texture.colorSpace = NoColorSpace;
@@ -73,7 +74,7 @@ export function createPool(rx: number, rz: number, solve = true): Pool {
     .then((m) => {
       if (gone || !m) return;
       phys = m;
-      p = m.pool_new(NX, nz, rx, rz);
+      p = m.pool_new(nx, nz, rx, rz);
       m.pool_wind(p, breeze);
       m.pool_floats(p, homes.length);
       homes.forEach((h, i) => {
