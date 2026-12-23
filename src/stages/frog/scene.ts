@@ -289,8 +289,12 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         pa.x = v.pad.position.x;
         pa.z = v.pad.position.z;
         // (D69, D93) at the front edge of the pad, low: high over its head it landed on the row behind, further
-        // out on the row in front
-        if (i === sitting) v.label.centreOn(pa.x, PAD_Y + 0.1 + v.y + v.pulse * 0.25, pa.z + 0.5 * fit, 0.5);
+        // out on the row in front. In the back row of two nothing is behind, and the row in front is close: there
+        // it goes over the head (V3 7.1; three rows reach up to the sum card, so not there)
+        if (i === sitting && L.rows === 2 && i < L.perRow)
+          v.label.centreOn(pa.x, PAD_Y + 1.12 * fit + v.y + v.pulse * 0.25, pa.z, 0.4);
+        else if (i === sitting)
+          v.label.centreOn(pa.x, PAD_Y + 0.1 + v.y + v.pulse * 0.25, pa.z + 0.5 * fit, 0.5);
         else v.label.centreOn(pa.x, PAD_Y + 0.05 + v.y + v.pulse * 0.25, pa.z, 0.4);
         v.label.scale.setScalar(Math.max(0.9, fit) * (1 + v.pulse * 0.35));
       });
@@ -302,6 +306,22 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         target.quaternion.copy(goal.pad.quaternion);
       }
       target.scale.setScalar(fit);
+      // the flag stands between two numbers of the row behind, never in front of one (V3 7.1)
+      const row = Math.floor(ti / L.perRow);
+      if (row > 0) {
+        // the middle between two neighbours behind, nearest to the pad — seen from the camera, so nearer things
+        // stand further out
+        const away = (x: Vector3) => x.sub(world.camera.position).dot(world.camera.getWorldDirection(tmp));
+        padAt((row - 1) * L.perRow, L, pa);
+        const first = pa.x;
+        const near = away(pb.copy(target.position).setY(PAD_Y + 0.86 * fit)) / away(pa.setY(PAD_Y + 0.05));
+        const k = Math.max(
+          0,
+          Math.min(L.perRow - 2, Math.round((target.position.x / near - first) / gap - 0.5)),
+        );
+        flag.position.x = ((first + (k + 0.5) * gap) * near - target.position.x) / fit;
+      } else flag.position.x = 0.52;
+      pole.position.x = flag.position.x - 0.18;
       target.scale.multiplyScalar(ctx.reducedMotion ? 1 : 1 + Math.sin(t * 3) * 0.06);
 
       // the frog: on its pad, or hopping along the route of the card it jumped with

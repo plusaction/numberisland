@@ -98,6 +98,8 @@ async function settles(page: Page, ms = 20_000): Promise<boolean> {
   while (Date.now() < end) {
     const s = await snap(page);
     if (s.screen !== 'stage' || s.stage?.acceptsInput) return true;
+    // an open hint panel holds the round still (also in race's "ready… go!"): close it, like a child would
+    if (await page.getByTestId('hint-panel').isVisible()) await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
   }
   return false;
