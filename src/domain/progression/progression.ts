@@ -7,13 +7,14 @@ import { newBadges } from '../badges';
 import { BALANCE } from '../balance';
 import { dexNewlyOpen } from '../dex/dex';
 import type { SkillId } from '../edu/types';
+import { festivalsReached, orbsOf, SEASONS, type SeasonId } from '../festival';
 import { addRight, type GrowthStage, newGrowth, weekCompare } from '../growth';
 import { keyringsNewlyOpen } from '../keyrings';
 import { MAP_COUNT, mapsOpenAfter, missionMet } from '../maps';
 import { dailyCourse, dailyDone, dayKey } from '../meta';
 import { type MapGift, type Profile, pushHistory } from '../profile';
 import { coinsForClear, type Stars, trophiesFor } from '../scoring/medals';
-import type { RoundResult, StageId } from '../stage/types';
+import { islandOf, type RoundResult, type StageId } from '../stage/types';
 import { planGift } from '../tomorrow';
 import { nextToy, type ToyId } from '../toys';
 
@@ -65,6 +66,9 @@ export interface ApplyOutcome {
   beatLastWeek?: number;
   /** The map this round promised for tomorrow (V3 3.4; the first round of a day, then the promise just waits). */
   newGift?: MapGift;
+  /** Stars newly won here = number orbs, and the festival they opened (V3 3.5). */
+  newOrbs: number;
+  newFestival?: SeasonId;
   /** This round completed today's adventure (a new stamp). */
   stamped: boolean;
   /** This round's map mission was met. */
@@ -190,6 +194,8 @@ export function applyRoundResult(
   const gift = tzOffsetMin === undefined ? before.gift : planGift(profile, today, playable);
   if (gift !== profile.gift) profile = { ...profile, gift };
   const rankAfter = rankFor(profile.trophies.total);
+  const isl = islandOf(result.stage);
+  const reached = festivalsReached(profile, isl);
   const weekBefore = weekCompare(before.rightDays, today);
   const week = weekCompare(growth.rightDays, today);
   return {
@@ -207,6 +213,8 @@ export function applyRoundResult(
     // said once a week, in the round that passes last week's count
     ...(week.more > 0 && weekBefore.more === 0 ? { beatLastWeek: week.more } : {}),
     ...(gift && gift !== before.gift ? { newGift: gift } : {}),
+    newOrbs: orbsOf(profile, isl) - orbsOf(before, isl),
+    ...(reached > festivalsReached(before, isl) ? { newFestival: SEASONS[reached - 1] as SeasonId } : {}),
     stamped,
     missionMet: missionMet(result.stage, result.map ?? 0, result),
     ...(mapsAfter > mapsBefore ? { mapUnlocked: mapsAfter - 1 } : {}),

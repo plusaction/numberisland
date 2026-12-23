@@ -5,6 +5,7 @@ import { useWorld } from '../../app/WorldHost';
 import type { GameStore } from '../../application/stores/game';
 import { BALANCE } from '../../domain/balance';
 import { eggOf } from '../../domain/dex/dex';
+import { festivalDue, holdFestival, seasonWorn } from '../../domain/festival';
 import { growthSkills, growthStage } from '../../domain/growth';
 import { boatRoutes, islandOpen, islandProgress } from '../../domain/islands';
 import {
@@ -64,6 +65,11 @@ const TreasureSheet = lazy(() =>
   retryImport(() => import('../hud/TreasureSheet')).then((m) => ({ default: m.TreasureSheet })),
 );
 
+/** The number festival's orbs and outfits (V3 3.5). */
+const FestivalSheet = lazy(() =>
+  retryImport(() => import('../festival/FestivalSheet')).then((m) => ({ default: m.FestivalSheet })),
+);
+
 /** The settings and the boat crossing: not on the first screen either, but warmed up once the island is up. */
 const loadSettings = () => retryImport(() => import('../components/SettingsSheet'));
 const loadTrip = () => retryImport(() => import('../hud/BoatTrip'));
@@ -76,10 +82,15 @@ let restSince = performance.now();
 let dayShown = '';
 
 /** What the island shows of the profile: star pennants, open decorations, how big the friend is. */
-function islandMeta(p: Profile): IslandMeta {
+function islandMeta(p: Profile, island: IslandId): IslandMeta {
   const stars: IslandMeta['stars'] = {};
   for (const s of STAGE_IDS) stars[s] = p.stageStats[s].stars;
-  return { stars, decor: decorOpen(p.economy.coins), friendStage: friendStage(p.friendFed) };
+  return {
+    stars,
+    decor: decorOpen(p.economy.coins),
+    friendStage: friendStage(p.friendFed),
+    season: seasonWorn(p, island),
+  };
 }
 
 /** Portals in the order the ◀ ▶ keys walk them, per island (anticlockwise round the island). */
@@ -135,6 +146,9 @@ export function HubScreen({
   const [dexShown, setDexShown] = useState(false);
   const [bagShown, setBagShown] = useState(false);
   const [treeShown, setTreeShown] = useState(false);
+  const [festShown, setFestShown] = useState(false);
+  /** "나중에" on the festival card: it asks again on the next visit to the island. */
+  const [festLater, setFestLater] = useState(false);
   /** The treasure sheet: closed, just opened, or opened again when the child leaves one of its sheets. */
   const [treasure, setTreasure] = useState<false | 'new' | TreasureId>(false);
   const treasureKey = useRef<HTMLButtonElement | null>(null);
@@ -165,6 +179,7 @@ export function HubScreen({
     dexShown ||
     bagShown ||
     treeShown ||
+    festShown ||
     treasure !== false ||
     whereTo ||
     quiet ||
@@ -246,7 +261,7 @@ export function HubScreen({
     });
     islandRef.current = island;
     const now = store.getState().profile;
-    if (now) island.setMeta(islandMeta(now));
+    if (now) island.setMeta(islandMeta(now, islandOf(store.getState().selected)));
     api.setController(island);
     api.world.camera.fov = 40;
     api.world.camera.updateProjectionMatrix();
@@ -276,8 +291,8 @@ export function HubScreen({
     audio.playBgm('island', store.getState().profile?.id ?? 0);
   }, [store]);
   useEffect(() => {
-    if (profile) islandRef.current?.setMeta(islandMeta(profile));
-  }, [profile]);
+    if (profile) islandRef.current?.setMeta(islandMeta(profile, island));
+  }, [profile, island]);
   // a decoration opened since the last visit: say so once, then remember it was seen
   const opened = profile ? decorOpen(profile.economy.coins) : 0;
   const seen = profile?.decorSeen ?? 0;
@@ -356,6 +371,16 @@ export function HubScreen({
   const calm = !rest && !easier && !trip && !whereTo;
   const boat3 = calm && island === 2 && !profile.island3Seen && islandOpen(profile, 3);
   const boat2 = calm && island === 1 && !profile.island2Seen && islandOpen(profile, 2);
+  const fest = calm && !boat2 && !boat3 && !festLater ? festivalDue(profile, island) : null;
+  const openFestival = () => {
+    const p = store.getState().profile;
+    if (!p) return;
+    store.getState().setProfile(holdFestival(p, island));
+    islandRef.current?.festival();
+    audio.play('levelup');
+    for (const delay of reducedMotion ? [0.3] : [0.3, 1.1, 1.9, 2.7, 3.5, 4.3])
+      audio.play('firework', { delay });
+  };
 
   return (
     <div className="hub-overlay" data-testid="hub" data-calm={reducedMotion || undefined}>
@@ -527,7 +552,19 @@ export function HubScreen({
           </div>
         </div>
       )}
-      {present && calm && !boat2 && !boat3 && (
+      {fest && (
+        <div className="rest-card card" role="status" data-testid="festival-ready">
+          <p className="stage-name">🎆 {ko.festival.names[fest]}</p>
+          <p className="mt-1 text-xl">{ko.festival.ready}</p>
+          <div className="mt-3 flex justify-center gap-3">
+            <Button tone="primary" data-testid="festival-start" onClick={openFestival}>
+              {ko.festival.start}
+            </Button>
+            <Button onClick={() => setFestLater(true)}>{ko.islands.later}</Button>
+          </div>
+        </div>
+      )}
+      {present && calm && !boat2 && !boat3 && !fest && (
         <div className="rest-card card" role="status" data-testid="gift-open">
           <p className="stage-name">🎁 {ko.tomorrow.title}</p>
           <p className="mt-1 text-xl">
@@ -610,11 +647,23 @@ export function HubScreen({
               setTreasure(false);
               if (id === 'dex') setDexShown(true);
               else if (id === 'bag') setBagShown(true);
+              else if (id === 'festival') setFestShown(true);
               else setTreeShown(true);
             }}
             onClose={() => {
               setTreasure(false);
               treasureKey.current?.focus();
+            }}
+          />
+        </Suspense>
+      )}
+      {festShown && (
+        <Suspense fallback={null}>
+          <FestivalSheet
+            store={store}
+            onClose={() => {
+              setFestShown(false);
+              setTreasure('festival');
             }}
           />
         </Suspense>

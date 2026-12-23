@@ -268,7 +268,11 @@ export function grassVertexMaterial(): MeshStandardNodeMaterial {
   return shared('grass|vertex', () => {
     const m = grassMaterial('#ffffff').clone();
     m.vertexColors = true;
-    m.userData = { ...m.userData, shared: true, lowColor: 0x7cc96f };
+    // the flat stand-in keeps the vertex colours too: a pink or golden crown stays pink or golden on weak devices
+    const low = new MeshLambertNodeMaterial({ vertexColors: true });
+    low.userData.shared = true;
+    low.userData.isLow = true;
+    m.userData = { ...m.userData, shared: true, lowMaterial: low };
     return m;
   });
 }

@@ -914,3 +914,84 @@ test('[A5] 🎁 tomorrow’s map: told today, open on a later day however late, 
   );
   expect(kept).toBe(2);
 });
+
+test('[P6] 🎆 number festival: enough orbs open it, the island wears the season, and it stays after a reload', async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000);
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/?tier=low'));
+  await throughPlacement(page);
+  await expect(page.getByTestId('festival-ready')).toHaveCount(0);
+  await openTreasure(page);
+  await expect(page.getByTestId('open-festival')).toContainText('구슬 0/8');
+  await page.keyboard.press('Escape');
+  /** The first `n` games of the island have three stars. */
+  const stars = (n: number) =>
+    page.evaluate((n) => {
+      const st = (globalThis as unknown as { __store: { getState(): FestState } }).__store.getState();
+      const stats = { ...st.profile.stageStats };
+      for (const s of ['bomb', 'zombie', 'fishing', 'slime', 'escape'].slice(0, n))
+        stats[s] = { ...(stats[s] as object), stars: 3, plays: 1 };
+      st.setProfile({ ...st.profile, stageStats: stats });
+    }, n);
+  await stars(3); // nine orbs: past the first mark
+  await expect(page.getByTestId('festival-ready')).toContainText('꽃잎 축제');
+  await page.getByTestId('festival-start').click();
+  await expect(page.getByTestId('festival-ready')).toHaveCount(0);
+  const names = () =>
+    page.evaluate(() => {
+      const found: string[] = [];
+      (
+        globalThis as unknown as { __world: { scene: { traverse(f: (o: { name: string }) => void): void } } }
+      ).__world.scene.traverse((o) => {
+        if (o.name.startsWith('season-')) found.push(o.name);
+      });
+      return found.join();
+    });
+  await expect.poll(names, { timeout: 20_000 }).toBe('season-spring');
+  // the sheet: this one can be taken off and put on again, the next one says how many orbs are left
+  await openTreasure(page);
+  await page.getByTestId('open-festival').click();
+  const sheet = page.getByTestId('festival');
+  await expect(sheet).toHaveAttribute('data-worn', 'spring');
+  await expect(page.getByTestId('season-autumn')).toContainText('구슬 5개 더');
+  await page.getByTestId('season-autumn').click();
+  await expect(sheet).toHaveAttribute('data-worn', 'spring');
+  await page.getByTestId('season-spring').click();
+  await expect(sheet).toHaveAttribute('data-worn', '');
+  await expect.poll(names, { timeout: 20_000 }).toBe('');
+  await page.getByTestId('season-spring').press('Enter');
+  await expect(sheet).toHaveAttribute('data-worn', 'spring');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('open-festival')).toBeFocused();
+  // saved: the island still wears it after a reload, and the festival does not ask again
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const open = indexedDB.open('numberisland');
+        const db: IDBDatabase = await new Promise((r) => {
+          open.onsuccess = () => r(open.result);
+        });
+        const all: { festivals: Record<number, { worn: number }> }[] = await new Promise((r) => {
+          const q = db.transaction('profiles').objectStore('profiles').getAll();
+          q.onsuccess = () => r(q.result);
+        });
+        db.close();
+        return all[0]?.festivals[1]?.worn;
+      }),
+    )
+    .toBe(1);
+  await page.reload();
+  await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(names, { timeout: 30_000 }).toBe('season-spring');
+  await expect(page.getByTestId('festival-ready')).toHaveCount(0);
+  expect(errors.filter((e) => !/Device Lost|Instance|popErrorScope|\[render\]|experimental/.test(e))).toEqual(
+    [],
+  );
+});
+
+interface FestState {
+  profile: { stageStats: Record<string, unknown> };
+  setProfile(p: object): void;
+}

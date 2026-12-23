@@ -299,6 +299,21 @@ export const ko = {
   },
   /** Everything collected, in one sheet (D102). */
   treasure: { title: '내 보물' },
+  /** Number festivals (V3 3.5): stars are orbs, orbs open a season's festival per island. */
+  festival: {
+    title: '숫자 축제',
+    names: { spring: '꽃잎 축제', autumn: '단풍 축제', winter: '눈꽃 축제' },
+    ready: '구슬이 다 모였어!',
+    start: '축제 열기!',
+    opens: '축제가 열려요!',
+    orbs: '구슬 {n}/{at}',
+    all: '모두 열었어요!',
+    hint: '별을 받으면 구슬이 생겨요',
+    left: '구슬 {n}개 더',
+    wear: '입히기',
+    take: '원래대로',
+    orb: '구슬',
+  },
   /** Tomorrow's present (V3 3.4): a promised map that waits however long it takes. */
   tomorrow: {
     pill: '내일: {name}',

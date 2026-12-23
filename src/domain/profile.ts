@@ -3,11 +3,12 @@ import type { TermSetting } from './curriculum/curriculum';
 import { type AdaptiveState, clampLevel, createAdaptiveState, DEFAULT_SETTINGS } from './edu/adaptive';
 import { DEFAULT_STEP, type NumberStep } from './edu/steps';
 import type { LevelId, SkillId } from './edu/types';
+import { type Festivals, noFestivals } from './festival';
 import { type DayCount, noGrowth } from './growth';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 14;
+export const PROFILE_VERSION = 15;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -109,6 +110,8 @@ export interface Profile {
   rightDays: DayCount[];
   /** The map promised for "tomorrow" (V3 3.4): opens on the first visit of a later day, however late. */
   gift: MapGift | null;
+  /** Number festivals held and the season worn, per island (V3 3.5). */
+  festivals: Festivals;
   version: number;
 }
 
@@ -165,6 +168,7 @@ export function defaultProfile(id: string, nickname: string, now: string): Profi
     grown: noGrowth(),
     rightDays: [],
     gift: null,
+    festivals: noFestivals(),
     version: PROFILE_VERSION,
   };
 }

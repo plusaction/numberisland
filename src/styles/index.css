@@ -3595,9 +3595,12 @@
   /* ── 내 보물 ── */
   .treasure-tiles {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
     margin-top: 1rem;
+  }
+  .treasure-tiles.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .treasure-tile {
     display: grid;
@@ -3625,6 +3628,41 @@
   .treasure-says {
     font-size: 1.25rem;
     font-weight: 700;
+  }
+  .season-tile[aria-pressed="true"] {
+    background: linear-gradient(180deg, #fff3bf, #ffd84d);
+  }
+  .season-tile[aria-disabled="true"] {
+    background: #e8eef3;
+    cursor: default;
+  }
+  /* to come: only its dark shape, like the dex's guests */
+  .season-shut {
+    filter: brightness(0) opacity(0.45);
+  }
+  .orb-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+  .orb {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border: 3px dashed #7d93a8;
+    border-radius: 50%;
+    font-family: var(--font-num);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #4a6076;
+  }
+  .orb-on {
+    border: 3px solid #1b3550;
+    background: radial-gradient(circle at 32% 28%, #ffffff 0 12%, #ffe27a 30%, #ffc02e 100%);
+    color: #1b3550;
   }
   .treasure-next {
     display: grid;

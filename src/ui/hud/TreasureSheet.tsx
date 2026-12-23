@@ -7,9 +7,11 @@ import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
 import { BALANCE } from '../../domain/balance';
 import { DEX, dexOpen } from '../../domain/dex/dex';
+import { nextFestival } from '../../domain/festival';
 import { KEYRINGS, keyringsOpen } from '../../domain/keyrings';
 import { DECOR, decorOpen, nextDecorAt } from '../../domain/meta';
 import { rankFor } from '../../domain/progression/progression';
+import { islandOf } from '../../domain/stage/types';
 import { giftStands } from '../../domain/tomorrow';
 import { fmt, ko } from '../../i18n/ko';
 import { Button } from '../components/Button';
@@ -18,7 +20,7 @@ import { ProgressBar } from '../components/ProgressBar';
 import { useSheetKeys } from '../components/useSheetKeys';
 import { mapName } from '../mapName';
 
-export type TreasureId = 'tree' | 'dex' | 'bag';
+export type TreasureId = 'tree' | 'dex' | 'bag' | 'festival';
 
 export function TreasureSheet({
   store,
@@ -45,7 +47,9 @@ export function TreasureSheet({
     sheet.current?.querySelector<HTMLButtonElement>(at)?.focus({ preventScroll: true });
   }, [from]);
   useSheetKeys(sheet, onClose);
+  const island = useStore(store, (s) => islandOf(s.selected));
   if (!profile) return null;
+  const fest = nextFestival(profile, island);
   const rank = rankFor(profile.trophies.total);
   const nextNeed = BALANCE.ranks[rank + 1];
   const decorNext = nextDecorAt(profile.economy.coins);
@@ -59,6 +63,12 @@ export function TreasureSheet({
       '🎒',
       ko.bag.open,
       fmt(ko.bag.count, { n: keyringsOpen(profile.badges.length).length, all: KEYRINGS.length }),
+    ],
+    [
+      'festival',
+      '🎆',
+      ko.festival.title,
+      fest ? fmt(ko.festival.orbs, { n: fest.orbs, at: fest.at }) : ko.festival.all,
     ],
   ];
   return (

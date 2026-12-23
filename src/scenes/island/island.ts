@@ -25,6 +25,7 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu';
+import type { SeasonId } from '../../domain/festival';
 import { DECOR, DECOR_PER_ISLAND, type DecorId } from '../../domain/meta';
 import { createRng } from '../../domain/rng/rng';
 import { ISLAND_STAGES, type IslandId, STAGE_GROUP, type StageId } from '../../domain/stage/types';
@@ -49,6 +50,7 @@ import {
 import { WAVES_SEA } from '../../engine/water/waves';
 import { type Grade, OPEN_SKY_GRADE, type RenderWorld, SKIES } from '../../engine/world';
 import type { ActionSnapshot } from '../../infra/input/input';
+import { retryImport } from '../../infra/platform/chunk';
 import type { PointerInfo, SceneController } from '../common/controller';
 import { type CityIsland, cityIsland } from './city-island';
 import { DECOR_SIZE, DECOR_SPOT, type Decor, decorModel } from './decor';
@@ -56,6 +58,7 @@ import { createFriend } from './friend';
 import { CROWN_BALLS, createGrowthTree } from './growth-tree';
 import { portalModel } from './portal-models';
 import { type RainbowIsland, rainbowIsland } from './rainbow-island';
+import type { Fireworks, SeasonDress } from './season';
 import { initWander, type Obstacle, stepWander, type WanderWorld } from './wander';
 
 const ZONE_COLOR = {
@@ -162,6 +165,8 @@ export interface IslandMeta {
   decor: number;
   /** 0 baby, 1 child, 2 grown. */
   friendStage: 0 | 1 | 2;
+  /** The festival outfit the island wears (V3 3.5), or null for its own look. */
+  season: SeasonId | null;
 }
 
 export interface IslandController extends SceneController {
@@ -173,6 +178,8 @@ export interface IslandController extends SceneController {
   setMeta(meta: IslandMeta): void;
   /** Hub: the friend got a snack. */
   feed(): void;
+  /** Hub: fireworks over the island (a number festival opens, V3 3.5). */
+  festival(): void;
   portalScreenPos(stage: StageId): { x: number; y: number };
 }
 
@@ -270,7 +277,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const grass = new Mesh(disc(6.6, 0.3, 128), lawnMaterial(look.grass));
   grass.position.y = 0.1;
   grass.receiveShadow = true;
-  root.add(markStatic(grass));
+  // not part of the static batch: a festival outfit gives the lawn another colour (it was a draw of its own anyway)
+  root.add(grass);
 
   // zone paths (coloured stepping stones toward each portal)
   const portals = new Map<StageId, { group: Group; ring: Mesh; spring: Spring; pos: Vector3 }>();
@@ -354,6 +362,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       tree.add(markStatic(br));
     }
   }
+  let leavesMesh: Mesh | null = null;
   // the crown: a cluster of soft leaf balls in three close shades, not one lump (D66)
   const crown = new Group();
   crown.position.y = 2.25;
@@ -386,6 +395,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       m.castShadow = true;
       m.receiveShadow = true;
       crown.add(m);
+      leavesMesh = m;
     }
   }
   tree.add(crown);
@@ -878,6 +888,91 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     still: opts.reducedMotion,
   });
   root.add(meadow.tufts, meadow.flowers);
+  // ── festival outfit (V3 3.5): put on and taken off while the island is up; its code is fetched on first use
+  let season: SeasonId | null = null;
+  let dress: SeasonDress | null = null;
+  let gone = false;
+  const ownCrown = (leavesMesh as Mesh | null)?.geometry.getAttribute('color')?.array.slice() ?? null;
+  const ownBush = bushes.instanceColor?.array.slice() ?? null;
+  const ownBlade = meadow.tufts.instanceColor?.array.slice() ?? null;
+  const undress = () => {
+    if (!dress) return;
+    for (const ob of dress.obstacles) obstacles.splice(obstacles.indexOf(ob), 1);
+    releaseTree(dress.group);
+    dress = null;
+  };
+  const wear = async (want: SeasonId | null) => {
+    if (want === season) return;
+    season = want;
+    const mod = want ? await retryImport(() => import('./season')) : null;
+    if (gone || season !== want) return; // left the island, or changed again while the code was coming
+    undress();
+    const l = mod && want ? mod.seasonLook(want, islandId) : null;
+    delete grass.userData.fullMaterial;
+    grass.material = lawnMaterial(l?.ground ?? look.grass);
+    const c = new Color();
+    const crownGeo = (leavesMesh as Mesh | null)?.geometry;
+    const cc = crownGeo?.getAttribute('color');
+    if (crownGeo && cc && ownCrown) {
+      const up = crownGeo.getAttribute('normal');
+      const base = new Color(look.crown);
+      const to = new Color(l?.crown ?? look.crown);
+      const snow = new Color('#ffffff');
+      for (let i = 0; i < cc.count; i++) {
+        // keep each leaf ball's own shade: only the colour under it changes
+        c.fromArray(ownCrown as Float32Array, i * 3);
+        if (l?.crown) {
+          const k = (c.r + c.g + c.b) / (base.r + base.g + base.b);
+          c.copy(to).multiplyScalar(k);
+        } else if (l) c.lerp(snow, Math.min(1, Math.max(0, (up.getY(i) - 0.1) * 2.4)));
+        cc.setXYZ(i, c.r, c.g, c.b);
+      }
+      cc.needsUpdate = true;
+    }
+    if (bushes.instanceColor && ownBush) {
+      for (let i = 0; i < bushes.count; i++) {
+        if (l) c.set(l.bush[i % l.bush.length] as string);
+        else c.fromArray(ownBush as Float32Array, i * 3);
+        bushes.setColorAt(i, c);
+      }
+      bushes.instanceColor.needsUpdate = true;
+    }
+    if (meadow.tufts.instanceColor && ownBlade) {
+      const to = l && new Color(l.blade);
+      for (let i = 0; i < meadow.tufts.count; i++) {
+        c.fromArray(ownBlade as Float32Array, i * 3);
+        if (to) c.lerp(to, 0.8);
+        meadow.tufts.setColorAt(i, c);
+      }
+      meadow.tufts.instanceColor.needsUpdate = true;
+    }
+    if (mod && want) {
+      const low = world.governor.tier === 'low';
+      dress = mod.createSeasonDress({
+        season: want,
+        // …and the places of decorations still to come
+        taken: [
+          ...bare,
+          ...obstacles,
+          ...DECOR.slice((islandId - 1) * DECOR_PER_ISLAND, islandId * DECOR_PER_ISLAND).map((id) => {
+            const [deg, r] = DECOR_SPOT[id];
+            const a = (deg * Math.PI) / 180;
+            return { x: Math.cos(a) * r, z: Math.sin(a) * r, r: DECOR_SIZE[id] };
+          }),
+        ],
+        portalAngles,
+        rng: createRng(`season-${islandId}-${want}`),
+        low,
+        calm: opts.reducedMotion,
+      });
+      root.add(dress.group);
+      obstacles.push(...dress.obstacles);
+      pruneShadowCasters(dress.group, SHADOW_MIN_R);
+      if (mirror) mirrorBig(dress.group, MIRROR_MIN_R);
+    }
+    world.applyMaterialTier();
+  };
+  let fire: Fireworks | null = null;
   const strollWorld: WanderWorld = { obstacles, edge: 5.7, body: 0.5, focus: null };
   const strollRng = createRng('friend-stroll');
   const stroll = initWander(strollWorld, strollRng, 2.4, 3.2);
@@ -959,6 +1054,18 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       });
       decorShown = meta.decor;
       friendSize = [0.75, 0.98, 1.25][meta.friendStage] ?? 0.75;
+      void wear(meta.season);
+    },
+    festival() {
+      friend.cheer(true);
+      world.particles.emit('sparkle', new Vector3(0, 3.1, 0), 40);
+      if (opts.reducedMotion) return;
+      void retryImport(() => import('./season')).then((mod) => {
+        if (gone) return;
+        if (fire) releaseTree(fire.mesh);
+        fire = mod.createFireworks(camPos);
+        root.add(fire.mesh);
+      });
     },
     feed() {
       friend.cheer(true);
@@ -1003,6 +1110,11 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       crown.scale.setScalar(1 + Math.sin(t * 1.3) * 0.015 + treeSpring.update(dt) * 0.05);
       land?.update(dt);
       city?.update(dt);
+      if (!opts.reducedMotion) dress?.update(t);
+      if (fire && !fire.update(dt)) {
+        releaseTree(fire.mesh);
+        fire = null;
+      }
       if (!opts.reducedMotion) {
         boat.position.y = -0.35 + Math.sin(t * 1.4) * 0.06;
         boat.rotation.x = Math.sin(t * 1.1) * 0.05;
@@ -1161,6 +1273,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       }
     },
     dispose() {
+      gone = true;
       if (world.currentGrade === grade) world.setGrade(null);
       land?.dispose();
       releaseTree(root);

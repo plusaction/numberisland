@@ -35,7 +35,13 @@ export const BALANCE = {
   trophies: { byStars: [1, 2, 3, 5] as const },
   // eight ranks of the first weeks, then six more for the long run (V2 R5 / D81); a rank is never lost
   ranks: [0, 10, 30, 60, 100, 160, 240, 350, 500, 700, 950, 1250, 1600, 2000] as const,
-  orbs: { festivalAt: 8 },
+  /**
+   * Orbs (= stars) that open an island's three festivals (V3 3.5). Two stars in every game (16 / 8) reach the
+   * second one everywhere; the third asks for a few three-star games, never for all of them. Design estimate.
+   */
+  orbs: {
+    festivalAt: { 1: [8, 14, 20], 2: [8, 14, 20], 3: [4, 7, 10] } as Record<1 | 2 | 3, readonly number[]>,
+  },
   medals: { twoStarMaxHints: 2, threeStarMaxWrong: 1 },
   round: { puzzles: 8 },
   /**

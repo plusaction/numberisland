@@ -1,6 +1,7 @@
 /** Valibot schema + migrations for saved profiles (SPEC §8.3). */
 import * as v from 'valibot';
 import { LEVEL_IDS, SKILLS } from '../../domain/edu/types';
+import { noFestivals } from '../../domain/festival';
 import { seedGrowth } from '../../domain/growth';
 import { allMaps, defaultProfile, PROFILE_VERSION, type Profile } from '../../domain/profile';
 import { STAGE_IDS } from '../../domain/stage/types';
@@ -9,6 +10,8 @@ const levelId = v.picklist(LEVEL_IDS);
 const skillId = v.picklist(SKILLS);
 const stageId = v.picklist(STAGE_IDS);
 const nonNeg = v.pipe(v.number(), v.minValue(0));
+const seasonNo = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3));
+const festival = v.object({ held: seasonNo, worn: seasonNo });
 const prob = v.pipe(v.number(), v.minValue(0), v.maxValue(1));
 
 const settings = v.object({
@@ -106,6 +109,7 @@ export const ProfileSchema = v.object({
       map: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(4)),
     }),
   ),
+  festivals: v.object({ 1: festival, 2: festival, 3: festival }),
   version: v.literal(PROFILE_VERSION),
 });
 
@@ -166,6 +170,8 @@ const MIGRATIONS: ((p: Raw, tzOffsetMin: number) => Raw)[] = [
   }),
   // v13 → v14 (V3 3.4): no map is promised yet (the first finished round promises one)
   (p) => ({ ...p, gift: null, version: 14 }),
+  // v14 → v15 (V3 3.5): no festival was held yet; the stars already won open them one by one on the island
+  (p) => ({ ...p, festivals: noFestivals(), version: 15 }),
 ];
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */

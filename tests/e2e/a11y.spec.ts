@@ -164,6 +164,10 @@ test('[S2] 괴물 도감 sheet: no serious axe violations, Tab stays inside, Esc
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
   await openTreasure(page);
+  await page.getByTestId('open-festival').click();
+  await expect(page.getByTestId('festival')).toBeVisible();
+  expect(await violations(page), 'festival').toEqual([]);
+  await page.keyboard.press('Escape');
   await page.getByTestId('open-dex').click();
   await expect(page.getByTestId('dex')).toBeVisible();
   expect(await violations(page), 'dex').toEqual([]);

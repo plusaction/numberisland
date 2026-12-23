@@ -195,6 +195,9 @@ export function ResultScreen({
               label={fmt(ko.result.newMap, { name: opened.name })}
             />
           )}
+          {outcome.newFestival && (
+            <Prize id="new-festival" tone="pink" at={at(1)} icon="🎆" label={ko.festival.opens} />
+          )}
           {outcome.newToy && (
             <Prize id="new-toy" tone="sun" at={at(1)} icon="🧸" label={ko.toys[outcome.newToy]} />
           )}
@@ -260,6 +263,12 @@ export function ResultScreen({
             <span className="sr-only">{ko.result.gems}</span>
             <span aria-hidden="true">🏆</span> +{outcome.trophies}
             <span className="sr-only">{ko.hub.trophies}</span>
+            {outcome.newOrbs > 0 && (
+              <span data-testid="new-orbs">
+                <span aria-hidden="true">🔮</span> +{outcome.newOrbs}
+                <span className="sr-only">{ko.festival.orb}</span>
+              </span>
+            )}
           </span>
           <Button onClick={() => store.getState().go('hub')} data-testid="to-hub">
             {ko.result.home}
