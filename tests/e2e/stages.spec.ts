@@ -215,6 +215,17 @@ test('[G7] keyboard H opens the hint panel; Escape closes it, then leaves the st
   await page.getByTestId('start').click();
   await page.getByTestId('go').click();
   await page.getByTestId('skip-tutorial').click();
+  // keys count from the moment the demo has let go of the stage
+  await page.waitForFunction(
+    () => {
+      const s = (
+        globalThis as { __stage?: { runtime: { locked: boolean }; info(): { acceptsInput: boolean } } }
+      ).__stage;
+      return !!s && !s.runtime.locked && s.info().acceptsInput;
+    },
+    null,
+    { timeout: 30_000 },
+  );
   await page.locator('body').press('KeyH');
   // the first frames of a stage are slow in this CPU-only browser; the key is handled on the next frame
   await expect(page.getByTestId('hint-panel')).toBeVisible({ timeout: 15_000 });
