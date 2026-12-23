@@ -119,9 +119,10 @@ for (const stage of [
     await expect(page.getByTestId('new-dex')).toHaveCount(1);
     // A5: the egg opens by itself, a next goal is named, and the day's first round promises tomorrow's map
     await expect(page.locator('[data-testid=new-dex][data-open]')).toHaveCount(1, { timeout: 20_000 });
-    await expect(page.getByTestId('new-gift')).toContainText('내일은');
+    await expect(page.getByTestId('new-gift')).toContainText('내일');
     // each new challenge badge brings a keyring (V3 3.2; one per badge for the first twenty)
-    const fresh = await page.locator('[data-testid=new-badges] > .badge').count();
+    const badges = page.getByTestId('new-badges');
+    const fresh = (await badges.count()) > 0 ? Number(await badges.getAttribute('data-n')) : 0;
     if (fresh > 0) await expect(page.getByTestId('new-keyrings')).toHaveAttribute('data-n', String(fresh));
     // the number tree: every skill that grew a leaf, a blossom or a fruit in this round is told (V3 3.3)
     const grew = await page.evaluate(
@@ -319,6 +320,11 @@ test('[fishing] tapping a fish puts its number into the goal sentence (user repo
   };
   await page.waitForFunction(() => (globalThis as unknown as Rt).__stage?.info().acceptsInput, null, {
     timeout: 120_000,
+  });
+  // the fish are on screen (on a busy machine the first frame can come after the rules are ready)
+  await page.waitForFunction(() => {
+    const rt = (globalThis as unknown as Rt).__stage.runtime;
+    return rt.state.puzzle.fish.every((f) => f.caught || rt.screenPos(f.id));
   });
   const t = await page.evaluate(() => {
     const st = (globalThis as unknown as Rt).__stage;

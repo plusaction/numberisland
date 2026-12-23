@@ -88,3 +88,9 @@ export async function openGrownUp(page: Page) {
   await page.getByTestId('parent-ok').click();
   await page.getByTestId('parent').waitFor({ timeout: 10_000 });
 }
+
+/** Open 🎁 내 보물 on the island (the tree, the dex and the bag live there, D102). */
+export async function openTreasure(page: Page) {
+  await page.getByTestId('open-treasure').click();
+  await page.getByTestId('treasure').waitFor({ timeout: 30_000 });
+}

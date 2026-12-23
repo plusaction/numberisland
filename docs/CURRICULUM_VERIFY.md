@@ -46,7 +46,7 @@
 | 숫자 낚시 | ⑤ | ADD_CARRY, SUB_BORROW, MISSING_TERM |
 | 슬라임 합체 | ⑤ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, COMPOSE_10 |
 | 이상한 자물쇠 방탈출 | ③ | MISSING_TERM, ADD_CARRY, THREE_TERM |
-| 피자 가게 둘이서 | ③ | ADD_CARRY, SUB_BORROW, RELATION |
+| 피자 가게 | ③ | ADD_CARRY, SUB_BORROW, RELATION |
 | 숫자 카드 배틀 | ⑤ | ADD_CARRY, SUB_NOBORROW, COMPARE_EXPR |
 | 정답 달리기 레이스 | ⑤ | ADD_CARRY, SUB_BORROW, SKIP_COUNT |
 | 개구리 징검다리 | ③ | SKIP_COUNT, COMPOSE_10, MISSING_TERM |

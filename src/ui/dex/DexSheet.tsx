@@ -17,7 +17,16 @@ import { useSheetKeys } from '../components/useSheetKeys';
 import { DexPortrait } from './DexPortrait';
 import { dexName } from './names';
 
-export function DexSheet({ store, onClose }: { store: GameStore; onClose(): void }) {
+export function DexSheet({
+  store,
+  onClose,
+  onPlay = onClose,
+}: {
+  store: GameStore;
+  onClose(): void;
+  /** "놀러 가기": straight to the island with that game picked. */
+  onPlay?(): void;
+}) {
   const profile = useStore(store, (s) => s.profile);
   const sheet = useRef<HTMLElement | null>(null);
   const closeKey = useRef<HTMLButtonElement | null>(null);
@@ -39,7 +48,7 @@ export function DexSheet({ store, onClose }: { store: GameStore; onClose(): void
     if (islandOf(store.getState().selected) !== isl) store.getState().sail(isl);
     store.getState().select(pick.stage);
     audio.play('ui.tap');
-    onClose();
+    onPlay();
   };
   return (
     <div

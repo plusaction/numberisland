@@ -82,7 +82,7 @@
     position: fixed;
     inset: 0;
     display: grid;
-    place-items: center;
+    place-items: safe center;
     padding: 1.5rem;
     overflow-y: auto; /* a tall result card on a short phone scrolls instead of being cut */
     background: color-mix(in oklab, var(--color-sand) 55%, transparent);
@@ -121,6 +121,8 @@
   .toy-btn {
     --key: var(--color-milk);
     --key-deep: color-mix(in oklab, var(--color-ink) 22%, var(--color-milk));
+    /* a key never gets narrower than its words (a squeezed row used to push the text out of the key) */
+    flex-shrink: 0;
     min-width: 4rem;
     min-height: 4rem;
     border: 0;
@@ -159,7 +161,7 @@
       0 4px 8px -6px color-mix(in oklab, var(--color-ink) 50%, transparent);
     transition-duration: 0.04s;
   }
-  :where(.seg-btn, .pill, .step-key, .meta-pill)[data-pressed] {
+  :where(.seg-btn, .pill, .step-key)[data-pressed] {
     transform: scale(0.93);
     filter: brightness(0.95);
     transition:
@@ -217,7 +219,7 @@
       opacity: 0.6;
       scale: 0.5;
     }
-    :where(.seg-btn, .pill, .step-key, .meta-pill)[data-pressed] {
+    :where(.seg-btn, .pill, .step-key)[data-pressed] {
       transform: none;
     }
   }
@@ -459,11 +461,6 @@
     font-size: 2.5rem;
     line-height: 1.05;
   }
-  .stage-group {
-    font-size: 1.05rem;
-    font-weight: 600;
-    color: color-mix(in oklab, var(--color-ink) 85%, transparent);
-  }
   .tag {
     border-radius: 999px;
     padding: 0.15rem 0.75rem;
@@ -542,22 +539,7 @@
   .map-next {
     opacity: 0.7;
   }
-  .map-prize {
-    background: color-mix(in oklab, var(--color-leaf) 55%, white);
-    box-shadow: 0 3px 0 var(--color-leaf-deep);
-    font-size: 1.3rem;
-  }
-  .map-again {
-    background: color-mix(in oklab, var(--color-sea) 25%, white);
-    box-shadow: 0 3px 0 color-mix(in oklab, var(--color-sea-deep) 60%, white);
-  }
-  .map-chip {
-    font-size: 1rem;
-  }
   @media (max-width: 640px) {
-    .map-chip {
-      display: none;
-    }
     .map-slot {
       width: 3rem;
       height: 3rem;
@@ -880,18 +862,6 @@
       opacity: 0;
     }
   }
-  .result-badges {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.4rem;
-    margin: 0.9rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .result-badges > .tag {
-    font-size: 1.15rem;
-  }
   /* the round's big one: a ribbon riding on top of the goal box */
   .finale-ribbon.bonus-ribbon {
     background: #ffd84d;
@@ -970,62 +940,7 @@
   .new-badges {
     align-items: center;
   }
-  .new-badges-title {
-    font-weight: 800;
-    font-size: 1.2rem;
-  }
   /* the long game on the island: today's adventure, the snack bag, the next decoration */
-  .hub-meta {
-    position: absolute;
-    top: 5.2rem;
-    left: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.45rem;
-    pointer-events: none;
-  }
-  .hub-meta > * {
-    pointer-events: auto;
-  }
-  .meta-pill {
-    gap: 0.45rem;
-    font-size: 1.15rem;
-    min-height: 2.8rem;
-    cursor: pointer;
-  }
-  p.meta-pill {
-    cursor: default;
-  }
-  .meta-quiet {
-    font-size: 1rem;
-    min-height: 2.2rem;
-    opacity: 0.92;
-  }
-  .meta-go {
-    padding: 0.05rem 0.55rem;
-    border-radius: 999px;
-    background: #ffc93c;
-    font-size: 1rem;
-    font-weight: 700;
-  }
-  .meta-ready {
-    box-shadow: 0 0 0 3px #ffc93c;
-  }
-  .daily-dots {
-    display: inline-flex;
-    gap: 0.25rem;
-  }
-  .daily-dot {
-    width: 0.8rem;
-    height: 0.8rem;
-    border-radius: 50%;
-    border: 2px solid var(--color-ink);
-    background: transparent;
-  }
-  .daily-on {
-    background: #22a654;
-  }
   .hub-note {
     position: absolute;
     top: 30%;
@@ -1545,21 +1460,6 @@
       visibility: hidden; /* gone for good: no invisible text left over the play field */
     }
   }
-  /* a monster-dex friend met this round (V3 3.1): its little portrait leads the ribbon */
-  .ribbon.dex-new {
-    display: flex;
-    width: fit-content;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 1.4rem;
-    padding: 0.2rem 1rem 0.2rem 0.4rem;
-    background: #a8ebd8;
-    box-shadow: 0 3px 0 #5fbfa4;
-  }
-  .ribbon.toy-prize {
-    font-size: 1.7rem;
-    padding: 0.3rem 1.1rem;
-  }
   /* a box waiting for its flying number: no drop-in animation of its own */
   .gt-await {
     animation: none;
@@ -1836,21 +1736,6 @@
       font-size: 1.15rem;
       padding: 0.2rem 0.75rem;
     }
-    .hub-meta {
-      top: 7rem;
-      left: 0.6rem;
-      right: 0.6rem;
-      flex-direction: row;
-      flex-wrap: wrap;
-      gap: 0.35rem;
-    }
-    .meta-pill {
-      font-size: 1rem;
-      min-height: 2.4rem;
-    }
-    .meta-quiet {
-      display: none;
-    }
     .hub-note {
       top: 16rem;
       font-size: 1.3rem;
@@ -2016,12 +1901,12 @@
  */
 @media (max-height: 540px) and (orientation: landscape) {
   html {
-    font-size: 62.5%;
+    font-size: 74%;
   }
 }
 @media (min-height: 541px) and (max-height: 680px) and (orientation: landscape) {
   html {
-    font-size: 80%;
+    font-size: 88%;
   }
 }
 
@@ -2053,8 +1938,7 @@
 /* phones held upright: hide what is shown elsewhere too, tighter spacing (short phones keep the ⚙ key clear) */
 @media (max-width: 640px) and (orientation: portrait) {
   .hub-card .badge-row,
-  .hub-card .ribbon,
-  .hub-card .stage-group {
+  .hub-card .ribbon {
     display: none;
   }
   .hub-card {
@@ -2647,24 +2531,6 @@
   .hub-overlay .res-cup {
     background: radial-gradient(circle at 35% 30%, #fff 0 12%, #ffe9a6 13% 40%, #ffc93c 100%);
   }
-  /* next rank: a chunky glossy bar on the dark capsule */
-  .hub-overlay .res-next {
-    padding-left: 1.1rem;
-    margin-left: 0;
-  }
-  .hub-overlay .res-next [role="progressbar"] > div:first-child {
-    height: 1.15rem;
-    background: var(--ui-cap-deep);
-    border: 2px solid rgb(255 255 255 / 0.55);
-    box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.35);
-  }
-  .hub-overlay .res-next [role="progressbar"] > div:first-child > div {
-    background: linear-gradient(180deg, #fff3b0 0%, #ffd24d 45%, #f2a900 100%);
-    box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.15);
-  }
-  .hub-overlay .res-next [role="progressbar"] > span {
-    font-family: var(--font-num);
-  }
   /* the 1·2·3 step band and the gear sit on the same thick frame */
   .hub-overlay .hub-top .step-picker {
     border: 3px solid var(--ui-line);
@@ -2690,55 +2556,6 @@
   }
   .hub-overlay .hub-gear:hover {
     transform: rotate(25deg);
-  }
-
-  /* ── quest list on the left: thick-rim tabs, the action chip is a little molded key ── */
-  .hub-overlay .meta-pill {
-    border: 3px solid var(--ui-line);
-    background: linear-gradient(180deg, #ffffff 0%, #eef6fb 100%);
-    box-shadow:
-      inset 0 -3px 0 rgb(27 53 80 / 0.1),
-      0 3px 0 var(--ui-line),
-      0 8px 14px -8px rgb(10 25 40 / 0.5);
-    padding-left: 0.6rem;
-  }
-  .hub-overlay .meta-pill.meta-quiet {
-    border-width: 2px;
-    box-shadow: 0 2px 0 var(--ui-line);
-    background: rgb(255 255 255 / 0.9);
-  }
-  .hub-overlay .meta-pill > span[aria-hidden="true"]:first-child {
-    display: grid;
-    place-items: center;
-    width: 2.1rem;
-    height: 2.1rem;
-    border-radius: 50%;
-    background: color-mix(in oklab, var(--color-sea) 22%, #fff);
-    border: 2px solid var(--ui-line);
-    font-size: 1.15rem;
-  }
-  .hub-overlay .meta-go {
-    padding: 0.1rem 0.7rem;
-    border: 2px solid var(--ui-line);
-    background: linear-gradient(180deg, #ffe58a, #ffc93c 60%, #f0ad0c);
-    box-shadow:
-      inset 0 2px 0 rgb(255 255 255 / 0.6),
-      0 2px 0 var(--ui-line);
-  }
-  .hub-overlay .meta-ready {
-    box-shadow:
-      0 0 0 3px #ffc93c,
-      0 3px 0 var(--ui-line),
-      0 8px 14px -8px rgb(10 25 40 / 0.5);
-  }
-  .hub-overlay .daily-dot {
-    width: 0.95rem;
-    height: 0.95rem;
-    background: #fff;
-    box-shadow: inset 0 2px 0 rgb(0 0 0 / 0.12);
-  }
-  .hub-overlay .daily-on {
-    background: radial-gradient(circle at 35% 30%, #b8f5c4, #22a654 70%);
   }
 
   /* ── info card: thick tray, a ribbon band on top in the zone's colour ── */
@@ -2775,13 +2592,6 @@
   }
   .hub-overlay .card-head[data-group="city"] {
     --head: #ffe08a;
-  }
-  .hub-overlay .card-head .stage-group {
-    display: inline-block;
-    padding: 0 0.6rem;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.7);
-    color: var(--color-ink);
   }
   .hub-overlay .card-head .stage-name {
     margin-top: 0.15rem;
@@ -2867,7 +2677,6 @@
 
   /* ── the island opens: pieces pop in, top first ── */
   .hub-overlay .hub-top > *,
-  .hub-overlay .hub-meta > *,
   .hub-overlay .hub-card,
   .hub-overlay .hub-arrows {
     animation: ui-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
@@ -2880,15 +2689,6 @@
   }
   .hub-overlay .hub-top > :nth-child(4) {
     animation-delay: 0.15s;
-  }
-  .hub-overlay .hub-meta > :nth-child(2) {
-    animation-delay: 0.08s;
-  }
-  .hub-overlay .hub-meta > :nth-child(3) {
-    animation-delay: 0.14s;
-  }
-  .hub-overlay .hub-meta > :nth-child(n + 4) {
-    animation-delay: 0.2s;
   }
   .hub-overlay .hub-card {
     animation-name: ui-rise;
@@ -2956,10 +2756,6 @@
     .hub-overlay .res-num {
       font-size: 1.25rem;
     }
-    .hub-overlay .res-next {
-      padding-left: 0.7rem;
-      margin-left: 0;
-    }
     .hub-overlay .hub-gear {
       width: 3rem;
       height: 3rem;
@@ -2972,18 +2768,6 @@
       padding: 0.6rem 1rem 0.5rem;
     }
     /* below the two rows of capsules, clear of the gear key */
-    .hub-overlay .hub-meta {
-      top: 8.9rem;
-    }
-    .hub-overlay .meta-pill {
-      padding-left: 0.4rem;
-      border-width: 2px;
-    }
-    .hub-overlay .meta-pill > span[aria-hidden="true"]:first-child {
-      width: 1.6rem;
-      height: 1.6rem;
-      font-size: 0.9rem;
-    }
     .hub-overlay .res-rank {
       font-size: 0.9rem;
       padding: 0 0.4rem;
@@ -3220,10 +3004,6 @@
     width: 88%;
     height: 88%;
   }
-  .dex-new .dex-portrait {
-    width: 2.6rem;
-    height: 2.6rem;
-  }
   .dex-name {
     font-family: var(--font-display);
     font-size: 1.6rem;
@@ -3315,11 +3095,6 @@
 
 /* V3 3.2 🎒 가방: a bag with six charms on it, then a shelf of forty keyrings */
 @layer components {
-  .meta-pair {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-  }
   .keyring {
     height: 100%;
     width: auto;
@@ -3330,30 +3105,6 @@
     font-size: 23px;
   }
   /* what this round added to the collections: side by side where there is room */
-  .prize-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.7rem;
-    margin-top: 1rem;
-  }
-  .prize-row:empty {
-    display: none;
-  }
-  .ribbon.key-new {
-    display: flex;
-    width: fit-content;
-    max-width: 100%;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 1.4rem;
-    padding: 0.3rem 1rem 0.3rem 0.7rem;
-    background: #ffe2a8;
-    box-shadow: 0 3px 0 #e2ac4d;
-  }
-  .key-new .keyring {
-    height: 3rem;
-  }
   .bag-view {
     position: relative;
     margin: 0.4rem auto 0;
@@ -3470,18 +3221,6 @@
     .bag-shelf {
       grid-template-columns: repeat(5, 1fr);
     }
-    .meta-pair {
-      gap: 0.3rem;
-    }
-    .hub-overlay .meta-pair > .meta-pill {
-      gap: 0.3rem;
-      padding: 0.2rem 0.5rem 0.2rem 0.35rem;
-      font-size: 0.95rem;
-    }
-    .hub-overlay .meta-pair .meta-go {
-      padding: 0.1rem 0.45rem;
-      font-size: 0.9rem;
-    }
   }
 }
 
@@ -3491,10 +3230,6 @@
     width: 3.5rem;
     height: 3.5rem;
     overflow: visible;
-  }
-  .tree-new .growth-icon {
-    width: 2.4rem;
-    height: 2.4rem;
   }
   .tree-body {
     display: grid;
@@ -3607,14 +3342,6 @@
     font-size: 1.35rem;
     font-weight: 900;
   }
-  .ribbon.tree-new {
-    background: #d6f3b6;
-    box-shadow: 0 3px 0 #8fc46a;
-  }
-  .ribbon.week-new {
-    background: #d5ecff;
-    box-shadow: 0 3px 0 #8fbfe6;
-  }
   @media (max-width: 640px) {
     .tree-body {
       grid-template-columns: minmax(0, 1fr);
@@ -3643,10 +3370,6 @@
     font-size: 1.1rem;
     font-weight: 700;
   }
-  .dex-new .egg-icon {
-    width: 2.6rem;
-    height: 2.6rem;
-  }
   .egg-shake {
     cursor: pointer;
   }
@@ -3673,10 +3396,6 @@
       padding-inline: 1rem;
     }
   }
-  .ribbon.gift-new {
-    background: #ffd9e4;
-    box-shadow: 0 3px 0 #ee9fb6;
-  }
   @keyframes egg-rock {
     0%,
     100% {
@@ -3696,5 +3415,381 @@
     to {
       transform: scale(1);
     }
+  }
+}
+
+/*
+ * D102 단순한 화면: the island keeps two counters, up to four big keys, one card with one start key. Everything is
+ * bigger and on solid white with ink text.
+ */
+@layer components {
+  .hub-dock {
+    position: absolute;
+    left: 1rem;
+    top: 5.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+  .dock-key {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.1rem;
+    width: 7.6rem;
+    min-height: 6.6rem;
+    padding: 0.4rem 0.3rem 0.5rem;
+    border: 3px solid var(--ui-line);
+    border-radius: 1.5rem;
+    background: linear-gradient(180deg, #ffffff 0%, #eef6fc 100%);
+    box-shadow:
+      inset 0 -5px 0 rgb(27 53 80 / 0.1),
+      0 5px 0 var(--ui-line),
+      0 12px 18px -8px rgb(10 25 40 / 0.55);
+    color: var(--color-ink);
+    cursor: pointer;
+    animation: ui-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .dock-key:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--ui-line);
+  }
+  .dock-key:focus-visible,
+  .treasure-tile:focus-visible {
+    outline: 4px solid var(--color-sun);
+    outline-offset: 3px;
+  }
+  .dock-icon {
+    font-size: 2.6rem;
+    line-height: 1.15;
+  }
+  .dock-label {
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    line-height: 1.1;
+    word-break: keep-all;
+    text-align: center;
+  }
+  .dock-says {
+    position: absolute;
+    top: -0.6rem;
+    right: -0.7rem;
+    min-width: 2.2rem;
+    padding: 0.05rem 0.5rem;
+    border: 3px solid var(--ui-line);
+    border-radius: 999px;
+    background: #ffd84d;
+    font-family: var(--font-num);
+    font-size: 1.15rem;
+    font-weight: 700;
+    text-align: center;
+  }
+  .hub-overlay .hub-gear {
+    margin-left: auto;
+  }
+  .card-stars {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+    margin-top: 0.8rem;
+  }
+  .card-stars .egg-line {
+    margin: 0;
+    font-size: 1.4rem;
+  }
+  .card-stars .egg-icon {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
+  .hub-overlay .card-start {
+    width: 100%;
+    margin-top: 1rem;
+    min-height: 5.4rem;
+    font-size: 2.4rem;
+  }
+  .hub-overlay .card-head .stage-name {
+    margin-top: 0;
+    word-break: keep-all;
+  }
+
+  /* ── getting ready ── */
+  /* a card taller than the window starts at its top instead of losing it */
+  .screen-center > .card {
+    margin-block: auto;
+  }
+  .intro-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    width: min(36rem, 100%);
+  }
+  .intro-card .title {
+    font-size: 2.6rem;
+    word-break: keep-all;
+  }
+  .intro-card .step-picker {
+    display: flex;
+    width: 100%;
+  }
+  .intro-card .step-key {
+    flex: 1 1 0;
+    min-height: 5rem;
+  }
+  .intro-card .step-key {
+    display: grid;
+    grid-template-columns: auto auto;
+    place-content: center;
+    align-items: center;
+    gap: 0 0.7rem;
+  }
+  .intro-card .step-num {
+    grid-row: span 2;
+    font-size: 1.9rem;
+  }
+  .intro-card .step-dots {
+    position: static;
+    justify-self: start;
+  }
+  .intro-card .step-eg {
+    font-size: 1.35rem;
+    opacity: 1;
+  }
+  .intro-card .map-row-wrap {
+    margin: 0;
+  }
+  .intro-card .map-row {
+    justify-content: space-between;
+  }
+  .intro-card .map-slot {
+    flex: 1 1 0;
+    height: 4.6rem;
+  }
+  .intro-card .map-icon {
+    font-size: 2rem;
+  }
+  .intro-card .map-caption {
+    font-size: 1.25rem;
+  }
+  .intro-card .map-next {
+    display: none;
+  }
+  .intro-card .badge-row {
+    margin: 0;
+    justify-content: center;
+  }
+  .intro-card .badge {
+    font-size: 1.15rem;
+  }
+  .intro-keys {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .intro-keys > :last-child {
+    flex: 1 1 auto;
+  }
+
+  /* ── 내 보물 ── */
+  .treasure-tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+  .treasure-tile {
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    padding: 1rem 0.4rem;
+    border: 3px solid #1b3550;
+    border-radius: 1.5rem;
+    background: linear-gradient(180deg, #ffffff, #eaf4fb);
+    box-shadow: 0 5px 0 #1b3550;
+    cursor: pointer;
+  }
+  .treasure-tile:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #1b3550;
+  }
+  .treasure-icon {
+    font-size: 3.6rem;
+    line-height: 1.1;
+  }
+  .treasure-name {
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+  }
+  .treasure-says {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .treasure-next {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 1.4rem;
+    font-size: 1.3rem;
+    font-weight: 700;
+  }
+  .treasure-next > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  /* ── result ── */
+  .result-card {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.8rem;
+    width: min(46rem, 100%);
+    text-align: center;
+  }
+  .result-speak {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+  }
+  .result-stars {
+    display: flex;
+    gap: 0.8rem;
+    font-size: 5.4rem;
+    line-height: 1;
+  }
+  .result-new {
+    font-family: var(--font-display);
+    font-size: 2.4rem;
+    line-height: 1.15;
+    word-break: keep-all;
+  }
+  .prizes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.8rem;
+  }
+  .prize {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 0.2rem;
+    width: 7.9rem;
+    min-height: 7.4rem;
+    padding: 0.5rem 0.4rem;
+    border: 3px solid #1b3550;
+    border-radius: 1.3rem;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    word-break: keep-all;
+  }
+  .egg-hatch {
+    display: flex;
+  }
+  .prize-icon {
+    display: grid;
+    place-items: center;
+    height: 3.6rem;
+    font-size: 2.6rem;
+    line-height: 1;
+  }
+  .prize-icon > svg {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+  .prize-mint {
+    background: #c6f3e6;
+  }
+  .prize-sun {
+    background: #ffe9a3;
+  }
+  .prize-leaf {
+    background: #dcf5c0;
+  }
+  .prize-peach {
+    background: #ffe0c2;
+  }
+  .prize-sky {
+    background: #d5ecff;
+  }
+  .prize-pink {
+    background: #ffdbe6;
+  }
+  .result-goal {
+    font-size: 1.5rem;
+    word-break: keep-all;
+  }
+  .result-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem 1rem;
+  }
+  .result-got {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-right: 0.6rem;
+    font-size: 1.6rem;
+    font-weight: 700;
+  }
+  @media (max-width: 640px) {
+    .hub-dock {
+      top: 4.6rem;
+      left: 0.6rem;
+      gap: 0.7rem;
+    }
+    .dock-key {
+      width: 5.6rem;
+      min-height: 5rem;
+    }
+    .dock-icon {
+      font-size: 1.9rem;
+    }
+    .dock-label {
+      font-size: 1.05rem;
+    }
+    .hub-overlay .card-start {
+      margin-top: 0.6rem;
+      min-height: 4.4rem;
+      font-size: 2rem;
+    }
+    .prize {
+      width: 5.6rem;
+      min-height: 6.4rem;
+      font-size: 1rem;
+    }
+    .prizes {
+      gap: 0.5rem;
+    }
+    .intro-card .step-key {
+      padding-inline: 0.3rem;
+      column-gap: 0.35rem;
+    }
+    .intro-card .step-eg {
+      font-size: 1.05rem;
+    }
+    .treasure-tiles {
+      gap: 0.5rem;
+    }
+    .treasure-name {
+      font-size: 1.25rem;
+    }
+  }
+}
+/* low windows: the zombie game's friend keeps left of the cards, the lift game's question right of the tower */
+@media (max-height: 680px) and (orientation: landscape) {
+  .stage-hud[data-stage="zombie"] > .say-bubble {
+    max-width: 30vw;
+    bottom: 6.6rem;
+  }
+  .stage-hud[data-stage="elevator"] > .hud-goal {
+    translate: 1.6rem 0;
   }
 }

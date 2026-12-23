@@ -7,7 +7,6 @@ export const BALANCE = {
     correct: 1,
     correctNoHint: 2,
     clearByStars: [10, 10, 20, 30] as const, // index = stars (0 → still 10 for finishing)
-    coopMultiplier: 1.5,
     oddFishBonus: 3,
     goldenFish: 2,
   },

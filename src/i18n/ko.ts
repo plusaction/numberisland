@@ -79,7 +79,7 @@ export const ko = {
     fishing: { name: '숫자 낚시', verb: '낚기' },
     slime: { name: '슬라임 합체', verb: '합치기' },
     escape: { name: '이상한 자물쇠 방탈출', verb: '풀기' },
-    pizza: { name: '피자 가게 둘이서', verb: '협동' },
+    pizza: { name: '피자 가게', verb: '배달' },
     cardbattle: { name: '숫자 카드 배틀', verb: '겨루기' },
     race: { name: '정답 달리기 레이스', verb: '달리기' },
     frog: { name: '개구리 징검다리', verb: '뛰기' },
@@ -98,7 +98,7 @@ export const ko = {
   groups: {
     block: '막고 부수기',
     collect: '모으고 맞추기',
-    together: '같이 하기',
+    together: '달리고 겨루기',
     rainbow: '무지개 섬',
     city: '구름 도시',
   },
@@ -121,6 +121,8 @@ export const ko = {
     skip: '건너뛰기',
     arrived: '{name} 도착!',
     boat: '배',
+    other: '다른 섬',
+    where: '어디로 갈까?',
     whale: '고래',
     dolphin: '돌고래',
     whaleTap: '고래를 눌러 봐!',
@@ -183,7 +185,8 @@ export const ko = {
     newThing: '새로 해낸 것',
     nextGoal: '다음 목표',
     coins: '+{n} 보석',
-    best: '최고 {n}연속!',
+    best: '{n}연속!',
+    newMap: '새 맵: {name}',
     gems: '보석',
     trophies: '+{n} 트로피',
     newToy: '새 장난감: {toy}!',
@@ -294,6 +297,8 @@ export const ko = {
     yes: '좋아, 쉽게!',
     no: '그대로 할래',
   },
+  /** Everything collected, in one sheet (D102). */
+  treasure: { title: '내 보물' },
   /** Tomorrow's present (V3 3.4): a promised map that waits however long it takes. */
   tomorrow: {
     pill: '내일: {name}',
@@ -345,7 +350,7 @@ export const ko = {
     progress: '{n}/{all}',
     go: '가 보기',
     done: '도장 꾹! 오늘 모험 끝',
-    stamped: '📅 오늘의 모험 도장 꾹!',
+    stamped: '도장 꾹!',
     stamps: '도장 {n}개',
   },
   cheer: {
@@ -562,8 +567,7 @@ export const ko = {
     count: '{n}/{all}명',
     newFriend: '새 친구: {name}!',
     /** The next guest's egg (V3 3.4): hatches after finished rounds, never by the clock. */
-    egg: '알: {n}판 더 하면 나와요',
-    eggDone: '친구를 다 만났어요',
+    eggShort: '{n}판 더!',
     hatching: '알이 움직여요!',
     locked: '{n}판 더 하면 만나요',
     allMet: '모두 모았어요!',
@@ -628,8 +632,9 @@ export const ko = {
     now: '이번 주 {n}문제 해냈어!',
     start: '한 문제만 맞혀도 자라요',
     grew: ['', '{skill}에 잎이 났어요!', '{skill}에 꽃이 폈어요!', '{skill}에 열매가 열렸어요!'],
+    grewShort: ['', '잎이 났어요!', '꽃이 폈어요!', '열매가 열렸어요!'],
     grewMany: '나무가 자랐어요!',
-    beat: '지난주의 나를 넘었어!',
+    beat: '지난주보다 더!',
     close: '닫기',
   },
   achievements: {

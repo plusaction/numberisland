@@ -1,14 +1,12 @@
 /** Hub overlay (SPEC §10): info card, stage arrows, next-reward bar, coins/trophies, random adventure. */
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { type ButtonHTMLAttributes, lazy, type Ref, Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { useWorld } from '../../app/WorldHost';
 import type { GameStore } from '../../application/stores/game';
-import { stageBadges } from '../../domain/badges';
 import { BALANCE } from '../../domain/balance';
-import { DEX, dexOpen, eggOf } from '../../domain/dex/dex';
+import { eggOf } from '../../domain/dex/dex';
 import { growthSkills, growthStage } from '../../domain/growth';
 import { boatRoutes, islandOpen, islandProgress } from '../../domain/islands';
-import { KEYRINGS, keyringsOpen } from '../../domain/keyrings';
 import {
   DECOR,
   DECOR_PER_ISLAND,
@@ -18,13 +16,11 @@ import {
   decorOpen,
   feedFriend,
   friendStage,
-  nextDecorAt,
   snacksLeft,
 } from '../../domain/meta';
 import type { MapGift, Profile } from '../../domain/profile';
-import { rankFor, recommendedStage } from '../../domain/progression/progression';
+import { rankFor } from '../../domain/progression/progression';
 import { dayDone, restDue } from '../../domain/rest';
-import { STAGE_SKILLS } from '../../domain/stage/catalog';
 import {
   ISLAND_STAGES,
   type IslandId,
@@ -32,7 +28,6 @@ import {
   PLAYABLE,
   STAGE_GROUP,
   STAGE_IDS,
-  STAGE_STEP_CAP,
   type StageId,
 } from '../../domain/stage/types';
 import { giftDue, giftStands, openGift } from '../../domain/tomorrow';
@@ -43,12 +38,10 @@ import type { Store } from '../../infra/storage/store';
 import { createIsland, type IslandController, type IslandMeta } from '../../scenes/island/island';
 import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
-import { ProgressBar } from '../components/ProgressBar';
 import { SpeakButton } from '../components/SpeakButton';
 import { Stars } from '../components/Stars';
-import { StepPicker } from '../components/StepPicker';
 import { EggIcon } from '../dex/EggIcon';
-import { MapRow } from '../hud/MapRow';
+import type { TreasureId } from '../hud/TreasureSheet';
 import { mapName } from '../mapName';
 
 /** The monster dex is fetched when its key is first pressed — not in the first bundle. */
@@ -64,6 +57,11 @@ const BagSheet = lazy(() =>
 /** And the number tree with last week's me (V3 3.3). */
 const TreeSheet = lazy(() =>
   retryImport(() => import('../growth/TreeSheet')).then((m) => ({ default: m.TreeSheet })),
+);
+
+/** Everything collected, behind one key (D102). */
+const TreasureSheet = lazy(() =>
+  retryImport(() => import('../hud/TreasureSheet')).then((m) => ({ default: m.TreasureSheet })),
 );
 
 /** The settings and the boat crossing: not on the first screen either, but warmed up once the island is up. */
@@ -135,11 +133,20 @@ export function HubScreen({
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dexShown, setDexShown] = useState(false);
-  const dexKey = useRef<HTMLButtonElement | null>(null);
   const [bagShown, setBagShown] = useState(false);
-  const bagKey = useRef<HTMLButtonElement | null>(null);
   const [treeShown, setTreeShown] = useState(false);
-  const treeKey = useRef<HTMLButtonElement | null>(null);
+  /** The treasure sheet: closed, just opened, or opened again when the child leaves one of its sheets. */
+  const [treasure, setTreasure] = useState<false | 'new' | TreasureId>(false);
+  const treasureKey = useRef<HTMLButtonElement | null>(null);
+  /** The tree on the island opens its sheet directly: closing that one goes back to the island. */
+  const treeFromIsland = useRef(false);
+  /** Two islands to sail to: ask which one. */
+  const [whereTo, setWhereTo] = useState(false);
+  const boatKey = useRef<HTMLButtonElement | null>(null);
+  const stay = () => {
+    setWhereTo(false);
+    boatKey.current?.focus();
+  };
   // while the settings sheet is open the island ignores keys and taps
   const gearRef = useRef<HTMLButtonElement | null>(null);
   // back on the island after a while of play: suggest resting the eyes (never blocks, nothing counts down)
@@ -153,7 +160,15 @@ export function HubScreen({
     return restDue(performance.now(), restSince, p?.settings.restMinutes ?? 0) ? 'eyes' : false;
   });
   const sheetRef = useRef(false);
-  sheetRef.current = settingsOpen || dexShown || bagShown || treeShown || quiet || trip !== null;
+  sheetRef.current =
+    settingsOpen ||
+    dexShown ||
+    bagShown ||
+    treeShown ||
+    treasure !== false ||
+    whereTo ||
+    quiet ||
+    trip !== null;
   /** A short cheer line over the island (fed, grew, new decoration). */
   const [note, setNote] = useState<{ key: number; text: string } | null>(null);
   const noteTimer = useRef(0);
@@ -181,10 +196,16 @@ export function HubScreen({
   /** The boat: sail to the other island when it is open, else say how it opens (no pressure, no timer). */
   const boat = (pick?: IslandId) => {
     const p = store.getState().profile;
-    if (!p || sheetRef.current) return;
+    if (!p || (sheetRef.current && !pick)) return;
     const here = islandOf(store.getState().selected);
-    // the 3D boat and the B key take the first route; each top-bar key names its own island
-    const to: IslandId = pick ?? boatRoutes(p, here)[0]?.to ?? (here === 1 ? 2 : 1);
+    const ways = boatRoutes(p, here);
+    // the 3D boat and the boat key do the same: straight away with one route, else ask where to
+    if (!pick && ways.length > 1) {
+      audio.play('ui.tap');
+      setWhereTo(true);
+      return;
+    }
+    const to: IslandId = pick ?? ways[0]?.to ?? (here === 1 ? 2 : 1);
     if (!islandOpen(p, to)) {
       const prog = islandProgress(p, to);
       say(
@@ -218,6 +239,7 @@ export function HubScreen({
       onTree: () => {
         if (sheetRef.current) return;
         audio.play('ui.tap');
+        treeFromIsland.current = true;
         setTreeShown(true);
       },
       island: islandOf(store.getState().selected),
@@ -307,20 +329,11 @@ export function HubScreen({
   if ((globalThis as { __crashUi?: boolean }).__crashUi) throw new Error('test crash');
   const stat = profile.stageStats[selected];
   const playable = PLAYABLE.includes(selected);
-  /** Stages one can start on this island (the other island's are a boat ride away). */
-  const here = PLAYABLE.filter((s) => islandOf(s) === island);
-  const rec = recommendedStage(profile, STAGE_SKILLS, here.length ? here : PLAYABLE);
   const rank = rankFor(profile.trophies.total);
-  const nextNeed = BALANCE.ranks[rank + 1];
   const step = (d: 1 | -1) => {
     const i = ORDER.indexOf(selected);
     // ▶ picks the portal on the right of the screen (ORDER goes right-to-left as seen from outside)
     store.getState().select(ORDER[(i - d + ORDER.length) % ORDER.length] as StageId);
-  };
-  const random = () => {
-    const options = here.filter((s) => s !== selected);
-    const pick = options[Math.floor(Math.random() * options.length)] ?? selected;
-    store.getState().select(pick);
   };
   const name = ko.stages[selected].name;
   const tz = new Date().getTimezoneOffset();
@@ -333,20 +346,20 @@ export function HubScreen({
   const courseDone = dailyDone(course, profile, today, tz);
   const courseNext = course.find((_, i) => !courseDone[i]);
   const snacks = snacksLeft(profile);
-  const decorNext = nextDecorAt(profile.economy.coins);
-  const decorNextId = DECOR[opened];
-  const badges = stageBadges(profile.badges, selected);
+  const doneCount = courseDone.filter(Boolean).length;
+  const routes = boatRoutes(profile, island);
+  const route = routes[0];
+  const sail = islandProgress(profile, route?.to ?? island);
   const egg = eggOf(stat.plays);
   const gift = profile.gift && giftStands(profile) ? mapName(profile.gift) : '';
   // one card at a time: rest first, then the easier offer, the boats, and last the present
-  const calm = !rest && !easier && !trip;
+  const calm = !rest && !easier && !trip && !whereTo;
   const boat3 = calm && island === 2 && !profile.island3Seen && islandOpen(profile, 3);
   const boat2 = calm && island === 1 && !profile.island2Seen && islandOpen(profile, 2);
 
   return (
     <div className="hub-overlay" data-testid="hub" data-calm={reducedMotion || undefined}>
       <header className="hub-top">
-        <StepPicker store={store} />
         <div className="pill res-pill" data-testid="coins">
           <span className="res-icon res-gem">
             <GemIcon />
@@ -362,14 +375,6 @@ export function HubScreen({
           <span className="sr-only">{ko.hub.trophies}</span>
           <span className="res-rank">{ko.ranks[rank]}</span>
         </div>
-        {nextNeed !== undefined && (
-          <div className="pill res-pill res-next" data-testid="next-reward">
-            {/* narrow phones: the bar alone (with its aria label) leaves room for the ⚙ key on this row */}
-            <span className="text-base max-[420px]:hidden">{ko.hub.nextReward}</span>
-            <ProgressBar value={profile.trophies.total} max={nextNeed} label={ko.hub.nextReward} />
-            <span className="text-base">{ko.ranks[rank + 1]}</span>
-          </div>
-        )}
         {store.getState().storageWarning && <div className="pill text-base">{ko.hub.storageWarning}</div>}
         <button
           type="button"
@@ -382,113 +387,54 @@ export function HubScreen({
           <span aria-hidden="true">⚙️</span>
         </button>
       </header>
-      <aside className="hub-meta" aria-label={ko.daily.title}>
-        {boatRoutes(profile, island).map((r, i) => (
-          <IslandPill key={r.to} profile={profile} to={r.to} first={i === 0} onClick={() => boat(r.to)} />
-        ))}
-        <button
-          type="button"
-          className="pill meta-pill"
+      <aside className="hub-dock">
+        <DockKey
+          icon={route && !route.open ? '🔒' : '⛵'}
+          label={routes.length > 1 || !route ? ko.islands.other : (ko.islands.names[route.to - 1] ?? '')}
+          says={route && !route.open ? fmt(ko.daily.progress, { n: sail.done, all: sail.need }) : ''}
+          data-testid="boat"
+          ref={boatKey}
+          data-to={route?.to}
+          data-open={route?.open}
+          data-done={sail.done}
+          onClick={() => boat()}
+        />
+        <DockKey
+          icon="🧭"
+          label={ko.daily.title}
+          says={courseNext ? fmt(ko.daily.progress, { n: doneCount, all: course.length }) : '✓'}
           data-testid="daily"
-          data-done={courseDone.filter(Boolean).length}
+          data-done={doneCount}
           onClick={() => {
-            if (!courseNext) return;
+            if (!courseNext) {
+              say(ko.daily.done);
+              return;
+            }
             if (islandOf(courseNext) !== island) store.getState().sail(islandOf(courseNext));
             store.getState().select(courseNext);
           }}
-        >
-          <span aria-hidden="true">📅</span>
-          <span className="meta-text">{courseNext ? ko.daily.title : ko.daily.done}</span>
-          <span className="daily-dots" aria-hidden="true">
-            {course.map((s, i) => (
-              <span key={s} className={courseDone[i] ? 'daily-dot daily-on' : 'daily-dot'} />
-            ))}
-          </span>
-          <span className="sr-only">
-            {fmt(ko.daily.progress, { n: courseDone.filter(Boolean).length, all: course.length })}
-          </span>
-          {courseNext && <span className="meta-go">{ko.stages[courseNext].name} ▶</span>}
-        </button>
-        <div className="meta-pair">
-          <button
-            type="button"
-            className={`pill meta-pill ${snacks > 0 ? 'meta-ready' : ''}`}
+        />
+        <DockKey
+          icon="🎁"
+          label={ko.treasure.title}
+          data-testid="open-treasure"
+          ref={treasureKey}
+          onClick={() => {
+            if (sheetRef.current) return;
+            setTreasure('new');
+          }}
+        />
+        {/* only while there is something to give */}
+        {snacks > 0 && (
+          <DockKey
+            icon="🍪"
+            label={ko.friend.feed}
+            says={String(snacks)}
             data-testid="feed"
             data-snacks={snacks}
             data-fed={profile.friendFed}
             onClick={feed}
-          >
-            <span aria-hidden="true">🍪</span>
-            <span className="meta-text">{fmt(ko.friend.bag, { n: snacks })}</span>
-            <span className="meta-go">{ko.friend.feed}</span>
-          </button>
-          <button
-            type="button"
-            className="pill meta-pill"
-            data-testid="open-tree"
-            data-growth={growth}
-            ref={treeKey}
-            onClick={() => {
-              if (sheetRef.current) return;
-              audio.play('ui.tap');
-              setTreeShown(true);
-            }}
-          >
-            <span aria-hidden="true">🌳</span>
-            <span className="meta-text">{ko.tree.open}</span>
-            <span className="meta-go">{treeLine(growth)}</span>
-          </button>
-        </div>
-        <div className="meta-pair">
-          <button
-            type="button"
-            className="pill meta-pill"
-            data-testid="open-dex"
-            ref={dexKey}
-            onClick={() => {
-              if (sheetRef.current) return;
-              audio.play('ui.tap');
-              setDexShown(true);
-            }}
-          >
-            <span aria-hidden="true">📖</span>
-            <span className="meta-text">{ko.dex.open}</span>
-            <span className="meta-go">
-              {fmt(ko.dex.count, { n: dexOpen(profile.stageStats).length, all: DEX.length })}
-            </span>
-          </button>
-          <button
-            type="button"
-            className="pill meta-pill"
-            data-testid="open-bag"
-            ref={bagKey}
-            onClick={() => {
-              if (sheetRef.current) return;
-              audio.play('ui.tap');
-              setBagShown(true);
-            }}
-          >
-            <span aria-hidden="true">🎒</span>
-            <span className="meta-text">{ko.bag.open}</span>
-            <span className="meta-go">
-              {fmt(ko.bag.count, { n: keyringsOpen(profile.badges.length).length, all: KEYRINGS.length })}
-            </span>
-          </button>
-        </div>
-        <p className="pill meta-pill meta-quiet" data-testid="decor-next">
-          {decorNext !== null && decorNextId
-            ? fmt(ko.decor.next, { n: decorNext, name: ko.decor.names[decorNextId] })
-            : ko.decor.all}
-        </p>
-        {gift && (
-          <p className="pill meta-pill meta-quiet" data-testid="tomorrow">
-            🎁 {fmt(ko.tomorrow.pill, { name: gift })}
-          </p>
-        )}
-        {profile.stamps.length > 0 && (
-          <p className="pill meta-pill meta-quiet" data-testid="stamps">
-            📅 {fmt(ko.daily.stamps, { n: profile.stamps.length })}
-          </p>
+          />
         )}
       </aside>
       {note && (
@@ -620,14 +566,68 @@ export function HubScreen({
           />
         </Suspense>
       )}
+      {whereTo && !trip && (
+        <div
+          className="rest-card card"
+          role="dialog"
+          aria-label={ko.islands.where}
+          data-testid="where-to"
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            stay();
+          }}
+        >
+          <p className="stage-name">⛵ {ko.islands.where}</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-3">
+            {routes.map((r, i) => (
+              <Button
+                key={r.to}
+                autoFocus={i === 0}
+                tone={r.open ? 'primary' : 'secondary'}
+                data-testid={`sail-${r.to}`}
+                onClick={() => {
+                  setWhereTo(false);
+                  boat(r.to);
+                }}
+              >
+                {r.open ? ko.islands.icons[r.to - 1] : '🔒'} {ko.islands.names[r.to - 1]}
+              </Button>
+            ))}
+            <Button onClick={stay}>{ko.dex.close}</Button>
+          </div>
+        </div>
+      )}
+      {treasure && (
+        <Suspense fallback={null}>
+          <TreasureSheet
+            store={store}
+            treeSays={treeLine(growth)}
+            growth={growth}
+            from={treasure === 'new' ? null : treasure}
+            onPick={(id) => {
+              audio.play('ui.tap');
+              setTreasure(false);
+              if (id === 'dex') setDexShown(true);
+              else if (id === 'bag') setBagShown(true);
+              else setTreeShown(true);
+            }}
+            onClose={() => {
+              setTreasure(false);
+              treasureKey.current?.focus();
+            }}
+          />
+        </Suspense>
+      )}
       {dexShown && (
         <Suspense fallback={null}>
           <DexSheet
             store={store}
             onClose={() => {
               setDexShown(false);
-              dexKey.current?.focus();
+              setTreasure('dex');
             }}
+            onPlay={() => setDexShown(false)}
           />
         </Suspense>
       )}
@@ -637,7 +637,7 @@ export function HubScreen({
             store={store}
             onClose={() => {
               setBagShown(false);
-              bagKey.current?.focus();
+              setTreasure('bag');
             }}
           />
         </Suspense>
@@ -648,7 +648,8 @@ export function HubScreen({
             store={store}
             onClose={() => {
               setTreeShown(false);
-              treeKey.current?.focus();
+              if (!treeFromIsland.current) setTreasure('tree');
+              treeFromIsland.current = false;
             }}
           />
         </Suspense>
@@ -670,83 +671,30 @@ export function HubScreen({
       <section className="hub-card card" aria-live="polite" data-testid="info-card" data-stage={selected}>
         <div className="card-head flex items-start justify-between gap-3" data-group={STAGE_GROUP[selected]}>
           <div>
-            <p className="stage-group">{ko.groups[STAGE_GROUP[selected]]}</p>
             <h2 className="stage-name">{name}</h2>
           </div>
           <SpeakButton text={name} />
         </div>
-        {rec === selected && <p className="ribbon">{ko.hub.recommended}</p>}
-        {/* the island is on ④/⑤ but this stage is built for up to ③: say so instead of surprising the child */}
-        {playable && profile && profile.settings.numberStep > STAGE_STEP_CAP[selected] && (
-          <p className="tag step-cap" data-testid="step-cap">
-            {fmt(ko.hub.stepCap, { n: STAGE_STEP_CAP[selected] })}
-          </p>
-        )}
-        {/* phones: the card stays short so the picked portal shows above it */}
-        <div className="mt-2 flex flex-wrap gap-2 max-sm:hidden">
-          {STAGE_SKILLS[selected].slice(0, 3).map((k) => (
-            <span key={k} className="tag">
-              {ko.skills[k]}
+        <div className="card-stars">
+          <Stars n={stat.stars} />
+          {egg && (
+            <span className="egg-line" data-testid="egg" data-left={egg.left}>
+              <EggIcon cracks={egg.cracks} />
+              {fmt(ko.dex.eggShort, { n: egg.left })}
             </span>
-          ))}
+          )}
         </div>
-        {/* a game still being built shows only its name and "coming soon" — no stars, medals or maps yet (D69) */}
-        {playable && (
-          <>
-            <div className="mt-3 flex items-center gap-4">
-              <Stars n={stat.stars} />
-              {stat.plays > 0 && (
-                <span className="text-lg">
-                  {ko.hub.best}: {fmt(ko.hub.bestValue, { n: stat.bestCorrect })}
-                </span>
-              )}
-            </div>
-            <p className="egg-line" data-testid="egg" data-left={egg?.left ?? 0}>
-              {egg ? (
-                <>
-                  <EggIcon cracks={egg.cracks} />
-                  {fmt(ko.dex.egg, { n: egg.left })}
-                </>
-              ) : (
-                <>
-                  <span aria-hidden="true">📖</span> {ko.dex.eggDone}
-                </>
-              )}
-            </p>
-            <ul className="badge-row" aria-label={ko.badges.title} data-testid="badges">
-              {badges.map((b) => {
-                const label = b.kind === 'special' ? ko.badges.special[selected] : ko.badges.kinds[b.kind];
-                return (
-                  <li key={b.id} className={b.owned ? 'badge badge-on' : 'badge'} data-owned={b.owned}>
-                    <span aria-hidden="true">{b.owned ? ko.badges.icons[b.kind] : '○'}</span>
-                    {label}
-                    {!b.owned && <span className="sr-only"> ({ko.badges.locked})</span>}
-                  </li>
-                );
-              })}
-            </ul>
-            <MapRow store={store} stage={selected} />
-            <p className="mt-1 text-lg max-sm:hidden">
-              {fmt(ko.hub.rewardHint, { n: BALANCE.trophies.byStars[3] })}
-            </p>
-          </>
-        )}
         {playable ? (
-          <div className="mt-4 flex items-center gap-3 max-sm:gap-2">
-            <Button
-              tone="primary"
-              big
-              autoFocus
-              className="max-sm:px-3 max-sm:text-[1.7rem]"
-              data-testid="start"
-              onClick={() => store.getState().go('intro')}
-            >
-              {ko.hub.start}
-            </Button>
-            <Button tone="sea" className="max-sm:px-3 max-sm:text-[1.2rem]" onClick={random}>
-              {ko.hub.random}
-            </Button>
-          </div>
+          <Button
+            tone="primary"
+            big
+            autoFocus
+            className="card-start"
+            data-testid="start"
+            onClick={() => store.getState().go('intro')}
+          >
+            {ko.hub.start}
+          </Button>
         ) : (
           <p className="mt-4 text-2xl font-bold" data-testid="soon">
             {ko.hub.soon}
@@ -773,43 +721,26 @@ export function HubScreen({
   );
 }
 
-/** The top-bar boat key: where it goes, or how many first-island games are done until it can (D64). */
-function IslandPill({
-  profile,
-  to,
-  first,
-  onClick,
+/** One big key at the island's left edge: a picture, a word or two, and a small count when there is one. */
+function DockKey({
+  icon,
+  label,
+  says = '',
+  ...rest
 }: {
-  profile: Profile;
-  to: IslandId;
-  /** The first route keeps the plain `boat` test id (the 3D boat and the B key go there too). */
-  first: boolean;
-  onClick(): void;
-}) {
-  const open = islandOpen(profile, to);
-  const prog = islandProgress(profile, to);
+  icon: string;
+  label: string;
+  says?: string;
+  ref?: Ref<HTMLButtonElement>;
+} & ButtonHTMLAttributes<HTMLButtonElement> &
+  Record<`data-${string}`, unknown>) {
   return (
-    <button
-      type="button"
-      className={`pill meta-pill island-pill${open ? ' island-open' : ''}`}
-      data-testid={first ? 'boat' : `boat-${to}`}
-      data-to={to}
-      data-open={open}
-      data-done={prog.done}
-      onClick={onClick}
-    >
-      <span aria-hidden="true">{open ? '⛵' : '🔒'}</span>
-      <span className="island-name">
-        {to === 3 ? ko.islands.to3 : to === 2 ? ko.islands.to2 : ko.islands.to1}
+    <button type="button" className="dock-key" {...rest}>
+      <span className="dock-icon" aria-hidden="true">
+        {icon}
       </span>
-      {!open && (
-        <span className="daily-dots" aria-hidden="true">
-          {ISLAND_STAGES[(to - 1) as IslandId].map((s) => (
-            <span key={s} className={profile.stageStats[s].plays > 0 ? 'daily-dot daily-on' : 'daily-dot'} />
-          ))}
-        </span>
-      )}
-      {!open && <span className="sr-only">{fmt(ko.islands.progress, { n: prog.done, all: prog.need })}</span>}
+      <span className="dock-label">{label}</span>
+      {says && <span className="dock-says">{says}</span>}
     </button>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors, openGrownUp, startFresh, throughPlacement, url } from './helpers';
+import { collectErrors, openGrownUp, openTreasure, startFresh, throughPlacement, url } from './helpers';
 
 test('[G7] hub: 8 portals selectable by keyboard, info card + medals, intro and back', async ({
   page,
@@ -16,7 +16,10 @@ test('[G7] hub: 8 portals selectable by keyboard, info card + medals, intro and 
   }
   expect(seen.size).toBe(8);
   await expect(card.getByRole('img', { name: /별 0개/ })).toBeVisible();
+  await openTreasure(page);
   await expect(page.getByTestId('next-reward')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('open-treasure')).toBeFocused();
   // every stage is built now: each one offers its start key (no "준비 중" left)
   await page
     .getByRole('button', { name: '좀비 숫자 막기', exact: true })
@@ -130,7 +133,7 @@ test('[G7] dragging the island turns it and settles on the portal now in front; 
   const vp = page.viewportSize() ?? { width: 1280, height: 800 };
   const y = vp.height * 0.3;
   // a tap on empty sea keeps the selection
-  await page.mouse.click(vp.width * 0.04, vp.height * 0.5);
+  await page.mouse.click(vp.width * 0.04, vp.height * 0.92);
   await expect(card).toHaveAttribute('data-stage', before ?? '');
   // drag a third of the screen to the right
   await page.mouse.move(vp.width * 0.3, y);
@@ -153,13 +156,17 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
   await expect(page.getByTestId('hub')).toBeVisible();
-  // three badge slots per stage, none owned yet
-  await expect(page.locator('[data-testid=badges] > li')).toHaveCount(3);
-  await expect(page.locator('[data-testid=badges] > li[data-owned=true]')).toHaveCount(0);
-  // no snack: feeding changes nothing
+  // no snack: no key to feed with
   const feed = page.getByTestId('feed');
-  await feed.click();
-  await expect(feed).toHaveAttribute('data-fed', '0');
+  await expect(feed).toHaveCount(0);
+  /** Undefined for a moment right after a reload (the store is not there yet). */
+  const fed = () =>
+    page.evaluate(() => {
+      const w = globalThis as unknown as {
+        __store?: { getState(): { profile?: { friendFed: number } } };
+      };
+      return w.__store?.getState().profile?.friendFed;
+    });
   // give two snacks and a badge the way a finished round would
   await page.evaluate(() => {
     const st = (
@@ -170,11 +177,12 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
     const p = st.profile as unknown as { economy: { snacks: number }; badges: string[] };
     st.setProfile({ ...p, economy: { ...p.economy, snacks: 2 }, badges: ['bomb.noHint'] });
   });
+  await expect(feed).toHaveAttribute('data-snacks', '2');
   await feed.click();
+  await expect(feed).toHaveAttribute('data-snacks', '1');
   await feed.click();
-  await feed.click();
-  await expect(feed).toHaveAttribute('data-fed', '2');
-  await expect(feed).toHaveAttribute('data-snacks', '0');
+  await expect(feed).toHaveCount(0);
+  expect(await fed()).toBe(2);
   // today's adventure points at a stage; pressing it selects that stage
   const daily = page.getByTestId('daily');
   await expect(daily).toHaveAttribute('data-done', '0');
@@ -186,6 +194,9 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
       .getState()
       .select('bomb'),
   );
+  // three badge slots per stage on the getting-ready card, one of them won
+  await page.getByTestId('start').click();
+  await expect(page.locator('[data-testid=badges] > li')).toHaveCount(3);
   await expect(page.locator('[data-testid=badges] > li[data-owned=true]')).toHaveCount(1);
   // fed count survives a reload (wait for the write itself, not a guessed delay: software GL is slow here)
   await expect
@@ -207,7 +218,7 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
     )
     .toBe(2);
   await page.reload();
-  await expect(page.getByTestId('feed')).toHaveAttribute('data-fed', '2', { timeout: 30_000 });
+  await expect.poll(fed, { timeout: 30_000 }).toBe(2);
 });
 
 test('[P4] save file: download, open it back after changes, and undo the swap (nothing is lost)', async ({
@@ -255,12 +266,13 @@ test('[P4] save file: download, open it back after changes, and undo the swap (n
   expect(errors).toEqual([]);
 });
 
-test('[D61] one number step for all stages: pick ③ on the island, it is saved, and a stage asks two-digit pairs', async ({
+test('[D61] one number step for all stages: pick ③ before a game, it is saved, and a stage asks two-digit pairs', async ({
   page,
 }, info) => {
   const errors = await collectErrors(page);
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
+  await page.getByTestId('start').click();
   const picker = page.getByTestId('number-step');
   // the default is ①
   await expect(picker).toHaveAttribute('data-step', '1');
@@ -294,8 +306,7 @@ test('[D61] one number step for all stages: pick ③ on the island, it is saved,
     )
     .toBe(3);
   await page.reload();
-  await expect(page.getByTestId('number-step')).toHaveAttribute('data-step', '3', { timeout: 30_000 });
-  await page.getByTestId('open-settings').click();
+  await page.getByTestId('open-settings').click({ timeout: 30_000 });
   await expect(page.getByTestId('settings').getByTestId('number-step')).toHaveAttribute('data-step', '3');
   await page.keyboard.press('Escape');
   // a stage now asks two-digit with two-digit
@@ -345,16 +356,16 @@ test('[D62] five maps per stage: only the first is open, its mission opens the n
     };
   };
   await page.evaluate(() => (globalThis as unknown as St).__store.getState().select('fishing'));
+  await page.getByTestId('start').click();
   const maps = page.getByTestId('maps');
   await expect(maps).toHaveAttribute('data-open', '1');
   await expect(page.getByTestId('map-0')).toBeEnabled();
   await expect(page.getByTestId('map-1')).toBeDisabled();
   await expect(page.getByTestId('map-caption')).toContainText('해님 연못');
   // play map 1 through (its mission: finish a round)
-  await page.evaluate(() => (globalThis as unknown as St).__store.getState().go('intro'));
+  await expect(page.getByTestId('map-caption')).toContainText('한 판 끝내기');
   await page.getByTestId('go').click();
   await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', 'fishing', { timeout: 60_000 });
-  await expect(page.getByTestId('map-chip')).toContainText('한 판 끝내기');
   await page
     .getByTestId('skip-tutorial')
     .click({ timeout: 20_000 })
@@ -370,13 +381,13 @@ test('[D62] five maps per stage: only the first is open, its mission opens the n
     await page.waitForTimeout(400);
   }
   await expect(page.getByTestId('result')).toBeVisible({ timeout: 120_000 });
-  await expect(page.getByTestId('map-mission')).toHaveAttribute('data-met', '1');
   await expect(page.getByTestId('map-mission')).toContainText('굽이 강가');
   await expect
     .poll(() => page.evaluate(() => (globalThis as unknown as St).__store.getState().profile.maps.fishing))
     .toBe(2);
   // back on the island: map 2 is open and chosen by default
   await page.getByTestId('to-hub').click();
+  await page.getByTestId('start').click();
   await expect(page.getByTestId('maps')).toHaveAttribute('data-open', '2');
   await expect(page.getByTestId('maps')).toHaveAttribute('data-map', '1');
   await page.getByTestId('map-0').click();
@@ -433,6 +444,7 @@ test('[D64] the boat: locked until each of the 8 games is played once, then it s
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'frog');
   // and back home again
   await page.getByTestId('boat').click();
+  await page.getByTestId('sail-1').click();
   await page.getByTestId('boat-skip').click();
   await expect
     .poll(() => page.evaluate(() => (globalThis as unknown as St).__store.getState().selected))
@@ -458,6 +470,16 @@ test('[D66] the grown-up switch "모든 섬 열기" opens the boat at once, with
   await page.getByTestId('boat-go').click();
   await page.getByTestId('boat-skip').click();
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'frog', { timeout: 30_000 });
+  // two islands to sail to from here (D102): one key, then "where to?"; Esc closes it, the choice sails
+  await page.getByTestId('boat').click();
+  await expect(page.getByTestId('where-to').getByRole('button')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('where-to')).toHaveCount(0);
+  await expect(page.getByTestId('boat')).toBeFocused();
+  await page.getByTestId('boat').click();
+  await page.getByTestId('sail-3').click();
+  await page.getByTestId('boat-skip').click();
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'elevator', { timeout: 30_000 });
 });
 
 test('[V2 6.1-6.4] grown-up menu: a 3-second hold opens it, report + notebook work, nothing earned changes', async ({
@@ -575,7 +597,6 @@ test('[V2 R2] three hard rounds → "한 단계 쉽게?" offer; yes lowers the s
   await page.getByTestId('step-down-yes').click();
   await expect(page.getByTestId('step-down')).toHaveCount(0);
   expect(await step()).toBe(2);
-  await expect(page.getByTestId('number-step')).toHaveAttribute('data-step', '2');
   // step ① has nothing easier: no offer
   await offer(1);
   await expect(page.getByTestId('step-down')).toHaveCount(0);
@@ -611,6 +632,7 @@ test('[P1] 괴물 도감: 60 cards by island, met ones in colour, a silhouette t
       },
     });
   });
+  await openTreasure(page);
   await expect(page.getByTestId('open-dex')).toContainText('3/60');
   await page.getByTestId('open-dex').click();
   const dex = page.getByTestId('dex');
@@ -640,6 +662,7 @@ test('[P1] 🎒 keyrings come from badges, hang on the bag (six at most) and sta
   page.on('pageerror', (e) => errors.push(String(e)));
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
+  await openTreasure(page);
   await expect(page.getByTestId('open-bag')).toContainText('0/40');
   await page.evaluate(() => {
     const st = (
@@ -698,6 +721,7 @@ test('[P1] 🎒 keyrings come from badges, hang on the bag (six at most) and sta
     .toContain('num.1');
   await page.reload();
   await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+  await openTreasure(page);
   await page.getByTestId('open-bag').click();
   await expect(bag).toHaveAttribute('data-owned', '9');
   await expect(bag).toHaveAttribute('data-worn', '6');
@@ -712,6 +736,7 @@ test('[A2] 🌳 the number tree grows by right answers, opens by key and by tapp
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
   const key = page.getByTestId('open-tree');
+  await openTreasure(page);
   await expect(key).toHaveAttribute('data-growth', /^0+$/);
   await key.click();
   const tree = page.getByTestId('tree');
@@ -722,6 +747,8 @@ test('[A2] 🌳 the number tree grows by right answers, opens by key and by tapp
   await expect(page.getByTestId('week-say')).toHaveText('한 문제만 맞혀도 자라요');
   await page.keyboard.press('Escape');
   await expect(key).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('treasure')).toHaveCount(0);
 
   type S = { getState(): { profile: Record<string, unknown>; setProfile(p: unknown): void } };
   /** Right answers `now` this week and `last` last week (local days), and a few grown skills. */
@@ -774,6 +801,7 @@ test('[A2] 🌳 the number tree grows by right answers, opens by key and by tapp
   await expect(page.getByTestId('week-say')).toHaveText('이번 주 9문제 해냈어!');
   await page.getByTestId('tree-close').click();
   await week(15, 12);
+  await openTreasure(page);
   await key.press('Enter');
   await expect(page.getByTestId('week-say')).toHaveText('지난주보다 3문제 더!');
   await expect(page.getByTestId('tree-week')).toHaveAttribute('data-last', '12');
@@ -795,6 +823,8 @@ test('[A2] 🌳 the number tree grows by right answers, opens by key and by tapp
     });
   await expect.poll(saved).toBe(14);
   await page.reload();
+  await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+  await openTreasure(page);
   await expect(key).toHaveAttribute('data-growth', /3/);
   expect(errors).toEqual([]);
 });
@@ -810,7 +840,9 @@ test('[A5] 🎁 tomorrow’s map: told today, open on a later day however late, 
   test.setTimeout(150_000);
   await startFresh(page, url(info, '/?tier=low'));
   await throughPlacement(page);
+  await openTreasure(page);
   await expect(page.getByTestId('tomorrow')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('egg')).toContainText('1판 더');
   /** Promise pizza's second map on the day `ago` days back, with today's play time used up or not. */
   const promise = (ago: number, playedMs: number) =>
@@ -844,7 +876,9 @@ test('[A5] 🎁 tomorrow’s map: told today, open on a later day however late, 
         }),
     );
   await promise(0, 9_000_000);
+  await openTreasure(page);
   await expect(page.getByTestId('tomorrow')).toContainText('내일');
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('gift-open')).toHaveCount(0);
   await expect.poll(async () => (await saved()).ms).toBe(9_000_000);
   // the day's play time is used up: the rest card says what comes tomorrow
@@ -857,9 +891,9 @@ test('[A5] 🎁 tomorrow’s map: told today, open on a later day however late, 
   await expect.poll(async () => (await saved()).ms).toBe(0);
   await page.reload();
   await expect(page.getByTestId('gift-open')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('tomorrow')).toHaveCount(0);
   await page.getByTestId('gift-go').click();
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'pizza');
+  await page.getByTestId('start').click();
   await expect(page.getByTestId('maps')).toHaveAttribute('data-open', '2');
   await expect(page.getByTestId('maps')).toHaveAttribute('data-map', '1');
   await expect.poll(async () => (await saved()).maps.pizza).toBe(2);

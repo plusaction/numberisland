@@ -33,13 +33,17 @@ export function EggHatch({ entry, delay, still }: { entry: DexEntry; delay: numb
   return (
     <div className="egg-hatch" role="status" data-testid="new-dex" data-open={open || undefined}>
       {open ? (
-        <p className={`ribbon dex-new ${still ? '' : 'egg-pop'}`}>
-          <DexPortrait entry={entry} open size={44} />
+        <p className={`prize prize-mint ${still ? '' : 'egg-pop'}`}>
+          <span className="prize-icon">
+            <DexPortrait entry={entry} open size={64} />
+          </span>
           {fmt(ko.dex.newFriend, { name: dexName(entry) })}
         </p>
       ) : (
-        <button type="button" className="ribbon dex-new egg-shake" onClick={() => setBeat(3)}>
-          <EggIcon cracks={(beat + 1) as 1 | 2 | 3} />
+        <button type="button" className="prize prize-mint egg-shake" onClick={() => setBeat(3)}>
+          <span className="prize-icon">
+            <EggIcon cracks={(beat + 1) as 1 | 2 | 3} />
+          </span>
           {ko.dex.hatching}
         </button>
       )}

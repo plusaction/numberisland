@@ -31,7 +31,6 @@ import { isBonus } from '../../stages/_shared/round';
 import { createStageRuntime, type StageRuntime } from '../../stages/_shared/runtime';
 import { type AnyStageModule, STAGE_LOADERS } from '../../stages/registry';
 import { Button } from '../components/Button';
-import { GemIcon } from '../components/GemIcon';
 import { FeedbackOverlay } from '../hints/FeedbackOverlay';
 import { HintBody, HintPanel, PairHint } from '../hints/HintPanel';
 import { CheerFriend, cheerWho } from '../hud/CheerFriend';
@@ -453,14 +452,6 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
             />
           ))}
         </div>
-        <div className="pill" data-testid="stage-coins">
-          <GemIcon /> {core.coins}
-        </div>
-        {mapInfo && (
-          <div className="pill map-chip" data-testid="map-chip">
-            <span aria-hidden="true">{mapInfo.icon}</span> {ko.maps.mission}: {mapInfo.mission}
-          </div>
-        )}
       </header>
       {mapInfo && bannerRun !== runId && (
         // the map's title card: removed once it has faded (an invisible card must never catch taps)
@@ -580,18 +571,20 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       {hud.cut && <RoomCut cut={hud.cut} />}
 
       <div className="hud-bottom">
-        <Button tone="sun" onClick={openHint} disabled={!q} data-testid="hint" aria-keyshortcuts="H">
-          💡 {ko.hint.button}
-        </Button>
         {mod.undoAction && (
           <Button
             onClick={() => rtRef.current?.dispatch(mod.undoAction)}
             disabled={!hud.canUndo}
+            // only there while there is something to take back (its place stays, so nothing jumps)
+            className={hud.canUndo ? '' : 'invisible'}
             data-testid="undo"
           >
             ↩ {ko.stageHud.undo}
           </Button>
         )}
+        <Button tone="sun" onClick={openHint} disabled={!q} data-testid="hint" aria-keyshortcuts="H">
+          💡 {ko.hint.button}
+        </Button>
       </div>
 
       {!(anchored && hud.toggles) && primaryKey}

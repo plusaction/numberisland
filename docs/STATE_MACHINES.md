@@ -433,7 +433,7 @@ stateDiagram-v2
 | jam | — | 예 | play | wrong key: the lock rattles, that key dims |
 | done | — | — | — | round over |
 
-### ⑥ 피자 가게 둘이서 (`pizza`)
+### ⑥ 피자 가게 (`pizza`)
 
 ```mermaid
 stateDiagram-v2

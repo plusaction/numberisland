@@ -1,5 +1,5 @@
 /**
- * ⑥ 피자 가게 둘이서 diorama: a toy pizza shop — striped awning, string lights, a brick oven, a conveyor to
+ * ⑥ 피자 가게 diorama: a toy pizza shop — striped awning, string lights, a brick oven, a conveyor to
  * the packing table, the front counter where numbers lie as pizza (a box = ten slices, a slice = one), and
  * three big pizza keys in front.
  *

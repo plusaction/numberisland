@@ -40,7 +40,7 @@ const STAGES: [string, string, string, PhaseTable<string>][] = [
   ['fishing', '③ 숫자 낚시', FISHING_PHASES_INITIAL, FISHING_PHASES],
   ['slime', '④ 슬라임 합체', SLIME_PHASES_INITIAL, SLIME_PHASES],
   ['escape', '⑤ 이상한 자물쇠 방탈출', ESCAPE_PHASES_INITIAL, ESCAPE_PHASES],
-  ['pizza', '⑥ 피자 가게 둘이서', PIZZA_PHASES_INITIAL, PIZZA_PHASES],
+  ['pizza', '⑥ 피자 가게', PIZZA_PHASES_INITIAL, PIZZA_PHASES],
   ['cardbattle', '⑦ 숫자 카드 배틀', CARD_PHASES_INITIAL, CARD_PHASES],
   ['race', '⑧ 정답 달리기 레이스', RACE_PHASES_INITIAL, RACE_PHASES],
 ];

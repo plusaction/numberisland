@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { startFresh, throughPlacement, url } from './helpers';
+import { openTreasure, startFresh, throughPlacement, url } from './helpers';
 
 /** Serious / critical axe violations on the current screen (the 3D canvas is decoration for axe). */
 async function violations(page: Page) {
@@ -35,6 +35,8 @@ test('[S2] no serious accessibility violations: welcome, island, settings, stage
       stage,
     );
     await page.getByTestId('start').click();
+    await expect(page.getByTestId('intro')).toBeVisible();
+    expect(await violations(page), `${stage} intro`).toEqual([]);
     await page.getByTestId('go').click();
     await page
       .getByTestId('skip-tutorial')
@@ -161,6 +163,7 @@ test('[S2] 괴물 도감 sheet: no serious axe violations, Tab stays inside, Esc
   test.setTimeout(180_000);
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
+  await openTreasure(page);
   await page.getByTestId('open-dex').click();
   await expect(page.getByTestId('dex')).toBeVisible();
   expect(await violations(page), 'dex').toEqual([]);
@@ -189,6 +192,7 @@ test('[S2] 🎒 가방 sheet: no serious axe violations, Tab stays inside, Esc g
     const badges = ['noHint', 'perfect', 'special'].map((k) => `frog.${k}`);
     st.setProfile({ ...st.profile, badges, keyringsOn: ['shape.0', 'num.0'] });
   });
+  await openTreasure(page);
   await page.getByTestId('open-bag').click();
   await expect(page.getByTestId('bag')).toHaveAttribute('data-worn', '2');
   expect(await violations(page), 'bag').toEqual([]);
@@ -223,6 +227,8 @@ test('[S2] 🌳 숫자 나무 sheet: no serious axe violations, Tab stays inside
     ];
     st.setProfile({ ...st.profile, grown, rightDays });
   });
+  await openTreasure(page);
+  expect(await violations(page), 'treasure').toEqual([]);
   await page.getByTestId('open-tree').click();
   await expect(page.getByTestId('tree-week')).toHaveAttribute('data-last', '5');
   expect(await violations(page), 'tree').toEqual([]);

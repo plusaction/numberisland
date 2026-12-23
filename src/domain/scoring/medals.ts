@@ -21,9 +21,8 @@ export function coinsForAnswer(correct: boolean, hintsUsed: number): number {
   return hintsUsed === 0 ? BALANCE.coins.correctNoHint : BALANCE.coins.correct;
 }
 
-export function coinsForClear(stars: Stars, coop = false): number {
-  const base = BALANCE.coins.clearByStars[stars];
-  return coop ? Math.round(base * BALANCE.coins.coopMultiplier) : base;
+export function coinsForClear(stars: Stars): number {
+  return BALANCE.coins.clearByStars[stars];
 }
 
 export function trophiesFor(stars: Stars): number {
