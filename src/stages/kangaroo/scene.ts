@@ -39,6 +39,7 @@ import {
   type KangarooAction,
   type KangarooState,
   MAX_TRAIL,
+  OOPS_TICKS,
 } from './rules';
 
 /** Hop sizes wear their place colour (1 green · 10 blue · 100 purple · 1000 gold), like every digit (V2 art review). */
@@ -396,6 +397,15 @@ export function createKangarooScene(
       const ks = squashScale(rooSpring.update(vdt) * 0.12);
       roo.scale.set(ROO * ks.x, ROO * ks.y, ROO * ks.z);
       joey.position.y = 0.42 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 2.4)) * 0.04 + joy * 0.1);
+      // a wrong spot: the baby shoots out of the pouch to look round for the flag, spinning (V3 7.3)
+      const peek =
+        state.phase === 'oops' && !ctx.reducedMotion
+          ? Math.sin(Math.PI * Math.min(1, (OOPS_TICKS - state.phaseLeft) / OOPS_TICKS))
+          : 0;
+      joey.position.y += peek * 0.75;
+      joey.position.z = 0.24 + peek * 0.25;
+      joey.rotation.y = peek > 0 ? Math.sin(t * 7) * 0.9 : 0;
+      joey.scale.setScalar(1 + peek * 0.35);
       spotLabel.set(state.spot);
       // standing on the start stone: one number is enough (the one over its head)
       startLabel.visible = Math.abs(shownX - xOf(p.start)) > 0.5;

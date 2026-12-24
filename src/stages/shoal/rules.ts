@@ -33,6 +33,7 @@ import {
   takeHint,
   withRng,
 } from '../_shared/round';
+import { threeChoices } from '../_shared/three-choices';
 
 export const SHOAL_SKILLS: readonly SkillId[] = ['WORD'];
 
@@ -119,7 +120,7 @@ function deal(s: ShoalState, core0: RoundCore): ShoalState {
       b,
       answer: q.answer,
       sentences: r.value,
-      answers: q.choices.map((c) => ({ value: c.value, ...(c.tag ? { tag: c.tag } : {}) })),
+      answers: threeChoices(q).map((c) => ({ value: c.value, ...(c.tag ? { tag: c.tag } : {}) })),
     },
     phase: 'pick',
     phaseLeft: 0,

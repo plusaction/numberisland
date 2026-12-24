@@ -103,7 +103,12 @@ export function defects(s: Scene): Defect[] {
     });
     const cv = snap.canvas;
     for (const t of snap.targets ?? []) {
-      if (!t.at || !cv) continue;
+      if (!t.at) {
+        // a thing the child should be able to tap is not on the screen at all (the odd fish, 1000, comes and goes)
+        if (t.id < 1000) out.push({ ...at, kind: 'target-off', detail: `target ${t.id} not drawn` });
+        continue;
+      }
+      if (!cv) continue;
       const p = { x: cv.left + ((t.at.x + 1) / 2) * cv.width, y: cv.top + ((1 - t.at.y) / 2) * cv.height };
       if (p.x < 8 || p.y < 8 || p.x > vw - 8 || p.y > vh - 8) {
         out.push({ ...at, kind: 'target-off', detail: `target ${t.id}` });

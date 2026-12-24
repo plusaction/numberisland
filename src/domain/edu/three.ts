@@ -97,6 +97,8 @@ function threeCore(o: ThreeArgs, signs?: readonly Op[]): Core | null {
     const parts = partials(operands, ops);
     if (operands.some((v, k) => v < 1 || v > 99 || v >= 10 !== sizes[k])) continue;
     if (parts.some((v) => v < 0 || v > top)) continue;
+    // grade 1: plain sums of three stay within nine (past ten only with a pair of ten)
+    if (o.kind === 'plain' && termRank(o.term) < termRank('2-1') && (parts[1] ?? 0) > 9) continue;
     const pairs = [
       [0, 1],
       [1, 2],

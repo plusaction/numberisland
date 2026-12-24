@@ -16,12 +16,12 @@ import {
 } from './rules';
 import { createParcelScene } from './scene';
 
-/** Goal line: "📦 347 + 25 = ?"; after "배달!" the truth about the boxes ("347 + 25 = 362"). */
+/** Goal line: "📦 347 + 25 = ?"; the sum shows once it is right (the wrong digits stand in the boxes). */
 export function parcelGoal(s: ParcelState): string {
   const p = s.puzzle;
   if (!p) return '';
   const op = p.op === '+' ? '+' : '−';
-  return `📦 ${p.a} ${op} ${p.b} = ${s.phase === 'play' ? '?' : boxValue(s.boxes)}`;
+  return `📦 ${p.a} ${op} ${p.b} = ${s.phase === 'sent' || s.phase === 'done' ? boxValue(s.boxes) : '?'}`;
 }
 
 export const parcelModule: StageModule<ParcelState, ParcelAction> = {

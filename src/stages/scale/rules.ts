@@ -6,6 +6,8 @@
  */
 
 import { tagMistake } from '../../domain/edu/distractors';
+import { isCarrySkill } from '../../domain/edu/steps';
+import { carries } from '../../domain/edu/three';
 import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
@@ -90,12 +92,15 @@ export function puzzleFromQuestion(q: Question, rng: Rng): ScalePuzzle {
   const L = op === '+' ? a + b : a - b;
   const cap = Math.max(9, a, b);
   const ok = (c: number) => Number.isInteger(c) && c >= 1 && c < L && L - c <= cap && c <= cap;
+  // no carrying in the question → none in "c + □" either (51 + 5 = 7 + □ needs a borrow)
+  const gentle = (c: number) => isCarrySkill(q.skill) || !carries(L, '-', c);
   const near = rng.shuffle([a - 1, a + 1, a - 2, a + 2, b - 1, b + 1, b + 2, b - 2]);
-  let c = near.find((x) => ok(x) && !(op === '+' && (x === a || x === b)));
+  let c = near.find((x) => ok(x) && gentle(x) && !(op === '+' && (x === a || x === b)));
   for (let i = 0; c === undefined && i < 100; i++) {
     const x = rng.int(1, L - 1);
-    if (ok(x)) c = x;
+    if (ok(x) && gentle(x)) c = x;
   }
+  for (let x = 1; c === undefined && x < L; x++) if (ok(x)) c = x;
   c ??= Math.max(1, L - 1);
   const d = L - c;
   const values = [d];

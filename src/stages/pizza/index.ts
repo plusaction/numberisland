@@ -19,7 +19,7 @@ import { createPizzaScene } from './scene';
 function goal(s: PizzaState): string {
   const o = s.order;
   if (!o) return '';
-  const ans = s.phase === 'serve' ? String(o.answer) : s.added > 0 ? String(s.added) : '?';
+  const ans = s.phase === 'serve' ? String(o.answer) : '?';
   return o.role === 'bake' ? `🍕 ${o.a} + ${o.b} = ${ans}` : `📦 ${o.a} − ${o.b} = ${ans}`;
 }
 

@@ -24,7 +24,7 @@ export function strategyFor(core: Core): { strategy: StrategyId; parts: number[]
         const need = 10 - (big % 10);
         return { strategy: 'MAKE_TEN', parts: [big, need, small - need] };
       }
-      if (small <= 3) return { strategy: 'COUNT_ON', parts: [big, small] };
+      if (small <= 3 || big < 10) return { strategy: 'COUNT_ON', parts: [big, small] };
       return { strategy: 'PLACE_SPLIT', parts: [...placeParts(a), ...placeParts(b)] };
     }
     case 'SUB_BORROW':
@@ -34,6 +34,8 @@ export function strategyFor(core: Core): { strategy: StrategyId; parts: number[]
         return { strategy: 'SPLIT_SUBTRAHEND', parts: [a, ones, b - ones] };
       }
       if (b <= 3) return { strategy: 'COUNT_ON', parts: [a, -b] };
+      // 9 − 6: count up from 6 to 9 (three hops) — splitting one-digit numbers into tens and ones says nothing
+      if (a < 10) return { strategy: 'COUNT_ON', parts: a - b < b ? [b, a - b] : [a, -b] };
       return { strategy: 'PLACE_SPLIT', parts: [...placeParts(a), ...placeParts(b)] };
     }
     case 'COMPOSE_10':
@@ -61,13 +63,83 @@ export function strategyFor(core: Core): { strategy: StrategyId; parts: number[]
       const tenPair = core.operands.some((v, i) => core.operands.some((w, j) => j > i && v + w === 10));
       if (tenPair && core.ops.every((o) => o === '+'))
         return { strategy: 'MAKE_TEN', parts: core.operands.slice() };
-      return { strategy: 'PLACE_SPLIT', parts: core.operands.slice() };
+      return { strategy: 'LEFT_TO_RIGHT', parts: core.operands.slice() };
     }
     case 'WORD':
       if (core.word === 'GROUPS') return { strategy: 'GROUP_SAME', parts: [a, core.operands.length] };
       return op === '+'
         ? { strategy: 'PLACE_SPLIT', parts: [...placeParts(a), ...placeParts(b)] }
         : { strategy: 'SPLIT_SUBTRAHEND', parts: [a, b] };
+  }
+}
+
+/** One place at a time: "40 + 20  ·  7 + 3"; a borrow keeps the number whole: "52 − 30 = 22 → 22 − 5". */
+function placeLine(a: number, b: number, op: Op): string {
+  if (op === '-' && borrowsAnywhere(a, b)) {
+    const ones = b % 10;
+    const rest = b - ones;
+    return rest > 0 && ones > 0 ? `${a} − ${rest} = ${a - rest} → ${a - rest} − ${ones}` : `${a} − ${b}`;
+  }
+  const out: string[] = [];
+  for (let p = Math.max(digitCount(a), digitCount(b)) - 1; p >= 0; p--) {
+    const x = digitAt(a, p) * 10 ** p;
+    const y = digitAt(b, p) * 10 ** p;
+    if (x && y) out.push(`${x} ${op === '-' ? '−' : '+'} ${y}`);
+    else if (x || y) out.push(String(x || y));
+  }
+  return out.join('  ·  ');
+}
+const borrowsAnywhere = (a: number, b: number): boolean => {
+  for (let p = 0; p < digitCount(b); p++) if (digitAt(a, p) < digitAt(b, p)) return true;
+  return false;
+};
+
+/** The line a child reads on hint step 2. Every "=" in it is true (V3 7.3: it said "27 + 3 = 10"). */
+export function strategyLine(
+  q: Pick<Core, 'operands' | 'ops' | 'form' | 'skill'>,
+  step: { strategy: StrategyId; parts: readonly number[] },
+): string {
+  const p = step.parts;
+  const [a = 0, b = 0] = p;
+  switch (step.strategy) {
+    case 'MAKE_TEN': {
+      if (q.operands.length === 3) {
+        // the pair that makes ten goes first, wherever it stands: 6 + 7 + 4 → 6 + 4
+        const pair = [
+          [0, 1, 2],
+          [1, 2, 0],
+          [0, 2, 1],
+        ].find(([i = 0, j = 0]) => (q.operands[i] ?? 0) + (q.operands[j] ?? 0) === 10) ?? [0, 1, 2];
+        const [x = 0, y = 0, z = 0] = pair.map((i) => q.operands[i] ?? 0);
+        return `${x} + ${y} = ${x + y} → ${x + y} + ${z}`;
+      }
+      return p.length >= 3 ? `${a} + ${b} = ${a + b} → ${a + b} + ${p[2]}` : `${a} + ${10 - a} = 10`;
+    }
+    case 'LEFT_TO_RIGHT': {
+      const [x = 0, y = 0, z = 0] = p;
+      const [o1, o2] = q.ops;
+      const mid = o1 === '-' ? x - y : x + y;
+      return `${x} ${o1 === '-' ? '−' : '+'} ${y} = ${mid} → ${mid} ${o2 === '-' ? '−' : '+'} ${z}`;
+    }
+    case 'SPLIT_SUBTRAHEND': {
+      if (p.length < 3) return placeLine(a, b, '-');
+      if (b > 0) return `${a} − ${b} − ${p[2]}`;
+      // 30 − 8: take it from one of the tens
+      const less = p[2] ?? 0;
+      return a > 10 ? `10 − ${less} = ${10 - less} → ${a - 10} + ${10 - less}` : `${a} − ${less}`;
+    }
+    case 'PLACE_SPLIT':
+      return q.form === 'PLACE' || q.operands.length !== 2
+        ? p.join(' + ')
+        : placeLine(q.operands[0] ?? 0, q.operands[1] ?? 0, q.ops[0] as Op);
+    case 'COUNT_ON':
+      return Array.from({ length: Math.abs(b) + 1 }, (_, i) => a + (b >= 0 ? i : -i)).join(' → ');
+    case 'INVERSE_OP':
+      return `${a} ${(p[2] ?? -1) < 0 ? '−' : '+'} ${b} = ?`;
+    case 'JUMP_STEP':
+      return p.length === 1 ? `${a > 0 ? '+' : ''}${a}` : p.join('  ·  ');
+    case 'GROUP_SAME':
+      return `${a} × ${b}`;
   }
 }
 

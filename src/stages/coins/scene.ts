@@ -121,6 +121,13 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   keeper.position.set(0, 1.1, -0.62);
   stall.add(keeper);
   const keeperSpring = new Spring(0, 240, 11);
+  // a wrong tray: a coin plops onto the cat's head and it tries to balance it (V3 7.3 — a miss is a joke)
+  const hat = new Mesh(
+    new CylinderGeometry(0.21, 0.21, 0.06, 24),
+    toyMaterial('#ffcf3f', { rimStrength: 0.8 }),
+  );
+  hat.visible = false;
+  keeper.add(hat);
   // goods on the counter, each with its price tag
   const leftGoods = goods('#ff8fbf');
   leftGoods.position.set(-1.95, 1.1, 0.1);
@@ -359,6 +366,15 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       const ks = squashScale(keeperSpring.update(vdt) * 0.1);
       keeper.scale.set(KEEPER * ks.x, KEEPER * ks.y, KEEPER * ks.z);
       if (!ctx.reducedMotion) keeper.rotation.y = Math.sin(t * 0.8) * 0.15;
+      hat.visible = state.phase === 'oops';
+      keeper.rotation.z = 0;
+      if (hat.visible) {
+        const e = (OOPS_TICKS - state.phaseLeft) / 60;
+        const sway = ctx.reducedMotion ? 0 : Math.sin(e * 7) * 0.2;
+        keeper.rotation.z = sway;
+        hat.position.set(-sway * 0.5, 0.9 + (ctx.reducedMotion ? 0 : Math.max(0, 0.18 - e) * 6), 0.06);
+        hat.rotation.set(0.08, 0, -sway * 1.2);
+      }
 
       for (const [id, k] of keyViews) {
         k.pulse = Math.max(0, k.pulse - dt * 4);

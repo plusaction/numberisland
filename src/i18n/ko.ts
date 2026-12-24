@@ -777,6 +777,7 @@ export const ko = {
     strategy: {
       MAKE_TEN: '10을 먼저 만들어요',
       SPLIT_SUBTRAHEND: '나눠서 빼요',
+      LEFT_TO_RIGHT: '앞에서부터 차례로',
       PLACE_SPLIT: '십·일 따로 계산해요',
       COUNT_ON: '하나씩 세어 가요',
       INVERSE_OP: '거꾸로 계산해요',
@@ -824,7 +825,7 @@ export const ko = {
       join: ['물고기 {a}마리', '{b}마리 더 왔어', '모두 몇 마리?'],
       whole: ['빨간 물고기 {a}마리', '파란 물고기 {b}마리', '모두 몇 마리?'],
       leave: ['물고기 {a}마리', '{b}마리가 갔어', '남은 건 몇 마리?'],
-      more: ['빨간 물고기 {a}마리', '파란 물고기 {b}마리', '빨강이 몇 마리 더?'],
+      more: ['빨간 물고기 {a}마리', '파란 물고기 {b}마리', '몇 마리 더 많아?'],
     },
     subNear: '어디에 가까울까?',
     subClose: '아주 가까워!',

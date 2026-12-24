@@ -33,6 +33,7 @@ import {
   takeHint,
   withRng,
 } from '../_shared/round';
+import { threeChoices } from '../_shared/three-choices';
 
 export const RACE_SKILLS: readonly SkillId[] = [
   'ADD_NOCARRY',
@@ -123,23 +124,7 @@ export function preferRace(q: Question): boolean {
 /** Answer signs over the three lanes. */
 export const LANES = 3;
 /** The three answers, one per lane (← ↑ →), in the order the question lists them. */
-export function crossChoices(q: Question): Choice[] {
-  const seen = new Set<number>();
-  const out: Choice[] = [];
-  for (const c of q.choices) {
-    if (c.display !== undefined || seen.has(c.value)) continue;
-    seen.add(c.value);
-    out.push(c);
-  }
-  // the answer must be among the four shown
-  const lanes = out.slice(0, LANES);
-  if (!lanes.some((c) => c.value === q.answer)) {
-    const right = out.find((c) => c.value === q.answer);
-    // which lane it takes follows from the numbers (no fixed "always on the right")
-    if (right) lanes[q.answer % LANES] = right;
-  }
-  return lanes;
-}
+export const crossChoices = (q: Question): Choice[] => threeChoices(q);
 
 /** Current place (1 = first): rivals clearly ahead push the child back. */
 export const placeOf = (me: number, rivals: readonly number[]) =>

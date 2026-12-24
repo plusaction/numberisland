@@ -1,5 +1,6 @@
 /** 4-step hints (SPEC §9.5): picture → strategy → column steps → worked demo, then the child solves. */
 
+import { strategyLine } from '../../domain/edu/hints';
 import type { HintStep, Op, Question } from '../../domain/edu/types';
 import { fmt, ko } from '../../i18n/ko';
 import { Button } from '../components/Button';
@@ -9,40 +10,12 @@ import { exprText } from '../question/format';
 import { MathText } from '../question/MathText';
 import { Blocks, Column, RepresentationView } from './Representations';
 
-function StrategyLine({ step }: { step: Extract<HintStep, { kind: 'strategy' }> }) {
-  const p = step.parts;
-  let line: string;
-  switch (step.strategy) {
-    case 'MAKE_TEN':
-      line = p.length >= 3 ? `${p[0]} + ${p[1]} = 10 → 10 + ${p[2]}` : `${p[0]} + ${10 - (p[0] ?? 0)} = 10`;
-      break;
-    case 'SPLIT_SUBTRAHEND':
-      line = p.length >= 3 ? `${p[0]} − ${p[1]} − ${p[2]}` : `${p[0]} − ${p[1]}`;
-      break;
-    case 'PLACE_SPLIT':
-      line = p.join(' + ');
-      break;
-    case 'COUNT_ON': {
-      const [a = 0, b = 0] = p;
-      const seq = Array.from({ length: Math.abs(b) + 1 }, (_, i) => a + (b >= 0 ? i : -i));
-      line = seq.join(' → ');
-      break;
-    }
-    case 'INVERSE_OP':
-      line = `${p[0]} ${(p[2] ?? -1) < 0 ? '−' : '+'} ${p[1]} = ?`;
-      break;
-    case 'JUMP_STEP':
-      line = p.length === 1 ? `${(p[0] ?? 1) > 0 ? '+' : ''}${p[0]}` : p.join('  ·  ');
-      break;
-    case 'GROUP_SAME':
-      line = `${p[0]} × ${p[1]}`;
-      break;
-  }
+function StrategyLine({ q, step }: { q: Question; step: Extract<HintStep, { kind: 'strategy' }> }) {
   return (
     <div className="text-center">
       <p className="text-2xl font-bold">{ko.hint.strategy[step.strategy]}</p>
       <p className="question-main mt-2 text-4xl">
-        <MathText text={line} />
+        <MathText text={strategyLine(q, step)} />
       </p>
     </div>
   );
@@ -62,7 +35,7 @@ export function HintBody({ q, level }: { q: Question; level: number }) {
         />
       );
     case 'strategy':
-      return <StrategyLine step={step} />;
+      return <StrategyLine q={q} step={step} />;
     case 'steps':
       return (
         <div className="flex flex-wrap justify-center gap-4">

@@ -132,9 +132,9 @@ export function initRound(
   };
 }
 
-/** The term only shapes the numbers of the three-number stages. */
-const shapeTerm = (core: Pick<RoundCore, 'stage' | 'term'>) =>
-  THREE_TERM_STAGES.includes(core.stage) ? core.term : undefined;
+/** The term shapes sentences of three numbers: everywhere at step ①, at every step in the three-number stages. */
+const shapeTerm = (core: Pick<RoundCore, 'stage'> & Partial<Pick<RoundCore, 'term' | 'step'>>) =>
+  THREE_TERM_STAGES.includes(core.stage) || core.step === 1 ? core.term : undefined;
 
 function emptyAdaptive(start: LevelId): AdaptiveState {
   return createAdaptiveState(start);
@@ -202,8 +202,9 @@ export function stepQuestion(
   keep?: (q: Question) => boolean,
 ): Question {
   const src = step >= 4 ? sourcesForTerm(STEP_SOURCES[step], core.term) : STEP_SOURCES[step];
+  const term = shapeTerm({ ...core, step });
   const ok = (q: Question) =>
-    usable.includes(q.skill) && fitsStep(q, step) && (!prefer || prefer(q)) && (!keep || keep(q));
+    usable.includes(q.skill) && fitsStep(q, step, term) && (!prefer || prefer(q)) && (!keep || keep(q));
   // V2 R2: two first-try misses in a row → the gentlest question of the same step (smallest numbers)
   if ((core.missRun ?? 0) >= BALANCE.adapt.gentleAfterMisses) {
     const soft = gentleQuestion(src.easy, step, rng, avoid, usable, ok);
