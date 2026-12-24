@@ -4,6 +4,7 @@
  */
 import { useEffect } from 'react';
 import type { Choice } from '../../domain/edu/types';
+import { Digits } from './GoalTiles';
 
 const SLOT_KEYS: Record<string, number> = {
   ArrowUp: 0,
@@ -85,7 +86,9 @@ export function ChoiceCross({
           <span aria-hidden="true" className="choice-shape">
             {three ? LANE_ARROWS[i] : ARROWS[two ? (i === 0 ? 1 : 2) : i]}
           </span>
-          <span className="choice-num">{c.display ? c.display.replaceAll('-', '−') : c.value}</span>
+          <span className="choice-num">
+            {c.display ? c.display.replaceAll('-', '−') : <Digits text={String(c.value)} />}
+          </span>
         </button>
       ))}
     </div>

@@ -514,6 +514,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         const s = (1 + k.spring.update(vdt) * 0.06) * (tried ? 0.86 : 1) * glowing * hover;
         k.mesh.scale.setScalar(s);
         k.label.scale.setScalar(s);
+        k.label.visible = state.phase !== 'open'; // the door turns with it: its numbers would show from behind
       });
       // lock rattle
       lock.position.x = DOOR_W / 2 + lockShake.update(vdt) * 0.03;
@@ -565,6 +566,8 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         const lift = cursorId === id ? 0.12 + Math.sin(t * 6) * 0.05 : 0;
         v.group.position.y = 0.3 + lift;
         v.group.scale.set(1 - sp * 0.04, 1 + sp * 0.06, 1 - sp * 0.04);
+        // walking out: the "?" of things left closed would fly right past the eyes (V3 7.3)
+        if (state.phase === 'open') v.badge.visible = false;
         if (v.badge.visible)
           v.badge.position.y = 1.85 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 3 + id * 1.3)) * 0.18);
         if (glowId === id) {

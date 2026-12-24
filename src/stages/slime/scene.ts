@@ -317,6 +317,10 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
     const big = kind === 'wow' ? 1.22 : 1;
     eyeL.scale.set(big, (blink ? 0.1 : open) * big, big);
     eyeR.scale.set(big, (blink || kind === 'wink' ? 0.1 : open) * big, big);
+    // half-closed eyes hang down at the outer ends: level ones looked cross on the round cheeks (V3 7.3)
+    const droop = kind === 'happy' || kind === 'sleepy' ? 0.32 : 0;
+    eyeL.rotation.z = droop;
+    eyeR.rotation.z = -droop;
     v.shines.forEach((sh, i) => {
       sh.visible = !blink && open > 0.5 && !(i === 1 && kind === 'wink');
     });
