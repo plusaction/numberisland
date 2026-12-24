@@ -151,6 +151,7 @@
       inset 0 3px 0 rgb(255 255 255 / 0.4),
       0 1px 0 var(--key-deep),
       0 4px 8px -6px color-mix(in oklab, var(--color-ink) 50%, transparent);
+    transition-duration: 0s;
   }
   /* press feel (ui/press.ts): down the instant it is touched, a springy pop back on release */
   .toy-btn[data-pressed]:not(:disabled) {
@@ -159,14 +160,13 @@
       inset 0 3px 0 rgb(255 255 255 / 0.4),
       0 1px 0 var(--key-deep),
       0 4px 8px -6px color-mix(in oklab, var(--color-ink) 50%, transparent);
-    transition-duration: 0.04s;
+    /* no easing on the way in: an eased press only shows one drawn frame later, 0.1 s and more on a slow device */
+    transition-duration: 0s;
   }
   :where(.seg-btn, .pill, .step-key)[data-pressed] {
     transform: scale(0.93);
     filter: brightness(0.95);
-    transition:
-      transform 0.04s ease,
-      filter 0.04s ease;
+    transition: none;
   }
   .press-release {
     animation: press-release 0.22s cubic-bezier(0.3, 1.6, 0.5, 1);
