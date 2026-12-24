@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CURRICULUM, type TermSetting } from '../../src/domain/curriculum/curriculum';
 import { generateQuestion } from '../../src/domain/edu/generate';
-import { strategyLine } from '../../src/domain/edu/hints';
-import { borrowsAcrossZero, type NumberStep } from '../../src/domain/edu/steps';
+import { strategyFor, strategyLine } from '../../src/domain/edu/hints';
+import { borrowsAcrossZero, gradeOneThree, type NumberStep } from '../../src/domain/edu/steps';
 import { carries, threeTermQuestion } from '../../src/domain/edu/three';
 import type { Question } from '../../src/domain/edu/types';
 import { createRng } from '../../src/domain/rng/rng';
@@ -14,9 +14,16 @@ const value = (t: string) =>
   (t.replaceAll('−', '-').match(/[+-]?\s*\d+/g) ?? []).reduce((a, n) => a + Number(n.replace(/\s/g, '')), 0);
 
 /** Plays rounds by the stage's own solution and hands every new question and state to `see`. */
-function play(m: Any, term: TermSetting, step: NumberStep, runs: number, see: (q: Question, s: Any) => void) {
+function play(
+  m: Any,
+  term: TermSetting,
+  step: NumberStep,
+  runs: number,
+  see: (q: Question, s: Any) => void,
+  seed = 'cr',
+) {
   for (let run = 0; run < runs; run++) {
-    let s = m.rules.init(`cr-${run}`, 'A3', { term, step });
+    let s = m.rules.init(`${seed}-${run}`, 'A3', { term, step });
     let last = '';
     for (let tick = 1; tick < 40000 && s.phase !== 'done'; tick++) {
       const q = s.core.asked?.question as Question | undefined;
@@ -28,6 +35,15 @@ function play(m: Any, term: TermSetting, step: NumberStep, runs: number, see: (q
     }
   }
 }
+/** Term and island step as children really have them. */
+const REAL: readonly [TermSetting, NumberStep][] = [
+  ['1-2', 1],
+  ['1-2', 2],
+  ['1-2', 3],
+  ['2-1', 4],
+  ['2-2', 5],
+];
+const atMost = (m: Any, step: NumberStep) => Math.min(step, STAGE_STEP_CAP[m.id as StageId]) as NumberStep;
 const mod = (id: string) => (MODULES as readonly Any[]).find((m) => m.id === id);
 
 describe('[E4] 힌트 2단계의 식은 늘 참이고, 끝까지 하면 답이 나온다', () => {
@@ -43,7 +59,7 @@ describe('[E4] 힌트 2단계의 식은 늘 참이고, 끝까지 하면 답이 �
       expect(value(l), `${q.id}: ${line}`).toBe(value(r));
     }
     // the last step (or all the places together) comes to the answer
-    if (q.form !== 'EXPR' || ['JUMP_STEP', 'GROUP_SAME'].includes(h.strategy)) return;
+    if (q.form !== 'EXPR' || ['JUMP_STEP', 'GROUP_SAME', 'UNIT_COUNT'].includes(h.strategy)) return;
     const end = line.split('→').at(-1) ?? '';
     if (h.strategy === 'COUNT_ON') {
       const hops = line.split('→').map(Number);
@@ -59,6 +75,54 @@ describe('[E4] 힌트 2단계의 식은 늘 참이고, 끝까지 하면 답이 �
       for (let i = 0; i < 300; i++) check(generateQuestion({ level: level.id, rng }));
     }
   });
+  it('every game, as its questions really come: true, and more than the question over again', () => {
+    for (const m of MODULES as readonly Any[])
+      for (const [term, step] of REAL)
+        play(m, term, atMost(m, step), 2, (q) => {
+          check(q);
+          const { line } = lines(q);
+          if (q.form !== 'EXPR' && q.form !== 'WORD') return;
+          const sum = q.operands.map((v, i) => (i ? `${q.ops[i - 1] === '-' ? '−' : '+'} ${v}` : `${v}`));
+          expect(line, m.id).not.toBe(sum.join(' '));
+        });
+  });
+  it('the ones that went wrong before', () => {
+    const say = (
+      operands: number[],
+      op: '+' | '-',
+      skill: Question['skill'],
+      form: Question['form'] = 'EXPR',
+    ) => {
+      const core = { skill, form, operands, ops: [op], answer: 0, result: 0 };
+      return strategyLine(core, strategyFor(core));
+    };
+    expect(say([27, 5], '+', 'ADD_CARRY')).toBe('27 + 3 = 30 → 30 + 2');
+    expect(say([30, 8], '-', 'SUB_BORROW')).toBe('10 − 8 = 2 → 20 + 2');
+    expect(say([9, 6], '-', 'SUB_NOBORROW')).toBe('6 → 7 → 8 → 9');
+    expect(say([10, 7], '-', 'SUB_BORROW')).toBe('7 → 8 → 9 → 10');
+    expect(say([52, 35], '-', 'SUB_BORROW')).toBe('52 − 30 = 22 → 22 − 5');
+    expect(say([115, 30], '-', 'SUB_BORROW')).toBe('110 − 30 = 80 → 80 + 5');
+    expect(say([700, 100], '-', 'SUB_NOBORROW')).toBe('7 − 1 → □00');
+    expect(say([340, 50], '+', 'ADD_NOCARRY')).toBe('34 + 5 → □0');
+    expect(say([6, 8], '+', 'WORD', 'WORD')).toBe('8 + 2 = 10 → 10 + 4');
+    expect(say([13, 7], '-', 'WORD', 'WORD')).toBe('13 − 3 − 4');
+  });
+  it('the worked example is no harder than the question: same signs, grade 1 three numbers, no 103 − 66', () => {
+    for (const m of MODULES as readonly Any[])
+      for (const [term, step] of REAL)
+        play(m, term, atMost(m, step), 2, (q) => {
+          const demo = q.hintPlan[3];
+          if (demo?.kind !== 'demo') throw new Error('no demo');
+          for (const ex of [demo.example, demo.retry]) {
+            const text = `${m.id} ${q.operands} ${q.ops} → ${ex.operands} ${ex.ops}`;
+            expect(ex.ops.join(), text).toBe(q.ops.join());
+            if (term === '1-2' && ex.operands.length === 3 && q.form === 'EXPR')
+              expect(gradeOneThree({ ...ex, result: ex.answer }), text).toBe(true);
+            if (ex.ops[0] === '-')
+              expect(borrowsAcrossZero(ex.operands[0] ?? 0, ex.operands[1] ?? 0), text).toBe(false);
+          }
+        });
+  });
   it('three numbers: the pair of ten goes first; a take-away from the left', () => {
     const rng = createRng('h2-three');
     for (const kind of ['ten', 'plain', 'minus'] as const)
@@ -67,6 +131,18 @@ describe('[E4] 힌트 2단계의 식은 늘 참이고, 끝까지 하면 답이 �
         if (!q) continue;
         check(q);
         if (kind === 'ten') expect(lines(q).line).toContain('= 10 → 10 +');
+      }
+  });
+});
+
+describe('[E7] 한 판에 같은 문제가 다시 나오지 않는다', () => {
+  it.each((MODULES as readonly Any[]).map((m) => [m.id, m] as const))('%s', (_id, m) => {
+    for (const [term, step] of REAL)
+      for (let run = 0; run < 4; run++) {
+        const keys: string[] = [];
+        play(m, term, atMost(m, step), 1, (q) => keys.push(q.key), `e7-${run}`);
+        expect(keys.length).toBeGreaterThan(2);
+        expect(new Set(keys).size, `${term} ${step}: ${keys}`).toBe(keys.length);
       }
   });
 });
@@ -107,9 +183,13 @@ describe('[E1] 진도 밖의 계산이 몰래 들어오지 않는다', () => {
         if (q.ops[0] === '+' && q.result > 9) expect([a + b, b + c, a + c], text).toContain(10);
       });
   });
+  it('🟢 grade 1: no slime puzzle needs three numbers past nine', () => {
+    for (const step of [2, 3] as const)
+      play(mod('slime'), '1-2', step, 12, (_q, s) => expect(s.par).toBeLessThanOrEqual(1));
+  });
   it('no borrowing through an empty tens place (103 − 66)', () => {
     for (const m of MODULES as readonly Any[])
-      play(m, '2-2', Math.min(4, STAGE_STEP_CAP[m.id as StageId]) as NumberStep, 2, (q) => {
+      play(m, '2-2', atMost(m, 4), 2, (q) => {
         if (q.operands.length === 2 && q.ops[0] === '-')
           expect(borrowsAcrossZero(q.operands[0] ?? 0, q.operands[1] ?? 0), `${m.id}: ${q.operands}`).toBe(
             false,

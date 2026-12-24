@@ -5,7 +5,7 @@
  */
 
 import { BALANCE } from '../../domain/balance';
-import { levelSpec } from '../../domain/curriculum/curriculum';
+import { levelSpec, termRank } from '../../domain/curriculum/curriculum';
 import type { Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
@@ -145,8 +145,11 @@ export function preferSlime(q: Question): boolean {
 }
 
 /** Backwards generation: the question's parts become slimes, plus distractors that keep it solvable. */
-/** `easy` (hub "쉽게"): no extra split and only one spare slime. */
-export function puzzleFromQuestion(q: Question, rng: Rng, easy = false): SlimePuzzle {
+/**
+ * `easy` (hub "쉽게"): no extra split and only one spare slime. `split` false (grade 1): never cut a part in two —
+ * 30 + 2 − 6 is a sum of three two-digit numbers, a year too early (V3 7.3).
+ */
+export function puzzleFromQuestion(q: Question, rng: Rng, easy = false, split = true): SlimePuzzle {
   const band = bandOf(q.level);
   const target = q.answer;
   const parts: { value: number; minus: boolean }[] = [];
@@ -158,6 +161,7 @@ export function puzzleFromQuestion(q: Question, rng: Rng, easy = false): SlimePu
   const first = parts[0];
   if (
     !easy &&
+    split &&
     band === 'A' &&
     parts.length === 2 &&
     first &&
@@ -197,15 +201,17 @@ export function puzzleFromQuestion(q: Question, rng: Rng, easy = false): SlimePu
   return { target, slimes, solutionSteps: steps };
 }
 
+const splits = (core: RoundCore) => termRank(core.term) >= termRank('2-1');
+
 function newPuzzle(s: SlimeState): SlimeState {
   let core = nextStageQuestion(s.core, SLIME_SKILLS, preferSlime);
   const q = core.asked?.question;
   if (!q) return { ...s, core };
   const r = withRng(core, (rng) => {
-    let p = puzzleFromQuestion(q, rng, core.shift === -1);
+    let p = puzzleFromQuestion(q, rng, core.shift === -1, splits(core));
     // defensive: regenerate distractors until BFS proves solvable (generation is constructive, this never loops long)
     for (let i = 0; i < 10 && solveSlime(p.target, p.slimes) === null; i++)
-      p = puzzleFromQuestion(q, rng, core.shift === -1);
+      p = puzzleFromQuestion(q, rng, core.shift === -1, splits(core));
     return p;
   });
   core = r.core;
@@ -259,7 +265,7 @@ export function stepSlime(state: SlimeState, input: InputFrame<SlimeAction>): Sl
       const core = sameKindQuestion(s.core, preferSlime);
       const q = core.asked?.question;
       if (q) {
-        const r = withRng(core, (rng) => puzzleFromQuestion(q, rng, core.shift === -1));
+        const r = withRng(core, (rng) => puzzleFromQuestion(q, rng, core.shift === -1, splits(core)));
         s = {
           ...s,
           core: r.core,

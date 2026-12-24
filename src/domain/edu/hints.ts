@@ -1,10 +1,14 @@
 /** 4-step hint plan (SPEC §9.5): visual → strategy → column steps → demo + retry with different numbers. */
-import type { LevelSpec } from '../curriculum/curriculum';
+import { type LevelSpec, termRank } from '../curriculum/curriculum';
 import type { Rng } from '../rng/rng';
 import { columnSteps, digitAt, digitCount, partials } from './arith';
 import { type Core, generateCoreAvoiding, mathKey } from './core';
+import { borrowsAcrossZero, gradeOneThree } from './steps';
 import type { ColumnStep, HintStep, Op, StepCalc, StrategyId, WorkedExample } from './types';
 import { chooseRepresentation, visualFor } from './visual';
+
+/** Two numbers that make a round one: 8 + 2, 29 + 1. */
+const roundPair = (x: number, y: number) => x > 0 && y > 0 && (x + y) % 10 === 0;
 
 function placeParts(n: number): number[] {
   const parts: number[] = [];
@@ -24,18 +28,20 @@ export function strategyFor(core: Core): { strategy: StrategyId; parts: number[]
         const need = 10 - (big % 10);
         return { strategy: 'MAKE_TEN', parts: [big, need, small - need] };
       }
+      if (small % 10 === 0 && big % 10 === 0) return { strategy: 'UNIT_COUNT', parts: [a, b] };
       if (small <= 3 || big < 10) return { strategy: 'COUNT_ON', parts: [big, small] };
       return { strategy: 'PLACE_SPLIT', parts: [...placeParts(a), ...placeParts(b)] };
     }
     case 'SUB_BORROW':
     case 'SUB_NOBORROW': {
+      if (a % 10 === 0 && b % 10 === 0) return { strategy: 'UNIT_COUNT', parts: [a, b] };
+      if (a <= 10) return { strategy: 'COUNT_ON', parts: a - b < b ? [b, a - b] : [a, -b] };
       if (core.skill === 'SUB_BORROW' && b < 10) {
         const ones = a % 10;
         return { strategy: 'SPLIT_SUBTRAHEND', parts: [a, ones, b - ones] };
       }
       if (b <= 3) return { strategy: 'COUNT_ON', parts: [a, -b] };
-      // 9 − 6: count up from 6 to 9 (three hops) — splitting one-digit numbers into tens and ones says nothing
-      if (a < 10) return { strategy: 'COUNT_ON', parts: a - b < b ? [b, a - b] : [a, -b] };
+      if (borrowsAnywhere(a, b)) return { strategy: 'SPLIT_SUBTRAHEND', parts: [a, b] };
       return { strategy: 'PLACE_SPLIT', parts: [...placeParts(a), ...placeParts(b)] };
     }
     case 'COMPOSE_10':
@@ -60,16 +66,17 @@ export function strategyFor(core: Core): { strategy: StrategyId; parts: number[]
       return { strategy: 'JUMP_STEP', parts: core.items?.map((i) => i.value) ?? [] };
     case 'THREE_TERM': {
       // any two of them: with only + the order is free (7 + 5 + 3)
-      const tenPair = core.operands.some((v, i) => core.operands.some((w, j) => j > i && v + w === 10));
+      const tenPair = core.operands.some((v, i) => core.operands.some((w, j) => j > i && roundPair(v, w)));
       if (tenPair && core.ops.every((o) => o === '+'))
         return { strategy: 'MAKE_TEN', parts: core.operands.slice() };
       return { strategy: 'LEFT_TO_RIGHT', parts: core.operands.slice() };
     }
     case 'WORD':
       if (core.word === 'GROUPS') return { strategy: 'GROUP_SAME', parts: [a, core.operands.length] };
-      return op === '+'
-        ? { strategy: 'PLACE_SPLIT', parts: [...placeParts(a), ...placeParts(b)] }
-        : { strategy: 'SPLIT_SUBTRAHEND', parts: [a, b] };
+      // the sum inside the story, told the way a plain one is (not the sum itself over again)
+      if (op === '+')
+        return strategyFor({ ...core, skill: (a % 10) + (b % 10) >= 10 ? 'ADD_CARRY' : 'ADD_NOCARRY' });
+      return strategyFor({ ...core, skill: a % 10 < b % 10 ? 'SUB_BORROW' : 'SUB_NOBORROW' });
   }
 }
 
@@ -78,7 +85,10 @@ function placeLine(a: number, b: number, op: Op): string {
   if (op === '-' && borrowsAnywhere(a, b)) {
     const ones = b % 10;
     const rest = b - ones;
-    return rest > 0 && ones > 0 ? `${a} − ${rest} = ${a - rest} → ${a - rest} − ${ones}` : `${a} − ${b}`;
+    if (rest > 0 && ones > 0) return `${a} − ${rest} = ${a - rest} → ${a - rest} − ${ones}`;
+    // 115 − 30: the ones wait
+    const wait = a % 10;
+    return wait > 0 ? `${a - wait} − ${b} = ${a - wait - b} → ${a - wait - b} + ${wait}` : `${a} − ${b}`;
   }
   const out: string[] = [];
   for (let p = Math.max(digitCount(a), digitCount(b)) - 1; p >= 0; p--) {
@@ -109,7 +119,7 @@ export function strategyLine(
           [0, 1, 2],
           [1, 2, 0],
           [0, 2, 1],
-        ].find(([i = 0, j = 0]) => (q.operands[i] ?? 0) + (q.operands[j] ?? 0) === 10) ?? [0, 1, 2];
+        ].find(([i = 0, j = 0]) => roundPair(q.operands[i] ?? 0, q.operands[j] ?? 0)) ?? [0, 1, 2];
         const [x = 0, y = 0, z = 0] = pair.map((i) => q.operands[i] ?? 0);
         return `${x} + ${y} = ${x + y} → ${x + y} + ${z}`;
       }
@@ -120,6 +130,13 @@ export function strategyLine(
       const [o1, o2] = q.ops;
       const mid = o1 === '-' ? x - y : x + y;
       return `${x} ${o1 === '-' ? '−' : '+'} ${y} = ${mid} → ${mid} ${o2 === '-' ? '−' : '+'} ${z}`;
+    }
+    case 'UNIT_COUNT': {
+      // 700 − 100 → 7 − 1, with the zeros waiting: "7 − 1 → □00"
+      let zeros = 1;
+      while (a % 10 ** (zeros + 1) === 0 && b % 10 ** (zeros + 1) === 0) zeros++;
+      const unit = 10 ** zeros;
+      return `${a / unit} ${q.ops[0] === '-' ? '−' : '+'} ${b / unit} → □${'0'.repeat(zeros)}`;
     }
     case 'SPLIT_SUBTRAHEND': {
       if (p.length < 3) return placeLine(a, b, '-');
@@ -255,7 +272,16 @@ export function buildHintPlan(
   avoid.add(mathKey(core));
   // "different numbers" = the child must see other numbers, not just a reworded expression
   const sig = (c: Core) => `${c.operands.join(',')}|${c.ops.join('')}`;
-  const like = (c: Core) => sameShape(c, core) && sig(c) !== sig(core);
+  // …and never a harder kind than the question's own: the same signs, grade 1's three numbers, no 103 − 66
+  const grade1 = termRank(level.term) < termRank('2-1');
+  const three = (c: Core) => c.operands.length !== 3 || c.form !== 'EXPR' || gradeOneThree(c);
+  const hole = (c: Core) => c.ops[0] === '-' && borrowsAcrossZero(c.operands[0] ?? 0, c.operands[1] ?? 0);
+  const like = (c: Core) =>
+    sameShape(c, core) &&
+    sig(c) !== sig(core) &&
+    c.ops.join() === core.ops.join() &&
+    (!grade1 || !three(core) || three(c)) &&
+    (hole(core) || !hole(c));
   const demoCore = generateCoreAvoiding(level.id, core.skill, rng.fork('demo'), avoid, 300, like) ?? core;
   avoid.add(mathKey(demoCore));
   const retryLike = (c: Core) => like(c) && sig(c) !== sig(demoCore);

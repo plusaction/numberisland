@@ -126,7 +126,10 @@ for (const m of MODULES as readonly Any[]) {
         let rights = 0;
         let wrongs = 0;
         let wrongTries = 0;
-        for (let i = 0; i < N; i++) {
+        let n = 0;
+        // a short round (🔐 4 puzzles) is played more often: under ~300 puzzles a 60 % bot strays by chance alone
+        for (let i = 0; i < N || puzzles < 8 * N; i++) {
+          n++;
           const r = play(m, `g4-${m.id}-${i}`, LEVELS[i % LEVELS.length] as LevelId, policy);
           expect(r.s.phase, `${name} #${i} finishes`).toBe('done');
           const sum = m.rules.summary(r.s);
@@ -139,8 +142,8 @@ for (const m of MODULES as readonly Any[]) {
           wrongTries += r.s.core.wrong;
         }
         res[name] = {
-          stars: stars / N,
-          ticks: ticks / N,
+          stars: stars / n,
+          ticks: ticks / n,
           long,
           puzzles,
           acc: rights / (rights + wrongs),

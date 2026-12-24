@@ -23,6 +23,7 @@ describe('[E3] 문제 칸은 틀린 식을 보여 주지 않는다 (마구 눌�
     expect(sides('🐸 40 + 6 = ?')).toBeNull();
     expect(sides('⚖️ 54 + 2 = 4 + 52')).toEqual([56, 56]);
   });
+  const quiet: string[] = [];
   it.each((MODULES as readonly Any[]).map((m) => [m.id, m] as const))('%s', (id, m) => {
     let seen = 0;
     for (const level of ['A3', 'B3', 'C2'])
@@ -40,6 +41,10 @@ describe('[E3] 문제 칸은 틀린 식을 보여 주지 않는다 (마구 눌�
           expect(new Set(v).size, `${goal} (${s.phase})`).toBe(1);
         }
       }
-    expect(seen + 1).toBeGreaterThan(0);
+    if (seen === 0) quiet.push(id);
+  });
+  it('…and nearly every game really had sentences to check', () => {
+    // 🟢 shows a target (🎯 12), not a sentence
+    expect(quiet).toEqual(['slime']);
   });
 });

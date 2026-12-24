@@ -147,6 +147,21 @@ export function withRng<T>(core: RoundCore, fn: (rng: Rng) => T): { core: RoundC
   return { core: { ...core, rng: rng.state() }, value };
 }
 
+/**
+ * `withRng` for a change of the whole core: the random numbers it used stay used. (V3 7.3: the old state came back,
+ * so the next question was drawn from the very same numbers — one round in four asked the same thing twice running.)
+ */
+function advanceRng(core: RoundCore, fn: (rng: Rng) => RoundCore): RoundCore {
+  const r = withRng(core, fn);
+  return { ...r.value, rng: r.core.rng };
+}
+
+/** The question really asked is the one not to ask again (not the engine's first idea, which a stage may drop). */
+const remember = (session: SessionState, before: readonly string[], q: Question): SessionState => ({
+  ...session,
+  recentKeys: [...before, q.key].slice(-BALANCE.sessionAvoid),
+});
+
 /** Is a level usable for a stage that needs these skills, and within the child's school term? */
 function levelFits(level: LevelId, usable: readonly SkillId[], term: TermSetting): boolean {
   return (
@@ -291,18 +306,19 @@ export function nextStageQuestion(
   /** A stage's own question source (e.g. the bomb's easy ladder); null falls back to the adaptive pick. */
   custom?: (rng: Rng, avoid: readonly string[]) => Question | null,
 ): RoundCore {
-  return withRng(core, (rng) => {
+  const before = core.session.recentKeys;
+  return advanceRng(core, (rng) => {
     const r = nextQuestion(core.session, rng, core.day);
     let { question } = r.asked;
     const pick = r.asked.pick;
-    const own0 = custom?.(rng, r.session.recentKeys) ?? null;
+    const own0 = custom?.(rng, before) ?? null;
     // a stage's own question still has to have the island step's shape
     const own = own0 && core.step && !fitsStep(own0, core.step, shapeTerm(core)) ? null : own0;
     if (!own && core.step) {
-      const q = stepQuestion(core, core.step, rng, r.session.recentKeys, usable, pick.skill, prefer);
+      const q = stepQuestion(core, core.step, rng, before, usable, pick.skill, prefer);
       return {
         ...core,
-        session: r.session,
+        session: remember(r.session, before, q),
         asked: { question: q, pick: { ...pick, skill: q.skill } },
         puzzleHints: 0,
         hintCarry: 0,
@@ -313,7 +329,7 @@ export function nextStageQuestion(
     if (own) {
       return {
         ...core,
-        session: r.session,
+        session: remember(r.session, before, own),
         asked: { question: own, pick: { ...pick, skill: own.skill } },
         puzzleHints: 0,
         hintCarry: 0,
@@ -339,7 +355,7 @@ export function nextStageQuestion(
         const lvSkills = lv === level ? order : levelSpec(lv).skills.filter((sk) => usable.includes(sk));
         for (const skill of lvSkills) {
           for (let i = 0; i < 25 && !found; i++) {
-            const cand = generateQuestion({ level: lv, skill, rng, avoid: r.session.recentKeys });
+            const cand = generateQuestion({ level: lv, skill, rng, avoid: before });
             if (fits(cand)) found = cand;
           }
           if (found) break;
@@ -351,14 +367,14 @@ export function nextStageQuestion(
     }
     return {
       ...core,
-      session: r.session,
+      session: remember(r.session, before, question),
       asked: { question, pick: { ...pick, skill: question.skill } },
       puzzleHints: 0,
       hintCarry: 0,
       puzzleWrong: 0,
       puzzleStart: core.tick,
     };
-  }).value;
+  });
 }
 
 /** Record a puzzle attempt. Wrong attempts never cost anything (P2); only the first try counts for mastery. */
@@ -511,7 +527,7 @@ export function sameKindQuestion(
   const asked = core.asked;
   if (!asked) return core;
   const old = asked.question;
-  return withRng(core, (rng) => {
+  return advanceRng(core, (rng) => {
     let q = old;
     for (let i = 0; i < 200; i++) {
       const avoid = [...core.session.recentKeys, old.key];
@@ -537,10 +553,10 @@ export function sameKindQuestion(
     return {
       ...core,
       asked: { ...asked, question: q },
-      session: { ...core.session, recentKeys: [...core.session.recentKeys, q.key] },
+      session: remember(core.session, core.session.recentKeys, q),
       // the new puzzle starts with a fresh hint ladder (no glowing answer); spent hints carry over
       hintCarry: core.hintCarry + core.puzzleHints,
       puzzleHints: 0,
     };
-  }).value;
+  });
 }

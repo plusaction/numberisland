@@ -778,6 +778,7 @@ export const ko = {
       MAKE_TEN: '10을 먼저 만들어요',
       SPLIT_SUBTRAHEND: '나눠서 빼요',
       LEFT_TO_RIGHT: '앞에서부터 차례로',
+      UNIT_COUNT: '큰 묶음으로 세요',
       PLACE_SPLIT: '십·일 따로 계산해요',
       COUNT_ON: '하나씩 세어 가요',
       INVERSE_OP: '거꾸로 계산해요',

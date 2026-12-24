@@ -58,7 +58,9 @@ export const slimeModule: StageModule<SlimeState, SlimeAction> = {
     canUndo: s.undo.length > 0,
     // the slimes to merge are the question's parts → use the pair ladder (target, strategy, glowing slime)
     hintMode: 'pair',
-    ...(s.puzzle ? { target: s.puzzle.target, pairOp: '+' as const } : {}),
+    ...(s.puzzle
+      ? { target: s.puzzle.target, pairOp: s.core.asked?.question.ops[0] === '-' ? '-' : '+' }
+      : {}),
   }),
   glowTarget: (s) => {
     const m = nextGoodMove(s);
