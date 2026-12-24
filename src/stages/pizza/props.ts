@@ -14,6 +14,7 @@ import {
   Object3D,
   OctahedronGeometry,
   SphereGeometry,
+  TorusGeometry,
 } from 'three/webgpu';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
 import { canLaugh } from '../../engine/life/eyes';
@@ -260,9 +261,10 @@ function face(group: Group, y: number, z: number, spread = 0.26) {
     c.scale.set(1, 0.6, 0.4);
     group.add(w, p, c);
   }
-  const mouth = new Mesh(capsule(0.035, 0.14), ink);
-  mouth.rotation.z = Math.PI / 2;
-  mouth.position.set(0, y - 0.24, z + 0.06);
+  // a smile, not a flat line (they looked cross while waiting)
+  const mouth = new Mesh(new TorusGeometry(0.1, 0.03, 8, 16, Math.PI), ink);
+  mouth.rotation.z = Math.PI;
+  mouth.position.set(0, y - 0.18, z + 0.1);
   group.add(mouth);
   canLaugh(group, { y, z, r: 0.17, gap: spread, mouthY: y - 0.2 });
 }
