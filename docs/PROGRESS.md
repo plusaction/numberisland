@@ -8,6 +8,8 @@
 - M4 Gold Slice ③낚시 ①폭탄 ④슬라임 ✅
 - **v2.0** ✅ (2026-12-19, 아래 v2.0 절)
 
+- **v3.0** 진행 중(가지 `v3`): Phase 0~6 끝, 7(검사 다시)·8.2(배포) 남음. 자세한 칸은 `docs/V3_PLAN.md`
+
 ## 완료
 ### M0
 Vite 8.3 + TS 6.0 strict + React 19.3(Compiler) + Tailwind 4.3, Biome, Vitest 5, Playwright 1.64(사전설치 Chromium), dependency-cruiser, size-limit, `pnpm check`, CLAUDE.md, 리뷰 에이전트 3종, score 스킬.
