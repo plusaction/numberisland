@@ -72,7 +72,7 @@ export function FeedbackOverlay({
       case 'OP_SIGN_PULSE':
         body = (
           <motion.p
-            className="question-main text-7xl"
+            className="question-main text-center text-7xl"
             animate={reduce ? {} : { scale: [1, 1.35, 1] }}
             transition={{ duration: 0.6, repeat: 1 }}
           >

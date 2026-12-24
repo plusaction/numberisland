@@ -377,7 +377,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   const shake = new Shake(!ctx.reducedMotion && ctx.shakeIntensity > 0);
   const lockShake = new Spring(0, 260, 9);
   // a wrong key: a duck pops out of the top of the lock, quacks and goes back in (V3 7.3)
-  const quacker = duck(1.7);
+  const quacker = duck(2.4);
   quacker.visible = false;
   lock.add(quacker);
   let quackT = -1;

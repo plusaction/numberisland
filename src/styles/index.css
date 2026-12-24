@@ -1347,6 +1347,7 @@
   /* the hint panel owns the bottom of the screen while it is open */
   .hint-open > .hud-bottom,
   .hint-open > .hud-cross,
+  .stage-hud:has(> .feedback) > .say-bubble,
   .hint-open > .say-bubble,
   .hint-open > .hud-toggles,
   .hint-open > .hud-primary {
