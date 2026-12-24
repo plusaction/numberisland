@@ -491,6 +491,13 @@ export function createFishingScene(
           const lim = Math.hypot(tgt.x, tgt.z / 0.78);
           if (lim > 4.0) tgt.multiplyScalar(4.0 / lim);
           const far = reach(tgt.z);
+          // a pair on the line keeps to its own sides, so their two numbers never cross (V3 7.1)
+          const mate = fishViews.get(state.reeled[1 - k] ?? -1);
+          if (mate) {
+            const right = v.hook.x === mate.hook.x ? k === 1 : v.hook.x > mate.hook.x;
+            const mid = Math.max(0.9 - far, Math.min(far - 0.9, (v.fight.x + mate.fight.x) / 2));
+            tgt.x = right ? Math.max(tgt.x, mid + 0.9) : Math.min(tgt.x, mid - 0.9);
+          }
           tgt.x = Math.max(-far, Math.min(far, tgt.x));
           pA.copy(v.fight);
           v.fight.lerp(tgt, 1 - Math.exp(-3.2 * vdt));
