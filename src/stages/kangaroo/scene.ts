@@ -201,7 +201,7 @@ export function createKangarooScene(
       post.position.set(xOf(v), 0.2, LINE_Z - 0.2);
       ticks.add(post);
       if (v === p.start || v === p.target || (narrow && k % 2 === 1 && !round)) continue;
-      const label = new NumberLabel(v, { size: narrow ? 0.34 : 0.24, placeColors: true });
+      const label = new NumberLabel(v, { size: 0.34, placeColors: true });
       // in front of the line like the start number: behind it, the kangaroo standing next door hid it (audit)
       label.position.set(xOf(v), 0.42, LINE_Z + 0.45);
       ticks.add(label);
@@ -304,8 +304,19 @@ export function createKangarooScene(
         { top: 0.2, bottom: 0.14, side: 0.02 },
       );
     } else {
-      world.camera.position.set(0, CAM_H, CAM_D);
-      world.camera.lookAt(0, 0.4, 0.2);
+      // the line is what to read: it fills the width, close up (it lay small in a wide empty meadow, V3 7.3)
+      fitCameraToPoints(
+        world,
+        [
+          ...boxPoints(
+            { x: -W / 2 - 0.6, y: 0, z: LINE_Z - 0.4 },
+            { x: W / 2 + 0.6, y: 2.4, z: LINE_Z + 0.5 },
+          ),
+          ...boxPoints({ x: -2.3, y: 0, z: 0.8 }, { x: 2.3, y: 0.6, z: 3.0 }),
+        ],
+        36,
+        { top: 0.235, bottom: 0.15, side: 0.04 },
+      );
     }
   };
 

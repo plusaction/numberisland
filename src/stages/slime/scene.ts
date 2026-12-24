@@ -26,7 +26,14 @@ import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
 import { declutter, type Tag } from '../_shared/declutter';
-import { disposeTree, hitCylinder, mapDiorama, stageCamera } from '../_shared/diorama';
+import {
+  boxPoints,
+  disposeTree,
+  fitCameraToPoints,
+  hitCylinder,
+  mapDiorama,
+  stageCamera,
+} from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
@@ -42,7 +49,12 @@ const COLORS = [
   PALETTE.mint,
   '#ffb3c7',
 ];
-const SLOT_POS = (slot: number) => {
+/**
+ * Where the eight cushions lie: two rows of four on a wide screen, four rows of two on an upright one (V3 7.3 —
+ * a phone cut the outer slimes in half: "73" read as "3", with half of the screen empty below the tray).
+ */
+const slotPos = (slot: number, tall: boolean) => {
+  if (tall) return new Vector3(((slot % 2) - 0.5) * 3.1, 0.75, (Math.floor(slot / 2) - 1.5) * 2.75);
   const cols = 4;
   const row = Math.floor(slot / cols);
   const col = slot % cols;
@@ -94,12 +106,25 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
   // a little steeper and the rows a little further apart, so a front slime's number never lands on the
   // face of the one behind it (D69)
   stageCamera(world, 10, 11, 40, 1.4);
+  const tall = world.camera.aspect < 1;
+  const SLOT_POS = (slot: number) => slotPos(slot, tall);
+  if (tall)
+    // the numbers float above the back row; the goal box stands over them, the hint button below the front row
+    fitCameraToPoints(world, boxPoints({ x: -2.9, y: 0, z: -5.2 }, { x: 2.9, y: 2.7, z: 5.2 }), 58, {
+      top: 0.2,
+      bottom: 0.12,
+      side: 0.03,
+    });
+  const camAt = world.camera.position.clone();
   // the place (D62): ground, tray and cushion colours, sky, surroundings and life — the board is the same
   const env = startStageMap(world, root, ctx, SLIME_MOODS);
   const look = SLIME_LOOKS[env.map] as (typeof SLIME_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.2));
   dressSlime(env.map, root, env.life);
-  const tray = new Mesh(roundedBox(11, 0.5, 6.4, 0.4), toyMaterial(look.tray));
+  const tray = new Mesh(
+    tall ? roundedBox(6.4, 0.5, 11.2, 0.4) : roundedBox(11, 0.5, 6.4, 0.4),
+    toyMaterial(look.tray),
+  );
   tray.position.y = 0.25;
   tray.receiveShadow = true;
   root.add(tray);
@@ -500,8 +525,8 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
         vdt,
       );
       const sh = shake.update(dt);
-      world.camera.position.x = sh.x;
-      world.camera.position.y = 11 + sh.y;
+      world.camera.position.x = camAt.x + sh.x;
+      world.camera.position.y = camAt.y + sh.y;
     },
     pointer(p: PointerInfo, state, emit) {
       if (tapped !== null && !state.slimes.some((x) => x.id === tapped)) tapped = null;

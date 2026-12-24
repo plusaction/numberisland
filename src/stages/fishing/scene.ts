@@ -146,11 +146,12 @@ export function createFishingScene(
   const touch = new Vector3();
   const touched = new Vector3();
   // fishing line: a sagging curve (quadratic) drawn as short segments in ONE instanced draw call
-  const line = new InstancedMesh(
-    new CylinderGeometry(0.016, 0.016, 1, 5),
-    toyMaterial(PALETTE.white),
-    LINE_SEGS * 2,
-  );
+  // (V3 7.3) it runs behind the number badges: drawn before them and without depth, so it never strikes one out
+  const lineMat = toyMaterial(PALETTE.white).clone();
+  lineMat.transparent = true;
+  lineMat.depthWrite = false;
+  const line = new InstancedMesh(new CylinderGeometry(0.016, 0.016, 1, 5), lineMat, LINE_SEGS * 2);
+  line.renderOrder = 0.5;
   line.frustumCulled = false;
   line.visible = false;
   line.raycast = () => {};

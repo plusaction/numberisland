@@ -18,7 +18,8 @@ const STAGES = process.env.STG ? process.env.STG.split(',') : [...PLAYABLE];
 const MAPS = (process.env.MAPS ?? '0,1,2,3,4').split(',').map(Number);
 const VPS = (process.env.VPS ?? 'phone,tablet,desktop').split(',') as Vp[];
 const OUT = process.env.AUDIT_OUT ?? 'reports/scene-audit';
-const HUD = '[data-testid=goal], .hud-top, .hud-bottom, [data-testid=toggles], [data-testid=primary]';
+const HUD =
+  '[data-testid=goal], .hud-top > *, .hud-bottom > *, [data-testid=toggles], [data-testid=primary], .say-bubble';
 
 mkdirSync(OUT, { recursive: true });
 

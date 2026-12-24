@@ -281,13 +281,21 @@ export function createElevatorScene(
         { top: 0.2, bottom: 0.26, side: 0.04 },
       );
     } else {
-      tower.position.set(-2.8, 0, -1.2);
+      tower.position.set(-3.7, 0, -1.2);
       // big keys: small ones looked lost on the wide floor, and in a low window their numbers touched
-      panel.position.set(1.9, 0, 1.35);
+      panel.position.set(1.3, 0, 1.35);
       panel.scale.setScalar((puzzleRef?.places.length ?? 2) > 2 ? 1.2 : 1.45);
-      flag.position.set(-0.8, 0, -0.4);
-      world.camera.position.set(0, CAM_H, CAM_D);
-      world.camera.lookAt(0, 1.6, 0);
+      flag.position.set(-1.7, 0, -0.4);
+      // the whole tower, roof too, left of the question bar (it was cut off at the top and half covered, V3 7.3)
+      fitCameraToPoints(
+        world,
+        [
+          ...boxPoints({ x: -5.1, y: 0, z: -1.7 }, { x: -2.3, y: SHAFT_H + 1.1, z: -0.6 }),
+          ...boxPoints({ x: -1.5, y: 0, z: 0.2 }, { x: 4.4, y: 0.9, z: 2.6 }),
+        ],
+        30,
+        { top: 0.115, bottom: 0.14, side: 0.03 },
+      );
     }
   };
 

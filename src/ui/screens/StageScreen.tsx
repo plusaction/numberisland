@@ -459,6 +459,46 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
             />
           ))}
         </div>
+        {/* praise takes the empty end of the top row: under the goal box it hid the very numbers and faces that
+            were cheering, on every right answer (V3 7.3) */}
+        <div className="hud-praise" aria-live="polite">
+          <AnimatePresence>
+            {/* on a streak the badge takes the praise's place: one line, so the cheering scene stays in view */}
+            {praise && !combo && (
+              <motion.p
+                key={praise}
+                className="toast toast-good"
+                data-testid="praise"
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ opacity: 0 }}
+              >
+                {praise}
+              </motion.p>
+            )}
+            {combo && (
+              <motion.p
+                key={`combo-${combo.n}`}
+                className={`combo-badge combo-${combo.level}`}
+                data-testid="combo"
+                data-level={combo.level}
+                initial={reducedMotion ? false : { scale: 0.3, rotate: -12, opacity: 0 }}
+                animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 12 }}
+              >
+                <CheerFriend who={cheerWho(selected, combo.level)} />
+                <span aria-hidden="true">
+                  {Array.from({ length: combo.level }, (_, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length decorative list
+                    <Icon key={i} e="★" />
+                  ))}
+                </span>{' '}
+                {fmt(ko.stageHud.combo, { n: combo.n })}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
       </header>
       {mapInfo && bannerRun !== runId && (
         // the map's title card: removed once it has faded (an invisible card must never catch taps)
@@ -513,43 +553,6 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
               )}
             </div>
           )}
-        {/* praise hangs right under the goal box: never over the numbers in the scene */}
-        <AnimatePresence>
-          {/* on a streak the badge takes the praise's place: one line, so the cheering scene stays in view */}
-          {praise && !combo && (
-            <motion.p
-              key={praise}
-              className="toast toast-good"
-              data-testid="praise"
-              initial={{ scale: 0.6, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              {praise}
-            </motion.p>
-          )}
-          {combo && (
-            <motion.p
-              key={`combo-${combo.n}`}
-              className={`combo-badge combo-${combo.level}`}
-              data-testid="combo"
-              data-level={combo.level}
-              initial={reducedMotion ? false : { scale: 0.3, rotate: -12, opacity: 0 }}
-              animate={{ scale: 1, rotate: 0, opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 12 }}
-            >
-              <CheerFriend who={cheerWho(selected, combo.level)} />
-              <span aria-hidden="true">
-                {Array.from({ length: combo.level }, (_, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length decorative list
-                  <Icon key={i} e="★" />
-                ))}
-              </span>{' '}
-              {fmt(ko.stageHud.combo, { n: combo.n })}
-            </motion.p>
-          )}
-        </AnimatePresence>
       </section>
       {hud.say && !tutorial && <SayBubble say={hud.say} voice={voice} />}
       {hud.toggles && mod.toggleAction && (

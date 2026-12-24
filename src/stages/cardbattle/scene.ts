@@ -229,11 +229,14 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
           tmp.z += 0.35;
         }
         if (cursorId === i && !picked) tmp.y += 0.2;
+        // cards not played shrink away (sinking, they stuck half out of the table: V3 7.3)
+        let left = 1;
         if (reveal >= 0) {
           const m = ease(reveal / 0.25);
           if (idx >= 0) tmp.lerp(tmp2.set(-2.9 + idx * 1.45, 1.55, 0.55), m);
-          else tmp.y -= m * 1.6;
+          else left = Math.max(0.001, 1 - m);
         }
+        g.visible = left > 0.01;
         // deal: fly from the deck (front right), spinning
         tmp2.set(4.5, 0.6, 3.6);
         g.position.lerpVectors(tmp2, tmp, k);
@@ -243,7 +246,7 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
           (1 - k) * 0.6,
         );
         const glow = glowId === i ? 1 + Math.abs(Math.sin(t * 4)) * 0.08 : 1;
-        g.scale.setScalar((picked ? 1.1 : 1) * (1 + sp * 0.05) * glow);
+        g.scale.setScalar((picked ? 1.1 : 1) * (1 + sp * 0.05) * glow * left);
         if (v.proxy) v.proxy.position.copy(g.position);
       });
       // the monster's cards: face down at the back; its pair flips and flies to the middle at the reveal
@@ -255,18 +258,20 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
         tmp.set(BOT_X[i] as number, 0.85, -1.9);
         let flip = 0;
         let grow = 0;
+        let left = 1;
         if (reveal >= 0) {
           const m = ease(reveal / 0.25);
           if (idx >= 0) {
             tmp.lerp(tmp2.set(1.45 + idx * 1.45, 1.55, 0.55), m);
             flip = ease((reveal - 0.12) / 0.2);
             grow = m;
-          } else tmp.y -= m * 1.6;
+          } else left = Math.max(0.001, 1 - m);
         }
+        g.visible = left > 0.01;
         tmp2.set(-4.5, 0.6, -3.6);
         g.position.lerpVectors(tmp2, tmp, k);
         g.rotation.set(-0.28, Math.PI * (1 - flip) + (1 - k) * Math.PI * 2, 0);
-        g.scale.setScalar(BOT_SCALE + (1 - BOT_SCALE) * grow);
+        g.scale.setScalar((BOT_SCALE + (1 - BOT_SCALE) * grow) * left);
         // a face-down card shows no number: the label (a camera-facing sprite) would peek past the card's
         // edge at some angles and give the monster's hand away (V2 audit)
         v.card.label.visible = Math.cos(g.rotation.y) > 0.2;

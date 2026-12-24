@@ -1427,6 +1427,7 @@
     align-items: center;
     gap: 0.7rem;
     max-width: min(26rem, 70vw);
+    word-break: keep-all; /* a word is never cut in two ("빼 / 기를", V3 7.3) */
     padding: 0.7rem 1.1rem 0.7rem 0.7rem;
     border: 0;
     border-radius: 1.4rem 1.4rem 1.4rem 0.3rem;
@@ -1524,6 +1525,23 @@
   /* a box waiting for its flying number: no drop-in animation of its own */
   .gt-await {
     animation: none;
+  }
+  /* …and it still shows its dashed box, so the sentence never has a hole in it (V3 7.3) */
+  .goal-tiles:not(.gt-fly) > .gt-num[style*="hidden"] {
+    position: relative;
+  }
+  .goal-tiles:not(.gt-fly) > .gt-num[style*="hidden"]::after {
+    content: "?";
+    visibility: visible;
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-tile);
+    border: 3px dashed color-mix(in oklab, var(--color-ink) 45%, transparent);
+    background: color-mix(in oklab, var(--color-sun) 22%, var(--color-milk));
+    color: color-mix(in oklab, var(--color-ink) 55%, transparent);
+    font-size: 0.77em;
   }
   .goal-tiles.gt-fly {
     display: block;
@@ -1681,14 +1699,27 @@
       0 16px 24px -10px color-mix(in oklab, var(--color-ink) 50%, transparent);
   }
   /* praise: directly under the goal box, whatever its height */
-  .hud-goal > .toast {
-    top: calc(100% + 0.6rem);
-    /* wider than the goal box: centre with `translate` (the pop-in animation owns `transform`) */
-    left: 50%;
-    right: auto;
-    width: max-content;
-    translate: -50% 0;
-    font-size: 2.1rem;
+  /* the free end of the top row; it never makes the row taller, and taps pass through */
+  .hud-top > .hud-praise {
+    flex: 1;
+    min-width: 0;
+    height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    animation: none;
+  }
+  .hud-praise > .toast {
+    position: static;
+    margin: 0;
+    max-width: 100%;
+    padding: 0.3rem 1.3rem;
+    font-size: 1.9rem;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+    word-break: keep-all;
   }
   .toast-good {
     background: var(--color-sun);
@@ -1768,10 +1799,6 @@
   .stage-hud[data-stage="race"] > .hud-goal {
     top: auto;
     bottom: 10.4rem;
-  }
-  .stage-hud[data-stage="race"] > .hud-goal > .toast {
-    top: auto;
-    bottom: calc(100% + 0.6rem);
   }
   .stage-hud[data-stage="race"] > .say-bubble {
     top: 5.4rem;
@@ -1870,8 +1897,9 @@
     .stage-hud > .hud-primary {
       bottom: 5.6rem; /* above the hint / undo keys, never on top of them */
     }
-    .hud-goal > .toast {
-      font-size: 1.7rem;
+    .hud-praise > .toast {
+      padding: 0.25rem 0.7rem;
+      font-size: 1.2rem;
     }
     .hud-toggles .toggle-key {
       min-width: 4rem;
@@ -2414,14 +2442,8 @@
   }
 }
 
-/* combos (D65): 3 · 5 · 8 right answers in a row — a badge under the goal and a soft glowing frame */
+/* combos (D65): 3 · 5 · 8 right answers in a row — a badge in the top row and a soft glowing frame */
 .combo-badge {
-  /* where the praise hangs (it takes its place), so the goal box never grows over the scene */
-  position: absolute;
-  top: calc(100% + 0.6rem);
-  left: 50%;
-  translate: -50% 0;
-  width: max-content;
   display: flex;
   align-items: center;
   gap: 0.25em;
@@ -2436,10 +2458,11 @@
   text-shadow: 0 2px 0 rgb(0 0 0 / 0.18);
   pointer-events: none;
 }
-/* race: the goal box sits at the bottom, so cheering goes above it (like the praise) */
-.stage-hud[data-stage="race"] > .hud-goal > .combo-badge {
-  top: auto;
-  bottom: calc(100% + 0.6rem);
+@media (max-width: 640px) {
+  .combo-badge {
+    padding: 0.25rem 0.7rem;
+    font-size: 1.2rem;
+  }
 }
 .combo-badge.combo-2 {
   background: linear-gradient(90deg, #4a9fe0, #3ddc97, #ffd84d);

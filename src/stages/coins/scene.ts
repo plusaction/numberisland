@@ -140,9 +140,9 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   }
   purse.position.set(-1.95, 1.1, 0.1);
   stall.add(leftGoods, rightGoods, purse);
-  const tagA = new NumberLabel(0, { size: 0.4, placeColors: true });
+  const tagA = new NumberLabel(0, { size: 0.54, placeColors: true });
   tagA.position.set(-1.95, 2.0, 0.3);
-  const tagB = new NumberLabel(0, { size: 0.4, placeColors: true });
+  const tagB = new NumberLabel(0, { size: 0.54, placeColors: true });
   tagB.position.set(1.95, 2.0, 0.3);
   stall.add(tagA, tagB);
 
@@ -198,7 +198,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         g.add(d);
         discs.push(d);
       }
-      const label = new NumberLabel(coin, { size: 0.3, placeColors: true });
+      const label = new NumberLabel(coin, { size: 0.38, placeColors: true });
       label.position.set(0, 0.1, 0.38);
       g.add(label);
       return { coin, group: g, discs, label };

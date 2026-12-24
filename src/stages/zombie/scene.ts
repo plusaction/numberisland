@@ -142,18 +142,29 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
   // Two layouts. Wide screens: a long yard, four cards in a row right of the speech bubble. Portrait (phone):
   // a short yard and the cards two by two, so everything fits the narrow view.
   const narrow = world.camera.aspect < 1;
+  // a tablet is wider than a phone, so its question bar hangs lower over the yard: stand a little further back
+  // and look a little higher, or the bar covers half of the balloon's number (V3 7.3)
+  const tablet = narrow && world.camera.aspect > 0.6;
   const L = narrow
     ? {
         gate: 3.3,
         door: -1.4,
         house: -4.0,
         camX: 0.9,
-        hand: [
-          [-0.05, 2.15, 5.0],
-          [1.85, 2.15, 5.0],
-          [-0.05, 0.85, 6.3],
-          [1.85, 0.85, 6.3],
-        ],
+        // a tablet has room for one row of four, low on the screen: two rows stood in front of the zombie
+        hand: tablet
+          ? [
+              [-1.07, 0.8, 6.3],
+              [0.245, 0.8, 6.3],
+              [1.555, 0.8, 6.3],
+              [2.87, 0.8, 6.3],
+            ]
+          : [
+              [-0.05, 2.15, 5.0],
+              [1.85, 2.15, 5.0],
+              [-0.05, 0.85, 6.3],
+              [1.85, 0.85, 6.3],
+            ],
         spot0: -1.3,
         spotGap: 0.55,
       }
@@ -173,7 +184,7 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
         spotGap: 0.95,
       };
   /** Wide screens: cards a little smaller so the row clears the hint button (D69). */
-  const CARD_SCALE = narrow ? 1 : 0.9;
+  const CARD_SCALE = tablet ? 0.8 : narrow ? 1 : 0.9;
   const GATE_X = L.gate;
   const DOOR_X = L.door;
   const handAt = (i: number) => (L.hand[i] ?? L.hand[0]) as [number, number, number];
@@ -574,11 +585,11 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
       door.position.x = 1.52 - Math.max(0, hs) * 0.02;
       friend.update(vdt, t, reduced);
       const sh = shake.update(dt);
-      world.camera.position.set(L.camX + sh.x, CAM.y + sh.y, CAM.z);
+      world.camera.position.set(L.camX + sh.x, CAM.y + sh.y, CAM.z + (tablet ? 1.5 : 0));
       // portrait: look lower so the yard sits in the upper half and the cards below it
       // … but not too low: the near zombie's balloon must clear the question bar (scene audit). The
       // speech bubble sits at the bottom beside the hint button there, below the cards (V3 7.1)
-      const aimY = narrow ? 0.25 : CAM.lookY;
+      const aimY = tablet ? 0.95 : narrow ? 0.25 : CAM.lookY;
       world.camera.lookAt(L.camX, aimY, narrow ? 1.2 : 0);
     },
     pointer(p: PointerInfo, state, emit) {

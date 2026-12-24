@@ -227,14 +227,15 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     const avail = Math.min(5.85, halfW * (cam.aspect < 0.8 ? 0.66 : 0.9) - 0.45) * 2;
     const n = Math.max(1, pads.length);
     const maxPerRow = Math.max(3, Math.floor(avail / (cam.aspect < 0.8 ? 1.45 : 1.25)) + 1);
-    const rows = Math.min(3, Math.ceil(n / maxPerRow));
+    const rows = Math.min(cam.aspect < 0.8 ? 4 : 3, Math.ceil(n / maxPerRow));
     const perRow = Math.ceil(n / rows);
     const gap = Math.min(2.1, avail / Math.max(1, perRow - 1));
     return { gap, perRow, rows };
   };
   type Layout = ReturnType<typeof layout>;
   // rows far enough apart that the back row's numbers never sit on the front row's (D69: 1.35 merged them)
-  const rowGap = (L: Layout) => (L.rows >= 3 ? 1.6 : 1.9);
+  // four rows only on a phone: 16 pads in three rows of six ran into one long number there (V3 7.3)
+  const rowGap = (L: Layout) => (L.rows >= 4 ? 1.45 : L.rows === 3 ? 1.6 : 1.9);
   const padAt = (i: number, L: Layout, out: Vector3) => {
     const r = Math.floor(i / L.perRow);
     const c = i % L.perRow;

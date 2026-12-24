@@ -37,7 +37,6 @@ function say(s: PizzaState): HudView['say'] {
   if (s.phase === 'jam')
     return { key: `jam-${s.core.wrong}`, text: o.role === 'bake' ? ko.pizza.jamBake : ko.pizza.jamPack };
   const ask = fill(o.role === 'bake' ? ko.pizza.bake : ko.pizza.pack, { a: o.a, b: o.b });
-  if (at === 0) return { key: `ask-${at}-${o.a}-${o.b}`, text: `${ko.pizza.intro} ${ask}` };
   if (o.vip) return { key: `ask-${at}-${o.a}-${o.b}`, text: `${ko.pizza.vipLine} ${ask}` };
   if (countable(o)) return { key: `ask-${at}-${o.a}-${o.b}`, text: `${ask} ${ko.pizza.tapBox}` };
   return { key: `ask-${at}-${o.a}-${o.b}`, text: ask };
