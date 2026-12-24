@@ -162,6 +162,7 @@ export function puzzleFromQuestion(q: Question, rng: Rng, easy = false, split = 
   if (
     !easy &&
     split &&
+    !parts[1]?.minus && // 28 − 19 with 28 cut up: "★ − 19" would look for a slime that is not there (V3 7.3)
     band === 'A' &&
     parts.length === 2 &&
     first &&

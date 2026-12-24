@@ -114,6 +114,8 @@ export const BALANCE = {
   recentAvoid: 10,
   /** A session never repeats a question (QUALITY96 E7); remembered keys per session. */
   sessionAvoid: 100,
+  /** Questions remembered from one round to the next (about two rounds; ① has only a few dozen in all). */
+  recentRounds: 16,
   /** Re-ask a missed concept with new numbers within this many questions (SPEC §9.6). */
   retryWithin: 3,
 } as const;

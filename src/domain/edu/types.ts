@@ -105,6 +105,7 @@ export type StrategyId =
   | 'SPLIT_SUBTRAHEND'
   | 'LEFT_TO_RIGHT'
   | 'UNIT_COUNT'
+  | 'ZERO_SAME'
   | 'PLACE_SPLIT'
   | 'COUNT_ON'
   | 'INVERSE_OP'

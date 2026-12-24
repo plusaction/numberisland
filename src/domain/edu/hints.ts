@@ -24,8 +24,14 @@ export function strategyFor(core: Core): { strategy: StrategyId; parts: number[]
     case 'ADD_NOCARRY': {
       const big = Math.max(a, b);
       const small = Math.min(a, b);
+      if (small === 0) return { strategy: 'ZERO_SAME', parts: [a, b] };
       if (core.skill === 'ADD_CARRY' && small < 10) {
         const need = 10 - (big % 10);
+        // 8 + 2 stops right at the ten: count up to it; 12 + 8 joins the ones first
+        if (need === small)
+          return small <= 5
+            ? { strategy: 'COUNT_ON', parts: [big, small] }
+            : { strategy: 'MAKE_TEN', parts: [big % 10, small, big - (big % 10)] };
         return { strategy: 'MAKE_TEN', parts: [big, need, small - need] };
       }
       if (small % 10 === 0 && big % 10 === 0) return { strategy: 'UNIT_COUNT', parts: [a, b] };
@@ -34,6 +40,7 @@ export function strategyFor(core: Core): { strategy: StrategyId; parts: number[]
     }
     case 'SUB_BORROW':
     case 'SUB_NOBORROW': {
+      if (b === 0 || a === b) return { strategy: 'ZERO_SAME', parts: [a, b] };
       if (a % 10 === 0 && b % 10 === 0) return { strategy: 'UNIT_COUNT', parts: [a, b] };
       if (a <= 10) return { strategy: 'COUNT_ON', parts: a - b < b ? [b, a - b] : [a, -b] };
       if (core.skill === 'SUB_BORROW' && b < 10) {
@@ -125,6 +132,9 @@ export function strategyLine(
       }
       return p.length >= 3 ? `${a} + ${b} = ${a + b} → ${a + b} + ${p[2]}` : `${a} + ${10 - a} = 10`;
     }
+    case 'ZERO_SAME':
+      // 9 + 0: nothing comes; 6 − 6: everything goes
+      return a === b ? `${a} → 0` : `${Math.max(a, b)} → ${Math.max(a, b)}`;
     case 'LEFT_TO_RIGHT': {
       const [x = 0, y = 0, z = 0] = p;
       const [o1, o2] = q.ops;
@@ -261,6 +271,39 @@ function toExample(c: Core): WorkedExample {
   return ex;
 }
 
+/** "13 − 5 = 8" told as an addition: "8 + 5 = 13" (🐚 addition families). */
+function asAddition(c: Core): Core {
+  const [whole = 0, part = 0] = c.operands;
+  if (c.missingIndex !== -1 || c.ops[0] !== '-') return c;
+  const rest = whole - part;
+  return {
+    ...c,
+    operands: [rest, part],
+    ops: ['+'],
+    answer: whole,
+    result: whole,
+    given: { operands: [whole, part], ops: ['-'], answer: rest, form: 'EXPR' },
+  };
+}
+
+/** How many tens (hundreds …) are made or broken on the way — what makes one sum harder than its twin. */
+export function countCarries(c: Pick<Core, 'operands' | 'ops'>): number {
+  let acc = c.operands[0] ?? 0;
+  let n = 0;
+  c.ops.forEach((op, i) => {
+    const b = c.operands[i + 1] ?? 0;
+    let hold = 0;
+    for (let p = 0; p < 5; p++) {
+      const x = digitAt(acc, p);
+      const y = digitAt(b, p) + hold;
+      hold = (op === '-' ? x < y : x + y >= 10) ? 1 : 0;
+      n += hold;
+    }
+    acc = op === '-' ? acc - b : acc + b;
+  });
+  return n;
+}
+
 export function buildHintPlan(
   core: Core,
   level: LevelSpec,
@@ -276,17 +319,31 @@ export function buildHintPlan(
   const grade1 = termRank(level.term) < termRank('2-1');
   const three = (c: Core) => c.operands.length !== 3 || c.form !== 'EXPR' || gradeOneThree(c);
   const hole = (c: Core) => c.ops[0] === '-' && borrowsAcrossZero(c.operands[0] ?? 0, c.operands[1] ?? 0);
-  const like = (c: Core) =>
-    sameShape(c, core) &&
-    sig(c) !== sig(core) &&
-    c.ops.join() === core.ops.join() &&
-    (!grade1 || !three(core) || three(c)) &&
-    (hole(core) || !hole(c));
-  const demoCore = generateCoreAvoiding(level.id, core.skill, rng.fork('demo'), avoid, 300, like) ?? core;
+  // the generator only makes subtraction families; an addition one is the same fact seen from the other side
+  const turn = core.skill === 'RELATION' && core.ops[0] === '+' ? asAddition : (c: Core) => c;
+  const like = (raw: Core, most: number) => {
+    const c = turn(raw);
+    return (
+      sameShape(c, core) &&
+      sig(c) !== sig(core) &&
+      c.ops.join() === core.ops.join() &&
+      countCarries(c) <= most &&
+      (!grade1 || !three(core) || three(c)) &&
+      (hole(core) || !hole(c))
+    );
+  };
+  // no harder than the question — or, where the level hardly makes such numbers, at least other numbers
+  const made = (seed: string, not: Core) => {
+    for (const most of [countCarries(core), 9]) {
+      const ok = (c: Core) => like(c, most) && sig(turn(c)) !== sig(not);
+      const c = generateCoreAvoiding(level.id, core.skill, rng.fork(`${seed}${most}`), avoid, 300, ok);
+      if (c) return turn(c);
+    }
+    return not;
+  };
+  const demoCore = made('demo', core);
   avoid.add(mathKey(demoCore));
-  const retryLike = (c: Core) => like(c) && sig(c) !== sig(demoCore);
-  const retryCore =
-    generateCoreAvoiding(level.id, core.skill, rng.fork('retry'), avoid, 300, retryLike) ?? demoCore;
+  const retryCore = made('retry', demoCore);
   return [
     { level: 1, kind: 'visual', visual: visualFor(core, representation) },
     { level: 2, kind: 'strategy', ...strategyFor(core) },

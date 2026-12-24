@@ -4,8 +4,11 @@
  * 3 questions when the last two answers disagree (bracketed).
  */
 import { levelIndex, TERM_RANGES } from '../curriculum/curriculum';
+import type { Rng } from '../rng/rng';
 import { type AdaptiveSettings, DEFAULT_SETTINGS, stepLevel } from './adaptive';
-import type { LevelId } from './types';
+import { generateQuestion } from './generate';
+import { borrowsAcrossZero, gradeOneThree } from './steps';
+import type { LevelId, Question } from './types';
 
 export interface PlacementState {
   current: LevelId;
@@ -19,6 +22,16 @@ export const PLACEMENT_MAX = 5;
 
 export function startPlacement(settings: AdaptiveSettings = DEFAULT_SETTINGS): PlacementState {
   return { current: TERM_RANGES[settings.term].start, answers: [], done: false };
+}
+
+/** One question of the placement play: the same limits the games keep (D110, D111) — no 6 + 5 − 1, no 103 − 67. */
+export function placementQuestion(level: LevelId, rng: Rng, avoid: readonly string[] = []): Question {
+  const fair = (q: Question) =>
+    !(q.form === 'EXPR' && q.operands.length === 3 && !gradeOneThree(q)) &&
+    !(q.ops[0] === '-' && borrowsAcrossZero(q.operands[0] ?? 0, q.operands[1] ?? 0));
+  let q = generateQuestion({ level, rng, avoid });
+  for (let i = 0; i < 100 && !fair(q); i++) q = generateQuestion({ level, rng, avoid });
+  return q;
 }
 
 export function placementAnswer(

@@ -46,6 +46,9 @@ import { Tutorial } from './Tutorial';
 /** Local calendar day number (the child's device clock, e.g. Asia/Seoul). */
 const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000);
 
+/** The last questions of each game (per child), so the next round starts with new ones (V3 7.3). Memory only. */
+const askedBefore = new Map<string, string[]>();
+
 export function StageScreen({ store, reducedMotion }: { store: GameStore; reducedMotion: boolean }) {
   const api = useWorld();
   const selected = useStore(store, (s) => s.selected);
@@ -144,6 +147,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       term: profile.settings.term,
       day: today(),
       adaptive: profile.adaptive,
+      recent: askedBefore.get(`${profile.id}:${mod.id}`) ?? [],
     });
     const rt = createStageRuntime(
       mod,
@@ -168,6 +172,11 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       },
     );
     rtRef.current = rt as StageRuntime<unknown, unknown>;
+    // kept for the next round of this game while the app is open
+    const remember = () => {
+      const core = (rt.state as { core?: { session?: { recentKeys?: string[] } } }).core;
+      askedBefore.set(`${profile.id}:${mod.id}`, core?.session?.recentKeys ?? []);
+    };
     bankedRef.current = 0;
     // the page is being hidden (tab switched, closed, phone locked): put this round's gems away now (V2 1.3)
     const bank = () => {
@@ -293,6 +302,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     });
     return () => {
       document.removeEventListener('visibilitychange', bank);
+      remember();
       offKeys();
       unsub();
       window.clearTimeout(praiseTimer);

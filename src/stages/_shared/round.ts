@@ -62,6 +62,8 @@ export interface RoundOptions {
    * adaptive-level path (kept for replays and tests).
    */
   step?: NumberStep;
+  /** Questions of the last rounds of this game, not to be asked again right away (V3 7.3). */
+  recent?: readonly string[];
 }
 
 export interface RoundCore {
@@ -107,7 +109,10 @@ export function initRound(
     stage,
     tick: 0,
     rng: rng.state(),
-    session: createSession({ ...adaptive, level: adaptive.level ?? start }),
+    session: {
+      ...createSession({ ...adaptive, level: adaptive.level ?? start }),
+      recentKeys: (opts.recent ?? []).slice(-BALANCE.recentRounds),
+    },
     shift: opts.step ? stepShift(opts.step) : (opts.shift ?? 0),
     term: opts.term ?? DEFAULT_SETTINGS.term,
     easyStep: !opts.step && opts.shift === -1 ? (opts.easyStep ?? 0) : 0,

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CURRICULUM, type TermSetting } from '../../src/domain/curriculum/curriculum';
 import { generateQuestion } from '../../src/domain/edu/generate';
-import { strategyFor, strategyLine } from '../../src/domain/edu/hints';
+import { countCarries, strategyFor, strategyLine } from '../../src/domain/edu/hints';
+import { placementQuestion } from '../../src/domain/edu/placement';
 import { borrowsAcrossZero, gradeOneThree, type NumberStep } from '../../src/domain/edu/steps';
 import { carries, threeTermQuestion } from '../../src/domain/edu/three';
 import type { Question } from '../../src/domain/edu/types';
@@ -116,6 +117,8 @@ describe('[E4] 힌트 2단계의 식은 늘 참이고, 끝까지 하면 답이 �
           for (const ex of [demo.example, demo.retry]) {
             const text = `${m.id} ${q.operands} ${q.ops} → ${ex.operands} ${ex.ops}`;
             expect(ex.ops.join(), text).toBe(q.ops.join());
+            expect(`${ex.operands}`, text).not.toBe(`${q.operands}`);
+            expect(countCarries(ex), text).toBeLessThanOrEqual(countCarries(q));
             if (term === '1-2' && ex.operands.length === 3 && q.form === 'EXPR')
               expect(gradeOneThree({ ...ex, result: ex.answer }), text).toBe(true);
             if (ex.ops[0] === '-')
@@ -144,6 +147,59 @@ describe('[E7] 한 판에 같은 문제가 다시 나오지 않는다', () => {
         expect(keys.length).toBeGreaterThan(2);
         expect(new Set(keys).size, `${term} ${step}: ${keys}`).toBe(keys.length);
       }
+  });
+});
+
+describe('[E7] 판과 판 사이', () => {
+  it.each((MODULES as readonly Any[]).map((m) => [m.id, m] as const))(
+    '%s: the next round opens with new questions',
+    (_id, m) => {
+      for (const [term, step] of REAL) {
+        let recent: string[] = [];
+        let last: string[] = [];
+        for (let run = 0; run < 4; run++) {
+          const keys: string[] = [];
+          let s = m.rules.init(`next-${run}`, 'A3', { step: atMost(m, step), term, recent });
+          let seen = '';
+          for (let k = 0; k < 4000 && s.phase !== 'done'; k++) {
+            const q = s.core.asked?.question;
+            if (q && `${s.core.index}` !== seen) {
+              seen = `${s.core.index}`;
+              keys.push(q.key);
+            }
+            const actions = m.phases[s.phase]?.input ? m.solution(s) : [];
+            s = m.rules.step(s, { tick: k + 1, actions });
+          }
+          expect(new Set(keys).size, `${term} ${step}: ${keys}`).toBe(keys.length);
+          const again = keys.filter((x) => last.includes(x)).length;
+          expect(again, `${term} ${step} run ${run}: ${keys} after ${last}`).toBeLessThanOrEqual(
+            step === 1 ? 2 : 0,
+          );
+          last = keys;
+          recent = s.core.session.recentKeys;
+        }
+      }
+    },
+  );
+});
+
+describe('[E1] 배치 놀이도 같은 규칙', () => {
+  it('no 6 + 5 − 1 and no 103 − 67 on the first screen', () => {
+    const rng = createRng('placement');
+    for (const level of ['A2', 'A3', 'A5', 'A6', 'B3', 'B4', 'B5', 'C3', 'C5'] as const)
+      for (let i = 0; i < 1500; i++) {
+        const q = placementQuestion(level, rng);
+        if (q.form === 'EXPR' && q.operands.length === 3) expect(gradeOneThree(q), q.key).toBe(true);
+        if (q.ops[0] === '-')
+          expect(borrowsAcrossZero(q.operands[0] ?? 0, q.operands[1] ?? 0), q.key).toBe(false);
+      }
+  });
+  it('step ④ without carrying is more than "+ 100"', () => {
+    const rng = createRng('b1');
+    const seen = new Set<string>();
+    for (let i = 0; i < 400; i++)
+      seen.add(generateQuestion({ level: 'B1', skill: 'ADD_NOCARRY', rng, forceSkill: true }).key);
+    expect(seen.size).toBeGreaterThan(80); // it was 16
   });
 });
 

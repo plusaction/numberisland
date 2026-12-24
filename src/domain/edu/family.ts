@@ -8,7 +8,7 @@ import type { Rng } from '../rng/rng';
 import { type Core, mathKey } from './core';
 import { generateQuestion, questionFromCore } from './generate';
 import { fitsStep, type NumberStep } from './steps';
-import type { LevelId, Op, Question, WorkedExample } from './types';
+import type { LevelId, Op, Question } from './types';
 
 /** Which sentences the child makes. */
 export type FamilyKind = 'sub' | 'add';
@@ -18,12 +18,6 @@ const LEVELS: Record<1 | 2 | 3, { easy: readonly LevelId[]; carry: readonly Leve
   1: { easy: ['L0_1'], carry: ['L0_1'] },
   2: { easy: ['A3'], carry: ['A2'] },
   3: { easy: ['A4'], carry: ['A5'] },
-};
-
-/** The same worked example told as an addition: "13 − 5 = 8" → "8 + 5 = 13". */
-const asAddition = (e: WorkedExample): WorkedExample => {
-  const [c = 0, s = 0] = e.operands;
-  return { operands: [c - s, s], ops: ['+'], answer: c, form: 'MISSING', missingIndex: -1 };
 };
 
 export function familyQuestion(
@@ -58,14 +52,6 @@ export function familyQuestion(
       if (!fitsStep(core, step)) continue;
       if (avoid.includes(mathKey(core))) continue;
       out = questionFromCore(core, 'RELATION', levelSpec(level), rng, new Set(avoid));
-      out = {
-        ...out,
-        hintPlan: out.hintPlan.map((h) =>
-          h.kind === 'demo' && h.example.ops[0] === '-'
-            ? { ...h, example: asAddition(h.example), retry: asAddition(h.retry) }
-            : h,
-        ),
-      };
     }
     if (!fitsStep(out, step)) continue;
     if (avoid.includes(out.key)) {

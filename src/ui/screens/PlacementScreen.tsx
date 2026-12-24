@@ -1,8 +1,7 @@
 /** "괴물 친구 만나기" placement (SPEC §9.4): 3–5 questions decide the start level. */
 import { useMemo, useState } from 'react';
 import type { AdaptiveSettings } from '../../domain/edu/adaptive';
-import { generateQuestion } from '../../domain/edu/generate';
-import { placementAnswer, startPlacement } from '../../domain/edu/placement';
+import { placementAnswer, placementQuestion, startPlacement } from '../../domain/edu/placement';
 import type { LevelId } from '../../domain/edu/types';
 import { createRng } from '../../domain/rng/rng';
 import { ko } from '../../i18n/ko';
@@ -31,7 +30,7 @@ export function PlacementScreen({
   const [state, setState] = useState(() => startPlacement(settings));
   // a new one after every answer, not only when the level moves: at the easiest and hardest level it stays,
   // and the very same question came again
-  const question = useMemo(() => generateQuestion({ level: state.current, rng }), [state, rng]);
+  const question = useMemo(() => placementQuestion(state.current, rng), [state, rng]);
   const text = questionText(question);
   const pick = (v: number) => {
     const ok = v === question.answer;

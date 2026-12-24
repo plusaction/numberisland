@@ -10,6 +10,7 @@ import { evaluate, partials } from './arith';
 import type { Core } from './core';
 import { mathKey } from './core';
 import { questionFromCore } from './generate';
+import { countCarries } from './hints';
 import type { NumberStep } from './steps';
 import type { LevelId, Op, Question, SkillId } from './types';
 
@@ -47,7 +48,7 @@ export function threeTermQuestion(o: ThreeArgs): Question | null {
   const level: LevelId = twoDigits(o.step, o.term) ? 'B3' : 'A6';
   const q = questionFromCore(core, 'THREE_TERM', levelSpec(level), o.rng, new Set(o.avoid));
   const like = (avoid: readonly string[]) =>
-    threeCore({ ...o, rng: o.rng.fork(`demo-${avoid.length}`), avoid }, core.ops) ?? core;
+    threeCore({ ...o, rng: o.rng.fork(`demo-${avoid.length}`), avoid }, core.ops, countCarries(core)) ?? core;
   const demo = like([mathKey(core)]);
   const retry = like([mathKey(core), mathKey(demo)]);
   const told = (c: Core) => ({ operands: c.operands, ops: c.ops, answer: c.answer, form: c.form });
@@ -59,7 +60,8 @@ export function threeTermQuestion(o: ThreeArgs): Question | null {
   };
 }
 
-function threeCore(o: ThreeArgs, signs?: readonly Op[]): Core | null {
+/** `most`: no more tens made or broken than this (a worked example is never harder than its question). */
+function threeCore(o: ThreeArgs, signs?: readonly Op[], most = 9): Core | null {
   const { rng } = o;
   const big = twoDigits(o.step, o.term);
   const top = big ? 99 : (levelSpec('A6').three?.max ?? 20);
@@ -109,6 +111,7 @@ function threeCore(o: ThreeArgs, signs?: readonly Op[]): Core | null {
       const [a = 0, b = 0, c = 0] = operands;
       if (carries(a, ops[0] as Op, b) || carries(parts[0] ?? 0, ops[1] as Op, c)) continue;
     }
+    if (countCarries({ operands, ops }) > most) continue;
     const value = evaluate(operands, ops);
     const core: Core = { skill: 'THREE_TERM', form: 'EXPR', operands, ops, answer: value, result: value };
     if (o.avoid.includes(mathKey(core))) {
