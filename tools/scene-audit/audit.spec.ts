@@ -109,7 +109,9 @@ for (const vp of VPS)
         );
         await page.getByTestId('go').click();
         const snaps = [];
-        for (const moment of ['start', 'later', 'missed'] as const) {
+        let tries = 0;
+        const moments: ('start' | 'later' | 'missed')[] = ['start', 'later', 'missed'];
+        for (let moment = moments.shift(); moment; moment = moments.shift()) {
           if (moment === 'later')
             await page.evaluate(() => {
               // biome-ignore lint/suspicious/noExplicitAny: test hook
@@ -147,7 +149,19 @@ for (const vp of VPS)
             if (ok && k > 4) break;
           }
           // the scene's own roll-ins (a train arriving) run on frame time, slow in the software renderer
-          await page.waitForTimeout(moment === 'later' ? 2400 : moment === 'missed' ? 100 : 900);
+          if (moment === 'missed')
+            // the card has drawn back into its corner: that is what the child chooses beside
+            await page
+              .waitForFunction(
+                () => {
+                  const c = document.querySelector('.feedback');
+                  return !c || (c.matches('.feedback-rest') && c.getAnimations().length === 0);
+                },
+                undefined,
+                { polling: 40, timeout: 3000 },
+              )
+              .catch(() => {});
+          else await page.waitForTimeout(moment === 'later' ? 2400 : 900);
           // …and measure only once nothing moves any more: lamps popping up, a train still rolling in
           let still = '';
           for (let k = 0; k < (moment === 'missed' ? 0 : 24); k++) {
@@ -182,9 +196,15 @@ for (const vp of VPS)
               .filter((r) => r.w > 0 && r.h > 0);
             return { ...a, hud, info: s?.info?.() };
           }, HUD);
+          const hasCard = (data.hud as { sel: string }[]).some((h) => h.sel === 'feedback');
+          // the card left before it was measured (slow renderer): miss once more
+          if (moment === 'missed' && !hasCard && ++tries < 5) {
+            moments.push('missed');
+            continue;
+          }
           if (process.env.SHOTS)
             await page.screenshot({ path: `${process.env.SHOTS}/${stage}-${map}-${vp}-${moment}.png` });
-          snaps.push({ moment, ...data });
+          snaps.push({ moment, card: hasCard, ...data });
         }
         writeFileSync(
           `${OUT}/${stage}-${map}-${vp}.json`,

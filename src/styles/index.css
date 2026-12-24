@@ -1742,6 +1742,11 @@
   .feedback-rest {
     scale: 0.78;
   }
+  @media (max-width: 40rem) and (orientation: portrait) {
+    .feedback-rest {
+      scale: 0.64;
+    }
+  }
   .hint-panel {
     position: absolute;
     left: 50%;
