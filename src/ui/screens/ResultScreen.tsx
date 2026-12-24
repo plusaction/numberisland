@@ -343,7 +343,7 @@ function Prize({
       <span className="prize-icon" aria-hidden="true">
         {icon}
       </span>
-      {label}
+      <span className="prize-label">{label}</span>
     </motion.p>
   );
 }

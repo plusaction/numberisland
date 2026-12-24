@@ -297,6 +297,9 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
           v.label.centreOn(pa.x, PAD_Y + 1.12 * fit + v.y + v.pulse * 0.25, pa.z, 0.4);
         else if (i === sitting)
           v.label.centreOn(pa.x, PAD_Y + 0.1 + v.y + v.pulse * 0.25, pa.z + 0.5 * fit, 0.5);
+        // landed: the number it jumped to rises over its head (it used to sit on the answer, V3 7.3)
+        else if (i === frogOn && landed && !(L.rows > 2 && i < L.perRow))
+          v.label.centreOn(pa.x, PAD_Y + 1.2 * fit + v.y + v.pulse * 0.25, pa.z, 0.5);
         else v.label.centreOn(pa.x, PAD_Y + 0.05 + v.y + v.pulse * 0.25, pa.z, 0.4);
         v.label.scale.setScalar(Math.max(0.9, fit) * (1 + v.pulse * 0.35));
       });

@@ -23,7 +23,8 @@ export function tokenize(goal: string): Token[] {
     .map((t): Token => {
       if (/^-?\d+$/.test(t)) return { kind: 'num', text: t };
       if (t === '?' || t === '□') return { kind: 'slot', text: t };
-      if (/^[+\-−=×÷<>]$/.test(t)) return { kind: 'op', text: t };
+      // a sign, or a short word before the box ("약 ?")
+      if (/^([+\-−=×÷<>]|\p{Script=Hangul}+)$/u.test(t)) return { kind: 'op', text: t };
       return { kind: 'icon', text: t };
     });
 }

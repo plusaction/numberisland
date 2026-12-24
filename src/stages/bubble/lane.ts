@@ -215,7 +215,8 @@ export function createBubbleLane(world: RenderWorld, ctx: StageCtx, look: LaneLo
           world.particles.emit('droplet', tmp, 30);
         } else if (wobbling) {
           audio.play('wrong.boing');
-          audio.play('slide', { delay: 0.25, pitch: 1.3 });
+          audio.play('wrong.pfft', { delay: 0.1, pitch: 1.3 });
+          audio.play('slide', { delay: 0.4, pitch: 1.3 });
         }
         lastPhase = phase;
       }
@@ -227,6 +228,15 @@ export function createBubbleLane(world: RenderWorld, ctx: StageCtx, look: LaneLo
         const bob = ctx.reducedMotion ? 0 : Math.sin(t * 1.4 + i * 2.1) * 0.12;
         const lift = cursorId === id ? 0.22 : 0;
         v.g.position.set(home.x, home.y + bob + lift, home.z);
+        // the wrong one lets some air out and whizzes round like a balloon, then hangs still to be read (V3 7.3)
+        const whizz =
+          wobbling && !ctx.reducedMotion && (state.picked === id || state.picked === TWIN) && e < 1
+            ? Math.sin(e * Math.PI)
+            : 0;
+        if (whizz > 0) {
+          v.g.position.x += Math.sin(e * 15) * 0.55 * whizz;
+          v.g.position.y += (1 - Math.cos(e * 15)) * 0.32 * whizz;
+        }
         const popped = popping && (state.picked === id || state.picked === TWIN) && e > 0.12;
         v.g.visible = !popped;
         // a soft squash-and-stretch while it floats; a big wobble after a wrong pick
@@ -234,7 +244,7 @@ export function createBubbleLane(world: RenderWorld, ctx: StageCtx, look: LaneLo
           wobbling && !ctx.reducedMotion ? Math.sin(e * 14 + i) * 0.1 * Math.max(0, 1 - e / 1.8) : 0;
         const breathe = ctx.reducedMotion ? 0 : Math.sin(t * 2 + i) * 0.02;
         const glow = glowId === id && phase === 'play' ? 1 + Math.abs(Math.sin(t * 4)) * 0.08 : 1;
-        const s = size * grow * glow * (cursorId === id ? 1.06 : 1);
+        const s = size * grow * glow * (cursorId === id ? 1.06 : 1) * (1 - whizz * 0.3);
         v.body.scale.set(s * (1 + wob + breathe), s * (1 - wob - breathe), s);
         v.label.position.z = (R + 0.12) * s;
         v.worth.position.y = (R + 0.55) * s;

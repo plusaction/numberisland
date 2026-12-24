@@ -241,16 +241,18 @@ export function createPizzaShop(
   // chimney smoke: soft round puffs that billow up, sway, swell and melt away (two instanced meshes:
   // the everyday white wisps and the grey cough of a burnt pizza — one draw call each, no transparency)
   const CHIMNEY_TOP = new Vector3(OVEN.x + 0.45, OVEN.y + 2.68, OVEN.z - 0.2);
+  // a burnt pizza coughs out of the oven's mouth, in front, where the child is looking (V3 7.3)
+  const COUGH = new Vector3(MOUTH.x, MOUTH.y + 0.25, MOUTH.z + 0.55);
   type Puff = { age: number; life: number; size: number; drift: number; seed: number; rise: number };
-  const smokeOf = (color: string, n: number) => {
+  const smokeOf = (color: string, n: number, from: Vector3) => {
     const mesh = new InstancedMesh(ball(1, 16), toyMaterial(color, { finish: 'matte' }), n);
     mesh.frustumCulled = false;
     mesh.count = 0;
     root.add(mesh);
-    return { mesh, puffs: [] as Puff[], n };
+    return { mesh, puffs: [] as Puff[], n, from };
   };
-  const smoke = smokeOf('#f6f2ee', 16);
-  const soot = smokeOf('#7d7480', 12);
+  const smoke = smokeOf('#f6f2ee', 16, CHIMNEY_TOP);
+  const soot = smokeOf('#a79fb0', 12, COUGH);
   let smokeEvery = 0;
   const puff = (pool: ReturnType<typeof smokeOf>, size: number, rise: number, life: number) => {
     if (pool.puffs.length >= pool.n) pool.puffs.shift();
@@ -270,9 +272,9 @@ export function createPizzaShop(
       const u = p.age / p.life;
       const sway = reduced ? 0 : Math.sin(p.age * 2.2 + p.seed) * 0.14 * u;
       dummy.position.set(
-        CHIMNEY_TOP.x + p.drift * u + sway,
-        CHIMNEY_TOP.y + p.rise * (1 - (1 - u) * (1 - u)),
-        CHIMNEY_TOP.z - p.drift * 0.4 * u,
+        pool.from.x + p.drift * u + sway,
+        pool.from.y + p.rise * (1 - (1 - u) * (1 - u)),
+        pool.from.z - p.drift * 0.4 * u,
       );
       // swells as it leaves the chimney, then shrinks away near the end of its life
       const grow = 0.3 + 0.7 * ease(Math.min(1, u * 2.4));
@@ -686,7 +688,8 @@ export function createPizzaShop(
         c.rotation.z = state.phase === 'jam' && !reduced ? Math.sin(t * 9) * 0.12 : 0;
         customer.arm.rotation.z = -0.4 + (reduced ? 0 : Math.sin(t * 3) * 0.25);
         bubble.position.set(c.position.x, c.position.y + 2.15, c.position.z);
-        bubble.visible = state.phase !== 'enter' || state.phaseLeft < ENTER_TICKS * 0.35;
+        bubble.visible =
+          state.phase !== 'done' && (state.phase !== 'enter' || state.phaseLeft < ENTER_TICKS * 0.35);
         if (!reduced) bubble.position.y += Math.sin(t * 2.5) * 0.06;
       }
       // wrong key: funny breakdowns
@@ -698,7 +701,7 @@ export function createPizzaShop(
           audio.play('pizza.puff', { delay: 0.05 });
           fx.emit('dust', MOUTH, 30);
           // the chimney coughs a big grey cloud
-          for (let i = 0; i < 6; i++) puff(soot, 0.28 + i * 0.03, 1.8 + i * 0.25, 1.6 + i * 0.2);
+          for (let i = 0; i < 6; i++) puff(soot, 0.3 + i * 0.04, 0.5 + i * 0.22, 1.3 + i * 0.15);
           burntT = 0;
         } else {
           audio.play('wrong.pfft', { delay: 0.1 });

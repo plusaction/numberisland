@@ -201,9 +201,10 @@ export function reefStage(
         const r = cheerT * 4.4 + s.i * Math.PI;
         s.g.position.lerp(
           ring.set(
+            // behind whatever is being cheered: a fish in front hid its number (V3 7.3)
             centre.x + Math.sin(r) * 2.9,
-            2 + Math.sin(r * 2 + s.i) * 0.25,
-            centre.z - 0.4 + Math.cos(r) * 1.7,
+            2.3 + Math.sin(r * 2 + s.i) * 0.25,
+            centre.z - 2 + Math.cos(r) * 1.1,
           ),
           pull,
         );

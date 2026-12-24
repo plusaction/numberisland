@@ -141,7 +141,8 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
   // Big and loud but friendly — the bomb pops back wobbling, nothing is lost (P2).
   const boomAt = bombG.position.clone();
   const fireMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-  fireMat.color = new Color('#ff6a1f');
+  // toy colours: a peach and butter puff, not a wall of fire (V3 7.3)
+  fireMat.color = new Color('#ffc9a8');
   const fireball = new Mesh(ball(1, 32), fireMat);
   fireball.position.copy(boomAt);
   fireball.visible = false;
@@ -174,7 +175,7 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
   shockwave2.position.copy(shockwave.position);
   shockwave2.visible = false;
   const miniMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-  miniMat.color = new Color('#ffb02e');
+  miniMat.color = new Color('#ffd98a');
   const MINI = [
     { at: 0.45, off: new Vector3(-1.6, 0.6, 0.6) },
     { at: 0.75, off: new Vector3(1.7, 0.9, 0.3) },
@@ -194,13 +195,13 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
     boomT += dt;
     const big = ctx.reducedMotion ? 0.6 : 1;
     const k = boomT;
-    // main fireball: swells over 0.45 s (yellow → orange → red), lingers, fades by 1.5 s
+    // main fireball: swells over 0.45 s (butter → peach → pink), lingers, fades by 1.5 s
     const grow = 1 - (1 - Math.min(1, k / 0.45)) ** 3;
     fireball.visible = core.visible = k < 1.5;
-    fireball.scale.setScalar((1 + grow * 3.4 + Math.sin(k * 18) * 0.06) * big);
-    core.scale.setScalar((0.5 + grow * 2) * big * Math.max(0.2, 1 - k / 1.1));
+    fireball.scale.setScalar((1 + grow * 1.9 + Math.sin(k * 18) * 0.06) * big);
+    core.scale.setScalar((0.5 + grow * 1.2) * big * Math.max(0.2, 1 - k / 1.1));
     fireMat.opacity = Math.max(0, 0.95 * (1 - (k / 1.5) ** 2));
-    fireMat.color.set(k < 0.3 ? '#ffb02e' : k < 0.7 ? '#ff6a1f' : '#e8401c');
+    fireMat.color.set(k < 0.3 ? '#ffe08a' : k < 0.7 ? '#ffc48f' : '#ffb3b8');
     coreMat.opacity = Math.max(0, 1 - k / 0.9);
     // two shockwaves rolling across the bench
     shockwave.visible = k < 1.2;

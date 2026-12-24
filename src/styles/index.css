@@ -638,16 +638,6 @@
     font-family: var(--font-num);
     font-size: 1.5rem;
   }
-  .step-done {
-    position: absolute;
-    left: 50%;
-    bottom: 0.35rem;
-    width: 0.45rem;
-    height: 0.45rem;
-    translate: -50% 0;
-    border-radius: 999px;
-    background: var(--color-ones);
-  }
   .seg-btn {
     min-height: 3.25rem;
     min-width: 4.75rem;
@@ -909,13 +899,16 @@
     bottom: calc(100% - 0.55rem);
     left: 50%;
     translate: -50% 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
     margin: 0;
     padding: 0.1rem 0.9rem;
     border-radius: 999px;
     background: #ff6f91;
     color: #1e3a56;
     border: 2px solid var(--color-ink);
-    font-size: 1.05rem;
+    font-size: 1.3rem;
     font-weight: 800;
     white-space: nowrap;
     animation: finale-pulse 1.4s ease-in-out infinite;
@@ -1709,6 +1702,15 @@
     justify-content: center;
     pointer-events: none;
     animation: none;
+  }
+  /* "undo?" stands right over the undo key, never over the play field (V3 7.3) */
+  .toast-stuck {
+    top: auto;
+    bottom: 5.9rem;
+    left: auto;
+    right: 1.25rem;
+    margin: 0;
+    font-size: 1.6rem;
   }
   .hud-praise > .toast {
     position: static;
@@ -4094,6 +4096,7 @@
   .prizes {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: center;
     gap: 0.8rem;
   }
@@ -4115,6 +4118,30 @@
   }
   .egg-hatch {
     display: flex;
+  }
+  /* three big prizes; whatever else was won stands in a row of small pictures under them (V3 7.3) */
+  .prize:nth-child(n + 4) {
+    position: relative;
+    width: 3.7rem;
+    min-height: 0;
+    padding: 0.25rem;
+    border-radius: 1rem;
+  }
+  .prize:nth-child(n + 4) .prize-icon {
+    height: 2.5rem;
+    font-size: 1.9rem;
+  }
+  .prize:nth-child(n + 4) .prize-icon > svg {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+  .prize:nth-child(n + 4) .prize-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .prize-icon {
     display: grid;

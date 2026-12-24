@@ -12,6 +12,7 @@ import { Color, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, Vector3 } 
 import { HitStop, Shake, Spring } from '../../engine/fx/juice';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, disc, gemGeo, roundedBox, starGeo } from '../../engine/geo/shapes';
+import { duck } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { GEM_COLORS, PALETTE } from '../../engine/palette';
 import { metalMaterial, toyMaterial, woodMaterial } from '../../engine/tsl/materials';
@@ -375,6 +376,11 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   const hitStop = new HitStop();
   const shake = new Shake(!ctx.reducedMotion && ctx.shakeIntensity > 0);
   const lockShake = new Spring(0, 260, 9);
+  // a wrong key: a duck pops out of the top of the lock, quacks and goes back in (V3 7.3)
+  const quacker = duck(1.7);
+  quacker.visible = false;
+  lock.add(quacker);
+  let quackT = -1;
   let cursorId: number | null = null;
   let glowId: number | null = null;
   let t = 0;
@@ -492,6 +498,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         audio.play('wrong.boing');
         audio.play('wrong.duck', { delay: 0.25 });
         lockShake.impulse(14);
+        quackT = 0;
         shake.add(0.3 * ctx.shakeIntensity);
         world.particles.emit('dust', tmp.set(0, 1.9, WALL_Z + 0.6), 18);
       }
@@ -516,6 +523,15 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         k.label.scale.setScalar(s);
         k.label.visible = state.phase !== 'open'; // the door turns with it: its numbers would show from behind
       });
+      if (quackT >= 0) {
+        quackT += dt;
+        const k = Math.min(1, quackT / 0.22) * Math.min(1, Math.max(0, (1.5 - quackT) / 0.25));
+        quacker.visible = quackT < 1.5;
+        quacker.position.set(0, 0.02 + k * 0.6, -0.02);
+        quacker.scale.setScalar(Math.max(0.01, k));
+        quacker.rotation.z = ctx.reducedMotion ? 0 : Math.sin(quackT * 16) * 0.22 * k;
+        if (quackT >= 1.5) quackT = -1;
+      }
       // lock rattle
       lock.position.x = DOOR_W / 2 + lockShake.update(vdt) * 0.03;
       lock.rotation.z = ctx.reducedMotion ? 0 : lockShake.value * 0.01;

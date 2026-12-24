@@ -1,6 +1,6 @@
 /**
- * Scene audit (V2_PLAN 0.1): every stage × map × screen size, measured at the start of a round and after two
- * solved questions. Writes one JSON per scene to reports/scene-audit/; `report.ts` turns them into
+ * Scene audit (V2_PLAN 0.1): every stage × map × screen size, measured at the start of a round, after a solved
+ * question and — V3 7.3 — with the help card of a wrong answer up. Writes one JSON per scene to reports/scene-audit/; `report.ts` turns them into
  * docs/V2_DEFECTS.md. Filters: STG=a,b  MAPS=0,1  VPS=phone,tablet,desktop  SHOTS=<dir> (screenshots).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,59 @@ const MAPS = (process.env.MAPS ?? '0,1,2,3,4').split(',').map(Number);
 const VPS = (process.env.VPS ?? 'phone,tablet,desktop').split(',') as Vp[];
 const OUT = process.env.AUDIT_OUT ?? 'reports/scene-audit';
 const HUD =
-  '[data-testid=goal], .hud-top > *, .hud-bottom > *, [data-testid=toggles], [data-testid=primary], .say-bubble';
+  '[data-testid=goal], .hud-top > *, .hud-bottom > *, [data-testid=toggles], [data-testid=primary], .say-bubble, [data-testid=feedback], [data-testid=stuck]';
+
+/** Answer wrongly once: the solver's own actions, with one choice (or digit) swapped for another. */
+const missOnce = (n: number) => {
+  // biome-ignore lint/suspicious/noExplicitAny: test hook
+  type Act = any;
+  // biome-ignore lint/suspicious/noExplicitAny: test hook
+  const st = (globalThis as any).__stage;
+  if (!st?.info().acceptsInput) return;
+  const rt = st.runtime;
+  const send = rt.dispatch.bind(rt) as (a: Act) => void;
+  if (rt.state.slimes) return; // a merge is never wrong, it only runs out of moves
+  if (st.info().stage === 'shells' || rt.state.puzzle?.pearls) {
+    send({ t: 'pearl', id: (n * 7 + (n >> 2)) % 4 });
+    return;
+  }
+  const rec: Act[] = [];
+  const own = Object.hasOwn(rt, 'dispatch');
+  const old = rt.dispatch;
+  rt.dispatch = (a: Act) => rec.push(a);
+  st.solveOne();
+  if (own) rt.dispatch = old;
+  else delete rt.dispatch;
+  const last = rec.at(-1);
+  if (!last) return;
+  const targets = st.targets() as number[];
+  if (rec.length > 1 && n % 2 === 0 && (last.id === undefined || last.id === 399 || last.id === 599)) {
+    send(last);
+    return;
+  }
+  if (last.t === 'pick' && 'value' in last) {
+    const b = [...document.querySelectorAll<HTMLElement>('.choice-btn')]
+      .map((e) => Number(e.dataset.value))
+      .filter((v) => v !== last.value);
+    send({ ...last, value: b[n % b.length] });
+    return;
+  }
+  const k = rec.findLastIndex((r) => r.id !== undefined || r.d !== undefined);
+  if (k < 0) {
+    rec.forEach(send);
+    return;
+  }
+  if (rec[k].d !== undefined) rec[k] = { ...rec[k], d: (rec[k].d + 3) % 10 };
+  else {
+    const free = targets.filter((v) => v !== rec[k].id && !rec.some((r) => r.id === v));
+    if (free.length === 0) {
+      if (rec.length > 1) send(last);
+      return;
+    }
+    rec[k] = { ...rec[k], id: free[n % free.length] };
+  }
+  rec.forEach(send);
+};
 
 mkdirSync(OUT, { recursive: true });
 
@@ -57,15 +109,35 @@ for (const vp of VPS)
         );
         await page.getByTestId('go').click();
         const snaps = [];
-        for (const moment of ['start', 'later'] as const) {
+        for (const moment of ['start', 'later', 'missed'] as const) {
           if (moment === 'later')
             await page.evaluate(() => {
               // biome-ignore lint/suspicious/noExplicitAny: test hook
               const s = (globalThis as any).__stage;
               s?.solveOne();
             });
+          if (moment === 'missed') {
+            const cards = () => page.getByTestId('feedback').count();
+            for (let k = 0; k < 60 && (await cards()) === 0; k++) {
+              await page.evaluate(missOnce, k);
+              await page.waitForTimeout(250);
+            }
+            // zombie, slime and card battle have no help card: nothing new to measure there
+            if ((await cards()) === 0) continue;
+          }
           // wait until the round takes input again (scene ready, no animation in flight)
           for (let k = 0; k < 80; k++) {
+            if (moment === 'missed') {
+              // the card stays a moment longer than the funny miss: measure as soon as the child can press again
+              await page.waitForTimeout(60);
+              const open = await page.evaluate(() => {
+                // biome-ignore lint/suspicious/noExplicitAny: test hook
+                const s = (globalThis as any).__stage;
+                return !!s?.info().acceptsInput;
+              });
+              if (open) break;
+              continue;
+            }
             await page.waitForTimeout(400);
             const ok = await page.evaluate(() => {
               // biome-ignore lint/suspicious/noExplicitAny: test hook
@@ -75,10 +147,10 @@ for (const vp of VPS)
             if (ok && k > 4) break;
           }
           // the scene's own roll-ins (a train arriving) run on frame time, slow in the software renderer
-          await page.waitForTimeout(moment === 'later' ? 2400 : 900);
+          await page.waitForTimeout(moment === 'later' ? 2400 : moment === 'missed' ? 100 : 900);
           // …and measure only once nothing moves any more: lamps popping up, a train still rolling in
           let still = '';
-          for (let k = 0; k < 24; k++) {
+          for (let k = 0; k < (moment === 'missed' ? 0 : 24); k++) {
             const now = await page.evaluate(() => {
               // biome-ignore lint/suspicious/noExplicitAny: test hook
               const a = (globalThis as any).__stage?.audit?.();

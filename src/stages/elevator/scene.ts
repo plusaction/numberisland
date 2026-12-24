@@ -156,7 +156,7 @@ export function createElevatorScene(
   tubBody.position.y = 0.2;
   const foam = new Mesh(ball(0.2, 10), toyMaterial('#cfeeff', { finish: 'matte' }));
   foam.position.set(0.2, 0.42, 0);
-  const ducky = duck(1.2);
+  const ducky = duck(2);
   ducky.position.set(-0.1, 0.36, 0);
   tub.add(tubBody, foam, ducky);
   tub.visible = false;
@@ -235,7 +235,7 @@ export function createElevatorScene(
       g.add(base);
       // one colour per key: the place it moves ("+10" all blue), not a two-colour "1 0" (V2 art review)
       const label = new NumberLabel(`${up ? '+' : '-'}${Math.abs(k.step)}`, {
-        size: 0.38,
+        size: Math.abs(k.step) >= 100 ? 0.38 : 0.47,
         tint: placeColor(Math.abs(k.step)),
         placeColors: false,
       });
@@ -252,7 +252,7 @@ export function createElevatorScene(
       keyViews.set(k.id, { id: k.id, group: g, label, pulse: 0 });
     });
     desk.scale.set(cols * 1.08 + 0.4, 1, 2.3);
-    bell.position.set((cols * 1.08) / 2 + 1.0, 0.05, 0);
+    bell.position.set((cols * 1.08) / 2 + 0.85, 0.05, 0);
     shown = p.start;
     display.set(p.start);
     flag.visible = !p.asksFloor;
@@ -283,8 +283,8 @@ export function createElevatorScene(
     } else {
       tower.position.set(-3.7, 0, -1.2);
       // big keys: small ones looked lost on the wide floor, and in a low window their numbers touched
-      panel.position.set(1.3, 0, 1.35);
-      panel.scale.setScalar((puzzleRef?.places.length ?? 2) > 2 ? 1.2 : 1.45);
+      panel.position.set(1.0, 0, 1.35);
+      panel.scale.setScalar((puzzleRef?.places.length ?? 2) > 2 ? 1.25 : 1.6);
       flag.position.set(-1.7, 0, -0.4);
       // the whole tower, roof too, left of the question bar (it was cut off at the top and half covered, V3 7.3)
       fitCameraToPoints(
@@ -353,7 +353,12 @@ export function createElevatorScene(
             0.3 + hop * 1.1,
           );
         }
-        tub.position.set(0, 0.1, 0.25);
+        // the bath slides right out of the doors, the duck stands up in it and flaps (V3 7.3)
+        const out = Math.min(1, Math.max(0, (e - 0.25) / 0.35)) * Math.min(1, Math.max(0, (end - e) / 0.3));
+        tub.position.set(0, 0.1, 0.25 + out * 1.0);
+        tub.scale.setScalar(1 + out * 0.55);
+        ducky.position.y = 0.36 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(e * 9)) * 0.22 * out);
+        ducky.rotation.z = ctx.reducedMotion ? 0 : Math.sin(e * 18) * 0.25 * out;
       } else {
         bear.visible = false;
         tub.visible = false;

@@ -334,7 +334,8 @@ export function createTrainYard(
         world.particles.emit('dust', tmp.setY(tmp.y + 0.4), 2);
       }
       const gapCar = cars[p.gap];
-      if (gapCar) gapCar.label.visible = state.hooked === null || phase === 'clunk';
+      // the "?" makes room for the car on its way to the gap, right or wrong
+      if (gapCar) gapCar.label.visible = state.hooked === null;
       gapCar?.label.scale.setScalar(boost * (ctx.reducedMotion ? 1 : 1 + Math.sin(t * 4) * 0.08));
 
       for (const [id, c] of sidingCars) {
@@ -345,8 +346,11 @@ export function createTrainYard(
           const f = Math.min(1, hookT / HOP);
           if (phase === 'clunk' && e > HOP + 0.6) {
             const b = Math.min(1, (e - HOP - 0.6) / 0.45);
+            // straight down in front of the gap first, then along: sideways it went across the next car's number
             c.g.position.lerpVectors(onBed, c.home, b);
-            c.g.position.y += Math.sin(Math.PI * b) * 1.0;
+            c.g.position.x = onBed.x + (c.home.x - onBed.x) * b * b;
+            c.g.position.z = onBed.z + (c.home.z - onBed.z) * Math.min(1, b * 1.6);
+            c.g.position.y += Math.sin(Math.PI * b) * 0.35;
             c.g.rotation.z = ctx.reducedMotion || b >= 1 ? 0 : Math.sin(b * Math.PI * 3) * 0.3;
           } else {
             c.g.position.lerpVectors(c.home, onBed, f);

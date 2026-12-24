@@ -31,6 +31,8 @@ import {
 
 const GATE_X = 2.75;
 const GATE_Z = -1.7;
+/** Seconds until a shoal at the wrong gate bumps into it. */
+const BONK = 0.45;
 /** Middle of the heart the shoal draws after a right answer. */
 const HEART_Z = 1.25;
 const SIGN_Y = 1.72;
@@ -130,6 +132,8 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const m4 = new Matrix4();
   const quat = new Quaternion();
   const up = new Vector3(0, 1, 0);
+  const lean = new Quaternion();
+  const ahead = new Vector3(0, 0, 1);
   const pos = new Vector3();
   const scale = new Vector3();
   const tmp = new Vector3();
@@ -208,7 +212,8 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
           celebrate(world, tmp, state.core.streak, false);
           env.cheer({ x: tmp.x, z: GATE_Z });
         } else if (state.phase === 'lost') {
-          audio.play('wrong.pfft');
+          audio.play('wrong.boing', { delay: BONK });
+          audio.play('wrong.pfft', { delay: BONK + 0.15 });
           hitStop.trigger(50);
         }
       }
@@ -242,6 +247,7 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
         for (let i = 0; i < Math.min(n, room); i++) {
           spot(i, n, cx, few, pos);
           let turn = second ? -Math.PI / 2 : Math.PI / 2;
+          let dizzy = 0;
           if (p.kind === 'join' && second) pos.x += (1 - enterB) * 6;
           else if (leaving && second) {
             turn = enterB > 0.02 ? Math.PI / 2 : turn;
@@ -262,7 +268,7 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
             const jy = (((i * 0.381 + 0.2) % 1) - 0.5) * 0.6;
             if (k < 0.55) {
               const u = smooth(k / 0.55);
-              pos.lerp(tmp.set(gx + jx, 0.85 + jy, GATE_Z), u);
+              pos.lerp(tmp.set(gx + jx, 0.85 + jy, home ? GATE_Z : GATE_Z + 0.55), u);
             } else {
               const u = (k - 0.55) / 0.45;
               if (home) {
@@ -274,7 +280,15 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
                 pos.set(gx + jx, 0.85 + jy, GATE_Z);
                 pos.lerp(tmp.set(hx * 0.095 * inner, 0.7, HEART_Z - hy * 0.095 * inner), smooth(u));
                 pos.y += Math.sin(u * Math.PI) * 0.25;
-              } else pos.set(gx + jx * (1 + u * 3), 0.85 + jy + u * 0.25, GATE_Z - u * 2.2);
+              } else {
+                // bonk! the gate is shut: they bounce off it and drift about, dizzy (V3 7.3)
+                pos.set(
+                  gx + jx * (1 + u * 2.4),
+                  0.85 + jy * (1 + u * 0.8) + Math.sin(u * Math.PI) * 0.35,
+                  GATE_Z + 0.55 + u * (0.7 + ((i * 0.733) % 1) * 1.1),
+                );
+                dizzy = u;
+              }
             }
             const going = home || trip < 0.5;
             turn =
@@ -285,7 +299,9 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
                   : turn;
           }
           const big = few ? 1.06 : 0.55;
-          quat.setFromAxisAngle(up, turn + wave * 1.5);
+          quat.setFromAxisAngle(up, turn + wave * 1.5 + (ctx.reducedMotion ? 0 : dizzy * (t * 7 + i)));
+          // on its side while its head spins
+          if (dizzy > 0) quat.multiply(lean.setFromAxisAngle(ahead, dizzy * (i % 2 ? 1 : -1) * 1.1));
           m4.compose(pos, quat, scale.copy(size).multiplyScalar(big));
           for (const part of s.parts) part.setMatrixAt(base + i, m4);
         }

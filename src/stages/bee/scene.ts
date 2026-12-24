@@ -120,6 +120,9 @@ function beeModel() {
   return { g, wings };
 }
 
+/** Seconds the last flower breathes in before it sneezes (a wrong sum). */
+const SNEEZE = 0.45;
+
 interface FlowerView {
   id: number;
   value: number;
@@ -157,6 +160,7 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
   let lastPhase = 'play';
   let tall = false;
   let boost = 1;
+  let sneezed = true;
   const beePos = new Vector3(HIVE.x + 1.6, 2.6, HIVE.z + 0.8);
   const beeWant = new Vector3();
   const tmp = new Vector3();
@@ -171,7 +175,8 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
       return out.set((k - (m - 1) / 2) * 2.3, 0, row === 0 ? 0.2 : 2.5);
     }
     const u = n === 1 ? 0 : i / (n - 1) - 0.5;
-    return out.set(u * 9.2, 0, 1.4 - Math.cos(u * Math.PI) * 1.2 + 0.6);
+    // the outer ones stand further back: the help card after a miss has the corner in front (V3 7.3)
+    return out.set(u * 9.2, 0, 0.9 + Math.cos(u * Math.PI) * 0.9);
   };
   const layout = () => {
     const n = flowers.size;
@@ -247,7 +252,11 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
           celebrate(world, tmp, state.core.streak, false);
           world.particles.emit('droplet', tmp, 24);
         } else if (phase === 'buzz') {
-          audio.play('wrong.boing');
+          // the flower breathes in… and sneezes the bee away in a cloud of pollen (V3 7.3)
+          audio.play('slide', { pitch: 1.5 });
+          audio.play('wrong.pfft', { delay: SNEEZE });
+          audio.play('wrong.boing', { delay: SNEEZE + 0.1 });
+          sneezed = false;
         }
         lastPhase = phase;
       }
@@ -262,11 +271,25 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
         beeWant.y += 1.25;
         beeWant.z += 0.1;
       }
+      const nose = phase === 'buzz' ? lastF : undefined;
+      if (nose) {
+        nose.g.getWorldPosition(tmp);
+        if (e < SNEEZE) beeWant.set(tmp.x, tmp.y + 1.5, tmp.z + 0.1);
+        else if (!sneezed) {
+          sneezed = true;
+          tmp.y += 1.1;
+          world.particles.emit('sparkle', tmp, 40);
+          world.particles.emit('dust', tmp, 24);
+        }
+      }
       const k = Math.min(1, dt * (ctx.reducedMotion ? 20 : 5));
       beePos.lerp(beeWant, k);
       bee.g.position.copy(beePos);
       bee.g.position.y += ctx.reducedMotion ? 0 : Math.sin(t * 7) * 0.06;
       bee.g.rotation.y = beeWant.x < beePos.x - 0.05 ? Math.PI : 0;
+      // tumbling head over heels on the way home
+      const roll = nose && e >= SNEEZE && !ctx.reducedMotion ? Math.min(1, (e - SNEEZE) / 0.8) : 0;
+      bee.g.rotation.z = roll > 0 && roll < 1 ? roll * Math.PI * 4 : 0;
       const flap = ctx.reducedMotion ? 0 : Math.sin(t * 50) * 0.6;
       for (const w of bee.wings) w.rotation.x = flap * Math.sign(w.position.z);
       // the hive glows a little brighter while the honey comes home
@@ -280,7 +303,14 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
         const lift = cursorId === f.id ? 0.15 : 0;
         f.g.position.set(f.home.x, f.home.y + lift, f.home.z);
         f.g.rotation.z = shake + (ctx.reducedMotion ? 0 : Math.sin(t * 1.3 + f.id) * 0.03);
-        f.head.scale.setScalar(1 + f.open * 0.25);
+        // breathing in for the sneeze, then a snap back
+        const puff =
+          nose === f && !ctx.reducedMotion
+            ? e < SNEEZE
+              ? (e / SNEEZE) * 0.4
+              : -0.3 * Math.max(0, 1 - (e - SNEEZE) * 4)
+            : 0;
+        f.head.scale.setScalar(1 + f.open * 0.25 + puff);
         f.halo.visible = on;
         const glow = glowId === f.id && phase === 'play' ? 1 + Math.abs(Math.sin(t * 4)) * 0.1 : 1;
         f.g.scale.setScalar((cursorId === f.id ? 1.06 : 1) * glow);

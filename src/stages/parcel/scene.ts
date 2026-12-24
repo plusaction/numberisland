@@ -38,6 +38,7 @@ import {
   digitCount,
   ERASE_ID,
   MARK_ID,
+  OOPS_TICKS,
   type ParcelAction,
   type ParcelPuzzle,
   type ParcelState,
@@ -148,6 +149,11 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
   van.rotation.y = -0.5;
   root.add(van);
   const vanSpring = new Spring(0, 220, 9);
+  // a wrong answer: a parcel jumps out of the van's roof, turns over and lands on it like a hat (V3 7.3)
+  const jump = crate(0.62, 0.5, '#ffd84d', false);
+  jump.visible = false;
+  jump.castShadow = true;
+  van.add(jump);
 
   // ── digit parcels and the take-out crate in front
   const keys = new Group();
@@ -365,7 +371,16 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
       van.position.x = VAN_X + drive;
       const vs = squashScale(vanSpring.update(vdt) * 0.1);
       van.scale.set(vs.x, vs.y, vs.z);
-      van.rotation.z = state.phase === 'oops' && !ctx.reducedMotion ? Math.sin(t * 30) * 0.04 : 0;
+      const oops = state.phase === 'oops' ? (OOPS_TICKS - state.phaseLeft) / 60 : -1;
+      van.rotation.z =
+        oops >= 0 && !ctx.reducedMotion ? Math.sin(t * 26) * 0.09 * Math.max(0.2, 1 - oops) : 0;
+      jump.visible = oops >= 0.08;
+      if (jump.visible) {
+        const k = Math.min(1, (oops - 0.08) / 0.6);
+        const arc = ctx.reducedMotion ? 0 : Math.sin(k * Math.PI) * 1.5;
+        jump.position.set(-0.3 + k * 0.85, 1.35 + arc - k * 0.1, 0);
+        jump.rotation.set(0, 0, ctx.reducedMotion ? 0.2 : k * (Math.PI * 2 + 0.2));
+      }
 
       for (const [id, k] of picks) {
         k.pulse = Math.max(0, k.pulse - dt * 4);

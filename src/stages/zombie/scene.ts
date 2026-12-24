@@ -389,7 +389,7 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
           c.label.set(mag);
           // two digits are a little smaller so they stay inside the card
           // (D69: two digits used to run into the sign — "−39" read as one smudge; now a clear gap)
-          c.label.scale.setScalar(mag >= 10 ? 0.82 : 1.15);
+          c.label.scale.setScalar(mag >= 10 ? 0.82 : 0.95);
           c.label.position.x = mag >= 10 ? 0.19 : 0.2;
           c.sign.scale.setScalar(mag >= 10 ? 0.7 : 1);
           c.sign.position.x = mag >= 10 ? -0.47 : -0.34;

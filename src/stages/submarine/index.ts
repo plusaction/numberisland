@@ -20,7 +20,9 @@ export function submarineGoal(s: SubState): string {
   const p = s.puzzle;
   if (!p) return '';
   const known = s.phase === 'found' || s.phase === 'done';
-  return `🤿 ${p.a} ${p.op === '-' ? '−' : '+'} ${p.b} = ${known ? p.answer : '?'}`;
+  // the first step only asks where it is close to: "약 ?" (V3 7.3)
+  const about = s.phase === 'pick' || s.phase === 'dive' ? `${ko.stageHud.about} ` : '';
+  return `🤿 ${p.a} ${p.op === '-' ? '−' : '+'} ${p.b} = ${about}${known ? p.answer : '?'}`;
 }
 
 function say(s: SubState): { key: string; text: string } | null {

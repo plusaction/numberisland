@@ -113,6 +113,14 @@ export function createShellsScene(world: RenderWorld, ctx: StageCtx): StageScene
   next.position.y = 0.4;
   tray.add(next);
 
+  // an empty plate asks for its number: "? − ? = ?" (the sum above is whole, so nothing else said what to do)
+  const asks = [-1, 0, 1].map((k) => {
+    const l = new NumberLabel('?', { size: 0.62 });
+    l.position.set(k * NEST, 0.55, 0.15);
+    tray.add(l);
+    return l;
+  });
+
   // ── the pearls
   const TINT = ['#fff3f8', '#f1f6ff', '#fff9e8', '#f2fff4'] as const;
   const proxies: Mesh[] = [];
@@ -228,6 +236,9 @@ export function createShellsScene(world: RenderWorld, ctx: StageCtx): StageScene
         q.group.position.y += Math.sin(q.k * Math.PI) * (ctx.reducedMotion ? 0.2 : 0.95) * (q.k < 1 ? 1 : 0);
         const glow = glowId === i ? 1 + Math.abs(Math.sin(t * 4)) * 0.12 : 1;
         q.group.scale.setScalar((cursorId === i ? 1.12 : 1) * glow);
+      });
+      asks.forEach((l, k) => {
+        l.visible = state.phase === 'play' && k >= state.placed.length;
       });
       next.visible = state.phase === 'play' && state.placed.length < SLOTS;
       next.position.x = (state.placed.length - 1) * NEST;

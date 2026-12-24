@@ -203,7 +203,9 @@ for (const id of STAGES) {
       `[press:${id}:${info.project.name}] n ${ps.length} median ${ps.length ? (ps[Math.floor(ps.length / 2)] as number).toFixed(0) : '-'} ms max ${ps.length ? (ps[ps.length - 1] as number).toFixed(0) : '-'} ms`,
     );
     // G2: the pressed toy answers the finger within 100 ms (these are a few ms even on this CPU renderer)
-    if (ps.length) expect(ps[Math.floor(ps.length / 2)]).toBeLessThanOrEqual(100);
+    // (no sample is no proof: every stage's things must have been measured)
+    expect(ps.length, 'measured presses').toBeGreaterThan(0);
+    expect(ps[Math.floor(ps.length / 2)]).toBeLessThanOrEqual(100);
     // V2 2.1: a finger landing 20 px beside a target (on the side away from its neighbours) still presses it
     if (id === 'slime') return; // drag merges: no single-target taps
     if (kept) await enter(page, id); // fresh round, so every target can react again
@@ -237,3 +239,54 @@ for (const id of STAGES) {
     expect(missed, 'targets that did not react to a tap just beside them').toEqual([]);
   });
 }
+
+/** Race answers with keys on the screen (no 3D targets): the pressed key itself must sink under the pointer at once. */
+test('[G2] race: an answer key sinks within 100 ms of the press', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startFresh(page, url(info, '/?tier=low'));
+  await throughPlacement(page);
+  await enter(page, 'race');
+  const keys = page.locator('.choice-btn');
+  await expect(keys.first()).toBeVisible({ timeout: 60_000 });
+  await page.evaluate(() => {
+    const g = globalThis as unknown as { __sink: number[] };
+    g.__sink = [];
+    const look = (e: Element) => {
+      const c = getComputedStyle(e);
+      return `${c.transform}|${c.translate}|${c.scale}|${c.boxShadow}`;
+    };
+    addEventListener(
+      'pointerdown',
+      (ev) => {
+        const key = (ev.target as Element).closest('.choice-btn');
+        if (!key) return;
+        const was = look(key);
+        const t0 = performance.now();
+        const wait = () => {
+          if (look(key) !== was) g.__sink.push(performance.now() - t0);
+          else if (performance.now() - t0 < 3000) requestAnimationFrame(wait);
+        };
+        requestAnimationFrame(wait);
+      },
+      true,
+    );
+  });
+  const n = await keys.count();
+  for (let k = 0; k < Math.min(3, n); k++) {
+    const b = await keys.nth(k).boundingBox();
+    if (!b) continue;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.waitForTimeout(300); // the hover look settles first
+    await page.mouse.down();
+    await page.waitForTimeout(700);
+    // let go beside it: the press is measured, nothing is answered
+    await page.mouse.move(b.x + b.width / 2, b.y - 60);
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+  }
+  const sink = await page.evaluate(() => (globalThis as unknown as { __sink: number[] }).__sink);
+  const ps = sink.sort((a, b) => a - b);
+  console.info(`[press:race] n ${ps.length} median ${ps[Math.floor(ps.length / 2)]?.toFixed(0)} ms`);
+  expect(ps.length, 'measured presses').toBeGreaterThan(0);
+  expect(ps[Math.floor(ps.length / 2)]).toBeLessThanOrEqual(100);
+});
