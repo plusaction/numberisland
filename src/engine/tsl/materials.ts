@@ -355,11 +355,61 @@ export interface JellyMaterial {
   wobble: { value: number };
 }
 
+export interface SoapMaterial {
+  material: MeshPhysicalNodeMaterial;
+  /** 0 = whole, 1 = gone: the film tears open from the front and runs back to the edge. */
+  tear: { value: number };
+}
+
+/**
+ * Soap film: nearly clear in the middle and strong at the edge, with bands of thin-film colour that drift down
+ * it (the film is thinner at the top) and two soft window lights. The tint stays: the two bubbles of a pair
+ * must be told apart, and the numbers on them read, whatever the film is doing.
+ */
+export function soapMaterial(hex: ColorRepresentation): SoapMaterial {
+  const m = new MeshPhysicalNodeMaterial({ roughness: 0.06, metalness: 0, transparent: true, clearcoat: 1 });
+  m.clearcoatRoughness = 0.03;
+  m.depthWrite = false; // seen through: what is behind it is never cut out
+  const tear = uniform(0);
+  m.color.set(hex);
+  const n = normalView;
+  const facing = n.dot(positionViewDirection).abs().clamp(0, 1);
+  const edge = float(1).sub(facing);
+  // film thickness: thin at the top, stirred by slow swirls
+  const p = positionLocal;
+  const swirl = texture(
+    noiseTexture(),
+    vec2(p.x.add(p.z.mul(0.6)).mul(0.16), p.y.mul(0.2).sub(time.mul(0.012))),
+  ).r;
+  const film = p.y.mul(-0.55).add(swirl.mul(2.1)).add(edge.mul(1.5)).add(time.mul(0.05));
+  const band = cos(vec3(film, film.mul(1.24).add(0.33), film.mul(1.5).add(0.67)).mul(6.283))
+    .mul(0.5)
+    .add(0.5);
+  const sheen = band.mul(smoothstep(0.12, 0.85, edge)).mul(0.62);
+  // two windows of the workshop: a big soft one top left, its little reflection bottom right
+  const light = (x: number, y: number, r: number) =>
+    smoothstep(r, r * 0.55, vec2(n.x.sub(x), n.y.sub(y).mul(1.35).add(n.x.sub(x).mul(0.35))).length());
+  const windows = light(-0.5, 0.56, 0.2)
+    .mul(0.95)
+    .add(light(0.56, -0.55, 0.11).mul(0.55));
+  m.colorNode = mix(materialColor, vec3(1), edge.mul(0.25));
+  m.emissiveNode = materialColor.mul(0.2).add(sheen).add(windows);
+  // the hole opens on the side of the child and runs to the rim, with a bright thick lip
+  const gone = p.normalize().z.mul(-0.5).add(0.5);
+  const lip = tear.mul(1.15);
+  const whole = smoothstep(lip.sub(0.01), lip.add(0.05), gone.add(0.05));
+  m.opacityNode = mix(float(0.44), float(0.96), smoothstep(0.15, 1, edge))
+    .add(windows.mul(0.5))
+    .clamp(0, 1)
+    .mul(whole);
+  return { material: m, tear };
+}
+
 /**
  * Wet, glossy jelly: clear coat + sheen + thin-film shimmer + faked subsurface glow (per slime: own wobble).
- * `displace`: an optional per-vertex offset node (e.g. a soft-body shell, `physics/softbody.ts`).
+ * A soft body brings its own moving skin (`physics/jelly.ts`), so nothing bends here but the gooey ripples.
  */
-export function jellyMaterial(hex: ColorRepresentation, displace?: Node<'vec3'>): JellyMaterial {
+export function jellyMaterial(hex: ColorRepresentation): JellyMaterial {
   const m = new MeshPhysicalNodeMaterial({
     roughness: 0.14,
     metalness: 0,
@@ -378,9 +428,7 @@ export function jellyMaterial(hex: ColorRepresentation, displace?: Node<'vec3'>)
   const w = sin(time.mul(7).add(positionLocal.y.mul(4.5)))
     .mul(wobble)
     .mul(0.1);
-  m.positionNode = displace
-    ? positionLocal.add(displace).add(normalLocal.mul(w))
-    : positionLocal.add(normalLocal.mul(w));
+  m.positionNode = positionLocal.add(normalLocal.mul(w));
   return { material: m, wobble };
 }
 

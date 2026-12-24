@@ -64,6 +64,7 @@ export function createBubbleScene(world: RenderWorld, ctx: StageCtx): StageScene
     setGlow: (id) => lane.setGlow(id),
     dispose() {
       env.dispose();
+      lane.dispose();
       disposeTree(root);
     },
   };

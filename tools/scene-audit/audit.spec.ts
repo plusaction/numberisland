@@ -19,7 +19,7 @@ const MAPS = (process.env.MAPS ?? '0,1,2,3,4').split(',').map(Number);
 const VPS = (process.env.VPS ?? 'phone,tablet,desktop').split(',') as Vp[];
 const OUT = process.env.AUDIT_OUT ?? 'reports/scene-audit';
 const HUD =
-  '[data-testid=goal], .hud-top > *, .hud-bottom > *, [data-testid=toggles], [data-testid=primary], .say-bubble, [data-testid=feedback], [data-testid=stuck]';
+  '[data-testid=goal], .hud-top > *, .hud-bottom > *, [data-testid=toggles], [data-testid=primary], .say-bubble, [data-testid=feedback], [data-testid=stuck], .help-corner';
 
 /** Answer wrongly once: the solver's own actions, with one choice (or digit) swapped for another. */
 const missOnce = (n: number) => {
@@ -110,7 +110,7 @@ for (const vp of VPS)
         await page.getByTestId('go').click();
         const snaps = [];
         let tries = 0;
-        const moments: ('start' | 'later' | 'missed')[] = ['start', 'later', 'missed'];
+        const moments: ('start' | 'later' | 'missed' | 'helped')[] = ['start', 'later', 'missed', 'helped'];
         for (let moment = moments.shift(); moment; moment = moments.shift()) {
           if (moment === 'later')
             await page.evaluate(() => {
@@ -126,6 +126,15 @@ for (const vp of VPS)
             }
             // zombie, slime and card battle have no help card: nothing new to measure there
             if ((await cards()) === 0) continue;
+          }
+          if (moment === 'helped') {
+            // two misses on one puzzle: the picture help comes by itself once the miss card is gone
+            const helps = () => page.locator('.help-corner').count();
+            for (let k = 0; k < 40 && (await helps()) === 0; k++) {
+              if ((await page.getByTestId('feedback').count()) === 0) await page.evaluate(missOnce, k);
+              await page.waitForTimeout(400);
+            }
+            if ((await helps()) === 0) continue;
           }
           // wait until the round takes input again (scene ready, no animation in flight)
           for (let k = 0; k < 80; k++) {
@@ -199,12 +208,16 @@ for (const vp of VPS)
           const hasCard = (data.hud as { sel: string }[]).some((h) => h.sel === 'feedback');
           // the card left before it was measured (slow renderer): miss once more
           if (moment === 'missed' && !hasCard && ++tries < 5) {
-            moments.push('missed');
+            moments.unshift('missed');
             continue;
           }
           if (process.env.SHOTS)
             await page.screenshot({ path: `${process.env.SHOTS}/${stage}-${map}-${vp}-${moment}.png` });
-          snaps.push({ moment, card: hasCard, ...data });
+          snaps.push({
+            moment,
+            card: hasCard || (data.hud as { sel: string }[]).some((h) => h.sel === 'auto-help'),
+            ...data,
+          });
         }
         writeFileSync(
           `${OUT}/${stage}-${map}-${vp}.json`,

@@ -943,6 +943,57 @@
     font-weight: 700;
     opacity: 0.8;
   }
+  /* the picture help rests in the bottom-left corner, clear of the choices (V3 7.1) */
+  .help-corner {
+    position: absolute;
+    left: 1.25rem;
+    bottom: 1.25rem;
+    margin: 0;
+    padding: 0.6rem 0.9rem;
+    border-top: 0;
+    width: max-content;
+    max-width: 15rem;
+    pointer-events: none;
+  }
+  .help-corner p:not(.auto-help-title) {
+    margin-top: 0;
+    font-size: 1.1rem;
+    word-break: keep-all;
+  }
+  .help-corner .question-main {
+    font-size: 1.8rem;
+  }
+  .help-corner svg {
+    max-height: 6rem;
+  }
+  @media (orientation: portrait) {
+    .help-corner {
+      left: 0.6rem;
+      bottom: 0.9rem;
+      max-width: calc(100vw - 10.4rem);
+      padding: 0.35rem 0.6rem;
+    }
+    .help-corner .auto-help-title {
+      display: none;
+    }
+    .help-corner svg {
+      max-height: 3.6rem;
+    }
+    .help-corner p:not(.auto-help-title) {
+      font-size: 0.95rem;
+    }
+    .help-corner .question-main {
+      font-size: 1.5rem;
+    }
+    /* games with an undo key: the bottom row is full, so the help rides just above it */
+    .stage-hud:has(> .hud-bottom > [data-testid="undo"]:not(.invisible)) > .help-corner {
+      bottom: 5.6rem;
+    }
+    /* pizza: the done key owns the corner */
+    .stage-hud[data-stage="pizza"] > :is(.feedback, .help-corner) {
+      bottom: 5.8rem;
+    }
+  }
   /* challenge badges: three slots per stage (hub card) and the new ones on the result card */
   .badge-row {
     display: flex;
@@ -1348,6 +1399,7 @@
   .hint-open > .hud-bottom,
   .hint-open > .hud-cross,
   .stage-hud:has(> .feedback) > .say-bubble,
+  .stage-hud:has(> .help-corner) > .say-bubble,
   .hint-open > .say-bubble,
   .hint-open > .hud-toggles,
   .hint-open > .hud-primary {
@@ -1742,9 +1794,21 @@
   .feedback-rest {
     scale: 0.78;
   }
-  @media (max-width: 40rem) and (orientation: portrait) {
+  @media (orientation: portrait) {
+    .feedback {
+      left: 0.6rem;
+      bottom: 0.9rem;
+    }
     .feedback-rest {
-      scale: 0.64;
+      scale: 0.6;
+    }
+    /* small: the picture says it, and the goal is still there to try again */
+    .feedback-rest > .try-again {
+      display: none;
+    }
+    /* the big middle key ("도착!") stays whole beside a resting card */
+    .stage-hud:has(> .feedback) > .hud-primary {
+      z-index: 2;
     }
   }
   .hint-panel {

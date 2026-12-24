@@ -337,7 +337,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   lock.position.set(DOOR_W / 2, 1.75, 0.2);
   lock.scale.setScalar(1.15);
   hinge.add(lock);
-  const body = new Mesh(roundedBox(2.0, 1.1, 0.34, 0.16), toyMaterial(PALETTE.sun));
+  const body = new Mesh(roundedBox(2.5, 1.1, 0.34, 0.16), toyMaterial(PALETTE.sun));
   body.castShadow = true;
   const shackle = new Mesh(new CylinderGeometry(0.07, 0.07, 0.55, 10), metalMaterial('#cfd6e4'));
   shackle.position.set(-0.55, 0.75, 0);
@@ -349,8 +349,9 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   const keys: { mesh: Mesh; label: NumberLabel; spring: Spring; shown: string }[] = [];
   const keyProxies: Mesh[] = [];
   for (let i = 0; i < KEYS; i++) {
-    const x = (i - 1) * 0.62;
-    const mesh = new Mesh(roundedBox(0.54, 0.6, 0.2, 0.1), keyMat);
+    // wide enough apart that two-digit numbers stay three numbers on a phone (V3 7.1: "435362")
+    const x = (i - 1) * 0.8;
+    const mesh = new Mesh(roundedBox(0.7, 0.6, 0.2, 0.1), keyMat);
     mesh.position.set(x, -0.02, 0.22);
     mesh.castShadow = true;
     const label = new NumberLabel('?', { size: 0.42, tint: '#9a93b0' });
@@ -448,7 +449,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
     if (th.clue !== null) {
       // the number itself flies up into the sentence (HUD); the thing keeps a little gold star
       const star = new NumberLabel('★', { size: 0.42, tint: '#f2b632' });
-      star.position.set(0, 1.25, 0);
+      star.position.set(0, 1.85, 0); // exactly where its "?" was: that spot is clear of the neighbours' badges
       v.group.add(star);
       v.star = star;
       audio.play('coin');

@@ -464,6 +464,26 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     send('hint.open');
   };
   const anchored = anchor !== undefined;
+  // two misses on one puzzle: the picture comes by itself (no hint is spent). It waits in the bottom-left corner,
+  // where the miss card was: inside the sum card it grew over the very numbers to choose from (V3 7.1).
+  // Games whose answers fill the bottom row keep it with the sum.
+  const cornerHelp = !(selected === 'race' || selected === 'zombie' || selected === 'cardbattle');
+  const autoHelp = q &&
+    core.puzzleWrong >= 2 &&
+    !hintOpen &&
+    !tutorial &&
+    !(cornerHelp && (missed || missing)) &&
+    (hud.hintMode !== 'pair' || hud.target !== undefined) && (
+      <div className={`auto-help${cornerHelp ? ' help-corner card' : ''}`} data-testid="auto-help">
+        <p className="auto-help-title">{ko.stageHud.countTogether}</p>
+        {hud.hintMode === 'pair' && hud.target !== undefined ? (
+          // pair puzzles: the strategy line ("9 − ★ = ?"), never the answer pair itself
+          <PairHint q={q} level={2} target={hud.target} op={hud.pairOp ?? '+'} />
+        ) : (
+          <HintBody q={q} level={1} />
+        )}
+      </div>
+    );
   const primaryKey = hud.primary && mod.primaryAction && (
     <Button
       tone="sea"
@@ -587,23 +607,9 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         )}
         {hud.steps && <StepGuide steps={hud.steps} />}
         {hud.race && <RaceBar race={hud.race} />}
-        {/* two misses on one puzzle: the picture comes by itself (no hint is spent) */}
-        {q &&
-          core.puzzleWrong >= 2 &&
-          !hintOpen &&
-          !tutorial &&
-          (hud.hintMode !== 'pair' || hud.target !== undefined) && (
-            <div className="auto-help" data-testid="auto-help">
-              <p className="auto-help-title">{ko.stageHud.countTogether}</p>
-              {hud.hintMode === 'pair' && hud.target !== undefined ? (
-                // pair puzzles: the strategy line ("9 − ★ = ?"), never the answer pair itself
-                <PairHint q={q} level={2} target={hud.target} op={hud.pairOp ?? '+'} />
-              ) : (
-                <HintBody q={q} level={1} />
-              )}
-            </div>
-          )}
+        {cornerHelp ? null : autoHelp}
       </section>
+      {cornerHelp && autoHelp}
       {hud.say && !tutorial && <SayBubble say={hud.say} voice={voice} />}
       {hud.toggles && mod.toggleAction && (
         <div ref={togglesRef} className={`hud-toggles${anchored ? ' anchored' : ''}`} data-testid="toggles">

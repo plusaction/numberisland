@@ -13,14 +13,7 @@ import { HitStop, Shake, Spring, squashScale } from '../../engine/fx/juice';
 import { ball, ring, roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
-import {
-  createSoftBody,
-  FRONT,
-  NODE_DIRS,
-  type SoftBody,
-  softBallGeometry,
-  softDisplacement,
-} from '../../engine/physics/softbody';
+import { createJelly, type Jelly } from '../../engine/physics/jelly';
 import { type JellyMaterial, jellyMaterial, toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
@@ -72,8 +65,8 @@ interface SlimeView {
   group: Group;
   body: Mesh;
   jelly: JellyMaterial;
-  /** Soft-body shell (mass–spring) that bends the jelly; the face rides its front node. */
-  soft: SoftBody;
+  /** The living skin (Rust, D114); the face rides its front. */
+  soft: Jelly;
   face: Group;
   eyes: Mesh[];
   shines: Mesh[];
@@ -188,12 +181,10 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
 
   const makeView = (id: number, value: number, minus: boolean, slot: number, colorIdx: number): SlimeView => {
     const g = new Group();
-    const soft = createSoftBody();
-    const jelly = jellyMaterial(
-      minus ? '#ff6b7f' : (COLORS[colorIdx % COLORS.length] as string),
-      softDisplacement(soft),
-    );
-    const body = new Mesh(softBallGeometry(), jelly.material);
+    const soft = createJelly('slime', world.governor.tier !== 'low');
+    const jelly = jellyMaterial(minus ? '#ff6b7f' : (COLORS[colorIdx % COLORS.length] as string));
+    const body = new Mesh(ball(1, 40), jelly.material);
+    soft.wear(body);
     body.castShadow = true;
     // friendly face: big eyes with highlights, a smile (or a little "o"), blush — expressions swap now and then
     const face = new Group();
@@ -280,20 +271,23 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
       .copy(vel)
       .sub(v.lastVel)
       .multiplyScalar(1 / (dt * r));
-    if (v.accel.length() > 60) v.accel.setLength(60);
+    v.accel.y *= 0.5; // a hop must not turn it inside out
+    if (v.accel.length() > 24) v.accel.setLength(24);
     v.lastVel.copy(vel);
     v.lastPos.copy(v.group.position);
     if (ctx.reducedMotion) v.accel.set(0, 0, 0);
     else if (t > v.pokeAt) {
       // a little self-wobble: as if it shifted its weight
       v.pokeAt = t + 1.6 + Math.random() * 3;
-      const k = Math.floor(Math.random() * NODE_DIRS.length);
-      v.soft.poke(NODE_DIRS[k] as Vector3, 1.6 + Math.random() * 1.4);
+      v.soft.poke(pokeDir.randomDirection(), 1.6 + Math.random() * 1.4);
     }
-    const breath = ctx.reducedMotion ? 0 : 0.055 * Math.sin(t * 2.2 + id);
+    const breath = ctx.reducedMotion ? 0 : 0.09 * Math.sin(t * 2.2 + id);
     v.soft.step(dt, v.accel, breath);
     // the face rides the front of the jelly
-    v.face.position.copy(v.soft.disp[FRONT] as Vector3);
+    v.soft.front(v.face.position);
+    // … but not all the way down as it spreads: the smile stays in sight, a little proud of the skin
+    v.face.position.y = v.face.position.y * 0.35 + (v.soft.ready ? 0.04 : 0);
+    v.face.position.z += v.soft.ready ? 0.05 : 0;
   };
 
   // faces: blink, and now and then a new mood (happy ^^, wow "o", wink, sleepy); events override
@@ -330,10 +324,14 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
     v.oMouth.scale.setScalar(kind === 'wow' ? 1.1 : 0.6);
   };
 
+  const drop = (v: SlimeView) => {
+    disposeTree(v.group);
+    v.soft.dispose();
+  };
   const rebuild = (s: SlimeState) => {
     for (const c of contacts.values()) c.removeFromParent();
     contacts.clear();
-    for (const v of views.values()) disposeTree(v.group);
+    for (const v of views.values()) drop(v);
     views.clear();
     proxies.length = 0;
     s.slimes.forEach((sl, i) => {
@@ -356,7 +354,7 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
       g.v.body.scale.set(r * ease * 0.8, r * (ease + 0.35 * Math.sin(k * Math.PI)), r * ease * 0.8);
       g.v.label.visible = k < 0.3;
       if (k >= 1) {
-        disposeTree(g.v.group);
+        drop(g.v);
         ghosts.splice(i, 1);
       }
     }
@@ -373,7 +371,7 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
         // merged away: the slime is sucked into its partner (stretch + shrink) instead of vanishing
         const ev = s.event;
         if (ev?.kind === 'merge' && ev.from === id) ghosts.push({ v, to: ev.to, t: 0 });
-        else disposeTree(v.group);
+        else drop(v);
       }
     }
     s.slimes.forEach((sl, i) => {
@@ -461,7 +459,7 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
       updateGhosts(vdt);
       for (const [id, v] of views) {
         const r = radiusFor(v.value);
-        const sq = squashScale(v.spring.update(vdt) * 0.16);
+        const sq = squashScale(v.spring.update(vdt) * (v.soft.ready ? 0.09 : 0.16)); // the skin does most of it;
         const breathe = 0; // breathing now lives in the soft-body shell
         // held up by the finger: hangs a little longer and thinner, like soft mochi
         const held = dragging === id;
@@ -494,7 +492,7 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
         // the one about to be merged into perks up under the carried slime
         if (dropId === id) v.group.position.y += 0.12 + Math.abs(Math.sin(t * 6)) * 0.08;
         v.label.scale.setScalar(1 + v.punch * 0.9);
-        v.labelY = r * 1.05 + 0.55;
+        v.labelY = r * (v.soft.ready ? 0.92 : 1.05) + 0.58; // it spreads on the tray: its top is lower
         v.label.position.y = v.labelY + v.tag.lift;
         v.tag.base.set(v.group.position.x, v.group.position.y + v.labelY, v.group.position.z);
         v.tag.size = 0.68 * (1 + v.punch * 0.9);
@@ -598,6 +596,8 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
     },
     dispose() {
       env.dispose();
+      for (const v of views.values()) drop(v);
+      for (const g of ghosts) drop(g.v);
       disposeTree(root);
     },
   };

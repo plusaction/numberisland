@@ -38,6 +38,16 @@ export interface ToyPhys {
   pool_push(p: number, i: number, vy: number, sx: number, sz: number): void;
   pool_wind(p: number, wind: number): void;
   pool_step(p: number, dt: number): void;
+  /** Jelly skins (jelly.rs): 0 = slime on a floor, 1 = soap bubble. */
+  jelly_new(stuff: number): number;
+  jelly_free(j: number): void;
+  jelly_points(j: number): number;
+  jelly_out(j: number): number;
+  jelly_corners(j: number): number;
+  jelly_faces(j: number): number;
+  jelly_poke(j: number, x: number, y: number, z: number, strength: number): void;
+  jelly_kick(j: number, x: number, y: number, z: number): void;
+  jelly_step(j: number, dt: number, ax: number, ay: number, az: number, swell: number): void;
 }
 
 /** Floats per body in the module's buffer (same as `STRIDE` in lib.rs). */

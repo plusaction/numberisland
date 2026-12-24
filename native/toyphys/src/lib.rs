@@ -7,6 +7,7 @@
 
 use rapier3d::prelude::*;
 
+pub mod jelly;
 pub mod water;
 
 /// Most bodies alive at once.

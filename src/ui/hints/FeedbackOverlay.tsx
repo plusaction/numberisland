@@ -101,7 +101,7 @@ export function FeedbackOverlay({
           {ko.question.slipCue[slip]}
         </p>
       )}
-      <p className="mt-2 text-center text-2xl font-extrabold">{ko.question.tryAgain}</p>
+      <p className="try-again mt-2 text-center text-2xl font-extrabold">{ko.question.tryAgain}</p>
     </motion.div>
   );
 }
