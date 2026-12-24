@@ -8,7 +8,7 @@ import { SpeakButton } from '../components/SpeakButton';
 import { Icon } from '../icons/Icon';
 import { exprText } from '../question/format';
 import { MathText } from '../question/MathText';
-import { Blocks, Column, RepresentationView } from './Representations';
+import { Blocks, Column, RepresentationView, TenFrame } from './Representations';
 
 function StrategyLine({ q, step }: { q: Question; step: Extract<HintStep, { kind: 'strategy' }> }) {
   return (
@@ -86,25 +86,32 @@ export function PairHint({
   level,
   target,
   op,
+  way,
 }: {
   q: Question;
   level: number;
   target: number;
   op: '+' | '-';
+  way?: string | undefined;
 }) {
   if (level <= 1)
     return (
       <div className="text-center">
-        <Blocks quantities={[target]} />
+        {/* small targets on a ten frame (how far from 10 is part of the plan), larger ones as tens and ones */}
+        {target <= 20 ? <TenFrame quantities={[target]} /> : <Blocks quantities={[target]} />}
         <p className="mt-2 text-2xl font-bold">{fmt(ko.hint.pair.target, { t: target })}</p>
       </div>
     );
   if (level === 2)
     return (
       <div className="text-center">
-        <p className="text-2xl font-bold">{op === '+' ? ko.hint.pair.sumWay : ko.hint.pair.diffWay}</p>
+        <p className="text-2xl font-bold">
+          {way ? ko.hint.pair.threeWay : op === '+' ? ko.hint.pair.sumWay : ko.hint.pair.diffWay}
+        </p>
         <p className="question-main mt-2 text-4xl">
-          <MathText text={op === '+' ? `${target} − ★ = ?` : `★ − ${target} = ?`} />
+          <MathText
+            text={way ? `${way} = ${target}` : op === '+' ? `${target} − ★ = ?` : `★ − ${target} = ?`}
+          />
         </p>
       </div>
     );
@@ -128,7 +135,7 @@ export function HintPanel({
   level: number;
   onMore(): void;
   onClose(): void;
-  pair?: { target: number; op: '+' | '-' } | undefined;
+  pair?: { target: number; op: '+' | '-'; way?: string | undefined } | undefined;
 }) {
   const title = ko.hint.step[Math.min(3, level - 1)] ?? ko.hint.title;
   return (
@@ -147,7 +154,7 @@ export function HintPanel({
       </div>
       <div className="mt-3">
         {pair ? (
-          <PairHint q={q} level={level} target={pair.target} op={pair.op} />
+          <PairHint q={q} level={level} target={pair.target} op={pair.op} way={pair.way} />
         ) : (
           <HintBody q={q} level={level} />
         )}

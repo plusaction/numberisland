@@ -202,6 +202,26 @@ export function puzzleFromQuestion(q: Question, rng: Rng, easy = false, split = 
   return { target, slimes, solutionSteps: steps };
 }
 
+/**
+ * How the slimes on the tray now make the target: two of them (`+` / `-`) when two are enough, else three (the shape
+ * of the sum). The hint speaks of this, not of the question's own form: a part cut in two, or a sum of three
+ * numbers, sent the child looking for a slime that is not there. `null`: four or more, or none.
+ */
+export function slimeWay(target: number, slimes: readonly Slime[]): { op: '+' | '-'; three?: string } | null {
+  const plus = slimes.filter((s) => !s.minus).map((s) => s.value);
+  const minus = slimes.filter((s) => s.minus).map((s) => s.value);
+  const pairs = plus.flatMap((a, i) =>
+    plus.slice(i + 1).map((b, j) => ({ sum: a + b, rest: plus.slice(i + j + 2) })),
+  );
+  if (pairs.some((p) => p.sum === target)) return { op: '+' };
+  if (plus.some((a) => minus.some((m) => a - m === target))) return { op: '-' };
+  if (pairs.some((p) => p.rest.some((c) => p.sum + c === target))) return { op: '+', three: '★ + ★ + ★' };
+  if (pairs.some((p) => minus.some((m) => p.sum - m === target))) return { op: '+', three: '★ + ★ − ★' };
+  if (plus.some((a) => minus.some((m, i) => minus.slice(i + 1).some((n) => a - m - n === target))))
+    return { op: '-', three: '★ − ★ − ★' };
+  return null;
+}
+
 const splits = (core: RoundCore) => termRank(core.term) >= termRank('2-1');
 
 function newPuzzle(s: SlimeState): SlimeState {

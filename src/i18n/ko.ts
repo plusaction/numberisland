@@ -772,6 +772,7 @@ export const ko = {
       target: '목표는 {t}!',
       sumWay: '★ 하나를 고르고 남은 수 찾기',
       diffWay: '큰 수에서 목표만큼 빼 보기',
+      threeWay: '세 개를 모아 목표 만들기',
       glow: '반짝이는 걸 봐!',
     },
     strategy: {

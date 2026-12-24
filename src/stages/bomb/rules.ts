@@ -7,6 +7,7 @@
 import { BALANCE } from '../../domain/balance';
 import { levelSpec } from '../../domain/curriculum/curriculum';
 import { digitAt, digitCount } from '../../domain/edu/arith';
+import { tagMistake } from '../../domain/edu/distractors';
 import { generateQuestion } from '../../domain/edu/generate';
 import type { LevelId, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
@@ -290,8 +291,8 @@ export function stepBomb(state: BombState, input: InputFrame<BombAction>): BombS
             phaseLeft: DEFUSE_TICKS,
           };
         } else {
-          // the child cut wires (chose parts), so result-misconception tags do not apply
-          const tag = p.mode === 'PLACE' ? q?.misconceptionMap[given] : undefined;
+          // the child cut wires (chose parts), so only the plain distance of the result can be named (one off, ten off)
+          const tag = p.mode === 'PLACE' ? q?.misconceptionMap[given] : tagMistake(given, p.target);
           s = {
             ...s,
             core: recordAttempt(s.core, false, given, tag),

@@ -1,13 +1,19 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CURRICULUM } from '../../src/domain/curriculum/curriculum';
-import { evaluate, hasBorrow, hasCarry, partials } from '../../src/domain/edu/arith';
+import { hasBorrow, hasCarry, partials } from '../../src/domain/edu/arith';
 import { numberCeil } from '../../src/domain/edu/distractors';
 import { generateQuestion } from '../../src/domain/edu/generate';
 import { MISCONCEPTIONS, type Question } from '../../src/domain/edu/types';
 import { createRng } from '../../src/domain/rng/rng';
 
 const RUNS = 10_000;
+
+/** The test's own arithmetic, written apart: no code shared with the generator. */
+function evaluate(operands: readonly number[], ops: readonly string[]): number {
+  const signed = operands.map((n, i) => (i > 0 && ops[i - 1] === '-' ? `-${n}` : `${n}`));
+  return signed.reduce((sum, t) => sum + Number(t), 0);
+}
 
 /** Independent oracle: recompute the expected answer from what the child sees. */
 function oracle(q: Question): number {

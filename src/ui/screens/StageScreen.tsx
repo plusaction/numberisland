@@ -478,7 +478,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         <p className="auto-help-title">{ko.stageHud.countTogether}</p>
         {hud.hintMode === 'pair' && hud.target !== undefined ? (
           // pair puzzles: the strategy line ("9 − ★ = ?"), never the answer pair itself
-          <PairHint q={q} level={2} target={hud.target} op={hud.pairOp ?? '+'} />
+          <PairHint q={q} level={2} target={hud.target} op={hud.pairOp ?? '+'} way={hud.pairWay} />
         ) : (
           <HintBody q={q} level={1} />
         )}
@@ -690,7 +690,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
           onClose={closeHint}
           pair={
             hud.hintMode === 'pair' && hud.target !== undefined
-              ? { target: hud.target, op: hud.pairOp ?? '+' }
+              ? { target: hud.target, op: hud.pairOp ?? '+', way: hud.pairWay }
               : undefined
           }
         />

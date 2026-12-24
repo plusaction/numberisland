@@ -9,6 +9,7 @@ import {
   type SlimeAction,
   type SlimeState,
   slimeRules,
+  slimeWay,
   solveSlime,
 } from './rules';
 import { createSlimeScene } from './scene';
@@ -48,20 +49,27 @@ export const slimeModule: StageModule<SlimeState, SlimeAction> = {
       return { action: { t: 'merge', from: held, to: id }, hold: null };
     },
   },
-  hud: (s) => ({
-    core: s.core,
-    question: s.core.asked?.question ?? null,
-    goal: s.puzzle ? `🎯 ${s.puzzle.target}` : '',
-    stuck: isStuck(s),
-    wrong: null, // bounce/dead-end feedback is the wobble + the undo suggestion
-    success: s.phase === 'win',
-    canUndo: s.undo.length > 0,
-    // the slimes to merge are the question's parts → use the pair ladder (target, strategy, glowing slime)
-    hintMode: 'pair',
-    ...(s.puzzle
-      ? { target: s.puzzle.target, pairOp: s.core.asked?.question.ops[0] === '-' ? '-' : '+' }
-      : {}),
-  }),
+  hud: (s) => {
+    const way = s.puzzle && slimeWay(s.puzzle.target, s.slimes);
+    return {
+      core: s.core,
+      question: s.core.asked?.question ?? null,
+      goal: s.puzzle ? `🎯 ${s.puzzle.target}` : '',
+      stuck: isStuck(s),
+      wrong: null, // bounce/dead-end feedback is the wobble + the undo suggestion
+      success: s.phase === 'win',
+      canUndo: s.undo.length > 0,
+      // the slimes to merge are the question's parts → use the pair ladder (target, strategy, glowing slime)
+      hintMode: 'pair',
+      ...(s.puzzle
+        ? {
+            target: s.puzzle.target,
+            pairOp: way?.op ?? (s.core.asked?.question.ops[0] === '-' ? '-' : '+'),
+            ...(way?.three ? { pairWay: way.three } : {}),
+          }
+        : {}),
+    };
+  },
   glowTarget: (s) => {
     const m = nextGoodMove(s);
     return m && m.t === 'merge' ? m.from : null;

@@ -62,6 +62,7 @@ export const bombModule: StageModule<BombState, BombAction> = {
     success: s.phase === 'defuse',
     hintMode: s.puzzle && s.puzzle.mode !== 'PLACE' ? 'pair' : 'standard',
     ...(s.puzzle ? { target: s.puzzle.target, pairOp: s.puzzle.mode === 'DIFF2' ? '-' : '+' } : {}),
+    ...(s.puzzle?.mode === 'SUM3' ? { pairWay: '★ + ★ + ★' } : {}),
   }),
   glowTarget: (s) => {
     if (!s.puzzle || s.puzzle.mode === 'PLACE') return null;

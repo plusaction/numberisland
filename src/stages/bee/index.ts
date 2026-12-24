@@ -44,6 +44,7 @@ export const beeModule: StageModule<BeeState, BeeAction> = {
     success: s.phase === 'fly',
     hintMode: 'pair',
     ...(s.puzzle ? { target: s.puzzle.target, pairOp: '+' as const } : {}),
+    ...(s.puzzle?.need === 3 ? { pairWay: '★ + ★ + ★' } : {}),
   }),
   glowTarget: (s) => (s.puzzle ? (solveBee(s.puzzle)[0]?.[0] ?? null) : null),
   solution: (s) => {

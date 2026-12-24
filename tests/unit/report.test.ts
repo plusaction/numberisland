@@ -68,6 +68,10 @@ describe('[E8] [V2 6.3] 오답 노트', () => {
     expect(noteText({ ...box!, answer: 7, given: null })).toBe('29 − □ = 22');
     const three = parseQid('A6:THREE_TERM|EXPR|3,5,1|+-|||||');
     expect(noteText({ ...three!, answer: 7, given: null })).toBe('3 + 5 − 1 = □');
+    // a story comes back as its sum; groups of things are no sum
+    const story = parseQid('A6:WORD_ADDSUB|WORD|43,15|-|||TAKE||');
+    expect(story).toMatchObject({ operands: [43, 15], ops: ['-'], missing: -1 });
+    expect(parseQid('B4:MUL_INTRO|WORD|3,4|+|||GROUPS||')).toBeNull();
     expect(parseQid('A2:COMPOSE_10|SPLIT|9,1|+|1||||')).toBeNull();
     expect(parseQid('garbage')).toBeNull();
   });

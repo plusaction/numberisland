@@ -81,6 +81,59 @@ for (const isl of ISLAND_IDS.filter((i) => ISLAND_STAGES[i].some((s) => PLAYABLE
     );
   });
 
+/**
+ * [S5] The Rust skins (D114) are off on the low tier, so the rounds above never build one. The two games that wear
+ * them are entered and left on the balanced tier, with the skins really on, and the counts must plateau too.
+ */
+test('[S5] 말랑이 막을 켠 슬라임·비눗방울 입·퇴장 반복 — 늘지 않음', async ({ page }, info) => {
+  test.skip(info.project.name !== 'webgl', 'counts are GPU independent: one renderer is enough');
+  test.setTimeout(900_000);
+  await startFresh(page, '/?renderer=webgl&tier=balanced');
+  await throughPlacement(page);
+  const wasm: number[] = [];
+  const rows: Awaited<ReturnType<typeof counts>>[] = [];
+  for (let round = 0; round < 5; round++) {
+    for (const stage of ['slime', 'bubble']) {
+      await page.evaluate((s) => {
+        const st = (
+          globalThis as { __store?: { getState(): { select(s: string): void; go(s: string): void } } }
+        ).__store?.getState();
+        st?.select(s);
+        st?.go('intro');
+      }, stage);
+      await page.getByTestId('go').click();
+      await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', stage, { timeout: 60_000 });
+      const skip = page.getByTestId('skip-tutorial');
+      if (await skip.isVisible().catch(() => false))
+        await skip.dispatchEvent('click', undefined, { timeout: 3000 }).catch(() => {});
+      // the skins are on: without them this test would measure nothing
+      await page.waitForFunction(
+        () => ((globalThis as { __jelly?: { live: number } }).__jelly?.live ?? 0) > 0,
+        null,
+        {
+          timeout: 60_000,
+        },
+      );
+      await page.waitForTimeout(1500);
+      await page.getByTestId('exit').click();
+      await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+    }
+    await page.waitForTimeout(800);
+    rows.push(await counts(page));
+    const j = await page.evaluate(
+      () => (globalThis as { __jelly?: { live: number; bytes: number } }).__jelly,
+    );
+    expect(j?.live, 'skins still alive on the island').toBe(0);
+    wasm.push(j?.bytes ?? -1);
+  }
+  console.info('jelly', JSON.stringify(rows), JSON.stringify(wasm));
+  const [, second, , , last] = rows;
+  expect(last?.objects).toBe(second?.objects);
+  expect(last?.geometries).toBeLessThanOrEqual((second?.geometries ?? 0) + 2);
+  expect(last?.textures).toBeLessThanOrEqual((second?.textures ?? 0) + 1);
+  expect(wasm[4], 'WebAssembly memory after 5 rounds vs after 2').toBe(wasm[1]);
+});
+
 /** [S5] The 3D podium behind the result card (V3 4.3): ten visits, the counts stay where the second round left them. */
 test('[S5] 결과 화면을 10번 오가도 장면·지오메트리·텍스처가 늘지 않음', async ({ page }, info) => {
   test.skip(info.project.name !== 'webgl', 'counts are GPU independent: one renderer is enough');

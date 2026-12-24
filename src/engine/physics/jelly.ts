@@ -41,6 +41,10 @@ export interface Jelly {
   dispose(): void;
 }
 
+/** For the leak test: skins alive now, and the solver's memory in bytes. */
+const tally = { live: 0, bytes: 0 };
+(globalThis as { __jelly?: typeof tally }).__jelly = tally;
+
 export function createJelly(stuff: keyof typeof STUFF, solve = true): Jelly {
   let phys: ToyPhys | null = null;
   let j = 0;
@@ -58,6 +62,8 @@ export function createJelly(stuff: keyof typeof STUFF, solve = true): Jelly {
   const start = (m: ToyPhys) => {
     phys = m;
     j = m.jelly_new(STUFF[stuff]);
+    tally.live++;
+    tally.bytes = m.memory.buffer.byteLength;
     const data = view(m).slice();
     const buffer = new InterleavedBuffer(data, FLOATS).setUsage(DynamicDrawUsage);
     const geometry = new BufferGeometry();
@@ -112,7 +118,10 @@ export function createJelly(stuff: keyof typeof STUFF, solve = true): Jelly {
     },
     dispose() {
       gone = true;
-      if (phys) phys.jelly_free(j);
+      if (phys) {
+        phys.jelly_free(j);
+        tally.live--;
+      }
       phys = null;
       skin?.geometry.dispose();
       skin = null;
