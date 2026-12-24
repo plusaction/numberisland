@@ -176,7 +176,7 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
     }
     const u = n === 1 ? 0 : i / (n - 1) - 0.5;
     // the outer ones stand further back: the help card after a miss has the corner in front (V3 7.3)
-    return out.set(u * 9.2, 0, 0.9 + Math.cos(u * Math.PI) * 0.9);
+    return out.set(u * 9.2, 0, 0.85 + Math.cos(u * Math.PI) ** 4 * 0.95);
   };
   const layout = () => {
     const n = flowers.size;
