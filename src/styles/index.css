@@ -1735,6 +1735,12 @@
     left: 1.25rem;
     bottom: 1.25rem;
     pointer-events: none;
+    transform-origin: 0 100%;
+    transition: scale 0.25s ease-out;
+  }
+  /* the child can choose again: small enough to leave every choice in sight (V3 7.3) */
+  .feedback-rest {
+    scale: 0.78;
   }
   .hint-panel {
     position: absolute;

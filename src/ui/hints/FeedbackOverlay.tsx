@@ -32,6 +32,7 @@ export function FeedbackOverlay({
   target,
   slip,
   targetFirst = false,
+  resting = false,
 }: {
   q: Question;
   given: number;
@@ -40,6 +41,8 @@ export function FeedbackOverlay({
   target?: number;
   /** Which side of the sign the target is on in the stage's own sentence. */
   targetFirst?: boolean;
+  /** The funny miss is over and the child may choose again: the card draws back into its corner. */
+  resting?: boolean;
   /** A built answer's named slip (V2 R3): one short cue under the made-vs-target picture. */
   slip?: MisconceptionTag;
 }) {
@@ -85,7 +88,7 @@ export function FeedbackOverlay({
     }
   return (
     <motion.div
-      className="feedback card"
+      className={`feedback card ${resting ? 'feedback-rest' : ''}`}
       role="status"
       data-testid="feedback"
       data-anim={fb.animation}

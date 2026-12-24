@@ -668,6 +668,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
           key={`${missed.n}`}
           q={missed.q}
           given={missed.wrong.value}
+          resting={!missing}
           {...(missed.wrong.tag ? { tag: missed.wrong.tag } : {})}
           {...(missed.wrong.slip ? { slip: missed.wrong.slip as MisconceptionTag } : {})}
           {...(missed.wrong.made !== undefined && missed.target !== undefined
