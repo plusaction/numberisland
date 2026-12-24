@@ -83,12 +83,14 @@ export function declutter(tags: readonly Tag[], camera: Camera, aspect: number, 
       // badge width ≈ 0.6 h per digit + the plate's rim; two badges clear when apart by half of each
       const width = Math.max(front.chars, back.chars) * 0.6 + 0.5;
       const up = clearLift(back.x - front.x, backY - frontY, h, width);
-      if (up > 0) back.want += up;
+      // `up` counts in the taller badge's heights, `want` in the badge's own: a small one behind a big one
+      // rose too little (V3 7.1)
+      if (up > 0) back.want += (up * h) / Math.max(1e-6, back.h);
     }
   }
   const k = 1 - Math.exp(-dt * 16); // quick enough to keep up with a fish swimming past
   for (const p of ps) {
-    const want = Math.min(1.6, p.want) * p.tag.size * p.boost;
+    const want = Math.min(2, p.want) * p.tag.size * p.boost;
     p.tag.lift += (want - p.tag.lift) * k;
     if (p.tag.place) p.tag.place(p.tag.lift);
     else p.tag.o.position.set(p.tag.base.x, p.tag.base.y + p.tag.lift, p.tag.base.z);

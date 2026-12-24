@@ -1809,6 +1809,12 @@
     top: 5.25rem;
     bottom: auto;
   }
+  /* tall screens, race: the sign over the start gate stands beside the bubble, so the bubble keeps to the side */
+  @media (max-aspect-ratio: 1 / 1) and (min-width: 641px) {
+    .stage-hud[data-stage="race"] > .say-bubble {
+      max-width: 19.5rem;
+    }
+  }
   /* tall screens, zombies: the yard is up top and the cards below it, so the friend speaks beside the hint key */
   @media (max-aspect-ratio: 1 / 1) {
     .stage-hud[data-stage="zombie"] > .say-bubble {

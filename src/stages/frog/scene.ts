@@ -209,7 +209,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     tall = now;
     if (now) {
       world.camera.position.set(0, 10.4, 6.4);
-      world.camera.lookAt(0, 0, 1.5);
+      world.camera.lookAt(0, 0, 0.8); // the back row clear of the sum card (V3 7.1)
     } else {
       world.camera.position.set(0, CAM_H, CAM_D);
       world.camera.lookAt(0, 0.6, 0);
@@ -275,7 +275,8 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       const L = layout();
       const gap = L.gap;
       // short lines get bigger pads and numbers; crowded ones shrink a little so neighbours never overlap
-      const fit = Math.min(1.35, gap / 1.2);
+      // …and rows close together: the number at the frog's feet landed on the row in front (V3 7.1)
+      const fit = Math.min(1.35, gap / 1.2, L.rows > 1 ? rowGap(L) / 1.36 : 2);
       // the pad the frog sits on shows its number in front of the frog, so the frog never hides it (D67)
       const sitting = state.phase === 'play' ? padIndex(p.start) : -1;
       pond.step(vdt);

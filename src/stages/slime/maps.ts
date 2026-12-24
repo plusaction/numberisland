@@ -236,7 +236,7 @@ export function dressSlime(map: number, root: Group, life: Life) {
       critters(life, {
         make: (i) => fish(['#ffd23f', '#ff8a3c', '#4fc3ff'][i % 3] as string),
         count: 6,
-        path: { kind: 'loop', center: [0, 3.2, -5.2], rx: 8, rz: 1.8 },
+        path: { kind: 'loop', center: [0, 3.2, -6.6], rx: 8, rz: 1.2 },
         speed: 0.03,
         gait: 'swim',
         spacing: 0.04,
