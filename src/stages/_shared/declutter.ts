@@ -88,10 +88,12 @@ export function declutter(tags: readonly Tag[], camera: Camera, aspect: number, 
       if (up > 0) back.want += (up * h) / Math.max(1e-6, back.h);
     }
   }
-  const k = 1 - Math.exp(-dt * 16); // quick enough to keep up with a fish swimming past
+  // up at once (a hooked fish darts, V3 7.1), down gently
+  const rise = 1 - Math.exp(-dt * 45);
+  const sink = 1 - Math.exp(-dt * 12);
   for (const p of ps) {
     const want = Math.min(2, p.want) * p.tag.size * p.boost;
-    p.tag.lift += (want - p.tag.lift) * k;
+    p.tag.lift += (want - p.tag.lift) * (want > p.tag.lift ? rise : sink);
     if (p.tag.place) p.tag.place(p.tag.lift);
     else p.tag.o.position.set(p.tag.base.x, p.tag.base.y + p.tag.lift, p.tag.base.z);
   }

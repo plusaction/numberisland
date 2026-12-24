@@ -308,11 +308,11 @@ export function createFishingScene(
   };
 
   /** How far to the side a fish may swim with its number still in the picture (tall screens show less, V3 7.1). */
-  const reach = () => {
+  const reach = (z: number) => {
     const c = world.camera;
     const half =
-      (Math.tan((c.fov * Math.PI) / 360) / c.zoom) * c.aspect * Math.hypot(c.position.y, c.position.z);
-    return Math.max(2.4, Math.min(4, half - 0.85));
+      (Math.tan((c.fov * Math.PI) / 360) / c.zoom) * c.aspect * Math.hypot(c.position.y, c.position.z - z);
+    return Math.max(2, Math.min(4, half - 1));
   };
   const fishPos = (state: FishingState, id: number, time: number, out: Vector3) => {
     const p = state.puzzle;
@@ -328,8 +328,9 @@ export function createFishingScene(
       (k / Math.max(1, onRing.length)) * Math.PI * 2 +
       (ctx.reducedMotion ? 0 : time * 0.18 * dir) +
       ringIdx * 0.4;
-    const side = Math.cos(a) * Math.min(ring, reach());
-    return out.set(side, 0.3 + Math.sin(time * 2 + f.phase) * 0.04, Math.sin(a) * ring * 0.78);
+    const z = Math.sin(a) * ring * 0.78;
+    const side = Math.cos(a) * Math.min(ring, reach(z));
+    return out.set(side, 0.3 + Math.sin(time * 2 + f.phase) * 0.04, z);
   };
 
   const scene: StageScene<FishingState, FishingAction> = {
@@ -486,7 +487,7 @@ export function createFishingScene(
           }
           const lim = Math.hypot(tgt.x, tgt.z / 0.78);
           if (lim > 4.0) tgt.multiplyScalar(4.0 / lim);
-          const far = reach();
+          const far = reach(tgt.z);
           tgt.x = Math.max(-far, Math.min(far, tgt.x));
           pA.copy(v.fight);
           v.fight.lerp(tgt, 1 - Math.exp(-3.2 * vdt));
@@ -591,7 +592,7 @@ export function createFishingScene(
         [...fishViews.values()].map((v) => v.tag),
         world.camera,
         world.camera.aspect,
-        vdt,
+        dt,
       );
       // fishing line to the picked fish
       // one line per hooked fish (a pair = two lines); otherwise to the first picked fish
