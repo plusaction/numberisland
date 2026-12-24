@@ -68,6 +68,8 @@ interface FishView {
   /** Seconds until the next wake ripple. */
   wakeT: number;
   jumpT: number;
+  /** How far its number is tucked away (0 shown … 1 gone): while the catch is wound in, only the catch counts. */
+  tuck: number;
   /** Where it was hooked (it stops swimming while the child winds the reel). */
   hook: Vector3;
   /** Seconds of "oops" face left (wrong pick: puffed cheeks, wide eyes). */
@@ -290,6 +292,7 @@ export function createFishingScene(
         prev: new Vector3(Number.NaN, 0, 0),
         wakeT: Math.random() * 0.1,
         jumpT: -1,
+        tuck: 0,
         hook: new Vector3(),
         oops: 0,
         fight: new Vector3(),
@@ -585,8 +588,13 @@ export function createFishingScene(
         v.tag.base.set(v.group.position.x, v.group.position.y + 1.0 * v.group.scale.y, v.group.position.z);
         v.tag.size = 0.7 * v.group.scale.y;
         v.label.position.copy(v.tag.base).setY(v.tag.base.y + v.tag.lift);
-        v.label.scale.setScalar(v.group.scale.y);
-        if (!f.caught && v.jumpT < 0) v.label.visible = v.group.visible;
+        // while the catch is on the line the others' numbers step aside: two numbers to look at, none crossing
+        // them (V3 7.1)
+        const winding = state.phase === 'hook' || state.phase === 'reel';
+        const aside = winding && !state.reeled.includes(id) ? 1 : 0;
+        v.tuck += (aside - v.tuck) * (1 - Math.exp(-dt * 12));
+        v.label.scale.setScalar(v.group.scale.y * (1 - v.tuck));
+        if (!f.caught && v.jumpT < 0) v.label.visible = v.group.visible && v.tuck < 0.9;
       }
       declutter(
         [...fishViews.values()].map((v) => v.tag),

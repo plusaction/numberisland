@@ -78,7 +78,7 @@ for (const vp of VPS)
           await page.waitForTimeout(moment === 'later' ? 2400 : 900);
           // …and measure only once nothing moves any more: lamps popping up, a train still rolling in
           let still = '';
-          for (let k = 0; k < 12; k++) {
+          for (let k = 0; k < 24; k++) {
             const now = await page.evaluate(() => {
               // biome-ignore lint/suspicious/noExplicitAny: test hook
               const a = (globalThis as any).__stage?.audit?.();
@@ -87,7 +87,8 @@ for (const vp of VPS)
                 .map((l) => `${l.text}:${Math.round(l.glyphPx / 2)}:${Math.round(l.x / 12)}`)
                 .join('|');
             });
-            if (now === still) break;
+            // nothing at all is no still picture: the first scene is still being fetched
+            if (now !== '' && now === still) break;
             still = now;
             await page.waitForTimeout(900);
           }
