@@ -68,7 +68,7 @@ export function octopus(scale = 1, color = '#ff8f9f', cheek = '#ff6f86'): Group 
   const mouth = new Mesh(new TorusGeometry(0.032, 0.014, 8, 16), toyMaterial(cheek));
   mouth.position.set(0, 0.49, 0.335);
   still.add(mouth);
-  eyes(still, 0.64, 0.3, 0.13, 0.075);
+  eyes(still, 0.64, 0.3, 0.13, 0.075, 0.545);
   g.add(bakeParts(still));
   const legs: Group[] = [];
   for (let i = 0; i < 8; i++) {

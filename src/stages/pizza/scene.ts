@@ -16,6 +16,7 @@ import { CylinderGeometry, Group, InstancedMesh, Mesh, Object3D, Vector3 } from 
 import { HitStop, Shake, Spring } from '../../engine/fx/juice';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
+import { smileAll } from '../../engine/life/eyes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
 import { metalMaterial, toyMaterial, woodMaterial } from '../../engine/tsl/materials';
@@ -600,6 +601,7 @@ export function createPizzaShop(
     if (k >= deliverFrom + 0.16)
       once('got', () => {
         custSpring.impulse(10);
+        smileAll(root);
         bubble.set(o.answer);
         audio.play('correct.big');
         fx.emit('sparkle', tmp.copy(SPOT).setY(2.2), 40);

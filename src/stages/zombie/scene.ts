@@ -12,6 +12,7 @@
 import { ConeGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, Object3D, Vector3 } from 'three/webgpu';
 import { HitStop, Shake, Spring } from '../../engine/fx/juice';
 import { ball, capsule, ring, roundedBox } from '../../engine/geo/shapes';
+import { canLaugh } from '../../engine/life/eyes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial, woodMaterial } from '../../engine/tsl/materials';
@@ -91,6 +92,7 @@ function zombieModel(z: Zombie): ZView {
   tuft.position.set(-0.08, 1.62, 0);
   tuft.rotation.z = 0.3;
   group.add(mouth, patch, tuft);
+  canLaugh(group, { y: 1.12, z: 0.42, r: 0.13, gap: 0.2, mouthY: 0.92 });
   const arms: Group[] = [];
   for (const x of [-0.42, 0.42]) {
     const arm = new Group();

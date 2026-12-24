@@ -276,6 +276,7 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
         if (state.phase === 'found') {
           audio.play('tada', { delay: 0.2 });
           celebrate(world, tmp, state.core.streak, false);
+          env.cheer({ x: tmp.x, z: tmp.z });
         } else if (state.phase === 'silly') {
           audio.play('wrong.pfft');
           hitStop.trigger(50);

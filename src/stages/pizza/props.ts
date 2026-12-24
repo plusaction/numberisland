@@ -16,6 +16,7 @@ import {
   SphereGeometry,
 } from 'three/webgpu';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
+import { canLaugh } from '../../engine/life/eyes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
 import { jellyMaterial, metalMaterial, toyMaterial } from '../../engine/tsl/materials';
@@ -263,6 +264,7 @@ function face(group: Group, y: number, z: number, spread = 0.26) {
   mouth.rotation.z = Math.PI / 2;
   mouth.position.set(0, y - 0.24, z + 0.06);
   group.add(mouth);
+  canLaugh(group, { y, z, r: 0.17, gap: spread, mouthY: y - 0.2 });
 }
 
 function armOf(jelly: Material, side: 1 | -1, y: number): Group {

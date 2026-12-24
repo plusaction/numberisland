@@ -4,7 +4,7 @@
  * share it; each map picks the top's shape and colour, the water's blue and its corals. Decoration only (P5).
  */
 import { uniform } from 'three/tsl';
-import { Group, InstancedMesh, Matrix4, Mesh, type Object3D } from 'three/webgpu';
+import { Group, InstancedMesh, Matrix4, Mesh, type Object3D, Vector3 } from 'three/webgpu';
 import { createRng } from '../../domain/rng/rng';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, blob } from '../../engine/geo/shapes';
@@ -46,6 +46,9 @@ export const REEF_MOODS: readonly Mood[] = [
 ];
 
 const RADIUS = 7;
+/** Seconds the fish swim round a right answer. */
+const CHEER_S = 2.6;
+const ring = new Vector3();
 
 export function reefStage(
   world: RenderWorld,
@@ -53,7 +56,7 @@ export function reefStage(
   ctx: StageCtx,
   seed: string,
   looks: readonly ReefLook[],
-): StageMapEnv & { look: ReefLook } {
+): StageMapEnv & { look: ReefLook; cheer(at: { x: number; z: number }): void } {
   const env = startStageMap(world, root, ctx, REEF_MOODS, null, UNDERWATER_GRADE);
   const look = looks[env.map] as ReefLook;
   const low = world.tier === 'low';
@@ -165,12 +168,48 @@ export function reefStage(
     root.add(g);
     return { g, tails, i };
   });
+  // a right answer: the schools come over, swim a ring round the friend and go back; bubbles rise beside them
+  const fizz = risingBubbles(
+    [
+      { x: -2.6, z: -1.8 },
+      { x: 2.6, z: -1.8 },
+    ],
+    low ? 10 : 22,
+    0,
+    3.6,
+  );
+  fizz.mesh.visible = false;
+  root.add(fizz.mesh);
+  let cheerT = CHEER_S;
+  const centre = { x: 0, z: 0 };
   let t = 3;
   const place = () => {
+    const c = Math.min(1, cheerT / CHEER_S);
+    // over in a third of a second, back in the last one
+    const near = c >= 1 ? 0 : Math.min(1, Math.min(c / 0.14, (1 - c) / 0.3));
+    const pull = near * near * (3 - 2 * near);
+    fizz.mesh.visible = c < 1;
+    if (c < 1) {
+      fizz.place(cheerT * 2.4 + 5);
+      fizz.mesh.position.set(centre.x, (c > 0.7 ? (c - 0.7) * 9 : 0) - 0.1, centre.z + 1.8);
+    }
     for (const s of schools) {
       const a = t * 0.11 + s.i * 2.6;
       s.g.position.set(Math.sin(a) * 9.5, 1.5 + s.i * 1.5 + Math.sin(t * 0.7 + s.i) * 0.2, -9.5 - s.i * 2);
       s.g.rotation.y = Math.cos(a) > 0 ? Math.PI / 2 : -Math.PI / 2;
+      if (pull > 0) {
+        const r = cheerT * 4.4 + s.i * Math.PI;
+        s.g.position.lerp(
+          ring.set(
+            centre.x + Math.sin(r) * 2.9,
+            2 + Math.sin(r * 2 + s.i) * 0.25,
+            centre.z - 0.4 + Math.cos(r) * 1.7,
+          ),
+          pull,
+        );
+        s.g.rotation.y = r + Math.PI / 2;
+      }
+      s.g.scale.setScalar(1 + pull * 0.35);
       s.tails.forEach((f, k) => {
         f.rotation.y = Math.sin(t * 7 + k * 1.4) * 0.45;
       });
@@ -181,10 +220,17 @@ export function reefStage(
   return {
     ...env,
     look,
+    cheer(at) {
+      if (ctx.reducedMotion) return;
+      centre.x = at.x;
+      centre.z = at.z;
+      cheerT = 0;
+    },
     update(dt) {
       env.update(dt);
       if (ctx.reducedMotion) return;
       t += dt;
+      cheerT += dt;
       flow.value = t;
       bubbles.place(t);
       place();

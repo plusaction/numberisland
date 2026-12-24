@@ -31,6 +31,8 @@ import {
 
 const GATE_X = 2.75;
 const GATE_Z = -1.7;
+/** Middle of the heart the shoal draws after a right answer. */
+const HEART_Z = 1.25;
 const SIGN_Y = 1.72;
 /** More fish than a child can count: the shoal is just "many" and its number says how many. */
 const MOST = 99;
@@ -204,6 +206,7 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
           audio.play('tada', { delay: 0.2 });
           g?.hop.impulse(8);
           celebrate(world, tmp, state.core.streak, false);
+          env.cheer({ x: tmp.x, z: GATE_Z });
         } else if (state.phase === 'lost') {
           audio.play('wrong.pfft');
           hitStop.trigger(50);
@@ -219,6 +222,7 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
       // leaving: the first shoal is what stays, the second (same colour) is what goes
       const leaving = p.kind === 'leave';
       const nA = leaving ? Math.min(MOST, p.a - p.b) : red.n;
+      const heads = Math.max(1, leaving ? nA : nA + blue.n);
       const trip =
         state.phase === 'home'
           ? 1 - state.phaseLeft / HOME_TICKS
@@ -261,13 +265,26 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
               pos.lerp(tmp.set(gx + jx, 0.85 + jy, GATE_Z), u);
             } else {
               const u = (k - 0.55) / 0.45;
-              pos.set(gx + jx * (1 + u * 3), 0.85 + jy + u * 0.25, GATE_Z - u * (home ? 5 : 2.2));
+              if (home) {
+                // round and back through the gate: the whole shoal draws a heart on the open sand
+                const h = (((second ? nA : 0) + i) / heads) * Math.PI * 2;
+                const inner = i % 3 === 2 && n > 14 ? 0.62 : 1;
+                const hx = 16 * Math.sin(h) ** 3;
+                const hy = 13 * Math.cos(h) - 5 * Math.cos(2 * h) - 2 * Math.cos(3 * h) - Math.cos(4 * h);
+                pos.set(gx + jx, 0.85 + jy, GATE_Z);
+                pos.lerp(tmp.set(hx * 0.095 * inner, 0.7, HEART_Z - hy * 0.095 * inner), smooth(u));
+                pos.y += Math.sin(u * Math.PI) * 0.25;
+              } else pos.set(gx + jx * (1 + u * 3), 0.85 + jy + u * 0.25, GATE_Z - u * 2.2);
             }
             const going = home || trip < 0.5;
-            turn = k > 0.02 ? (going ? Math.PI : 0) + (going ? 1 : -1) * wave * 4 : turn;
+            turn =
+              home && k > 0.55
+                ? Math.PI * (1 - smooth((k - 0.55) / 0.3))
+                : k > 0.02
+                  ? (going ? Math.PI : 0) + (going ? 1 : -1) * wave * 4
+                  : turn;
           }
-          const big =
-            (few ? 1.06 : 0.55) * (trip > 0 && state.phase === 'home' ? Math.max(0.3, 1.2 - trip) : 1);
+          const big = few ? 1.06 : 0.55;
           quat.setFromAxisAngle(up, turn + wave * 1.5);
           m4.compose(pos, quat, scale.copy(size).multiplyScalar(big));
           for (const part of s.parts) part.setMatrixAt(base + i, m4);

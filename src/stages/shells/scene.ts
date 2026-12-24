@@ -56,7 +56,7 @@ export function createShellsScene(world: RenderWorld, ctx: StageCtx): StageScene
   cushion.scale.set(1.5, 0.62, 0.8);
   cushion.position.set(0, 0.24, 0.55);
   face.add(cushion);
-  eyes(face, 0.62, 0.82, 0.3, 0.17);
+  eyes(face, 0.62, 0.82, 0.3, 0.17, 0.46);
   const smile = new Mesh(new TorusGeometry(0.13, 0.035, 8, 18, Math.PI), toyMaterial('#c94f68'));
   smile.rotation.z = Math.PI;
   smile.position.set(0, 0.4, 1.03);
@@ -193,6 +193,7 @@ export function createShellsScene(world: RenderWorld, ctx: StageCtx): StageScene
         } else if (state.phase === 'family') {
           audio.play('tada', { delay: 0.15 });
           celebrate(world, tmp, state.core.streak, false);
+          env.cheer({ x: 0, z: -3.9 });
           hop.impulse(8);
         } else if (state.phase === 'spit') {
           audio.play('wrong.pfft');

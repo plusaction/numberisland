@@ -214,6 +214,7 @@ export function createOctopusScene(
 
   const hitStop = new HitStop();
   const hop = new Spring(0, 220, 10);
+  const legUp: number[] = [];
   let puzzleRef: OctopusPuzzle | null = null;
   let tall: boolean | null = null;
   let cursorId: number | null = null;
@@ -311,6 +312,7 @@ export function createOctopusScene(
           audio.play('pizza.ding');
           audio.play('tada', { delay: 0.3 });
           celebrate(world, tmp, state.core.streak, false);
+          env.cheer({ x: 0, z: -2.35 });
           hop.impulse(8);
           wave = 1.6;
         } else if (state.phase === 'ink') {
@@ -341,10 +343,20 @@ export function createOctopusScene(
       const sq = squashScale(hop.update(vdt) * 0.16);
       keeper.scale.set(BODY * sq.x, BODY * sq.y, BODY * sq.z);
       if (!ctx.reducedMotion) {
-        keeper.position.y = 0.35 + Math.sin(t * 1.4) * 0.05;
+        const bounce = state.phase === 'sold' ? Math.abs(Math.sin(t * 7)) * 0.35 : 0;
+        keeper.position.y = 0.35 + Math.sin(t * 1.4) * 0.05 + bounce;
         keeper.rotation.y = Math.sin(t * 0.7) * 0.1;
         legs.forEach((leg, i) => {
-          leg.rotation.x = Math.sin(t * 1.8 + i * 1.3) * 0.07 - Math.sin(Math.min(1, wave) * Math.PI) * 0.55;
+          // a sale: the arms go up and wave (the two in front stay below its eyes)
+          const up =
+            state.phase === 'sold'
+              ? ([0.05, 0.8, 1.15, 1.15][Math.min(i, 7 - i)] ?? 1) + Math.sin(t * 13 + i) * 0.12
+              : 0;
+          legUp[i] = (legUp[i] ?? 0) + (up - (legUp[i] ?? 0)) * Math.min(1, vdt * 9);
+          leg.rotation.x =
+            -(legUp[i] ?? 0) +
+            Math.sin(t * 1.8 + i * 1.3) * 0.07 -
+            Math.sin(Math.min(1, wave) * Math.PI) * 0.55;
         });
       }
       ink.visible = state.phase === 'ink';

@@ -9,6 +9,7 @@ const FORWARD = new Vector3(0, 0, 1);
 import { Spring } from '../../engine/fx/juice';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball } from '../../engine/geo/shapes';
+import { canLaugh } from '../../engine/life/eyes';
 import { PALETTE } from '../../engine/palette';
 import { jellyMaterial, toyMaterial } from '../../engine/tsl/materials';
 
@@ -72,6 +73,7 @@ export function createFriend(): Friend {
   onSurface(mouthHold, 0, -0.1, 0.0);
   face.add(mouthHold);
   body.add(face);
+  canLaugh(face, { y: 0.12, z: 0.55, r: 0.1, gap: 0.2, mouthY: -0.03 });
   for (const x of [-0.3, 0.3]) {
     const horn = new Mesh(new ConeGeometry(0.09, 0.26, 16), toyMaterial(PALETTE.sun));
     horn.position.set(x, 0.58, 0.05);
