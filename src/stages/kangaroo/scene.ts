@@ -190,10 +190,12 @@ export function createKangarooScene(
       ticks.remove(c);
       disposeTree(c);
     }
-    // tall phones: a number on every other tick, bigger, so each stays readable (scene audit: 22px < 28px)
-    const narrow = world.camera.aspect < 0.8;
-    let k = 0;
-    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step, k++) {
+    // only as many numbers as fit side by side, the round ones first: on a phone 8, 10 and 12 ran into one
+    const room = W * (world.camera.aspect < 0.8 ? 0.135 : 0.07);
+    const named = [xOf(p.start)];
+    const values: number[] = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) values.push(v);
+    for (const v of values.sort((x, y) => Number(isRound(y)) - Number(isRound(x)) || x - y)) {
       const round = isRound(v);
       const post = new Mesh(
         roundedBox(0.05, round ? 0.32 : 0.2, 0.05, 0.02),
@@ -201,7 +203,8 @@ export function createKangarooScene(
       );
       post.position.set(xOf(v), 0.2, LINE_Z - 0.2);
       ticks.add(post);
-      if (v === p.start || v === p.target || (narrow && k % 2 === 1 && !round)) continue;
+      if (v === p.start || v === p.target || named.some((x) => Math.abs(x - xOf(v)) < room)) continue;
+      named.push(xOf(v));
       const label = new NumberLabel(v, { size: 0.34, placeColors: true });
       // in front of the line like the start number: behind it, the kangaroo standing next door hid it (audit)
       label.position.set(xOf(v), 0.42, LINE_Z + 0.45);
@@ -390,6 +393,9 @@ export function createKangarooScene(
       let joy = 0;
       // there: the kangaroo's own number says it, and the flag's "?" would only stand behind it
       flagLabel.visible = state.phase !== 'land' && state.phase !== 'done';
+      // the kangaroo stands right by the flag: its number and the flag's never share one spot
+      const near = Math.abs(shownX - flag.position.x) < W * 0.15;
+      flagLabel.position.y += ((near ? 2.55 : 1.75) - flagLabel.position.y) * (1 - Math.exp(-dt * 10));
       if (state.phase === 'land' && !ctx.reducedMotion) joy = Math.abs(Math.sin(t * 9)) * 0.45;
       roo.position.set(shownX, 0.12 + lift + joy, LINE_Z);
       roo.rotation.x = state.phase === 'oops' ? 0.35 : 0;

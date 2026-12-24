@@ -985,6 +985,16 @@
     .help-corner .question-main {
       font-size: 1.5rem;
     }
+    /* the seesaw's boxes stand low on a tablet: its help keeps to the very corner */
+    .stage-hud[data-stage="scale"] > :is(.feedback, .help-corner) {
+      bottom: 0.2rem;
+    }
+    .stage-hud[data-stage="scale"] > .help-corner {
+      padding-block: 0.1rem;
+    }
+    .stage-hud[data-stage="scale"] > .feedback-rest {
+      scale: 0.52;
+    }
     /* games with an undo key: the bottom row is full, so the help rides just above it */
     .stage-hud:has(> .hud-bottom > [data-testid="undo"]:not(.invisible)) > .help-corner {
       bottom: 5.6rem;

@@ -134,7 +134,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       ],
       // a little steeper and tighter (D71): the scale fills the screen and the weights on the pans show
       tall ? 40 : 36,
-      tall ? { top: 0.15, bottom: 0.06, side: 0.02 } : { top: 0.18, bottom: 0.06, side: 0.02 },
+      tall ? { top: 0.15, bottom: 0.1, side: 0.02 } : { top: 0.18, bottom: 0.06, side: 0.02 },
     );
     boost = tall ? 1.5 : 1.25;
     applyBoost();

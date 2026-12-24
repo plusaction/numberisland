@@ -192,6 +192,7 @@ for (const vp of VPS)
             const s = (globalThis as any).__stage;
             const a = s?.audit?.();
             const hud = [...document.querySelectorAll(hudSel)]
+              .filter((e) => getComputedStyle(e).visibility !== 'hidden')
               .map((e) => {
                 const r = e.getBoundingClientRect();
                 return {
