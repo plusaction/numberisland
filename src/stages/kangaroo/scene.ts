@@ -236,7 +236,9 @@ export function createKangarooScene(
       disposeTree(c);
     }
     // only as many numbers as fit side by side, the round ones first: on a phone 8, 10 and 12 ran into one
-    const room = W * (world.camera.aspect < 0.8 ? 0.135 : 0.085);
+    // (and 5650, 5700, 5750 too)
+    const long = String(Math.round(hi)).length;
+    const room = W * (world.camera.aspect >= 0.8 ? 0.085 : long > 3 ? 0.31 : long > 2 ? 0.24 : 0.135);
     const named = [xOf(p.start)];
     const values: number[] = [];
     for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) values.push(v);
@@ -336,7 +338,8 @@ export function createKangarooScene(
     W = now ? NARROW : WIDE;
     strip.scale.x = (W + 1.2) / (WIDE + 1.2);
     panel.position.z = now ? 2.2 : 1.8;
-    panel.scale.setScalar(now ? 1.3 : 1.4); // big keys: the numbers grow on a small screen, and covered them
+    const four = (puzzleRef?.sizes.length ?? 2) > 3; // four keys side by side on a phone: a little smaller
+    panel.scale.setScalar(now ? (four ? 1.14 : 1.3) : 1.4); // big keys: the numbers grow on a small screen, and covered them
     if (puzzleRef) {
       layoutLine(puzzleRef, lastSpot);
       trailRef = [];

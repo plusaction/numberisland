@@ -228,16 +228,20 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     for (const c of cards.values()) c.label.scale.setScalar(boost * 1.1);
   };
   const fitView = () => {
-    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
+    const tall = world.camera.aspect < 0.8;
+    const long = tall && (puzzleRef?.from ?? 0) > 999; // "5870" beside the tower needs more room on a phone
+    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}|${long}`;
     if (key === fitKey) return;
     fitKey = key;
-    const tall = world.camera.aspect < 0.8;
     boost = tall ? 1.45 : 1.15;
     applyBoost();
     fitCameraToPoints(
       world,
       [
-        ...boxPoints({ x: SCALE_X - 1.1, y: 0, z: -0.6 }, { x: ROCKET_X + 1.4, y: TOP + 3, z: 0.6 }),
+        ...boxPoints(
+          { x: SCALE_X - (long ? 1.6 : 1.1), y: 0, z: -0.6 },
+          { x: ROCKET_X + 1.4, y: TOP + 3, z: 0.6 },
+        ),
         ...boxPoints(
           { x: LEVER_X - 0.6, y: 0, z: LEVER_Z },
           { x: LEVER_X + 2.0, y: LEVER_TOP + 0.5, z: LEVER_Z + 0.6 },

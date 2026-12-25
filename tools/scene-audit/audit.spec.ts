@@ -74,6 +74,8 @@ const missOnce = (n: number) => {
 };
 
 mkdirSync(OUT, { recursive: true });
+/** The number step to look at; `STEP=5` for the longest numbers (V3.1: they touched, and nothing measured it). */
+const STEP = Number(process.env.STEP ?? 2);
 
 for (const vp of VPS)
   for (const stage of STAGES)
@@ -90,11 +92,12 @@ for (const vp of VPS)
       for (const map of MAPS) {
         errors.length = 0;
         await page.evaluate(
-          ([s, m, isl]) => {
+          ([s, m, isl, step]) => {
             // biome-ignore lint/suspicious/noExplicitAny: test hook
             const st = (globalThis as any).__store.getState();
             const p = structuredClone(st.profile);
-            p.settings.numberStep = 2;
+            p.settings.numberStep = step;
+            if (step > 3) p.settings.term = '2-2';
             p.tutorialSeen[s] = true;
             p.maps[s] = 5;
             p.settings.allIslands = true;
@@ -105,7 +108,7 @@ for (const vp of VPS)
             st.pickMap(s, m);
             st.go('intro');
           },
-          [stage, map, islandOf(stage as StageId)] as const,
+          [stage, map, islandOf(stage as StageId), STEP] as const,
         );
         await page.getByTestId('go').click();
         const snaps = [];

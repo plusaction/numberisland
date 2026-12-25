@@ -91,6 +91,10 @@ export interface NumberLabelOptions {
   badge?: boolean;
 }
 
+/** How wide a badge with this many characters is, for digits of this height. Pure (rows of long numbers). */
+export const badgeWidth = (chars: number, size: number): number =>
+  chars * size * (CELL_W / CELL_H) * 0.78 * 0.86 + size * 0.55;
+
 export class NumberLabel extends Group {
   /**
    * The glyph sprites live in this inner group: scenes animate the label's own scale freely, while

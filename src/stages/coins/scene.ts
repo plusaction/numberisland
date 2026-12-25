@@ -50,6 +50,20 @@ const COIN_R: Record<number, number> = { 1000: 0.4, 100: 0.37, 10: 0.34, 1: 0.3 
 
 /** `screenPos` id of the tray (where the tutorial hand drops the coin). */
 export const TRAY = 900;
+/** Where three and four stacks stand on the tray, and how far its number stands beside each: "1000" is wide. */
+const SPOTS: Readonly<Record<number, readonly (readonly [number, number])[]>> = {
+  3: [
+    [-0.9, 0],
+    [0.07, 0],
+    [0.88, 0],
+  ],
+  4: [
+    [-1.2, -0.22],
+    [-0.12, -0.03],
+    [0.75, 0.1],
+    [1.4, 0.18],
+  ],
+};
 
 interface KeyView {
   id: number;
@@ -170,6 +184,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   total.position.set(0, 3.42, 0.75);
   stall.add(total);
   let stacks: StackView[] = [];
+  let wide = 1; // the tray grows for the four coins of a four-digit number
 
   // ── the coin keys on the table in front
   const panel = new Group();
@@ -220,10 +235,14 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
     stacks = [];
     proxies.length = 0;
     const n = p.coins.length;
+    wide = n > 3 ? 1.22 : 1;
+    for (const o of [rightGoods, tagB]) o.position.x = n > 3 ? 2.15 : 1.95;
+    for (const o of [leftGoods, purse, tagA]) o.position.x = n > 3 ? -2.15 : -1.95;
     // stacks on the tray, biggest coin on the left (like the digits of the number)
     stacks = p.coins.map((coin, i) => {
       const g = new Group();
-      g.position.set((i - (n - 1) / 2) * (n > 2 ? 0.86 : 1.05), 0.1, 0);
+      const [at, tagAt] = SPOTS[n]?.[i] ?? [(i - (n - 1) / 2) * 1.05, 0];
+      g.position.set(at, 0.1, 0);
       tray.add(g);
       const discs: Mesh[] = [];
       for (let k = 0; k < 9; k++) {
@@ -238,7 +257,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         discs.push(d);
       }
       const label = new NumberLabel(coin, { size: n > 2 ? 0.46 : 0.58, placeColors: true });
-      label.position.set(0, -0.68, 0.56); // on the counter's front: the coins stay in sight, to be picked up
+      label.position.set(tagAt, -0.68, 0.56); // on the counter's front: the coins stay in sight, to be picked up
       g.add(label);
       return { coin, group: g, discs, label };
     });
@@ -247,7 +266,12 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       const stack = k.dir < 0 ? stacks[p.coins.indexOf(k.coin)] : undefined;
       if (stack) {
         // the stack and its number below
-        const spot = hitBox(n > 2 ? 0.84 : 1, 1.9, 0.5, k.id);
+        const spot = hitBox(
+          n > 2 ? ([0.95, 0.9, 0.7, 0.62][p.coins.indexOf(k.coin)] ?? 0.62) : 1,
+          1.9,
+          0.5,
+          k.id,
+        );
         spot.position.set(0, -0.1, 0.35);
         stack.group.add(spot);
         proxies.push(spot);
@@ -378,7 +402,8 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         const ready = overTray() === held.dir > 0;
         carried.scale.setScalar(ready && !ctx.reducedMotion ? 1.15 + Math.sin(t * 10) * 0.04 : 1);
       }
-      board.scale.setScalar(held && held.dir > 0 && overTray() ? 1.05 : 1);
+      const lift = held && held.dir > 0 && overTray() ? 1.05 : 1;
+      board.scale.set(lift * wide, lift, lift);
 
       if (prev && prev.phase === 'play' && state.phase !== 'play') {
         tray.getWorldPosition(tmp).setY(tmp.y + 1);

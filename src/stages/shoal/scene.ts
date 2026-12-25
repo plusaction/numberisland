@@ -9,7 +9,7 @@ import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
 import { bakeParts } from '../../engine/geo/merge';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { reefFish } from '../../engine/life/sea';
-import { NumberLabel } from '../../engine/numbers/number-label';
+import { badgeWidth, NumberLabel } from '../../engine/numbers/number-label';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
@@ -36,6 +36,7 @@ const BONK = 0.45;
 /** Middle of the heart the shoal draws after a right answer. */
 const HEART_Z = 1.25;
 const SIGN_Y = 1.72;
+const SIGN_SIZE = 0.66;
 /** More fish than a child can count: the shoal is just "many" and its number says how many. */
 const MOST = 99;
 
@@ -80,7 +81,7 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
       o.receiveShadow = true;
     });
     bakeParts(arch);
-    const label = new NumberLabel('', { size: 0.66, placeColors: true });
+    const label = new NumberLabel('', { size: SIGN_SIZE, placeColors: true });
     label.position.set(0, SIGN_Y, 0.32);
     const proxy = hitSphere(1.36, i);
     proxy.position.y = 1.35;
@@ -91,6 +92,8 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
       group,
       arch,
       label,
+      /** The sign's own scale: long sentences are drawn smaller. */
+      fit: 1,
       pop: new Spring(1, 200, 13),
       hop: new Spring(0, 220, 10),
       shut: new Spring(0, 160, 15),
@@ -192,8 +195,13 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
         gates.forEach((g, i) => {
           const s = p.sentences[i];
           const v = p.answers[i];
-          if (state.found && v) g.label.set(v.value);
-          else if (s) g.label.set(`${s.a}${s.op}${s.b}`);
+          const text = state.found && v ? String(v.value) : s ? `${s.a}${s.op}${s.b}` : '';
+          if (text) g.label.set(text);
+          // three long sentences (1300 + 600) share the width of the row; on a narrow phone the middle one
+          // stands higher, as the digits may not get smaller there
+          g.fit = Math.min(1, (GATE_X * 0.95) / badgeWidth(text.length, SIGN_SIZE));
+          const crowded = text.length > 5 && world.camera.aspect < 0.8;
+          g.label.position.y = SIGN_Y + (crowded && i === 1 ? 0.8 : 0);
           g.pop.value = 0.3;
         });
       }
@@ -341,7 +349,7 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
         g.pop.target = 1;
         const k = g.pop.update(vdt);
         g.label.visible = shut < 0.6 && (open || i === state.gate || state.phase === 'lost');
-        g.label.scale.setScalar(Math.max(0.2, k) * (cursorId === i ? 1.14 : 1) * (1 + glow));
+        g.label.scale.setScalar(Math.max(0.2, k) * (cursorId === i ? 1.14 : 1) * (1 + glow) * g.fit);
         // the right gate hops for joy; a tried one ducks
         const sq = squashScale(g.hop.update(vdt) * 0.12);
         g.arch.scale.set(sq.x, sq.y * (1 - shut * 0.45), sq.z);
