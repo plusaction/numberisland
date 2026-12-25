@@ -35,6 +35,11 @@ export function wantsForcedWebGL(search: string = globalThis.location?.search ??
   return new URLSearchParams(search).get('renderer') === 'webgl';
 }
 
+/** `?renderer=webgpu`: take WebGPU even on a software adapter (tests without a graphics card, V3.1 5.7). */
+export function wantsForcedWebGPU(search: string = globalThis.location?.search ?? ''): boolean {
+  return new URLSearchParams(search).get('renderer') === 'webgpu';
+}
+
 /**
  * WebGPU is preferred, but a *software* WebGPU adapter (`isFallbackAdapter`, e.g. SwiftShader on machines
  * without a usable GPU driver) is much slower than hardware WebGL2 through ANGLE — pick WebGL2 then.
@@ -56,7 +61,8 @@ async function webgpuIsHardware(): Promise<boolean> {
 }
 
 export async function createRenderer(opts: RendererOptions): Promise<RendererHandle> {
-  const forceWebGL = (opts.forceWebGL ?? wantsForcedWebGL()) || !(await webgpuIsHardware());
+  const forceWebGL =
+    (opts.forceWebGL ?? wantsForcedWebGL()) || !(wantsForcedWebGPU() || (await webgpuIsHardware()));
   installWebGPUCompat();
   const renderer = new WebGPURenderer({ canvas: opts.canvas, antialias: true, forceWebGL, alpha: false });
   await renderer.init();

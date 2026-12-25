@@ -2,6 +2,11 @@ import { expect, type Page, test } from '@playwright/test';
 import { ISLAND_IDS, ISLAND_STAGES, PLAYABLE } from '../../src/domain/stage/types';
 import { startFresh, throughPlacement } from './helpers';
 
+interface Solver {
+  solveOne(): void;
+  runtime: { state: { phase: string; core: { correct: number } } };
+}
+
 /** Scene objects, GPU geometries/textures and the JS heap, once nothing is pending. */
 async function counts(page: Page) {
   // teardowns wait for a running shader compile (V3 6.1): count once nothing is pending
@@ -44,7 +49,7 @@ async function counts(page: Page) {
 for (const isl of ISLAND_IDS.filter((i) => ISLAND_STAGES[i].some((s) => PLAYABLE.includes(s))))
   test(`[S5] 섬 ${isl} 놀이 입·퇴장 반복 — 장면·지오메트리·텍스처·힙이 늘지 않음`, async ({ page }, info) => {
     test.skip(info.project.name !== 'webgl', 'counts are GPU independent: one renderer is enough');
-    test.setTimeout(900_000);
+    test.setTimeout(1_800_000);
     await startFresh(page, '/?renderer=webgl&tier=low');
     await throughPlacement(page);
     const rows: unknown[] = [await counts(page)];
@@ -71,12 +76,13 @@ for (const isl of ISLAND_IDS.filter((i) => ISLAND_STAGES[i].some((s) => PLAYABLE
       rows.push(await counts(page));
     }
     console.info(`island ${isl}`, JSON.stringify(rows));
-    const [, , first, , last] = rows as { objects: number; geometries: number; textures: number }[];
+    const [, , first] = rows as { objects: number; geometries: number; textures: number }[];
+    const last = rows.at(-1) as typeof first; // `ROUNDS=20` for the long check (V3.1 5.4)
     expect(last?.objects).toBe(first?.objects);
     expect(last?.geometries).toBeLessThanOrEqual((first?.geometries ?? 0) + 2);
     expect(last?.textures).toBeLessThanOrEqual((first?.textures ?? 0) + 1);
     const heap = rows as { heapMB: number }[];
-    expect(heap[4]?.heapMB ?? 0, 'JS heap after 4 rounds vs after 2').toBeLessThanOrEqual(
+    expect(heap.at(-1)?.heapMB ?? 0, 'JS heap after the last round vs after 2').toBeLessThanOrEqual(
       (heap[2]?.heapMB ?? 0) * 1.25 + 5,
     );
   });
@@ -87,12 +93,12 @@ for (const isl of ISLAND_IDS.filter((i) => ISLAND_STAGES[i].some((s) => PLAYABLE
  */
 test('[S5] 말랑이 막을 켠 슬라임·비눗방울 입·퇴장 반복 — 늘지 않음', async ({ page }, info) => {
   test.skip(info.project.name !== 'webgl', 'counts are GPU independent: one renderer is enough');
-  test.setTimeout(900_000);
+  test.setTimeout(1_800_000);
   await startFresh(page, '/?renderer=webgl&tier=balanced');
   await throughPlacement(page);
   const wasm: number[] = [];
   const rows: Awaited<ReturnType<typeof counts>>[] = [];
-  for (let round = 0; round < 5; round++) {
+  for (let round = 0; round < Number(process.env.ROUNDS ?? 5); round++) {
     for (const stage of ['slime', 'bubble']) {
       await page.evaluate((s) => {
         const st = (
@@ -114,7 +120,17 @@ test('[S5] 말랑이 막을 켠 슬라임·비눗방울 입·퇴장 반복 — �
           timeout: 60_000,
         },
       );
-      await page.waitForTimeout(1500);
+      // one puzzle solved: slimes join and split, bubbles pop (V3.1 5.4)
+      for (let k = 0; k < 40; k++) {
+        const solved = await page.evaluate(() => {
+          const g = (globalThis as unknown as { __stage: Solver }).__stage;
+          if (g.runtime.state.phase === 'play' && g.runtime.state.core.correct === 0) g.solveOne();
+          return g.runtime.state.core.correct;
+        });
+        if (solved > 0) break;
+        await page.waitForTimeout(300);
+      }
+      await page.waitForTimeout(600);
       await page.getByTestId('exit').click();
       await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
     }
@@ -127,11 +143,12 @@ test('[S5] 말랑이 막을 켠 슬라임·비눗방울 입·퇴장 반복 — �
     wasm.push(j?.bytes ?? -1);
   }
   console.info('jelly', JSON.stringify(rows), JSON.stringify(wasm));
-  const [, second, , , last] = rows;
+  const second = rows[1];
+  const last = rows.at(-1);
   expect(last?.objects).toBe(second?.objects);
   expect(last?.geometries).toBeLessThanOrEqual((second?.geometries ?? 0) + 2);
   expect(last?.textures).toBeLessThanOrEqual((second?.textures ?? 0) + 1);
-  expect(wasm[4], 'WebAssembly memory after 5 rounds vs after 2').toBe(wasm[1]);
+  expect(wasm.at(-1), 'WebAssembly memory after the last round vs after 2').toBe(wasm[1]);
 });
 
 /** [S5] The 3D podium behind the result card (V3 4.3): ten visits, the counts stay where the second round left them. */

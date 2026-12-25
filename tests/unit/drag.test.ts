@@ -1,6 +1,7 @@
 import { Mesh, Raycaster, SphereGeometry, Vector3 } from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { dragKit, dropKind } from '../../src/stages/_shared/drag';
+import { pullLevel } from '../../src/stages/kangaroo/scene';
 
 const ray = (x: number, y: number) => {
   const r = new Raycaster(new Vector3(x, y, 10), new Vector3(0, 0, -1));
@@ -60,5 +61,17 @@ describe('[V3.1 2.1] dragging a toy', () => {
     kit.pointer({ type: 'move', x: 0, y: 0, raycaster: ray(0, 0) }, false);
     expect(kit.held).toBeNull();
     expect(ev('up', 4, 0)).toBeNull();
+  });
+});
+
+describe('[V3.1 2.4] 캥거루 새총 당기기', () => {
+  it('a longer pull is a bigger hop, a short one is none, and the hop goes against the pull', () => {
+    expect(pullLevel(-0.1, -0.1, 2)).toBe(0);
+    expect(pullLevel(-0.6, 0, 2)).toBe(1);
+    expect(pullLevel(-1.4, 0, 2)).toBe(2);
+    expect(pullLevel(-9, 0, 2)).toBe(2); // never past the biggest size
+    expect(pullLevel(0.6, 0, 2)).toBe(-1);
+    expect(pullLevel(1.4, -0.2, 3)).toBe(-2);
+    expect(pullLevel(0, -0.7, 2)).toBe(1); // straight down: forward
   });
 });
