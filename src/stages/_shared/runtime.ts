@@ -245,7 +245,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
         rt.dispatch(a);
       };
       scene.pointer(p, state, emit);
-      if (emitted || p.type === 'move' || onTarget(p.x, p.y)) return;
+      if (emitted || p.type === 'move' || scene.holding?.() || onTarget(p.x, p.y)) return;
       // V2 2.1 magnet: a finger that lands just beside a target still means that target — the nearest
       // tappable thing within MAGNET_PX on screen gets the press (small toys, small fingers)
       const near = nearestTarget(p.x, p.y);
