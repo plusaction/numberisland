@@ -30,6 +30,7 @@ import {
   HAND,
   HIT_TICKS,
   KNOCK_TICKS,
+  NOPE_TICKS,
   POP_TICKS,
   WAVE_TICKS,
   type Zombie,
@@ -335,6 +336,8 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
   const party: { v: ZView; from: Vector3; to: Vector3 }[] = [];
   let shown = 0;
   let eqT = -1;
+  /** Seconds since a card was refused: the aimed zombie shakes its head "no". */
+  let nopeT = 9;
   const eqAt = new Vector3();
   const hitStop = new HitStop();
   const shake = new Shake(!reduced && ctx.shakeIntensity > 0);
@@ -357,6 +360,9 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
       env.update(dt);
       const vdt = hitStop.filter(dt);
       t += vdt;
+      nopeT += vdt;
+      const headShake =
+        nopeT < 1.1 ? Math.sin(nopeT * 17) * 0.5 * (1 - nopeT / 1.1) * (reduced ? 0.4 : 1) : 0;
       const z = state.zombie;
       // a new zombie at the gate (a retry keeps the same one and just swaps its number)
       if (z && z.id !== viewId) {
@@ -401,9 +407,24 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
         const hover = cursorId === i ? 1.08 : 1;
         const s = (1 + c.spring.update(vdt) * 0.05) * glowing * hover * dealK;
         c.g.scale.setScalar(flying ? 0.001 : Math.max(0.001, s * CARD_SCALE));
-        const [hx, hy] = handAt(i);
+        const [hx, hy, hz] = handAt(i);
         c.g.position.x = hx + c.nope.update(vdt) * 0.05;
         c.g.position.y = hy + (cursorId === i ? 0.18 : 0);
+        c.g.position.z = hz;
+        // refused: the card hops to the balloon, bounces off it and drops back into the hand
+        const no =
+          state.phase === 'nope' && i === state.slot ? (state.aim === 1 && mini ? mini : view) : null;
+        if (no && !reduced) {
+          const k = 1 - state.phaseLeft / NOPE_TICKS;
+          no.balloon.getWorldPosition(tmp);
+          c.g.position.lerp(tmp, k < 0.4 ? ease(k / 0.4) * 0.8 : 0.8 * (1 - ease((k - 0.4) / 0.6)));
+          c.g.rotation.z = k < 0.4 ? 0 : ((k - 0.4) * (Math.PI * 2)) / 0.6;
+          if (k >= 0.4)
+            once(`nope-${state.core.tick - (NOPE_TICKS - state.phaseLeft)}`, () => {
+              no.spring.impulse(11);
+              world.particles.emit('sparkle', tmp, 14);
+            });
+        } else c.g.rotation.z = 0;
         if (glowId === i && Math.floor(t * 6) % 3 === 0)
           world.particles.emit('sparkle', tmp.copy(c.g.position).setY(hy + 1), 2);
       });
@@ -411,10 +432,11 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
       if (prev && prev.phase !== 'nope' && state.phase === 'nope') {
         audio.play('zombie.nope');
         cards[state.slot]?.nope.impulse(26);
-        view?.spring.impulse(5);
+        nopeT = 0;
       }
       if (prev && prev.phase !== 'hit' && state.phase === 'hit') {
         fired.delete('land');
+        nopeT = 9;
         audio.play('whoosh', { pitch: 1.4 });
         dart.material = (state.eq?.delta ?? -1) < 0 ? matMinus : matPlus;
       }
@@ -462,7 +484,11 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
           0.3 + (walking && !reduced ? Math.abs(Math.sin(t * 7)) * 0.1 : 0),
           LANE_Z[m.lane] ?? 0,
         );
-        g.rotation.set(0, -Math.PI / 2 + 0.55, walking && !reduced ? Math.sin(t * 7) * 0.14 : 0);
+        g.rotation.set(
+          0,
+          -Math.PI / 2 + 0.55 + (state.aim === 1 ? headShake : 0),
+          walking && !reduced ? Math.sin(t * 7) * 0.14 : 0,
+        );
         const sp = mini.spring.update(vdt);
         mini.body.scale.set(1 - sp * 0.04, 1 + sp * 0.07, 1 - sp * 0.04);
         if (!(state.phase === 'hit' && state.hitMini)) mini.label.set(m.value);
@@ -489,7 +515,11 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
         if (state.phase !== 'pop') {
           g.position.set(x, 0.3 + (walking && !reduced ? Math.abs(Math.sin(t * 5)) * 0.12 : 0), laneZ);
           aimProxy[0].position.set(x, 2, laneZ);
-          g.rotation.set(0, -Math.PI / 2 + 0.55, walking && !reduced ? Math.sin(t * 5) * 0.12 : 0);
+          g.rotation.set(
+            0,
+            -Math.PI / 2 + 0.55 + (state.aim === 1 ? 0 : headShake),
+            walking && !reduced ? Math.sin(t * 5) * 0.12 : 0,
+          );
           if (state.phase === 'knock' && !reduced) {
             const k = 1 - state.phaseLeft / KNOCK_TICKS;
             g.position.y += Math.sin(Math.min(1, k * 1.6) * Math.PI) * 1.3;

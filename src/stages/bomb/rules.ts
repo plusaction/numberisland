@@ -9,7 +9,7 @@ import { levelSpec } from '../../domain/curriculum/curriculum';
 import { digitAt, digitCount } from '../../domain/edu/arith';
 import { tagMistake } from '../../domain/edu/distractors';
 import { generateQuestion } from '../../domain/edu/generate';
-import type { LevelId, Question, SkillId } from '../../domain/edu/types';
+import type { LevelId, MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
 import type { InputFrame, StageRules } from '../../domain/stage/types';
@@ -62,7 +62,7 @@ export interface BombState {
   cut: number[];
   phase: BombPhase;
   phaseLeft: number;
-  lastWrong: { value: number; made: number; tag?: string } | null;
+  lastWrong: { value: number; made: number; tag?: string; slip?: MisconceptionTag } | null;
 }
 
 export type BombAction =
@@ -291,14 +291,16 @@ export function stepBomb(state: BombState, input: InputFrame<BombAction>): BombS
             phaseLeft: DEFUSE_TICKS,
           };
         } else {
-          // the child cut wires (chose parts), so only the plain distance of the result can be named (one off, ten off)
-          const tag = p.mode === 'PLACE' ? q?.misconceptionMap[given] : tagMistake(given, p.target);
+          // the child cut wires (chose parts): only the plain distance of the result can be named (one off, ten
+          // off), as a cue under the made-vs-target picture — a tag would draw the sum and give both wires away
+          const tag = p.mode === 'PLACE' ? q?.misconceptionMap[given] : undefined;
+          const slip = p.mode === 'PLACE' ? undefined : tagMistake(given, p.target);
           s = {
             ...s,
-            core: recordAttempt(s.core, false, given, tag),
+            core: recordAttempt(s.core, false, given, tag ?? slip),
             phase: 'puff',
             phaseLeft: PUFF_TICKS,
-            lastWrong: tag ? { value: given, made: given, tag } : { value: given, made: given },
+            lastWrong: { value: given, made: given, ...(tag ? { tag } : {}), ...(slip ? { slip } : {}) },
           };
         }
       }

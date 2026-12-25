@@ -33,16 +33,16 @@ function say(s: ZombieState): HudView['say'] {
       ? { key: 'party', text: ko.zombie.party }
       : { key: `pop-${at}`, text: fmt(ko.zombie.pop, { eq: eqText(s.eq) }) };
   if (s.phase === 'knock') return { key: `knock-${s.knocks}`, text: ko.zombie.knock };
-  if (s.phase === 'nope' && s.aim === 1 && s.mini)
+  // the reason stays up until the next press: half a second was too short to read (D118)
+  if (s.refused) {
+    const little = s.aim === 1 && s.mini;
+    const card = s.hand[s.slot] ?? 0;
+    const n = little ? little.value : z.value;
     return {
-      key: `mnope-${s.core.tick - (s.core.tick % 60)}`,
-      text: fmt(ko.zombie.nope, { n: s.mini.value, k: Math.abs(s.hand[s.slot] ?? 0) }),
+      key: `nope-${little ? 'm' : s.core.wrong}-${s.slot}`,
+      text: card > 0 ? ko.zombie.over : fmt(ko.zombie.nope, { n, k: Math.abs(card) }),
     };
-  if (s.phase === 'nope')
-    return {
-      key: `nope-${s.core.wrong}`,
-      text: fmt(ko.zombie.nope, { n: z.value, k: Math.abs(s.hand[s.slot] ?? 0) }),
-    };
+  }
   if (s.phase === 'hit' && s.eq)
     return { key: `hit-${at}-${z.used}`, text: fmt(ko.zombie.hit, { eq: eqText(s.eq), n: z.value }) };
   if (at === 0 && z.used === 0) return { key: 'intro', text: ko.zombie.intro };
@@ -88,7 +88,7 @@ export const zombieModule: StageModule<ZombieState, ZombieAction> = {
   phases: ZOMBIE_PHASES,
   initialPhase: ZOMBIE_PHASES_INITIAL,
   hudKey: (s) =>
-    `${s.zombie?.value ?? ''}|${s.zombie?.used ?? 0}|${s.hand.join(',')}|${s.knocks}|${s.mini?.value ?? ''}|${s.aim}`,
+    `${s.zombie?.value ?? ''}|${s.zombie?.used ?? 0}|${s.hand.join(',')}|${s.knocks}|${s.mini?.value ?? ''}|${s.aim}|${s.refused}`,
   // hint step 3+: a card of the shortest finish sparkles
   glowTarget: (s) => solveZombie(s).map((a) => (a.t === 'card' ? a.id : null))[0] ?? null,
   solution: (s) => (s.phase === 'play' || s.phase === 'wave' ? solveZombie(s) : []),

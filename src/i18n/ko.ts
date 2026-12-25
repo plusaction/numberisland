@@ -894,7 +894,8 @@ export const ko = {
     ask: '풍선은 {n}! 0으로 만들어!',
     hit: '{eq}! 이제 {n} 남았어!',
     pop: '{eq}! 풍선이 펑!',
-    nope: '{n}에서 {k}은 못 빼! 다른 카드를 봐!',
+    nope: '{n}에서 {k}은 못 빼!',
+    over: '너무 커! 다른 카드를 봐!',
     knock: '쿵! 깜짝 놀라 돌아갔어. 천천히 해도 돼!',
     boss: '대장도 문제없어! 0으로 만들자!',
     mini: '꼬마 비틀이도 왔어! 눌러서 고르면 보너스!',
@@ -1023,6 +1024,30 @@ export function praiseText(id: string): string {
   return list[Number(idx)] ?? '딩동댕!';
 }
 
+/** Particle pairs: [after a final consonant, after a vowel]. */
+const PARTICLES = [
+  ['은', '는'],
+  ['이', '가'],
+  ['을', '를'],
+  ['과', '와'],
+] as const;
+
+/** Does the word end in a final consonant when said aloud? 삼(3)·십(10)·장 yes, 이(2)·사(4)·개 no. */
+function endsInConsonant(word: string): boolean {
+  const last = word.at(-1) ?? '';
+  if (/\d/.test(last)) return !'2459'.includes(last);
+  const code = last.charCodeAt(0) - 0xac00;
+  return code >= 0 && code < 11172 && code % 28 !== 0;
+}
+
+/** Fills `{name}`; a particle right after it ("{k}은 ") follows how the value is said: 42는, 43은. */
 export function fmt(template: string, values: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ''));
+  return template.replace(
+    /\{(\w+)\}(?:(은|는|이|가|을|를|과|와)(?![\uac00-\ud7a3]))?/g,
+    (_, k: string, particle?: string) => {
+      const word = String(values[k] ?? '');
+      const pair = particle && PARTICLES.find((p) => (p as readonly string[]).includes(particle));
+      return word + (pair && word ? pair[endsInConsonant(word) ? 0 : 1] : (particle ?? ''));
+    },
+  );
 }

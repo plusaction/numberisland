@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../src/domain/balance';
+import { zombieModule } from '../../src/stages/zombie/index';
 import {
   finisher,
   HAND,
@@ -112,6 +113,15 @@ describe('[G1:zombie] 좀비 숫자 막기 규칙', () => {
       expect(s.hand).toEqual(hand);
       expect(s.core.wrong).toBe(1);
       expect(s.popped).toBe(0);
+      // the reason stays up after the show, until the next press (D118)
+      const why = zombieModule.hud(s).say?.text;
+      expect(why).toMatch(new RegExp(`^${z.value}에서 ${-(hand[slot] as number)}(은|는) 못 빼!`));
+      while (s.phase !== 'play') s = step(s, ++tick);
+      for (let i = 0; i < 60; i++) s = step(s, ++tick);
+      expect(zombieModule.hud(s).say?.text).toBe(why);
+      const ok = s.hand.findIndex((c) => z.value + c >= 0 && z.value + c <= 99);
+      if (ok >= 0) s = step(s, ++tick, [{ t: 'card', id: ok }]);
+      if (ok >= 0) expect(zombieModule.hud(s).say?.text).not.toBe(why);
     }
     expect(found).toBeGreaterThan(0);
   });
