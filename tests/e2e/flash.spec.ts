@@ -48,6 +48,9 @@ async function watch(page: Page, ms: number) {
   await page.waitForTimeout(ms);
   await cdp.send('Page.stopScreencast');
   await cdp.detach();
+  // frames can arrive out of order on a busy computer: put them back in the order they were painted, or a
+  // single change looks like there-and-back-again
+  series.sort((x, y) => x.t - y.t);
   const fps = series.length / (ms / 1000);
   const worst = [0, 1, 2, 3].map((k) =>
     worstFlashesPerSecond(transitions(series.map((s) => ({ t: s.t, L: s.q[k] ?? 0 })))),
