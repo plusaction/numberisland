@@ -1018,26 +1018,31 @@ test('[A3] a big moment is skipped by any key, a click or its button, and the ke
   await startFresh(page, url(info, '/?tier=low'));
   await throughPlacement(page);
   const moment = page.getByTestId('ceremony');
+  // this machine draws five frames a second: hold the moment's own end back, so only the skip can close it here
+  await page.evaluate(() => {
+    const real = window.setTimeout;
+    window.setTimeout = ((f: () => void, ms?: number) => real(f, ms === 2800 ? 20_000 : ms)) as never;
+  });
   await showCeremony(page, 'record');
   await expect(moment).toContainText('신기록');
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(1000);
   await page.keyboard.press('Enter');
-  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  await expect(moment).toHaveCount(0, { timeout: 5000 });
   // Enter ended the moment only: the card is there, "again" is ready but was not pressed
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.getByTestId('again')).toBeFocused();
   await page.getByTestId('to-hub').click();
   await showCeremony(page, 'course');
   await expect(moment).toContainText('새 코스');
-  await page.waitForTimeout(450);
-  await page.getByTestId('ceremony-skip').click();
-  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  await page.waitForTimeout(1000);
+  await page.getByTestId('ceremony-skip').click({ force: true });
+  await expect(moment).toHaveCount(0, { timeout: 5000 });
   await page.getByTestId('to-hub').click();
   await showCeremony(page, 'evolve');
   await expect(moment).toContainText('친구가 자랐어요');
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(1000);
   await page.keyboard.press('ArrowRight');
-  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  await expect(moment).toHaveCount(0, { timeout: 5000 });
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'fishing');
   // reduced motion: the same moment, standing still
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1045,7 +1050,7 @@ test('[A3] a big moment is skipped by any key, a click or its button, and the ke
   await expect(moment).toHaveAttribute('data-still', 'true');
   await expect(moment).toContainText('첫 성공');
   expect(await moment.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
-  await expect(page.getByTestId('result')).toBeVisible({ timeout: 8000 });
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 30_000 });
   expect(errors.filter((e) => !/Device Lost|Instance|popErrorScope|\[render\]|experimental/.test(e))).toEqual(
     [],
   );
