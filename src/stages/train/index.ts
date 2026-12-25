@@ -11,7 +11,7 @@ import {
   type TrainState,
   trainRules,
 } from './rules';
-import { createTrainScene } from './scene';
+import { createTrainScene, GAP_SPOT } from './scene';
 
 /**
  * Goal line: "🚂 7 + 4 = ?" — the car before the gap and the jump. With a car on the hook it shows a true
@@ -50,6 +50,7 @@ export const trainModule: StageModule<TrainState, TrainAction> = {
           .slice(0, 1)
           .map((id) => ({ t: 'hook' as const, id }))
       : [],
+  dragTo: GAP_SPOT,
   phases: TRAIN_PHASES,
   initialPhase: TRAIN_PHASES_INITIAL,
   hudKey: (s) => `${s.puzzle ? s.puzzle.cars.join(',') : '-'}|${s.hooked ?? ''}|${s.phase}`,

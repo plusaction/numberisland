@@ -146,7 +146,7 @@ function ResultCard({
   const best = bestStreak(result.answers);
   const grew = outcome.newGrowth;
   /** The next guest of this stage, still in its egg. */
-  const egg = eggOf(outcome.profile.stageStats[result.stage].plays);
+  const egg = eggOf(outcome.profile, result.stage);
   const gift = outcome.newGift;
   const rings = KEYRINGS.filter((r) => outcome.newKeyrings.includes(r.id));
   const at = (i: number) => (reduce ? null : 1.6 + i * 0.25);

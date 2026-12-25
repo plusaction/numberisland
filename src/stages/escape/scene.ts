@@ -354,7 +354,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
     const mesh = new Mesh(roundedBox(0.7, 0.6, 0.2, 0.1), keyMat);
     mesh.position.set(x, -0.02, 0.22);
     mesh.castShadow = true;
-    const label = new NumberLabel('?', { size: 0.42, tint: '#9a93b0' });
+    const label = new NumberLabel('?', { size: 0.5, tint: '#9a93b0' });
     label.position.set(x, -0.02, 0.5);
     lock.add(mesh, label);
     const proxy = hitSphere(0.36, KEY(i));
@@ -540,6 +540,10 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
       const opening = state.phase === 'open' ? 1 - state.phaseLeft / OPEN_TICKS : 0;
       doorT += ((opening > 0.12 ? 1 : 0) - doorT) * (1 - Math.exp(-vdt * 5));
       hinge.rotation.y = -doorT * 1.75;
+      // unlocked: the lock lets go and is gone before the camera walks by (it filled the screen, V3.1 1.4)
+      const lockLeft = ease(Math.max(0, 1 - doorT / 0.5));
+      lock.visible = lockLeft > 0.02;
+      lock.scale.setScalar(1.15 * Math.max(0.02, lockLeft));
       // lamps switch on one after another as the door swings (nearest pair first), with a soft click each
       lamps.forEach((l, i) => {
         const on = doorT > 0.25 + Math.floor(i / 2) * 0.3;
@@ -598,7 +602,8 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
       let push = 0;
       let walk = 0;
       if (!ctx.reducedMotion) {
-        if (state.phase === 'enter') push = 1 - ease(Math.min(1, (1 - state.phaseLeft / ENTER_TICKS) * 1.15));
+        if (state.phase === 'enter')
+          push = 0.45 * (1 - ease(Math.min(1, (1 - state.phaseLeft / ENTER_TICKS) * 1.15)));
         if (state.phase === 'open' && !room?.boss) {
           // up to the doorway, then step through it and walk down the passage after the guide star
           const k = Math.max(0, (1 - state.phaseLeft / OPEN_TICKS - 0.35) / 0.65);

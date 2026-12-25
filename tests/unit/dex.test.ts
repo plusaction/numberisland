@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../../src/domain/balance';
-import { DEX, dexNewlyOpen, dexOpen, dexOpenFor, dexRoundsToNext } from '../../src/domain/dex/dex';
+import {
+  DEX,
+  dexNeeds,
+  dexNewlyOpen,
+  dexOpen,
+  dexOpenFor,
+  dexRoundsFor,
+  eggOf,
+} from '../../src/domain/dex/dex';
 import { silhouette, silhouetteDiff } from '../../src/domain/dex/shapes';
 import { defaultProfile } from '../../src/domain/profile';
 import { applyRoundResult } from '../../src/domain/progression/progression';
@@ -8,11 +15,11 @@ import { PLAYABLE, type RoundResult, STAGE_IDS, type StageId } from '../../src/d
 
 const NOW = '2026-12-21T09:00:00.000Z';
 
-const statsWith = (plays: Partial<Record<StageId, number>>) =>
-  Object.fromEntries(STAGE_IDS.map((s) => [s, { plays: plays[s] ?? 0 }])) as Record<
-    StageId,
-    { plays: number }
-  >;
+const played = (plays: Partial<Record<StageId, number>>, dex: Partial<Record<StageId, number>> = {}) => {
+  const p = defaultProfile('p', 'kid', NOW);
+  for (const [k, n] of Object.entries(plays)) p.stageStats[k as StageId].plays = n;
+  return { ...p, kept: { ...p.kept, dex } };
+};
 
 describe('[F2] 괴물 도감 72: 흑백 실루엣이 쌍마다 다름', () => {
   it('72 guests, three per stage, unique ids and unique shapes', () => {
@@ -44,39 +51,47 @@ describe('[F2] 괴물 도감 72: 흑백 실루엣이 쌍마다 다름', () => {
 });
 
 describe('[P1] 도감은 판을 끝낼 때 정해진 순서로 열리고 닫히지 않음', () => {
-  it('a stage opens its guests at the set round counts, in order', () => {
-    const [a, b, c] = BALANCE.dex.plays;
-    expect(dexOpenFor(0)).toBe(0);
-    expect(dexOpenFor(a)).toBe(1);
-    expect(dexOpenFor(b - 1)).toBe(1);
-    expect(dexOpenFor(b)).toBe(2);
-    expect(dexOpenFor(c)).toBe(3);
-    expect(dexOpenFor(c + 100)).toBe(3);
+  it.each(['pizza', 'frog', 'parcel', 'shells'] as const)(
+    '%s opens its guests at the set round counts',
+    (st) => {
+      const [a = 0, b = 0, c = 0] = dexNeeds(st);
+      expect(
+        [0, a - 1, a, b - 1, b, c - 1, c, c + 100].map((n) => dexOpenFor(played({ [st]: n }), st)),
+      ).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+    },
+  );
+
+  it('the first island hands out a friend on the very first round, the others take a few', () => {
+    expect(dexNeeds('pizza')[0]).toBe(1);
+    expect(dexNeeds('frog')[0]).toBeGreaterThan(1);
   });
 
   it('more rounds never close a guest (monotone over every count)', () => {
     let prev = 0;
-    for (let p = 0; p < 30; p++) {
-      const n = dexOpenFor(p);
-      expect(n).toBeGreaterThanOrEqual(prev);
-      prev = n;
+    for (let n = 0; n < 30; n++) {
+      const open = dexOpenFor(played({ frog: n }), 'frog');
+      expect(open).toBeGreaterThanOrEqual(prev);
+      prev = open;
     }
   });
 
-  it('the newly opened guests are exactly the step between two counts', () => {
-    expect(dexNewlyOpen('pizza', 0, 1).map((e) => e.id)).toEqual(['pizza.0']);
-    expect(dexNewlyOpen('pizza', 1, 2)).toEqual([]);
-    expect(dexNewlyOpen('pizza', 2, 3).map((e) => e.id)).toEqual(['pizza.1']);
-    expect(dexNewlyOpen('pizza', 0, 6).map((e) => e.id)).toEqual(['pizza.0', 'pizza.1', 'pizza.2']);
+  it('[P2] what was met before V3.1 stays met, and is not met a second time', () => {
+    const [, b = 0, c = 0] = dexNeeds('pizza');
+    const old = played({ pizza: 3 }, { pizza: 2 });
+    expect(dexOpen(old).map((e) => e.id)).toEqual(['pizza.0', 'pizza.1']);
+    expect(dexNewlyOpen(played({ pizza: b - 1 }, { pizza: 2 }), played({ pizza: b }, { pizza: 2 }))).toEqual(
+      [],
+    );
+    expect(eggOf(old, 'pizza')?.left).toBe(c - 3);
+    expect(eggOf(played({ pizza: 6 }, { pizza: 3 }), 'pizza')).toBeNull();
   });
 
-  it('open guests come from each stage on its own; rounds to the next guest count down', () => {
-    const open = dexOpen(statsWith({ bomb: 3, frog: 1 })).map((e) => e.id);
-    expect(open).toEqual(['bomb.0', 'bomb.1', 'frog.0']);
-    expect(dexRoundsToNext(0)).toBe(1);
-    expect(dexRoundsToNext(1)).toBe(2);
-    expect(dexRoundsToNext(5)).toBe(1);
-    expect(dexRoundsToNext(6)).toBeNull();
+  it('rounds to a guest count down to 0', () => {
+    const third = DEX.find((e) => e.id === 'pizza.2') as (typeof DEX)[number];
+    const c = dexNeeds('pizza')[2] ?? 0;
+    expect(dexRoundsFor(third, played({}))).toBe(c);
+    expect(dexRoundsFor(third, played({ pizza: c - 1 }))).toBe(1);
+    expect(dexRoundsFor(third, played({ pizza: c }))).toBe(0);
   });
 });
 
@@ -96,25 +111,24 @@ describe('[P1] 판 결과가 새 도감 친구를 알려 줌', () => {
       ...over,
     }) as RoundResult;
 
-  it('the 1st, 3rd and 6th finished rounds of a stage each meet its next guest; others meet none', () => {
+  it('exactly the set rounds of a stage each meet its next guest; the rounds between meet none', () => {
     let p = defaultProfile('p', 'kid', NOW);
-    const met: string[][] = [];
-    for (let i = 0; i < 7; i++) {
+    const met: Record<number, string[]> = {};
+    for (let i = 1; i <= 20; i++) {
       const out = applyRoundResult(p, round({}), NOW, PLAYABLE);
-      met.push(out.newDex);
+      if (out.newDex.length) met[i] = out.newDex;
       p = out.profile;
     }
-    expect(met).toEqual([['fishing.0'], [], ['fishing.1'], [], [], ['fishing.2'], []]);
-    expect(dexOpen(p.stageStats).map((e) => e.id)).toEqual(['fishing.0', 'fishing.1', 'fishing.2']);
+    expect(met).toEqual(Object.fromEntries(dexNeeds('fishing').map((n, k) => [n, [`fishing.${k}`]])));
   });
 
   it('an unfinished-looking round (0 stars) still counts: the friend is for playing, not for winning', () => {
     const out = applyRoundResult(
       defaultProfile('p', 'kid', NOW),
-      round({ stage: 'frog', cleared: false, stars: 0 }),
+      round({ stage: 'pizza', cleared: false, stars: 0 }),
       NOW,
       PLAYABLE,
     );
-    expect(out.newDex).toEqual(['frog.0']);
+    expect(out.newDex).toEqual(['pizza.0']);
   });
 });

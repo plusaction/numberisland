@@ -32,7 +32,7 @@ export function DexSheet({
   const profile = useStore(store, (s) => s.profile);
   const sheet = useRef<HTMLElement | null>(null);
   const closeKey = useRef<HTMLButtonElement | null>(null);
-  const met = profile ? dexOpen(profile.stageStats) : [];
+  const met = profile ? dexOpen(profile) : [];
   // the newest friend met is shown first; with none yet, the very first guest (as a silhouette)
   const [pick, setPick] = useState<DexEntry>(() => met.at(-1) ?? (DEX[0] as DexEntry));
   useEffect(() => {
@@ -40,10 +40,8 @@ export function DexSheet({
   }, []);
   useSheetKeys(sheet, onClose);
   if (!profile) return null;
-  const stats = profile.stageStats;
-  const open = isDexOpen(pick, stats);
-  const plays = stats[pick.stage]?.plays ?? 0;
-  const toThis = dexRoundsFor(pick, plays);
+  const open = isDexOpen(pick, profile);
+  const toThis = dexRoundsFor(pick, profile);
   const reachable = islandOpen(profile, islandOf(pick.stage));
   const goPlay = () => {
     const isl = islandOf(pick.stage);
@@ -100,7 +98,7 @@ export function DexSheet({
                 {ISLAND_STAGES[isl].map((stage) => (
                   <div key={stage} className="dex-family" data-stage={stage}>
                     {DEX.filter((e) => e.stage === stage).map((e) => {
-                      const on = isDexOpen(e, stats);
+                      const on = isDexOpen(e, profile);
                       return (
                         <button
                           key={e.id}

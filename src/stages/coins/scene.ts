@@ -191,7 +191,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
     // stacks on the tray, biggest coin on the left (like the digits of the number)
     stacks = p.coins.map((coin, i) => {
       const g = new Group();
-      g.position.set((i - (n - 1) / 2) * 0.82, 0.1, 0);
+      g.position.set((i - (n - 1) / 2) * (n > 2 ? 0.86 : 1.05), 0.1, 0);
       tray.add(g);
       const discs: Mesh[] = [];
       for (let k = 0; k < 9; k++) {
@@ -205,7 +205,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         g.add(d);
         discs.push(d);
       }
-      const label = new NumberLabel(coin, { size: n > 2 ? 0.4 : 0.5, placeColors: true });
+      const label = new NumberLabel(coin, { size: n > 2 ? 0.46 : 0.58, placeColors: true });
       label.position.set(0, 0.1, 0.38);
       g.add(label);
       return { coin, group: g, discs, label };
@@ -360,9 +360,10 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       }
       if (state.phase === 'oops') {
         const e = (OOPS_TICKS - state.phaseLeft) / 60;
-        slide = Math.sin(Math.min(1, e / (OOPS_TICKS / 60)) * Math.PI) * 0.5;
+        // side to side, like a shaken head: sliding forward it laid its 10 and 1 over the total (V3.1 1.2)
+        slide = ctx.reducedMotion ? 0 : Math.sin(e * 14) * 0.12 * Math.max(0, 1 - e / (OOPS_TICKS / 60));
       }
-      tray.position.z = 0.25 + slide;
+      tray.position.x = slide;
       const ks = squashScale(keeperSpring.update(vdt) * 0.1);
       keeper.scale.set(KEEPER * ks.x, KEEPER * ks.y, KEEPER * ks.z);
       if (!ctx.reducedMotion) keeper.rotation.y = Math.sin(t * 0.8) * 0.15;

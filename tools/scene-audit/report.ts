@@ -37,12 +37,21 @@ export interface Defect {
   map: number;
   vp: string;
   moment: string;
-  kind: 'small' | 'overlap' | 'occluded' | 'offscreen' | 'target-off' | 'target-hud' | 'label-hud' | 'error';
+  kind:
+    | 'small'
+    | 'overlap'
+    | 'occluded'
+    | 'offscreen'
+    | 'target-off'
+    | 'target-hud'
+    | 'label-hud'
+    | 'card-key'
+    | 'error';
   detail: string;
 }
 
-/** Smallest digit height (CSS px) a child can read at arm's length (V2_PLAN goals). */
-export const MIN_GLYPH = { phone: 28, tablet: 24, desktop: 24 } as Record<string, number>;
+/** Smallest digit height (CSS px) a child can read at arm's length; on the 900 px computer screen 5% of it (V3.1 1.5). */
+export const MIN_GLYPH = { phone: 28, tablet: 24, desktop: 45 } as Record<string, number>;
 /** Two numbers overlapping by more than this share of the smaller one read as one blob. */
 export const OVERLAP_SHARE = 0.25;
 /**
@@ -101,6 +110,15 @@ export function defects(s: Scene): Defect[] {
           });
       }
     });
+    // the big key and the help / miss card share the bottom of the screen: neither may lie on the other (V3.1 1.3)
+    const key = hud.find((r) => r.sel === 'primary');
+    for (const r of hud) {
+      if (!key || (r.sel !== 'auto-help' && r.sel !== 'feedback')) continue;
+      const w = Math.min(r.x + r.w, key.x + key.w) - Math.max(r.x, key.x);
+      const h = Math.min(r.y + r.h, key.y + key.h) - Math.max(r.y, key.y);
+      if (w > 2 && h > 2)
+        out.push({ ...at, kind: 'card-key', detail: `${r.sel} × primary ${w.toFixed(0)}×${h.toFixed(0)}px` });
+    }
     const cv = snap.canvas;
     for (const t of snap.targets ?? []) {
       if (!t.at) {
@@ -142,6 +160,7 @@ function main() {
     'target-off',
     'target-hud',
     'label-hud',
+    'card-key',
     'error',
   ];
   const lines = [

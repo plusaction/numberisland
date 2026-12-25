@@ -37,6 +37,7 @@ export function Tutorial({
       if (own !== undefined && own !== null) targets.push(own);
       else if (a.from !== undefined && a.to !== undefined) targets.push(a.from, a.to);
       else if (a.id !== undefined) targets.push(a.id);
+      if (mod.dragTo !== undefined) targets.push(mod.dragTo);
     }
     let i = 0;
     let loops = 0;

@@ -205,8 +205,8 @@ export function applyRoundResult(
     newFirsts,
     ...(newToy ? { newToy } : {}),
     newBadges: earned,
-    newDex: dexNewlyOpen(result.stage, prev.plays, prev.plays + 1).map((e) => e.id),
-    newKeyrings: keyringsNewlyOpen(before.badges.length, profile.badges.length).map((r) => r.id),
+    newDex: dexNewlyOpen(before, profile).map((e) => e.id),
+    newKeyrings: keyringsNewlyOpen(before, profile).map((r) => r.id),
     newGrowth: newGrowth(before.grown, growth.grown),
     // said once a week, in the round that passes last week's count
     ...(week.more > 0 && weekBefore.more === 0 ? { beatLastWeek: week.more } : {}),

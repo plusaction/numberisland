@@ -105,7 +105,7 @@ export function createKangarooScene(
   const startStone = new Mesh(roundedBox(0.5, 0.12, 0.5, 0.08), toyMaterial(look.stone));
   startStone.receiveShadow = true;
   root.add(startStone);
-  const startLabel = new NumberLabel(0, { size: 0.36, placeColors: true });
+  const startLabel = new NumberLabel(0, { size: 0.44, placeColors: true });
   root.add(startLabel);
   // the goal flag
   const flag = new Group();
@@ -116,7 +116,7 @@ export function createKangarooScene(
   cloth.position.set(0.26, 1.2, 0);
   flag.add(pole, cloth);
   root.add(flag);
-  const flagLabel = new NumberLabel('?', { size: 0.4, placeColors: true });
+  const flagLabel = new NumberLabel('?', { size: 0.48, placeColors: true });
   root.add(flagLabel);
 
   // ── the hop arcs: one instanced mesh of dots per hop size
@@ -139,7 +139,7 @@ export function createKangarooScene(
   roo.position.set(0, 0.12, LINE_Z);
   root.add(roo);
   const joey = roo.userData.joey as Group;
-  const spotLabel = new NumberLabel(0, { size: 0.42, placeColors: true });
+  const spotLabel = new NumberLabel(0, { size: 0.52, placeColors: true });
   root.add(spotLabel);
   const rooSpring = new Spring(0, 260, 12);
   // a star that pops over a round number
@@ -191,7 +191,7 @@ export function createKangarooScene(
       disposeTree(c);
     }
     // only as many numbers as fit side by side, the round ones first: on a phone 8, 10 and 12 ran into one
-    const room = W * (world.camera.aspect < 0.8 ? 0.135 : 0.07);
+    const room = W * (world.camera.aspect < 0.8 ? 0.135 : 0.085);
     const named = [xOf(p.start)];
     const values: number[] = [];
     for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) values.push(v);
@@ -205,7 +205,7 @@ export function createKangarooScene(
       ticks.add(post);
       if (v === p.start || v === p.target || named.some((x) => Math.abs(x - xOf(v)) < room)) continue;
       named.push(xOf(v));
-      const label = new NumberLabel(v, { size: 0.34, placeColors: true });
+      const label = new NumberLabel(v, { size: 0.44, placeColors: true });
       // in front of the line like the start number: behind it, the kangaroo standing next door hid it (audit)
       label.position.set(xOf(v), 0.42, LINE_Z + 0.45);
       ticks.add(label);

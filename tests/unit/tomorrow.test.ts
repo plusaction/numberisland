@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../../src/domain/balance';
-import { dexNewlyOpen, eggOf } from '../../src/domain/dex/dex';
+import { dexNeeds, dexNewlyOpen, eggOf } from '../../src/domain/dex/dex';
 import { MAP_COUNT } from '../../src/domain/maps';
 import { defaultProfile, type Profile } from '../../src/domain/profile';
 import { applyRoundResult } from '../../src/domain/progression/progression';
@@ -79,15 +78,20 @@ describe("[A5] 내일 예고 — tomorrow's map is a promise, not a deadline", (
 
 describe('[A5] 알 부화 — by finished rounds only', () => {
   it('counts down round by round and hatches exactly the guest that the dex opens', () => {
-    for (let plays = 0; plays < 12; plays++) {
-      const egg = eggOf(plays);
-      const hatched = dexNewlyOpen('pizza', plays, plays + 1);
-      expect(hatched.length).toBe(egg?.left === 1 ? 1 : 0);
+    const at = (plays: number) => {
+      const p = defaultProfile('p', 'kid', '2026-12-21T09:00:00.000Z');
+      p.stageStats.frog.plays = plays;
+      return p;
+    };
+    const last = dexNeeds('frog').at(-1) ?? 0;
+    for (let plays = 0; plays < last + 3; plays++) {
+      const egg = eggOf(at(plays), 'frog');
+      expect(dexNewlyOpen(at(plays), at(plays + 1)).length).toBe(egg?.left === 1 ? 1 : 0);
       if (egg) {
         expect(egg.left).toBeGreaterThan(0);
         // the last round before it hatches shows the most cracks
         expect(egg.cracks).toBe(Math.max(0, 3 - egg.left));
-      } else expect(plays).toBeGreaterThanOrEqual(BALANCE.dex.plays.at(-1) ?? 0);
+      } else expect(plays).toBeGreaterThanOrEqual(last);
     }
   });
 });

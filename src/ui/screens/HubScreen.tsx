@@ -104,7 +104,7 @@ function islandMeta(p: Profile, island: IslandId): IslandMeta {
   for (const s of STAGE_IDS) stars[s] = p.stageStats[s].stars;
   return {
     stars,
-    decor: decorOpen(p.economy.coins),
+    decor: decorOpen(p),
     friendStage: friendStage(p.friendFed),
     season: seasonWorn(p, island),
   };
@@ -322,7 +322,7 @@ export function HubScreen({
     if (profile) islandRef.current?.setMeta(islandMeta(profile, island));
   }, [profile, island]);
   // a decoration opened since the last visit: say so once, then remember it was seen
-  const opened = profile ? decorOpen(profile.economy.coins) : 0;
+  const opened = profile ? decorOpen(profile) : 0;
   const seen = profile?.decorSeen ?? 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `say` is stable enough; only the counts matter
   useEffect(() => {
@@ -389,7 +389,7 @@ export function HubScreen({
   const routes = boatRoutes(profile, island);
   const route = routes[0];
   const sail = islandProgress(profile, route?.to ?? island);
-  const egg = eggOf(stat.plays);
+  const egg = eggOf(profile, selected);
   const gift = profile.gift && giftStands(profile) ? mapName(profile.gift) : '';
   // one card at a time: rest first, then the easier offer, the boats, and last the present
   const calm = !rest && !easier && !trip && !whereTo;

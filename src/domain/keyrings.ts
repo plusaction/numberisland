@@ -1,9 +1,10 @@
 /**
- * 🎒 Keyrings (V3 3.2): forty little charms a child gets for collecting challenge badges, in one fixed order —
- * no luck, no price. What is owned is counted from the badges, which are never taken away, so a keyring can
- * never close again (P2). Up to six hang on the bag; taking one off only takes it off the bag.
+ * 🎒 Keyrings (V3 3.2): forty little charms a child gets for winning trophies, in one fixed order — no luck, no
+ * price. What is owned is counted from the trophies, which are never taken away, so a keyring can never close
+ * again (P2). Up to six hang on the bag; taking one off only takes it off the bag.
  */
 import { BALANCE } from './balance';
+import type { Profile } from './profile';
 
 export type KeyringGroup = 'shape' | 'fruit' | 'num' | 'gem';
 export const KEYRING_GROUPS: readonly KeyringGroup[] = ['shape', 'fruit', 'num', 'gem'];
@@ -27,27 +28,30 @@ export const KEYRINGS: readonly Keyring[] = Array.from(
   },
 );
 
-/** Badges needed for the k-th keyring (0-based): one each at first, then two each. */
-export function badgesForKeyring(k: number): number {
-  const { oneEach } = BALANCE.keyrings;
-  return k < oneEach ? k + 1 : oneEach + (k - oneEach + 1) * 2;
-}
+type Holder = Pick<Profile, 'trophies' | 'kept'>;
 
-/** The keyrings owned with this many badges. */
-export const keyringsOpen = (badges: number): readonly Keyring[] =>
-  KEYRINGS.filter((_, k) => badges >= badgesForKeyring(k));
+/** Trophies needed for the k-th keyring (0-based): the first one soon, then one every so many. */
+export const trophiesForKeyring = (k: number): number => BALANCE.keyrings.first + k * BALANCE.keyrings.every;
 
-/** The ones that opened while the badge count went from `before` to `after`. */
-export const keyringsNewlyOpen = (before: number, after: number): readonly Keyring[] =>
-  KEYRINGS.filter((_, k) => before < badgesForKeyring(k) && after >= badgesForKeyring(k));
+/** The keyrings owned: by the trophies won, or kept from before V3.1. */
+export const keyringsOpen = (p: Holder): readonly Keyring[] =>
+  KEYRINGS.filter((_, k) => k < p.kept.keyrings || p.trophies.total >= trophiesForKeyring(k));
 
-/** How many more badges open this keyring (0 = owned). */
-export const badgesToKeyring = (id: string, badges: number): number =>
-  Math.max(0, badgesForKeyring(KEYRINGS.findIndex((r) => r.id === id)) - badges);
+/** The ones that opened between two states of a profile. */
+export const keyringsNewlyOpen = (before: Holder, after: Holder): readonly Keyring[] => {
+  const had = keyringsOpen(before);
+  return keyringsOpen(after).filter((r) => !had.includes(r));
+};
+
+/** How many more trophies open this keyring (0 = owned). */
+export const trophiesToKeyring = (id: string, p: Holder): number =>
+  keyringsOpen(p).some((r) => r.id === id)
+    ? 0
+    : Math.max(0, trophiesForKeyring(KEYRINGS.findIndex((r) => r.id === id)) - p.trophies.total);
 
 /** What really hangs on the bag: owned, known, no doubles, at most six (a saved file may hold anything). */
-export function keyringsWorn(on: readonly string[], badges: number): readonly Keyring[] {
-  const owned = keyringsOpen(badges);
+export function keyringsWorn(on: readonly string[], p: Holder): readonly Keyring[] {
+  const owned = keyringsOpen(p);
   return [...new Set(on)]
     .map((id) => owned.find((r) => r.id === id))
     .filter((r): r is Keyring => !!r)
@@ -58,11 +62,11 @@ export function keyringsWorn(on: readonly string[], badges: number): readonly Ke
 export function toggleKeyring(
   on: readonly string[],
   id: string,
-  badges: number,
+  p: Holder,
 ): { on: string[]; did: 'on' | 'off' | 'full' | 'locked' } {
-  const worn = keyringsWorn(on, badges).map((r) => r.id);
+  const worn = keyringsWorn(on, p).map((r) => r.id);
   if (worn.includes(id)) return { on: worn.filter((x) => x !== id), did: 'off' };
-  if (!keyringsOpen(badges).some((r) => r.id === id)) return { on: worn, did: 'locked' };
+  if (!keyringsOpen(p).some((r) => r.id === id)) return { on: worn, did: 'locked' };
   if (worn.length >= BALANCE.keyrings.slots) return { on: worn, did: 'full' };
   return { on: [...worn, id], did: 'on' };
 }

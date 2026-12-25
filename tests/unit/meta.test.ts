@@ -57,11 +57,18 @@ describe('[M1] 도전 배지', () => {
 describe('[M2] 섬 꾸미기 · 괴물 친구', () => {
   it('decorations open in order as coins grow (coins are never spent)', () => {
     expect(BALANCE.decorAt.length).toBe(DECOR.length);
-    expect(decorOpen(0)).toBe(0);
-    expect(decorOpen(BALANCE.decorAt[0])).toBe(1);
-    expect(decorOpen(1_000_000)).toBe(DECOR.length);
-    expect(nextDecorAt(0)).toBe(BALANCE.decorAt[0]);
-    expect(nextDecorAt(1_000_000)).toBeNull();
+    const at = (coins: number, decor = 0) => ({
+      economy: { coins, snacks: 0 },
+      kept: { dex: {}, keyrings: 0, decor },
+    });
+    expect(decorOpen(at(0))).toBe(0);
+    expect(decorOpen(at(BALANCE.decorAt[0]))).toBe(1);
+    expect(decorOpen(at(1_000_000))).toBe(DECOR.length);
+    expect(nextDecorAt(at(0))).toBe(BALANCE.decorAt[0]);
+    expect(nextDecorAt(at(1_000_000))).toBeNull();
+    // [P2] ones open before V3.1 stay, and the next goal is the first closed one
+    expect(decorOpen(at(0, 12))).toBe(12);
+    expect(nextDecorAt(at(0, 12))).toBe(BALANCE.decorAt[12]);
     for (let i = 1; i < BALANCE.decorAt.length; i++)
       expect(BALANCE.decorAt[i]).toBeGreaterThan(BALANCE.decorAt[i - 1] as number);
   });

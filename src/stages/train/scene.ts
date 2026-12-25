@@ -1,8 +1,9 @@
 /**
  * 🚂 무지개 기차 diorama (D73): a toy train on a track — rainbow cars with their numbers on the side, read
  * left to right, the engine in front on the right. One car is only an empty flatbed with a "?". Three loose
- * cars wait on a siding in front. The picked car hops onto the flatbed; the right one makes the engine toot
- * and the whole train roll away (a new one rolls in), a wrong one clunks back to the siding.
+ * cars wait on a siding in front. The child drags one onto the flatbed (V3.1 2.2; a click makes it hop there by
+ * itself); the right one makes the engine toot and the whole train roll away (a new one rolls in), a wrong one
+ * clunks back to the siding.
  */
 
 import { BoxGeometry, CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
@@ -18,10 +19,10 @@ import {
   disposeTree,
   fitCameraToPoints,
   hitCylinder,
-  hitId,
   mapDiorama,
   stageCamera,
 } from '../_shared/diorama';
+import { dragKit } from '../_shared/drag';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
@@ -35,6 +36,12 @@ const TRACK_Z = -0.8;
 const SIDING_Z = 2.8;
 /** Seconds a picked car takes to hop onto the flatbed. */
 const HOP = 0.5;
+/** …and one let go right over it: it only drops in. */
+const DROP_IN = 0.16;
+/** `screenPos` id of the empty flatbed (the tutorial hand drags a car to it). */
+export const GAP_SPOT = 900;
+/** Middle of a car above the rails: the hand holds it there. */
+const CAR_MID = 0.95;
 /** Seconds a new train takes to roll in. */
 const ROLL_IN = 1.1;
 
@@ -216,11 +223,30 @@ export function createTrainYard(
   let t = 0;
   let rollT = ROLL_IN;
   let hookT = 0;
+  let hop = HOP;
+  const hopFrom = new Vector3();
+  let overGap = false;
   let wasHooked: number | null = null;
   let lastPhase = 'play';
   let spacing = 2.0;
   let boost = 1;
   const tmp = new Vector3();
+  const spot = new Vector3();
+  const slope = { normal: new Vector3(), point: new Vector3() };
+  const goalSpot = () => root.localToWorld(spot.copy(gapSlot).setY(gapSlot.y + 0.2 + CAR_MID));
+  const drag = dragKit({
+    proxies,
+    // from the siding up to the flatbed: along this slope the held car stays under the pointer all the way
+    plane: () => {
+      const dy = gapSlot.y + 0.2;
+      slope.normal.set(0, SIDING_Z - TRACK_Z, dy).normalize();
+      root.localToWorld(slope.point.set(0, CAR_MID, SIDING_Z));
+      return slope;
+    },
+    goal: goalSpot,
+    reach: 1.7,
+    onGrab: () => audio.play('pop', { pitch: 0.9 }),
+  });
 
   /** Width of the whole train, cars + engine. */
   const trainSpan = (n: number) => n * spacing + 2.4;
@@ -240,6 +266,7 @@ export function createTrainYard(
   };
 
   const build = (p: TrainPuzzle) => {
+    drag.cancel();
     for (const c of [...train.children]) if (c !== engine.g) disposeTree(c);
     for (const c of [...siding.children]) disposeTree(c);
     cars.length = 0;
@@ -304,20 +331,24 @@ export function createTrainYard(
       if (state.hooked !== wasHooked) {
         if (state.hooked !== null) {
           hookT = 0;
-          audio.play('whoosh');
+          const c = sidingCars.get(state.hooked);
+          if (c) hopFrom.copy(c.g.position);
+          // let go over the gap it only drops in; clicked (or chosen with the keys) it hops all the way
+          hop = hopFrom.distanceTo(tmp.copy(gapSlot)) < 1.9 ? DROP_IN : HOP;
+          if (hop === HOP) audio.play('whoosh');
         }
         wasHooked = state.hooked;
       }
       hookT += dt;
       if (phase !== lastPhase) {
         if (phase === 'go') {
-          audio.play('pizza.box', { delay: HOP });
+          audio.play('pizza.box', { delay: hop });
           audio.play('train.toot', { delay: HOP + 0.5 }); // the whistle as it sets off (V2 5.1)
           audio.play('tada', { delay: HOP + 0.2 });
           root.updateWorldMatrix(true, false);
           celebrate(world, root.localToWorld(tmp.copy(gapSlot).setY(1.6)), state.core.streak, false);
         } else if (phase === 'clunk') {
-          audio.play('wrong.boing', { delay: HOP });
+          audio.play('wrong.boing', { delay: hop });
         }
         lastPhase = phase;
       }
@@ -335,7 +366,15 @@ export function createTrainYard(
       }
       const gapCar = cars[p.gap];
       // the "?" makes room for the car on its way to the gap, right or wrong
-      if (gapCar) gapCar.label.visible = state.hooked === null;
+      const holding = drag.moved && phase === 'play';
+      const near = holding && drag.near;
+      if (near !== overGap) {
+        overGap = near;
+        if (near) audio.play('pop', { pitch: 1.3 });
+      }
+      if (gapCar) gapCar.label.visible = state.hooked === null && !near;
+      // the empty bed answers: it lifts a little to meet the car held over it
+      gapCar?.g.position.setY(near && !ctx.reducedMotion ? 0.1 : 0);
       gapCar?.label.scale.setScalar(boost * (ctx.reducedMotion ? 1 : 1 + Math.sin(t * 4) * 0.08));
 
       for (const [id, c] of sidingCars) {
@@ -343,7 +382,7 @@ export function createTrainYard(
         if (mine) {
           // hop from the siding onto the flatbed (in the moving train's frame)
           const onBed = tmp.copy(gapSlot).add(new Vector3(train.position.x, 0.2, 0));
-          const f = Math.min(1, hookT / HOP);
+          const f = Math.min(1, hookT / hop);
           if (phase === 'clunk' && e > HOP + 0.6) {
             const b = Math.min(1, (e - HOP - 0.6) / 0.45);
             // straight down in front of the gap first, then along: sideways it went across the next car's number
@@ -353,11 +392,22 @@ export function createTrainYard(
             c.g.position.y += Math.sin(Math.PI * b) * 0.35;
             c.g.rotation.z = ctx.reducedMotion || b >= 1 ? 0 : Math.sin(b * Math.PI * 3) * 0.3;
           } else {
-            c.g.position.lerpVectors(c.home, onBed, f);
-            c.g.position.y += Math.sin(Math.PI * f) * 1.4;
+            c.g.position.lerpVectors(hopFrom, onBed, f);
+            c.g.position.y += hop === HOP ? Math.sin(Math.PI * f) * 1.4 : 0;
             c.g.rotation.z = 0;
           }
-          c.g.position.y = Math.max(0, c.g.position.y - (f >= 1 && phase !== 'clunk' ? 0 : 0));
+        } else if (holding && drag.held === id) {
+          // in the hand: it follows the pointer, and is drawn to the bed when it is close
+          root.worldToLocal(tmp.copy(drag.at)).setY(tmp.y - CAR_MID + 0.25);
+          if (near) tmp.lerp(spot.copy(gapSlot).setY(gapSlot.y + 0.55), 0.6);
+          c.g.position.lerp(tmp, 1 - Math.exp(-dt * 28));
+          c.g.rotation.z = ctx.reducedMotion
+            ? 0
+            : Math.max(-0.2, Math.min(0.2, (c.g.position.x - tmp.x) * 0.25));
+        } else if (c.g.position.distanceToSquared(c.home) > 0.09 && phase === 'play') {
+          // let go somewhere else: it rolls home, and nothing was wrong
+          c.g.position.lerp(c.home, 1 - Math.exp(-dt * 12));
+          c.g.rotation.z = 0;
         } else {
           const lift = cursorId === id ? 0.18 + Math.sin(t * 6) * 0.05 : 0;
           c.g.position.set(c.home.x, c.home.y + lift, c.home.z);
@@ -372,11 +422,16 @@ export function createTrainYard(
       }
     },
     pointer(info, state, emit) {
-      if (info.type !== 'down' || state.phase !== 'play') return;
-      const id = hitId(proxies, info.raycaster);
-      if (id !== null) emit({ t: 'hook', id });
+      const played = drag.pointer(info, state.phase === 'play');
+      if (!played) return;
+      if (played.how === 'miss') audio.play('slide', { pitch: 1.2 });
+      else emit({ t: 'hook', id: played.id });
     },
     screenPos(id, camera) {
+      if (id === GAP_SPOT) {
+        const g = goalSpot().project(camera);
+        return { x: g.x, y: g.y };
+      }
       const c = sidingCars.get(id);
       if (!c) return null;
       c.label.getWorldPosition(tmp);

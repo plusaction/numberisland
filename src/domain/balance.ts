@@ -6,7 +6,8 @@ export const BALANCE = {
   coins: {
     correct: 1,
     correctNoHint: 2,
-    clearByStars: [10, 10, 20, 30] as const, // index = stars (0 → still 10 for finishing)
+    /** Two gems a star (V3.1 4.3, SPEC §12.1: 120–180 a day); index = stars, 0 stars still get the first two. */
+    clearByStars: [2, 2, 4, 6] as const,
     oddFishBonus: 3,
     goldenFish: 2,
   },
@@ -16,17 +17,35 @@ export const BALANCE = {
   evolution: { stage2: 5, stage3: 12 },
   /** Coins ever earned that open the island decorations, in order (coins are never spent). */
   decorAt: [
-    30, 70, 120, 180, 260, 350, 460, 600, 760, 950,
+    30, 90, 200, 380, 600, 850, 1150, 1500, 1900, 2350,
     // the rainbow island's ten (V2 R5 / D81): a long tail so there is still something ahead after a month
-    1300, 1800, 2500, 3400, 4500, 6000, 8000, 10500, 14000, 19000,
+    2900, 3500, 4200, 5000, 6000, 7200, 8600, 10200, 12000, 14000,
   ] as const,
   /**
    * Monster dex (V3 3.1): a stage's three guests hatch after this many finished rounds of it (never closes).
    * The next one waits as an egg that cracks a little more with every round (V3 3.4).
    */
-  dex: { plays: [1, 3, 6] as const },
-  /** Keyrings (V3 3.2): the first `oneEach` open one per badge, the rest one per two badges; `slots` on the bag. */
-  keyrings: { oneEach: 20, slots: 6 },
+  dex: {
+    /**
+     * V3.1 4.3: the first island's guests come at once (a new friend on every game of the first days), the other
+     * islands' after a few rounds; about 60 % of the 72 in a month, all of them after two (SPEC §12.1).
+     */
+    plays: { first: [1, 5, 16], later: [3, 9, 20] } as Record<'first' | 'later', readonly number[]>,
+  },
+  /**
+   * Keyrings (V3 3.2): the first one after `first` trophies, then one more every `every`; `slots` on the bag.
+   * (Until V3.1 they came from the 72 badges, most of which are won in the first two weeks.)
+   */
+  keyrings: { first: 8, every: 50, slots: 6 },
+  /** The marks before V3.1: only the save migration reads them, so that what was open stays open (P2). */
+  beforeV17: {
+    dexPlays: [1, 3, 6],
+    keyringsOneEach: 20,
+    decorAt: [
+      30, 70, 120, 180, 260, 350, 460, 600, 760, 950, 1300, 1800, 2500, 3400, 4500, 6000, 8000, 10500, 14000,
+      19000,
+    ],
+  },
   /**
    * Number tree (V3 3.3): right answers of a skill for its leaf / blossom / fruit; how many play days are kept for
    * "last week's me"; the mastery that hung a fruit on the tree before answers were counted (migration only).

@@ -102,6 +102,8 @@ export interface StageModule<S extends { phase: string; core: RoundCore }, A> {
   solution(state: S): A[];
   /** The target an action presses, for the tutorial hand — needed when actions carry no `id` (택배 digits). */
   targetOf?(action: A): number | null;
+  /** The `screenPos` id a target is dragged to, so the tutorial hand shows the drag (V3.1 2.1). */
+  dragTo?: number;
   hintAction: A;
   /** Dispatched when the child closes hint step 4: same kind of puzzle, new numbers. */
   retryAction: A;

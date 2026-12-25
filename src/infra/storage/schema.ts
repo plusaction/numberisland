@@ -1,8 +1,10 @@
 /** Valibot schema + migrations for saved profiles (SPEC §8.3). */
 import * as v from 'valibot';
+import { BALANCE } from '../../domain/balance';
 import { LEVEL_IDS, SKILLS } from '../../domain/edu/types';
 import { noFestivals } from '../../domain/festival';
 import { seedGrowth } from '../../domain/growth';
+import { KEYRINGS } from '../../domain/keyrings';
 import { allMaps, defaultProfile, PROFILE_VERSION, type Profile } from '../../domain/profile';
 import { ISLAND_IDS, STAGE_IDS } from '../../domain/stage/types';
 
@@ -74,6 +76,8 @@ const stageStat = v.object({
   lastPlayed: v.optional(v.string()),
 });
 
+const kept3 = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3));
+
 export const ProfileSchema = v.object({
   id: v.pipe(v.string(), v.minLength(1)),
   nickname: v.pipe(v.string(), v.maxLength(12)),
@@ -111,6 +115,7 @@ export const ProfileSchema = v.object({
     }),
   ),
   festivals: v.object({ 1: festival, 2: festival, 3: festival, 4: festival }),
+  kept: v.object({ dex: v.record(stageId, kept3), keyrings: nonNeg, decor: nonNeg }),
   version: v.literal(PROFILE_VERSION),
 });
 
@@ -183,7 +188,27 @@ const MIGRATIONS: ((p: Raw, tzOffsetMin: number) => Raw)[] = [
     island4Seen: false,
     version: 16,
   }),
+  // v16 → v17 (V3.1 4.2): new things come more slowly from now on — everything the old marks opened stays open
+  (p) => ({ ...p, kept: keptFromOldMarks(p), version: 17 }),
 ];
+
+/** Counts what a save had open under the marks before V3.1 (dex guests, keyrings, island decorations). */
+function keptFromOldMarks(p: Raw): Raw {
+  const old = BALANCE.beforeV17;
+  const num = (x: unknown) => (typeof x === 'number' && x > 0 ? x : 0);
+  const dex: Record<string, number> = {};
+  const stats = (p.stageStats as Record<string, Raw | undefined> | undefined) ?? {};
+  for (const s of STAGE_IDS) {
+    const plays = num(stats[s]?.plays);
+    const open = old.dexPlays.filter((n) => plays >= n).length;
+    if (open > 0) dex[s] = open;
+  }
+  const badges = Array.isArray(p.badges) ? p.badges.length : 0;
+  const one = old.keyringsOneEach;
+  const keyrings = Math.min(KEYRINGS.length, badges <= one ? badges : one + Math.floor((badges - one) / 2));
+  const coins = num((p.economy as Raw | undefined)?.coins);
+  return { dex, keyrings, decor: old.decorAt.filter((n) => coins >= n).length };
+}
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */
 function fillStages<T>(rec: unknown, make: () => T): Raw {

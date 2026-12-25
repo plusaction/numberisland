@@ -74,7 +74,7 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
   });
   root.add(bakeParts(pole));
   const marks = [0, 1, 2].map((i) => {
-    const l = new NumberLabel(0, { size: 0.44, placeColors: true });
+    const l = new NumberLabel(0, { size: 0.52, placeColors: true });
     l.position.set(POLE_X - 0.62, TOP_Y - (i / 2) * (TOP_Y - LOW_Y), BACK_Z + 0.1);
     root.add(l);
     return l;

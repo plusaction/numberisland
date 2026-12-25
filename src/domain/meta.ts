@@ -40,14 +40,14 @@ export const DECOR = [
 export const DECOR_PER_ISLAND = 10;
 export type DecorId = (typeof DECOR)[number];
 
-/** How many decorations the coins ever earned have opened (coins only ever grow). */
-export function decorOpen(coins: number): number {
-  return BALANCE.decorAt.filter((mark) => coins >= mark).length;
-}
+type Decorated = Pick<Profile, 'economy' | 'kept'>;
+
+/** How many decorations are open: by the coins ever earned (they only ever grow), or kept from before V3.1. */
+export const decorOpen = (p: Decorated): number =>
+  Math.max(p.kept.decor, BALANCE.decorAt.filter((mark) => p.economy.coins >= mark).length);
+
 /** Coins needed for the next decoration, or null when all are open. */
-export function nextDecorAt(coins: number): number | null {
-  return BALANCE.decorAt.find((mark) => coins < mark) ?? null;
-}
+export const nextDecorAt = (p: Decorated): number | null => BALANCE.decorAt[decorOpen(p)] ?? null;
 
 /** Snacks still in the bag (earned minus fed). */
 export const snacksLeft = (p: Pick<Profile, 'economy' | 'friendFed'>) =>

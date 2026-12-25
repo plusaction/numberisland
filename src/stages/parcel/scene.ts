@@ -51,6 +51,8 @@ const ROW_B = 1.95;
 const ROW_LINE = 1.45;
 const ROW_ANS = 0.85;
 const ROW_MARK = 3.65;
+/** The sum on the shelf is printed straight on the wood, without plates: bigger digits in the same rows (V3.1 1.1). */
+const BOARD = { size: 1.08, badge: false, placeColors: false } as const;
 
 interface Pick {
   id: number;
@@ -177,7 +179,7 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
   let tintCol = -1;
   ORDER.forEach((d, k) => {
     const g = crate(0.62, 0.42, '#e8b07a', false);
-    const label = new NumberLabel(d, { size: 0.4, tint: placeTint(0), placeColors: false });
+    const label = new NumberLabel(d, { size: 0.47, tint: placeTint(0), placeColors: false });
     label.centreOn(0, 0.21, 0, 0.6);
     digitLabels.push(label);
     g.add(label);
@@ -235,12 +237,12 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
       const x = colX(p, i);
       const tint = placeTint(i);
       if (i < top) {
-        const l = new NumberLabel(digitAt(p.a, i), { size: 0.62, tint, placeColors: false });
+        const l = new NumberLabel(digitAt(p.a, i), { ...BOARD, tint });
         l.position.set(x, ROW_TOP, 0.12);
         content.add(l);
       }
       if (i < low) {
-        const l = new NumberLabel(digitAt(p.b, i), { size: 0.62, tint, placeColors: false });
+        const l = new NumberLabel(digitAt(p.b, i), { ...BOARD, tint });
         l.position.set(x, ROW_B, 0.12);
         content.add(l);
       }
@@ -251,7 +253,7 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
       const c = crate(0.78, 0.22, '#ffffff', true, tint);
       c.rotation.x = Math.PI / 2;
       g.add(c);
-      const label = new NumberLabel('', { size: 0.62, tint, placeColors: false });
+      const label = new NumberLabel('', { ...BOARD, size: 0.94, tint });
       label.position.set(0, 0, 0.3);
       g.add(label);
       const proxy = hitCylinder(0.45, 0.6, BOX_ID + i);
@@ -280,7 +282,7 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
       }
     }
     // the sign in front of the second row and the ribbon line under it
-    const sign = new NumberLabel(p.op === '+' ? '+' : '-', { size: 0.62, placeColors: true });
+    const sign = new NumberLabel(p.op === '+' ? '+' : '-', { ...BOARD, placeColors: true });
     sign.position.set(colX(p, p.cols - 1) - COL_W, ROW_B, 0.12);
     content.add(sign);
     const line = new Mesh(roundedBox(p.cols * COL_W + 0.9, 0.08, 0.06, 0.03), toyMaterial('#ff8fa3'));
