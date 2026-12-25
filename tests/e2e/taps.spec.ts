@@ -27,6 +27,10 @@ const STAGES = [
   'coins',
   'kangaroo',
   'parcel',
+  'octopus',
+  'shells',
+  'shoal',
+  'submarine',
 ] as const;
 
 interface StageHook {
@@ -51,6 +55,15 @@ async function signature(page: Page) {
     const { tick: _t, rng: _r, ...core } = (s.core ?? {}) as Record<string, unknown>;
     return JSON.stringify({ ...s, core, phaseLeft: 0 });
   });
+}
+
+/** Did the stage move on from `was`? Gives a slow frame (CPU-rendered, busy machine) time to take the press in. */
+async function changed(page: Page, was: string): Promise<boolean> {
+  for (let k = 0; k < 10; k++) {
+    if ((await signature(page)) !== was) return true;
+    await page.waitForTimeout(200);
+  }
+  return false;
 }
 
 /** Takes input now, or within a few seconds (a banner, a tutorial that started a beat late). */
@@ -83,7 +96,10 @@ async function enter(page: Page, id: string) {
   let calm = 0;
   for (let k = 0; k < 240 && calm < 2; k++) {
     const skip = page.getByTestId('skip-tutorial');
-    if (await skip.isVisible().catch(() => false)) await skip.click({ timeout: 2000 }).catch(() => {});
+    // a plain DOM click, not `skip.click()`: when the tutorial ends by itself in the middle of Playwright's
+    // click, its hit-target guard stays on the page and swallows every later press (1 run in 20)
+    if (await skip.isVisible().catch(() => false))
+      await skip.dispatchEvent('click', undefined, { timeout: 2000 }).catch(() => {});
     const ok = await page.evaluate(() => {
       const i = (
         globalThis as unknown as { __stage?: StageHook & { info(): { session?: string } } }
@@ -104,10 +120,19 @@ for (const id of STAGES) {
     await startFresh(page, url(info, '/?tier=low'));
     await throughPlacement(page);
     await enter(page, id);
-    const ids = await page.evaluate(() =>
-      (globalThis as unknown as { __stage: StageHook }).__stage.targets(),
-    );
+    const targets = () =>
+      page.evaluate(() => (globalThis as unknown as { __stage: StageHook }).__stage.targets());
+    let ids = await targets();
     expect(ids.length).toBeGreaterThan(0);
+    if (id === 'submarine') {
+      // a lamp takes the boat down for good: tap one for real, then try every key that comes up
+      const lamp = await spot(page, 1);
+      const was = await signature(page);
+      if (lamp) await page.mouse.click(lamp.x, lamp.y);
+      await expect.poll(() => signature(page)).not.toBe(was);
+      await expect.poll(async () => (await targets()).length, { timeout: 20_000 }).toBeGreaterThan(3);
+      ids = await targets();
+    }
     const dead: string[] = [];
     let tried = 0;
     let fingerShown = 0;
@@ -133,7 +158,7 @@ for (const id of STAGES) {
         }
       }
       tried++;
-      let same = (await signature(page)) === before;
+      let same = !(await changed(page, before));
       if (same) {
         // already chosen (parcel: the box the cursor is in) — choose another first, then this one again
         const other = ids.find((o) => Math.abs(o - tid) === 1) ?? ids.find((o) => o !== tid); // a sibling (next box)
@@ -144,7 +169,7 @@ for (const id of STAGES) {
           const mid = await signature(page);
           await page.mouse.click(at.x, at.y);
           await page.waitForTimeout(350);
-          same = (await signature(page)) === mid;
+          same = !(await changed(page, mid));
           kept = true; // two taps in: start the near-tap pass from a fresh round
         }
       }
@@ -177,6 +202,10 @@ for (const id of STAGES) {
     console.info(
       `[press:${id}:${info.project.name}] n ${ps.length} median ${ps.length ? (ps[Math.floor(ps.length / 2)] as number).toFixed(0) : '-'} ms max ${ps.length ? (ps[ps.length - 1] as number).toFixed(0) : '-'} ms`,
     );
+    // G2: the pressed toy answers the finger within 100 ms (these are a few ms even on this CPU renderer)
+    // (no sample is no proof: every stage's things must have been measured)
+    expect(ps.length, 'measured presses').toBeGreaterThan(0);
+    expect(ps[Math.floor(ps.length / 2)]).toBeLessThanOrEqual(100);
     // V2 2.1: a finger landing 20 px beside a target (on the side away from its neighbours) still presses it
     if (id === 'slime') return; // drag merges: no single-target taps
     if (kept) await enter(page, id); // fresh round, so every target can react again
@@ -210,3 +239,54 @@ for (const id of STAGES) {
     expect(missed, 'targets that did not react to a tap just beside them').toEqual([]);
   });
 }
+
+/** Race answers with keys on the screen (no 3D targets): the pressed key itself must sink under the pointer at once. */
+test('[G2] race: an answer key sinks within 100 ms of the press', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startFresh(page, url(info, '/?tier=low'));
+  await throughPlacement(page);
+  await enter(page, 'race');
+  const keys = page.locator('.choice-btn');
+  await expect(keys.first()).toBeVisible({ timeout: 60_000 });
+  await page.evaluate(() => {
+    const g = globalThis as unknown as { __sink: number[] };
+    g.__sink = [];
+    const look = (e: Element) => {
+      const c = getComputedStyle(e);
+      return `${c.transform}|${c.translate}|${c.scale}|${c.boxShadow}`;
+    };
+    addEventListener(
+      'pointerdown',
+      (ev) => {
+        const key = (ev.target as Element).closest('.choice-btn');
+        if (!key) return;
+        const was = look(key);
+        const t0 = performance.now();
+        const wait = () => {
+          if (look(key) !== was) g.__sink.push(performance.now() - t0);
+          else if (performance.now() - t0 < 3000) requestAnimationFrame(wait);
+        };
+        requestAnimationFrame(wait);
+      },
+      true,
+    );
+  });
+  const n = await keys.count();
+  for (let k = 0; k < Math.min(3, n); k++) {
+    const b = await keys.nth(k).boundingBox();
+    if (!b) continue;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.waitForTimeout(300); // the hover look settles first
+    await page.mouse.down();
+    await page.waitForTimeout(700);
+    // let go beside it: the press is measured, nothing is answered
+    await page.mouse.move(b.x + b.width / 2, b.y - 60);
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+  }
+  const sink = await page.evaluate(() => (globalThis as unknown as { __sink: number[] }).__sink);
+  const ps = sink.sort((a, b) => a - b);
+  console.info(`[press:race] n ${ps.length} median ${ps[Math.floor(ps.length / 2)]?.toFixed(0)} ms`);
+  expect(ps.length, 'measured presses').toBeGreaterThan(0);
+  expect(ps[Math.floor(ps.length / 2)]).toBeLessThanOrEqual(100);
+});

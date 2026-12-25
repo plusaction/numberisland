@@ -1,0 +1,23 @@
+[package]
+name = "toyphys"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Decorative physics + particles for the game, compiled to a small WebAssembly module (D94).
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rapier3d = { version = "=0.36.1", default-features = false, features = ["dim3", "f32", "alloc"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Rapier is most of the module: built for size. Our own water solver runs every frame: built for speed.
+[profile.release.package."*"]
+opt-level = "z"

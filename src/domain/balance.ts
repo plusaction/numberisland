@@ -7,7 +7,6 @@ export const BALANCE = {
     correct: 1,
     correctNoHint: 2,
     clearByStars: [10, 10, 20, 30] as const, // index = stars (0 → still 10 for finishing)
-    coopMultiplier: 1.5,
     oddFishBonus: 3,
     goldenFish: 2,
   },
@@ -21,11 +20,31 @@ export const BALANCE = {
     // the rainbow island's ten (V2 R5 / D81): a long tail so there is still something ahead after a month
     1300, 1800, 2500, 3400, 4500, 6000, 8000, 10500, 14000, 19000,
   ] as const,
-  eggs: { playsToHatch: 3 },
+  /**
+   * Monster dex (V3 3.1): a stage's three guests hatch after this many finished rounds of it (never closes).
+   * The next one waits as an egg that cracks a little more with every round (V3 3.4).
+   */
+  dex: { plays: [1, 3, 6] as const },
+  /** Keyrings (V3 3.2): the first `oneEach` open one per badge, the rest one per two badges; `slots` on the bag. */
+  keyrings: { oneEach: 20, slots: 6 },
+  /**
+   * Number tree (V3 3.3): right answers of a skill for its leaf / blossom / fruit; how many play days are kept for
+   * "last week's me"; the mastery that hung a fruit on the tree before answers were counted (migration only).
+   */
+  growth: { at: [1, 10, 30] as const, keepDays: 28, oldFruitMastery: 0.85 },
   trophies: { byStars: [1, 2, 3, 5] as const },
   // eight ranks of the first weeks, then six more for the long run (V2 R5 / D81); a rank is never lost
   ranks: [0, 10, 30, 60, 100, 160, 240, 350, 500, 700, 950, 1250, 1600, 2000] as const,
-  orbs: { festivalAt: 8 },
+  /**
+   * Orbs (= stars) that open an island's three festivals (V3 3.5). Two stars in every game (16 / 8) reach the
+   * second one everywhere; the third asks for a few three-star games, never for all of them. Design estimate.
+   */
+  orbs: {
+    festivalAt: { 1: [8, 14, 20], 2: [8, 14, 20], 3: [4, 7, 10], 4: [4, 7, 10] } as Record<
+      1 | 2 | 3 | 4,
+      readonly number[]
+    >,
+  },
   medals: { twoStarMaxHints: 2, threeStarMaxWrong: 1 },
   round: { puzzles: 8 },
   /**
@@ -71,6 +90,9 @@ export const BALANCE = {
     length: 12,
     turboEvery: 3,
     starCoin: 1,
+    /** V7: a coin at once for a dash, two for a bubble that is still whole at the finish line. */
+    dashGem: 1,
+    bubbleGem: 2,
     /** Cruising speed on a full tank (squares / s); the tank lasts `fuelSeconds` after a right answer. */
     cruise: 0.3,
     fuelSeconds: 6,
@@ -92,6 +114,8 @@ export const BALANCE = {
   recentAvoid: 10,
   /** A session never repeats a question (QUALITY96 E7); remembered keys per session. */
   sessionAvoid: 100,
+  /** Questions remembered from one round to the next (about two rounds; ① has only a few dozen in all). */
+  recentRounds: 16,
   /** Re-ask a missed concept with new numbers within this many questions (SPEC §9.6). */
   retryWithin: 3,
 } as const;

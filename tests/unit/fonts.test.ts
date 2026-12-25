@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GLYPHS } from '../../src/engine/numbers/atlas';
+import { ko } from '../../src/i18n/ko';
 
 const covered = new Set(JSON.parse(readFileSync('src/assets/fonts/glyphs.json', 'utf8')) as string);
 const shown = (c: string) =>
@@ -17,15 +18,25 @@ function files(dir: string): string[] {
 }
 
 describe('[S1] (원칙 P1·P4) 글꼴 서브셋', () => {
-  it('covers every non-emoji character in ko.ts', () => {
-    const text = readFileSync('src/i18n/ko.ts', 'utf8');
-    const missing = [...new Set(text)].filter((c) => shown(c) && !covered.has(c));
+  it('covers every non-emoji character of every string in ko.ts', () => {
+    const text: string[] = [];
+    const walk = (v: unknown): void => {
+      if (typeof v === 'string') text.push(v);
+      else if (typeof v === 'object' && v) for (const x of Object.values(v)) walk(x);
+    };
+    walk(ko);
+    expect(text.length).toBeGreaterThan(500);
+    const missing = [...new Set(text.join(''))].filter((c) => shown(c) && !covered.has(c));
     expect(missing, `run "pnpm fonts:subset" — missing: ${missing.join('')}`).toEqual([]);
   });
-  it('covers every character written anywhere in the source (components, symbols, data)', () => {
+  it('covers every character written in the code (components, symbols, data; comments are never shown)', () => {
     const missing = new Set<string>();
-    for (const f of files('src'))
-      for (const c of readFileSync(f, 'utf8')) if (shown(c) && !covered.has(c)) missing.add(c);
+    for (const f of files('src')) {
+      const code = readFileSync(f, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|\s)\/\/.*$/gm, '$1');
+      for (const c of code) if (shown(c) && !covered.has(c)) missing.add(c);
+    }
     expect([...missing], `run "pnpm fonts:subset" — missing: ${[...missing].join('')}`).toEqual([]);
   });
   it('3D number labels only use glyphs the digit atlas draws (others would show as "?")', () => {

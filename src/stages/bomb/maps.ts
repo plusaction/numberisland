@@ -21,6 +21,7 @@ import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
 import { cat } from '../../engine/life/critters';
 import { bob, critters, fall, flock, type Life, spin, sway } from '../../engine/life/life';
 import { PALETTE } from '../../engine/palette';
+import { floodPlayland } from '../../engine/scenery/playland';
 import { metalMaterial, toyMaterial, waterMaterial, woodMaterial } from '../../engine/tsl/materials';
 import type { Mood } from '../../engine/world';
 import type { GroundShape } from '../_shared/diorama';
@@ -164,6 +165,7 @@ export function dressBomb(map: number, root: Group, life: Life) {
       const sea = new Mesh(disc(30, 0.1, 64), waterMaterial('#0f6fae', '#47c6e8', 30));
       sea.position.y = -1.12;
       root.add(sea);
+      floodPlayland(root);
       const mast = new Group();
       // a shorter mast so the whole sail fits on screen; the sail billows from it (not a flat board)
       const pole = new Mesh(new CylinderGeometry(0.14, 0.18, 5.4, 12), woodMaterial('#a8744f'));
@@ -263,12 +265,12 @@ export function dressBomb(map: number, root: Group, life: Life) {
       bob(life, flames, 0.06, 6);
       sway(life, flames, 0.15, 5);
       const rug = new Mesh(disc(1.2, 0.04, 32), toyMaterial('#ff6f91', { finish: 'matte' }));
-      rug.scale.set(1.4, 1, 0.8);
-      add(rug, 4.3, 0.6, 2.6);
+      rug.scale.set(1.0, 1, 0.72);
+      add(rug, 4.1, 0.61, 2.3);
       critters(life, {
         make: () => cat(1.2),
         count: 1,
-        path: { kind: 'line', from: [4.3, 0.62, 2.6], to: [4.3, 0.62, 2.6] },
+        path: { kind: 'line', from: [4.1, 0.63, 2.3], to: [4.1, 0.63, 2.3] },
         speed: 0,
         gait: 'idle',
       });

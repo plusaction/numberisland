@@ -2,12 +2,14 @@
  * "괴물 친구" — the friendly jelly monster who greets the child on the first screens and reacts to
  * placement answers (jump + sparkles when right, a puzzled wobble when not — never scary, P2).
  */
-import { ConeGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
+import { ConeGeometry, Group, Mesh, TorusGeometry, Vector3 } from 'three/webgpu';
 
 const FORWARD = new Vector3(0, 0, 1);
 
 import { Spring } from '../../engine/fx/juice';
-import { ball, capsule } from '../../engine/geo/shapes';
+import { markStatic, mergeStatic } from '../../engine/geo/merge';
+import { ball } from '../../engine/geo/shapes';
+import { canLaugh } from '../../engine/life/eyes';
 import { PALETTE } from '../../engine/palette';
 import { jellyMaterial, toyMaterial } from '../../engine/tsl/materials';
 
@@ -39,6 +41,9 @@ export function createFriend(): Friend {
     o.quaternion.setFromUnitVectors(FORWARD, n);
   };
   const eyes: { group: Group; pupil: Mesh; shine: Mesh }[] = [];
+  const cheeks: Mesh[] = [];
+  const horns: Mesh[] = [];
+  const feet = new Group();
   for (const x of [-0.36, 0.36]) {
     const eye = new Group();
     const white = new Mesh(ball(0.17, 24), toyMaterial(PALETTE.white));
@@ -53,30 +58,40 @@ export function createFriend(): Friend {
     face.add(eye);
     eyes.push({ group: eye, pupil, shine });
     const cheek = new Mesh(ball(0.085, 12), toyMaterial('#ff9fb8', { finish: 'matte' }));
+    cheeks.push(cheek);
     cheek.scale.set(1, 0.6, 0.3);
     const cheekHold = new Group();
     cheekHold.add(cheek);
     onSurface(cheekHold, x * 1.45, -0.08, 0.01);
     face.add(cheekHold);
   }
-  const mouth = new Mesh(capsule(0.03, 0.12), toyMaterial(PALETTE.ink));
-  mouth.rotation.z = Math.PI / 2;
+  // a smile (the lower half of a ring), on every screen it shows up (P2)
+  const mouth = new Mesh(new TorusGeometry(0.085, 0.024, 8, 16, Math.PI), toyMaterial(PALETTE.ink));
+  mouth.rotation.z = Math.PI;
   const mouthHold = new Group();
   mouthHold.add(mouth);
-  onSurface(mouthHold, 0, -0.16, 0.0);
+  onSurface(mouthHold, 0, -0.1, 0.0);
   face.add(mouthHold);
   body.add(face);
+  canLaugh(face, { y: 0.12, z: 0.55, r: 0.1, gap: 0.2, mouthY: -0.03 });
   for (const x of [-0.3, 0.3]) {
     const horn = new Mesh(new ConeGeometry(0.09, 0.26, 16), toyMaterial(PALETTE.sun));
     horn.position.set(x, 0.58, 0.05);
     horn.rotation.z = -x * 0.8;
     horn.castShadow = true;
     body.add(horn);
+    horns.push(horn);
     const foot = new Mesh(ball(0.17, 16), toyMaterial('#7d5fd6'));
     foot.position.set(x * 0.9, 0.1, 0.18);
     foot.scale.set(1, 0.55, 1.2);
-    g.add(foot);
+    feet.add(foot);
   }
+  // the parts that never move on their own become one mesh per look (V3 1.4): cheeks, mouth and horns ride
+  // on the body, the feet on the ground — the eyes blink and the pupils look round, so they stay apart
+  for (const o of [mouth, ...cheeks, ...horns]) markStatic(o);
+  mergeStatic(body, { colors: true });
+  mergeStatic(markStatic(feet), { colors: true });
+  g.add(feet);
   g.add(body);
   const squash = new Spring(0, 170, 9);
   let jumpT = 1;
@@ -97,7 +112,9 @@ export function createFriend(): Friend {
       body.scale.set(1 - s * 0.12 - breathe, 0.88 + s * 0.16 + breathe, 1 - s * 0.12 - breathe);
       jumpT = Math.min(1, jumpT + dt * 1.6);
       shakeT = Math.min(1, shakeT + dt * 1.8);
-      body.position.y = 0.6 + (reduced ? 0 : Math.sin(jumpT * Math.PI) * 0.9);
+      const hop = reduced ? 0 : Math.sin(jumpT * Math.PI) * 0.9;
+      body.position.y = 0.6 + hop;
+      feet.position.y = hop * 0.9; // the feet leave the ground with it, dangling a little
       g.rotation.z = reduced ? 0 : Math.sin(shakeT * Math.PI * 4) * (1 - shakeT) * 0.25;
       // blinking (now and then, sometimes twice) and the pupils gliding toward what it looks at
       blinkIn -= dt;

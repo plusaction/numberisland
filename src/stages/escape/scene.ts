@@ -10,7 +10,9 @@
  */
 import { Color, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
 import { HitStop, Shake, Spring } from '../../engine/fx/juice';
+import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, disc, gemGeo, roundedBox, starGeo } from '../../engine/geo/shapes';
+import { duck } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { GEM_COLORS, PALETTE } from '../../engine/palette';
 import { metalMaterial, toyMaterial, woodMaterial } from '../../engine/tsl/materials';
@@ -209,7 +211,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   hallR.position.set(HALL_W / 2 + 0.12, 0.3 + HALL_H / 2, hallZ);
   const hallEnd = new Mesh(roundedBox(HALL_W + 0.5, HALL_H, 0.24, 0.06), hallWallMat());
   hallEnd.position.set(0, 0.3 + HALL_H / 2, farZ - 0.12);
-  hall.add(hallFloor, rug, hallL, hallR, hallEnd);
+  hall.add(...[hallFloor, rug, hallL, hallR, hallEnd].map(markStatic));
   // open-topped like the room itself (a roof would sit lower than the lintel and hide the passage when seen
   // from the room); little framed pictures between the lamps make it a lived-in hallway
   const artMats = ['#ffd6e7', '#d6ecff', '#e3ffd6'].map((c) => toyMaterial(c, { finish: 'matte' }));
@@ -222,7 +224,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         artMats[(i + (side > 0 ? 1 : 0)) % 3] as ReturnType<typeof toyMaterial>,
       );
       art.position.copy(fr.position).setX(side * (HALL_W / 2 - 0.05));
-      hall.add(fr, art);
+      hall.add(markStatic(fr), markStatic(art));
     }
   // wall lamps: dark until the door opens, then on one after another (nearest first)
   // bulbs: dull glass when off, unlit warm light when on (reads as glowing in every tier)
@@ -243,7 +245,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
       shade.position.set(side * (HALL_W / 2 - 0.26), 2.5, z);
       const bulb = new Mesh(ball(0.085, 12), lampOff);
       bulb.position.set(side * (HALL_W / 2 - 0.26), 2.42, z);
-      hall.add(plate, arm, shade, bulb);
+      hall.add(markStatic(plate), markStatic(arm), markStatic(shade), bulb);
       lamps.push(bulb);
     }
   // the friend's paw prints (they were carried this way), left–right along the rug
@@ -261,7 +263,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
     }
     paw.position.set(i % 2 ? 0.22 : -0.22, 0.35, WALL_Z - 0.9 - i * 0.62);
     paw.rotation.y = i % 2 ? -0.12 : 0.12;
-    hall.add(paw);
+    hall.add(markStatic(paw));
   }
   // far end: the next door, ajar and glowing, with a bouncing arrow over it
   const farFrame = new Mesh(roundedBox(1.9, 2.75, 0.2, 0.06), woodMaterial('#8a5a3c'));
@@ -284,7 +286,9 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   head.position.y = -0.08;
   arrow.add(shaft, head);
   arrow.position.set(0, 0.3 + 2.95, farZ + 0.3);
-  hall.add(farFrame, farGlow, arrow);
+  hall.add(markStatic(farFrame), farGlow, arrow);
+  // walls, rug, pictures, lamp brackets and paw prints never move: ~45 draws → ~8 (V3 1.6)
+  mergeStatic(hall, { colors: true });
   // the little guide star that zips ahead along the paw prints
   const guide = new Mesh(starGeo(0.18, 0.08), toyMaterial('#ffd23f', { rimStrength: 1 }));
   guide.visible = false;
@@ -333,7 +337,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   lock.position.set(DOOR_W / 2, 1.75, 0.2);
   lock.scale.setScalar(1.15);
   hinge.add(lock);
-  const body = new Mesh(roundedBox(2.0, 1.1, 0.34, 0.16), toyMaterial(PALETTE.sun));
+  const body = new Mesh(roundedBox(2.5, 1.1, 0.34, 0.16), toyMaterial(PALETTE.sun));
   body.castShadow = true;
   const shackle = new Mesh(new CylinderGeometry(0.07, 0.07, 0.55, 10), metalMaterial('#cfd6e4'));
   shackle.position.set(-0.55, 0.75, 0);
@@ -345,8 +349,9 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   const keys: { mesh: Mesh; label: NumberLabel; spring: Spring; shown: string }[] = [];
   const keyProxies: Mesh[] = [];
   for (let i = 0; i < KEYS; i++) {
-    const x = (i - 1) * 0.62;
-    const mesh = new Mesh(roundedBox(0.54, 0.6, 0.2, 0.1), keyMat);
+    // wide enough apart that two-digit numbers stay three numbers on a phone (V3 7.1: "435362")
+    const x = (i - 1) * 0.8;
+    const mesh = new Mesh(roundedBox(0.7, 0.6, 0.2, 0.1), keyMat);
     mesh.position.set(x, -0.02, 0.22);
     mesh.castShadow = true;
     const label = new NumberLabel('?', { size: 0.42, tint: '#9a93b0' });
@@ -372,6 +377,11 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   const hitStop = new HitStop();
   const shake = new Shake(!ctx.reducedMotion && ctx.shakeIntensity > 0);
   const lockShake = new Spring(0, 260, 9);
+  // a wrong key: a duck pops out of the top of the lock, quacks and goes back in (V3 7.3)
+  const quacker = duck(2.4);
+  quacker.visible = false;
+  lock.add(quacker);
+  let quackT = -1;
   let cursorId: number | null = null;
   let glowId: number | null = null;
   let t = 0;
@@ -439,7 +449,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
     if (th.clue !== null) {
       // the number itself flies up into the sentence (HUD); the thing keeps a little gold star
       const star = new NumberLabel('★', { size: 0.42, tint: '#f2b632' });
-      star.position.set(0, 1.25, 0);
+      star.position.set(0, 1.85, 0); // exactly where its "?" was: that spot is clear of the neighbours' badges
       v.group.add(star);
       v.star = star;
       audio.play('coin');
@@ -489,6 +499,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         audio.play('wrong.boing');
         audio.play('wrong.duck', { delay: 0.25 });
         lockShake.impulse(14);
+        quackT = 0;
         shake.add(0.3 * ctx.shakeIntensity);
         world.particles.emit('dust', tmp.set(0, 1.9, WALL_Z + 0.6), 18);
       }
@@ -511,7 +522,17 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         const s = (1 + k.spring.update(vdt) * 0.06) * (tried ? 0.86 : 1) * glowing * hover;
         k.mesh.scale.setScalar(s);
         k.label.scale.setScalar(s);
+        k.label.visible = state.phase !== 'open'; // the door turns with it: its numbers would show from behind
       });
+      if (quackT >= 0) {
+        quackT += dt;
+        const k = Math.min(1, quackT / 0.22) * Math.min(1, Math.max(0, (1.5 - quackT) / 0.25));
+        quacker.visible = quackT < 1.5;
+        quacker.position.set(0, 0.02 + k * 0.6, -0.02);
+        quacker.scale.setScalar(Math.max(0.01, k));
+        quacker.rotation.z = ctx.reducedMotion ? 0 : Math.sin(quackT * 16) * 0.22 * k;
+        if (quackT >= 1.5) quackT = -1;
+      }
       // lock rattle
       lock.position.x = DOOR_W / 2 + lockShake.update(vdt) * 0.03;
       lock.rotation.z = ctx.reducedMotion ? 0 : lockShake.value * 0.01;
@@ -562,6 +583,8 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         const lift = cursorId === id ? 0.12 + Math.sin(t * 6) * 0.05 : 0;
         v.group.position.y = 0.3 + lift;
         v.group.scale.set(1 - sp * 0.04, 1 + sp * 0.06, 1 - sp * 0.04);
+        // walking out: the "?" of things left closed would fly right past the eyes (V3 7.3)
+        if (state.phase === 'open') v.badge.visible = false;
         if (v.badge.visible)
           v.badge.position.y = 1.85 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 3 + id * 1.3)) * 0.18);
         if (glowId === id) {

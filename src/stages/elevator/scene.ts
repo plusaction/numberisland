@@ -16,6 +16,7 @@ import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
+import { cloudTop } from '../_shared/cloud-top';
 import {
   boxPoints,
   disposeTree,
@@ -87,9 +88,16 @@ export function createElevatorScene(
   const CAM_D = 12;
   stageCamera(world, CAM_D, CAM_H, 40, 1.6);
   const juice = juiceKit(ctx, world.camera);
-  const env = startStageMap(world, root, ctx, ELEVATOR_MOODS);
+  const env = startStageMap(world, root, ctx, ELEVATOR_MOODS, null, true);
   const look = ELEVATOR_LOOKS[env.map] as (typeof ELEVATOR_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
+  root.add(
+    cloudTop(look.shape, look.ground, 7, {
+      tier: world.tier,
+      seed: `elevator:${env.map}`,
+      still: ctx.reducedMotion,
+    }),
+  );
   dressElevator(env.map, root, env.life);
 
   // ── the tower: back wall, two side pillars, a glass shaft with floor bars sliding past
@@ -148,7 +156,7 @@ export function createElevatorScene(
   tubBody.position.y = 0.2;
   const foam = new Mesh(ball(0.2, 10), toyMaterial('#cfeeff', { finish: 'matte' }));
   foam.position.set(0.2, 0.42, 0);
-  const ducky = duck(1.2);
+  const ducky = duck(2);
   ducky.position.set(-0.1, 0.36, 0);
   tub.add(tubBody, foam, ducky);
   tub.visible = false;
@@ -157,7 +165,7 @@ export function createElevatorScene(
   displayPlate.position.set(0, 2.5, 0.35);
   car.add(displayPlate);
   const display = new NumberLabel(0, { size: 0.62, placeColors: true });
-  display.position.set(0, 2.52, 0.6);
+  display.centreOn(0, 2.5, 0.41, 0.25);
   car.add(display);
   const carSpring = new Spring(0, 220, 11);
   const hitStop = new HitStop();
@@ -169,7 +177,7 @@ export function createElevatorScene(
   const cloth = new Mesh(roundedBox(1.4, 0.6, 0.06, 0.06), toyMaterial('#ff8fa3'));
   cloth.position.set(0.72, 1.3, 0);
   const flagLabel = new NumberLabel(0, { size: 0.42, placeColors: true });
-  flagLabel.position.set(0.72, 1.32, 0.12);
+  flagLabel.centreOn(0.72, 1.3, 0, 0.2);
   flag.add(pole, cloth, flagLabel);
   root.add(flag);
 
@@ -224,20 +232,17 @@ export function createElevatorScene(
       const base = new Mesh(roundedBox(0.95, 0.24, 0.8, 0.12), toyMaterial(up ? UP : DOWN));
       base.position.y = 0.12;
       base.castShadow = true;
-      const arrow = new Mesh(new ConeGeometry(0.16, 0.22, 3), toyMaterial('#ffffff'));
-      arrow.rotation.x = up ? -Math.PI / 2 : Math.PI / 2;
-      arrow.position.set(0, 0.27, up ? -0.22 : 0.22);
-      g.add(base, arrow);
+      g.add(base);
       // one colour per key: the place it moves ("+10" all blue), not a two-colour "1 0" (V2 art review)
       const label = new NumberLabel(`${up ? '+' : '-'}${Math.abs(k.step)}`, {
-        size: 0.38,
+        size: Math.abs(k.step) >= 100 ? 0.38 : 0.47,
         tint: placeColor(Math.abs(k.step)),
         placeColors: false,
       });
-      label.position.set(0, 0.5, 0.12);
+      label.centreOn(0, 0.16, 0, 0.45);
       g.add(label);
-      const proxy = hitCylinder(0.5, 0.9, k.id);
-      proxy.position.y = 0.35;
+      const proxy = hitCylinder(0.5, 0.34, k.id); // low: a tall one hid the key behind it (+10 gave −10)
+      proxy.position.y = 0.17;
       g.add(proxy);
       proxies.push(proxy);
       const row = up ? 0 : 1;
@@ -247,7 +252,7 @@ export function createElevatorScene(
       keyViews.set(k.id, { id: k.id, group: g, label, pulse: 0 });
     });
     desk.scale.set(cols * 1.08 + 0.4, 1, 2.3);
-    bell.position.set((cols * 1.08) / 2 + 1.0, 0.05, 0);
+    bell.position.set((cols * 1.08) / 2 + 0.85, 0.05, 0);
     shown = p.start;
     display.set(p.start);
     flag.visible = !p.asksFloor;
@@ -262,7 +267,8 @@ export function createElevatorScene(
     tall = now;
     if (now) {
       tower.position.set(0, 0, -2.4);
-      panel.position.set(-0.5, 0, 2.6);
+      panel.position.set(-0.4, 0, 2.6);
+      panel.scale.setScalar(1.2); // the numbers grow on a phone: so do their keys
       flag.position.set(1.8, 0, -1.9);
       // the whole tower (roof too) under the goal bar, the keys above the big button (art review 3.4)
       fitCameraToPoints(
@@ -275,11 +281,21 @@ export function createElevatorScene(
         { top: 0.2, bottom: 0.26, side: 0.04 },
       );
     } else {
-      tower.position.set(-2.8, 0, -1.2);
-      panel.position.set(1.9, 0, 1.6);
-      flag.position.set(-0.8, 0, -0.4);
-      world.camera.position.set(0, CAM_H, CAM_D);
-      world.camera.lookAt(0, 1.6, 0);
+      tower.position.set(-3.7, 0, -1.2);
+      // big keys: small ones looked lost on the wide floor, and in a low window their numbers touched
+      panel.position.set(1.0, 0, 1.35);
+      panel.scale.setScalar((puzzleRef?.places.length ?? 2) > 2 ? 1.25 : 1.6);
+      flag.position.set(-1.7, 0, -0.4);
+      // the whole tower, roof too, left of the question bar (it was cut off at the top and half covered, V3 7.3)
+      fitCameraToPoints(
+        world,
+        [
+          ...boxPoints({ x: -5.1, y: 0, z: -1.7 }, { x: -2.3, y: SHAFT_H + 1.1, z: -0.6 }),
+          ...boxPoints({ x: -1.5, y: 0, z: 0.2 }, { x: 4.4, y: 0.9, z: 2.6 }),
+        ],
+        30,
+        { top: 0.115, bottom: 0.14, side: 0.03 },
+      );
     }
   };
 
@@ -337,7 +353,12 @@ export function createElevatorScene(
             0.3 + hop * 1.1,
           );
         }
-        tub.position.set(0, 0.1, 0.25);
+        // the bath slides right out of the doors, the duck stands up in it and flaps (V3 7.3)
+        const out = Math.min(1, Math.max(0, (e - 0.25) / 0.35)) * Math.min(1, Math.max(0, (end - e) / 0.3));
+        tub.position.set(0, 0.1, 0.25 + out * 1.0);
+        tub.scale.setScalar(1 + out * 0.55);
+        ducky.position.y = 0.36 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(e * 9)) * 0.22 * out);
+        ducky.rotation.z = ctx.reducedMotion ? 0 : Math.sin(e * 18) * 0.25 * out;
       } else {
         bear.visible = false;
         tub.visible = false;

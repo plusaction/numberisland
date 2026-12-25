@@ -10,9 +10,10 @@
  */
 
 import { BALANCE } from '../../domain/balance';
-import { levelSpec } from '../../domain/curriculum/curriculum';
+import { levelSpec, termRank } from '../../domain/curriculum/curriculum';
 import { DEFAULT_SETTINGS, isAllowed } from '../../domain/edu/adaptive';
 import { generateQuestion } from '../../domain/edu/generate';
+import { gradeOneThree } from '../../domain/edu/steps';
 import type { Op, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
@@ -151,9 +152,11 @@ export function shownNumbers(room: Room, found: readonly number[]): (number | nu
 function bossQuestion(core: RoundCore, rng: Rng, avoid: readonly string[]): Question | null {
   const settings = { ...DEFAULT_SETTINGS, term: core.term };
   if (!isAllowed(levelSpec('A6'), settings)) return null;
+  const grade1 = termRank(core.term) < termRank('2-1');
   for (let i = 0; i < 120; i++) {
     const q = generateQuestion({ level: 'A6', skill: 'THREE_TERM', rng, avoid });
-    if (q.form === 'EXPR' && q.operands.length === 3 && preferEscape(q)) return q;
+    if (q.form === 'EXPR' && q.operands.length === 3 && preferEscape(q) && (!grade1 || gradeOneThree(q)))
+      return q;
   }
   return null;
 }

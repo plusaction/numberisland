@@ -6,6 +6,7 @@
  */
 
 import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
+import { bakeParts } from '../../engine/geo/merge';
 import { ball, ring } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { toyMaterial } from '../../engine/tsl/materials';
@@ -45,8 +46,9 @@ function hiveModel() {
   door.scale.set(1, 0.8, 0.4);
   door.position.set(0, 0.62, 1.25);
   g.add(door);
+  bakeParts(g); // four tiers + door: 5 draws → 1
   const label = new NumberLabel('', { size: 0.9, placeColors: true });
-  label.position.set(0, 1.85, 1.3);
+  label.centreOn(0, 1.6, 0, 1.8);
   g.add(label);
   return { g, label };
 }
@@ -60,11 +62,11 @@ function flowerModel(color: string, value: number) {
   leaf.position.set(0.2, 0.35, 0);
   leaf.rotation.z = 0.5;
   g.add(stem, leaf);
+  bakeParts(g);
   // the head tilts toward the child; its petals open wider when the bee visits
   const head = new Group();
   head.position.y = 1.05;
   head.rotation.x = 0.9;
-  const petals: Mesh[] = [];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const p = new Mesh(ball(0.3, 12), toyMaterial(color));
@@ -73,21 +75,21 @@ function flowerModel(color: string, value: number) {
     p.rotation.y = -a;
     p.castShadow = true;
     head.add(p);
-    petals.push(p);
   }
   const mid = new Mesh(ball(0.3, 14), toyMaterial('#fff2b0'));
   mid.scale.set(1, 0.45, 1);
   head.add(mid);
+  bakeParts(head); // six petals + middle open together (the head scales): 7 draws → 1
   g.add(head);
   const label = new NumberLabel(value, { size: 0.62, placeColors: true });
-  label.position.set(0, 1.45, 0.45);
+  label.centreOn(0, 1.05, 0, 0.6);
   g.add(label);
   const halo = new Mesh(ring(0.75, 0.05), toyMaterial('#ffffff'));
   halo.rotation.x = -Math.PI / 2;
   halo.position.y = 0.04;
   halo.visible = false;
   g.add(halo);
-  return { g, head, petals, label, halo };
+  return { g, head, label, halo };
 }
 
 function beeModel() {
@@ -117,6 +119,9 @@ function beeModel() {
   g.add(body, stripe(-0.06), stripe(0.14), ...wings, eye(-0.1), eye(0.1));
   return { g, wings };
 }
+
+/** Seconds the last flower breathes in before it sneezes (a wrong sum). */
+const SNEEZE = 0.45;
 
 interface FlowerView {
   id: number;
@@ -155,6 +160,7 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
   let lastPhase = 'play';
   let tall = false;
   let boost = 1;
+  let sneezed = true;
   const beePos = new Vector3(HIVE.x + 1.6, 2.6, HIVE.z + 0.8);
   const beeWant = new Vector3();
   const tmp = new Vector3();
@@ -169,7 +175,8 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
       return out.set((k - (m - 1) / 2) * 2.3, 0, row === 0 ? 0.2 : 2.5);
     }
     const u = n === 1 ? 0 : i / (n - 1) - 0.5;
-    return out.set(u * 9.2, 0, 1.4 - Math.cos(u * Math.PI) * 1.2 + 0.6);
+    // the outer ones stand further back: the help card after a miss has the corner in front (V3 7.3)
+    return out.set(u * 9.2, 0, 0.85 + Math.cos(u * Math.PI) ** 4 * 0.95);
   };
   const layout = () => {
     const n = flowers.size;
@@ -221,7 +228,7 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
     applyBoost();
   };
 
-  const juice = juiceKit(ctx, world.camera);
+  const juice = juiceKit(ctx, world.camera, { squash: [bee.g] });
 
   return {
     sync(state, prev, dt) {
@@ -245,7 +252,11 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
           celebrate(world, tmp, state.core.streak, false);
           world.particles.emit('droplet', tmp, 24);
         } else if (phase === 'buzz') {
-          audio.play('wrong.boing');
+          // the flower breathes in… and sneezes the bee away in a cloud of pollen (V3 7.3)
+          audio.play('slide', { pitch: 1.5 });
+          audio.play('wrong.pfft', { delay: SNEEZE });
+          audio.play('wrong.boing', { delay: SNEEZE + 0.1 });
+          sneezed = false;
         }
         lastPhase = phase;
       }
@@ -260,11 +271,25 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
         beeWant.y += 1.25;
         beeWant.z += 0.1;
       }
+      const nose = phase === 'buzz' ? lastF : undefined;
+      if (nose) {
+        nose.g.getWorldPosition(tmp);
+        if (e < SNEEZE) beeWant.set(tmp.x, tmp.y + 1.5, tmp.z + 0.1);
+        else if (!sneezed) {
+          sneezed = true;
+          tmp.y += 1.1;
+          world.particles.emit('sparkle', tmp, 40);
+          world.particles.emit('dust', tmp, 24);
+        }
+      }
       const k = Math.min(1, dt * (ctx.reducedMotion ? 20 : 5));
       beePos.lerp(beeWant, k);
       bee.g.position.copy(beePos);
       bee.g.position.y += ctx.reducedMotion ? 0 : Math.sin(t * 7) * 0.06;
       bee.g.rotation.y = beeWant.x < beePos.x - 0.05 ? Math.PI : 0;
+      // tumbling head over heels on the way home
+      const roll = nose && e >= SNEEZE && !ctx.reducedMotion ? Math.min(1, (e - SNEEZE) / 0.8) : 0;
+      bee.g.rotation.z = roll > 0 && roll < 1 ? roll * Math.PI * 4 : 0;
       const flap = ctx.reducedMotion ? 0 : Math.sin(t * 50) * 0.6;
       for (const w of bee.wings) w.rotation.x = flap * Math.sign(w.position.z);
       // the hive glows a little brighter while the honey comes home
@@ -278,7 +303,14 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
         const lift = cursorId === f.id ? 0.15 : 0;
         f.g.position.set(f.home.x, f.home.y + lift, f.home.z);
         f.g.rotation.z = shake + (ctx.reducedMotion ? 0 : Math.sin(t * 1.3 + f.id) * 0.03);
-        f.head.scale.setScalar(1 + f.open * 0.25);
+        // breathing in for the sneeze, then a snap back
+        const puff =
+          nose === f && !ctx.reducedMotion
+            ? e < SNEEZE
+              ? (e / SNEEZE) * 0.4
+              : -0.3 * Math.max(0, 1 - (e - SNEEZE) * 4)
+            : 0;
+        f.head.scale.setScalar(1 + f.open * 0.25 + puff);
         f.halo.visible = on;
         const glow = glowId === f.id && phase === 'play' ? 1 + Math.abs(Math.sin(t * 4)) * 0.1 : 1;
         f.g.scale.setScalar((cursorId === f.id ? 1.06 : 1) * glow);

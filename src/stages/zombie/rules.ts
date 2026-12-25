@@ -39,7 +39,7 @@ export const HAND = 4;
 export const LANES = 3;
 export const WAVE_TICKS = 100;
 export const HIT_TICKS = 34;
-export const NOPE_TICKS = 30;
+export const NOPE_TICKS = 45;
 export const POP_TICKS = 85;
 export const KNOCK_TICKS = 70;
 /** Where a startled zombie lands after bumping the door (0 = gate, 1 = door). */
@@ -87,6 +87,8 @@ export interface ZombieState {
   /** The card in flight is for the little one. */
   hitMini: boolean;
   miniPopped: number;
+  /** A card was just refused: its reason stays up until the next press (D118). */
+  refused: boolean;
   phase: ZombiePhase;
   phaseLeft: number;
 }
@@ -250,6 +252,7 @@ export function initZombie(
     aim: 0,
     hitMini: false,
     miniPopped: 0,
+    refused: false,
     phase: 'wave',
     phaseLeft: WAVE_TICKS,
   });
@@ -277,6 +280,7 @@ export function stepZombie(state: ZombieState, input: InputFrame<ZombieAction>):
     if (!z) continue;
     if (a.t === 'hint' && (s.phase === 'play' || s.phase === 'wave')) s = { ...s, core: takeHint(s.core) };
     if (s.phase !== 'play') continue;
+    if (a.t !== 'hint' && s.refused) s = { ...s, refused: false };
     if (a.t === 'retry' && s.core.puzzleHints >= 4) {
       const core = sameKindQuestion(s.core, preferZombie);
       const q = core.asked?.question;
@@ -302,7 +306,7 @@ export function stepZombie(state: ZombieState, input: InputFrame<ZombieAction>):
       const to = s.mini.value + delta;
       if (to < 0 || to > 9) {
         // the little balloon refuses it: a bounce, not a wrong answer
-        s = { ...s, slot: a.id, eq: null, phase: 'nope', phaseLeft: NOPE_TICKS };
+        s = { ...s, slot: a.id, eq: null, refused: true, phase: 'nope', phaseLeft: NOPE_TICKS };
       } else {
         s = {
           ...s,
@@ -327,6 +331,7 @@ export function stepZombie(state: ZombieState, input: InputFrame<ZombieAction>):
           core: recordAttempt(s.core, false, Math.abs(delta)),
           slot: a.id,
           eq: null,
+          refused: true,
           phase: 'nope',
           phaseLeft: NOPE_TICKS,
         };
@@ -352,6 +357,7 @@ export function stepZombie(state: ZombieState, input: InputFrame<ZombieAction>):
         ...s,
         zombie: { ...z, walk: 1 },
         knocks: s.knocks + 1,
+        refused: false,
         phase: 'knock',
         phaseLeft: KNOCK_TICKS,
       };
@@ -359,7 +365,11 @@ export function stepZombie(state: ZombieState, input: InputFrame<ZombieAction>):
     // the little one toddles too; at the door it simply turns for home
     if (s.mini) {
       const mw = s.mini.walk + BALANCE.zombie.miniWalkPerSecond / 60;
-      s = mw >= 1 ? { ...s, mini: null, aim: 0 } : { ...s, mini: { ...s.mini, walk: mw } };
+      // (a reason about its balloon leaves with it)
+      s =
+        mw >= 1
+          ? { ...s, mini: null, aim: 0, refused: s.refused && s.aim === 0 }
+          : { ...s, mini: { ...s.mini, walk: mw } };
     }
   }
   if (s.phase === 'play') return s;
@@ -432,7 +442,9 @@ export const zombieRules: StageRules<ZombieState, ZombieAction> = {
     const highlights = [...r.highlights];
     if (s.bossDown) highlights.push('zombieBoss');
     if (s.miniPopped > 0) highlights.push('zombieMini');
-    if (s.knocks === 0 && s.popped >= s.core.puzzles) highlights.push('zombieNoKnock');
+    // id kept for saved badges; since v3 it is "every card fit" — no clock in it (A6: a door knock was
+    // slow time pressure, so the badge and the 3rd map's mission no longer care how long a turn took)
+    if (s.core.wrong === 0 && s.popped >= s.core.puzzles) highlights.push('zombieNoKnock');
     return { ...r, highlights };
   },
 };

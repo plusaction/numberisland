@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors, openGrownUp, startFresh, throughPlacement, url } from './helpers';
+import {
+  collectErrors,
+  openGrownUp,
+  openTreasure,
+  showCeremony,
+  skipTrip,
+  startFresh,
+  throughPlacement,
+  url,
+} from './helpers';
 
 test('[G7] hub: 8 portals selectable by keyboard, info card + medals, intro and back', async ({
   page,
@@ -16,7 +25,10 @@ test('[G7] hub: 8 portals selectable by keyboard, info card + medals, intro and 
   }
   expect(seen.size).toBe(8);
   await expect(card.getByRole('img', { name: /별 0개/ })).toBeVisible();
+  await openTreasure(page);
   await expect(page.getByTestId('next-reward')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('open-treasure')).toBeFocused();
   // every stage is built now: each one offers its start key (no "준비 중" left)
   await page
     .getByRole('button', { name: '좀비 숫자 막기', exact: true })
@@ -130,7 +142,7 @@ test('[G7] dragging the island turns it and settles on the portal now in front; 
   const vp = page.viewportSize() ?? { width: 1280, height: 800 };
   const y = vp.height * 0.3;
   // a tap on empty sea keeps the selection
-  await page.mouse.click(vp.width * 0.04, vp.height * 0.5);
+  await page.mouse.click(vp.width * 0.04, vp.height * 0.92);
   await expect(card).toHaveAttribute('data-stage', before ?? '');
   // drag a third of the screen to the right
   await page.mouse.move(vp.width * 0.3, y);
@@ -153,13 +165,17 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
   await expect(page.getByTestId('hub')).toBeVisible();
-  // three badge slots per stage, none owned yet
-  await expect(page.locator('[data-testid=badges] > li')).toHaveCount(3);
-  await expect(page.locator('[data-testid=badges] > li[data-owned=true]')).toHaveCount(0);
-  // no snack: feeding changes nothing
+  // no snack: no key to feed with
   const feed = page.getByTestId('feed');
-  await feed.click();
-  await expect(feed).toHaveAttribute('data-fed', '0');
+  await expect(feed).toHaveCount(0);
+  /** Undefined for a moment right after a reload (the store is not there yet). */
+  const fed = () =>
+    page.evaluate(() => {
+      const w = globalThis as unknown as {
+        __store?: { getState(): { profile?: { friendFed: number } } };
+      };
+      return w.__store?.getState().profile?.friendFed;
+    });
   // give two snacks and a badge the way a finished round would
   await page.evaluate(() => {
     const st = (
@@ -170,11 +186,12 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
     const p = st.profile as unknown as { economy: { snacks: number }; badges: string[] };
     st.setProfile({ ...p, economy: { ...p.economy, snacks: 2 }, badges: ['bomb.noHint'] });
   });
+  await expect(feed).toHaveAttribute('data-snacks', '2');
   await feed.click();
+  await expect(feed).toHaveAttribute('data-snacks', '1');
   await feed.click();
-  await feed.click();
-  await expect(feed).toHaveAttribute('data-fed', '2');
-  await expect(feed).toHaveAttribute('data-snacks', '0');
+  await expect(feed).toHaveCount(0);
+  expect(await fed()).toBe(2);
   // today's adventure points at a stage; pressing it selects that stage
   const daily = page.getByTestId('daily');
   await expect(daily).toHaveAttribute('data-done', '0');
@@ -186,6 +203,9 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
       .getState()
       .select('bomb'),
   );
+  // three badge slots per stage on the getting-ready card, one of them won
+  await page.getByTestId('start').click();
+  await expect(page.locator('[data-testid=badges] > li')).toHaveCount(3);
   await expect(page.locator('[data-testid=badges] > li[data-owned=true]')).toHaveCount(1);
   // fed count survives a reload (wait for the write itself, not a guessed delay: software GL is slow here)
   await expect
@@ -207,7 +227,7 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
     )
     .toBe(2);
   await page.reload();
-  await expect(page.getByTestId('feed')).toHaveAttribute('data-fed', '2', { timeout: 30_000 });
+  await expect.poll(fed, { timeout: 30_000 }).toBe(2);
 });
 
 test('[P4] save file: download, open it back after changes, and undo the swap (nothing is lost)', async ({
@@ -255,12 +275,13 @@ test('[P4] save file: download, open it back after changes, and undo the swap (n
   expect(errors).toEqual([]);
 });
 
-test('[D61] one number step for all stages: pick ③ on the island, it is saved, and a stage asks two-digit pairs', async ({
+test('[D61] one number step for all stages: pick ③ before a game, it is saved, and a stage asks two-digit pairs', async ({
   page,
 }, info) => {
   const errors = await collectErrors(page);
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
+  await page.getByTestId('start').click();
   const picker = page.getByTestId('number-step');
   // the default is ①
   await expect(picker).toHaveAttribute('data-step', '1');
@@ -294,8 +315,7 @@ test('[D61] one number step for all stages: pick ③ on the island, it is saved,
     )
     .toBe(3);
   await page.reload();
-  await expect(page.getByTestId('number-step')).toHaveAttribute('data-step', '3', { timeout: 30_000 });
-  await page.getByTestId('open-settings').click();
+  await page.getByTestId('open-settings').click({ timeout: 30_000 });
   await expect(page.getByTestId('settings').getByTestId('number-step')).toHaveAttribute('data-step', '3');
   await page.keyboard.press('Escape');
   // a stage now asks two-digit with two-digit
@@ -345,16 +365,16 @@ test('[D62] five maps per stage: only the first is open, its mission opens the n
     };
   };
   await page.evaluate(() => (globalThis as unknown as St).__store.getState().select('fishing'));
+  await page.getByTestId('start').click();
   const maps = page.getByTestId('maps');
   await expect(maps).toHaveAttribute('data-open', '1');
   await expect(page.getByTestId('map-0')).toBeEnabled();
   await expect(page.getByTestId('map-1')).toBeDisabled();
   await expect(page.getByTestId('map-caption')).toContainText('해님 연못');
   // play map 1 through (its mission: finish a round)
-  await page.evaluate(() => (globalThis as unknown as St).__store.getState().go('intro'));
+  await expect(page.getByTestId('map-caption')).toContainText('한 판 끝내기');
   await page.getByTestId('go').click();
   await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', 'fishing', { timeout: 60_000 });
-  await expect(page.getByTestId('map-chip')).toContainText('한 판 끝내기');
   await page
     .getByTestId('skip-tutorial')
     .click({ timeout: 20_000 })
@@ -370,13 +390,13 @@ test('[D62] five maps per stage: only the first is open, its mission opens the n
     await page.waitForTimeout(400);
   }
   await expect(page.getByTestId('result')).toBeVisible({ timeout: 120_000 });
-  await expect(page.getByTestId('map-mission')).toHaveAttribute('data-met', '1');
   await expect(page.getByTestId('map-mission')).toContainText('굽이 강가');
   await expect
     .poll(() => page.evaluate(() => (globalThis as unknown as St).__store.getState().profile.maps.fishing))
     .toBe(2);
   // back on the island: map 2 is open and chosen by default
   await page.getByTestId('to-hub').click();
+  await page.getByTestId('start').click();
   await expect(page.getByTestId('maps')).toHaveAttribute('data-open', '2');
   await expect(page.getByTestId('maps')).toHaveAttribute('data-map', '1');
   await page.getByTestId('map-0').click();
@@ -416,7 +436,7 @@ test('[D64] the boat: locked until each of the 8 games is played once, then it s
   await expect(page.getByTestId('boat-ready')).toBeVisible();
   await page.getByTestId('boat-go').click();
   await expect(page.getByTestId('boat-trip')).toBeVisible();
-  await page.getByTestId('boat-skip').click();
+  await skipTrip(page);
   await expect
     .poll(() => page.evaluate(() => (globalThis as unknown as St).__store.getState().selected))
     .toBe('frog');
@@ -433,7 +453,8 @@ test('[D64] the boat: locked until each of the 8 games is played once, then it s
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'frog');
   // and back home again
   await page.getByTestId('boat').click();
-  await page.getByTestId('boat-skip').click();
+  await page.getByTestId('sail-1').click();
+  await skipTrip(page);
   await expect
     .poll(() => page.evaluate(() => (globalThis as unknown as St).__store.getState().selected))
     .toBe('bomb');
@@ -456,8 +477,28 @@ test('[D66] the grown-up switch "모든 섬 열기" opens the boat at once, with
   await expect(boat).toHaveAttribute('data-open', 'true', { timeout: 20_000 });
   await expect(page.getByTestId('boat-ready')).toBeVisible({ timeout: 20_000 });
   await page.getByTestId('boat-go').click();
-  await page.getByTestId('boat-skip').click();
+  await skipTrip(page);
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'frog', { timeout: 30_000 });
+  // three islands to sail to from here (D102): one key, then "where to?"; Esc closes it, the choice sails
+  await page.getByTestId('boat').click();
+  await expect(page.getByTestId('where-to').getByRole('button')).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('where-to')).toHaveCount(0);
+  await expect(page.getByTestId('boat')).toBeFocused();
+  await page.getByTestId('boat').click();
+  await page.getByTestId('sail-3').click();
+  await skipTrip(page);
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'elevator', { timeout: 30_000 });
+  // [V3 5.1] from the cloud city down to the coral village: its card, the submarine, and the hub opens there again
+  await expect(page.getByTestId('boat-ready')).toHaveAttribute('data-to', '4');
+  await page.getByTestId('boat-go').click();
+  await expect(page.locator('.boat-trip-dive')).toBeVisible();
+  await skipTrip(page);
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'octopus', { timeout: 30_000 });
+  await expect(page.getByTestId('boat-ready')).toHaveCount(0);
+  await page.waitForTimeout(1200); // the save is written after a short pause
+  await page.reload();
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'octopus', { timeout: 60_000 });
 });
 
 test('[V2 6.1-6.4] grown-up menu: a 3-second hold opens it, report + notebook work, nothing earned changes', async ({
@@ -575,9 +616,444 @@ test('[V2 R2] three hard rounds → "한 단계 쉽게?" offer; yes lowers the s
   await page.getByTestId('step-down-yes').click();
   await expect(page.getByTestId('step-down')).toHaveCount(0);
   expect(await step()).toBe(2);
-  await expect(page.getByTestId('number-step')).toHaveAttribute('data-step', '2');
   // step ① has nothing easier: no offer
   await offer(1);
   await expect(page.getByTestId('step-down')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('[P1] 괴물 도감: 72 cards by island, met ones in colour, a silhouette tells the rounds left; 놀러 가기 picks the stage', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  // a child who has finished 3 rounds of the bomb game and 1 of fishing: bomb.0, bomb.1, fishing.0 are met
+  await page.evaluate(() => {
+    const st = (
+      globalThis as unknown as {
+        __store: {
+          getState(): {
+            profile: Record<string, unknown> & { stageStats: Record<string, object> };
+            setProfile(p: unknown): void;
+          };
+        };
+      }
+    ).__store.getState();
+    const p = st.profile;
+    st.setProfile({
+      ...p,
+      stageStats: {
+        ...p.stageStats,
+        bomb: { ...p.stageStats.bomb, plays: 3 },
+        fishing: { ...p.stageStats.fishing, plays: 1 },
+      },
+    });
+  });
+  await openTreasure(page);
+  await expect(page.getByTestId('open-dex')).toContainText('3/72');
+  await page.getByTestId('open-dex').click();
+  const dex = page.getByTestId('dex');
+  await expect(dex).toHaveAttribute('data-met', '3', { timeout: 30_000 });
+  await expect(dex.getByTestId('dex-card')).toHaveCount(72);
+  await expect(dex.locator('[data-testid=dex-card][data-open]')).toHaveCount(3);
+  for (const id of ['bomb.0', 'bomb.1', 'fishing.0'])
+    await expect(dex.locator(`[data-id="${id}"]`)).toHaveAttribute('data-open', 'true');
+  // the third bomb guest: met after 6 rounds → 3 more
+  await dex.locator('[data-id="bomb.2"]').click();
+  await expect(page.getByTestId('dex-detail')).toContainText('3판 더 하면 만나요');
+  await expect(page.getByTestId('dex-detail')).toContainText('폭탄 해체반');
+  // a met guest says hello by name
+  await dex.locator('[data-id="fishing.0"]').click();
+  await expect(page.getByTestId('dex-detail')).toContainText('안녕! 나는 뻐끔이');
+  await page.getByTestId('dex-go').click();
+  await expect(dex).toHaveCount(0);
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'fishing');
+  expect(errors).toEqual([]);
+});
+
+test('[P1] 🎒 keyrings come from badges, hang on the bag (six at most) and stay after a reload', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  await openTreasure(page);
+  await expect(page.getByTestId('open-bag')).toContainText('0/40');
+  await page.evaluate(() => {
+    const st = (
+      globalThis as unknown as {
+        __store: { getState(): { profile: Record<string, unknown>; setProfile(p: unknown): void } };
+      }
+    ).__store.getState();
+    const badges = ['frog', 'scale', 'fruit'].flatMap((s) =>
+      ['noHint', 'perfect', 'special'].map((k) => `${s}.${k}`),
+    );
+    st.setProfile({ ...st.profile, badges });
+  });
+  await expect(page.getByTestId('open-bag')).toContainText('9/40');
+  await page.getByTestId('open-bag').click();
+  const bag = page.getByTestId('bag');
+  const card = (id: string) => bag.locator(`[data-testid=bag-card][data-id="${id}"]`);
+  const say = page.getByTestId('bag-say');
+  await expect(bag.getByTestId('bag-card')).toHaveCount(40);
+  await expect(bag.locator('[data-testid=bag-card][data-open]')).toHaveCount(9);
+  for (const id of ['shape.0', 'fruit.0', 'num.0', 'gem.0', 'shape.1', 'fruit.1']) await card(id).click();
+  await expect(bag).toHaveAttribute('data-worn', '6');
+  // a seventh does not fit; one still to come says how many badges are left; neither changes the bag
+  await card('num.1').click();
+  await expect(say).toHaveText('가방이 꽉 찼어요');
+  await card('gem.2').click();
+  await expect(say).toContainText('배지 3개 더');
+  await expect(bag).toHaveAttribute('data-worn', '6');
+  // off from the bag itself, then another one on with the keyboard
+  await bag.locator('[data-testid=bag-slot][data-id="num.0"]').click();
+  await expect(bag).toHaveAttribute('data-worn', '5');
+  await expect(card('num.0')).toHaveAttribute('data-open', 'true');
+  await card('num.1').focus();
+  await page.keyboard.press('Enter');
+  await expect(card('num.1')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(bag).toHaveCount(0);
+  await expect(page.getByTestId('open-bag')).toBeFocused();
+  // the save has landed in IndexedDB → the same six hang there after a reload
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const db: IDBDatabase = await new Promise((r) => {
+            const q = indexedDB.open('numberisland');
+            q.onsuccess = () => r(q.result);
+          });
+          const all: { keyringsOn: string[] }[] = await new Promise((r) => {
+            const t = db.transaction('profiles').objectStore('profiles').getAll();
+            t.onsuccess = () => r(t.result);
+          });
+          db.close();
+          return all[0]?.keyringsOn.join();
+        }),
+      { timeout: 30_000 },
+    )
+    .toContain('num.1');
+  await page.reload();
+  await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+  await openTreasure(page);
+  await page.getByTestId('open-bag').click();
+  await expect(bag).toHaveAttribute('data-owned', '9');
+  await expect(bag).toHaveAttribute('data-worn', '6');
+  await expect(card('num.1')).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('[A2] 🌳 the number tree grows by right answers, opens by key and by tapping it, and compares with last week’s me only', async ({
+  page,
+}, info) => {
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  const key = page.getByTestId('open-tree');
+  await openTreasure(page);
+  await expect(key).toHaveAttribute('data-growth', /^0+$/);
+  await key.click();
+  const tree = page.getByTestId('tree');
+  const spot = (id: string) => tree.locator(`[data-testid=tree-spot][data-skill="${id}"]`);
+  // nothing yet: every branch is a bud, no last week, and no word about it
+  await expect(tree.locator('[data-testid=tree-spot]:not([data-stage="0"])')).toHaveCount(0);
+  await expect(tree.locator('.week-last')).toHaveCount(0);
+  await expect(page.getByTestId('week-say')).toHaveText('한 문제만 맞혀도 자라요');
+  await page.keyboard.press('Escape');
+  await expect(key).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('treasure')).toHaveCount(0);
+
+  type S = { getState(): { profile: Record<string, unknown>; setProfile(p: unknown): void } };
+  /** Right answers `now` this week and `last` last week (local days), and a few grown skills. */
+  const week = (now: number, last: number) =>
+    page.evaluate(
+      ([now, last]) => {
+        const day = (back: number) => {
+          const d = new Date();
+          d.setDate(d.getDate() - back);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        };
+        const sinceMonday = (new Date().getDay() + 6) % 7;
+        const st = (window as unknown as { __store: S }).__store.getState();
+        const grown = { ...(st.profile.grown as object), ADD_CARRY: 14, ADD_NOCARRY: 30, SUB_NOBORROW: 1 };
+        const rightDays = [
+          { d: day(sinceMonday + 7), n: last },
+          { d: day(0), n: now },
+        ];
+        st.setProfile({ ...st.profile, grown, rightDays });
+      },
+      [now, last] as const,
+    );
+  await week(9, 12);
+  // the tree on the island itself opens it too
+  await page
+    .getByRole('button', { name: '숫자 낚시', exact: true })
+    .evaluate((el) => (el as HTMLButtonElement).click());
+  await expect(async () => {
+    const at = await page.evaluate(() => {
+      type Cam = { matrixWorldInverse: { elements: number[] }; projectionMatrix: { elements: number[] } };
+      const cam = (window as unknown as { __world: { camera: Cam } }).__world.camera;
+      const mul = (e: number[], v: number[]) =>
+        [0, 1, 2, 3].map((r) => [0, 1, 2, 3].reduce((s, c) => s + (e[c * 4 + r] ?? 0) * (v[c] ?? 0), 0));
+      const [x = 0, y = 0, , w = 1] = mul(
+        cam.projectionMatrix.elements,
+        mul(cam.matrixWorldInverse.elements, [0, 2.4, 0, 1]),
+      );
+      return { x: ((x / w + 1) / 2) * innerWidth, y: ((1 - y / w) / 2) * innerHeight };
+    });
+    await page.mouse.click(at.x, at.y);
+    await expect(tree).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 30_000 });
+  await expect(spot('ADD_NOCARRY')).toHaveAttribute('data-stage', '3');
+  await expect(spot('ADD_CARRY')).toHaveAttribute('data-stage', '2');
+  await expect(spot('SUB_NOBORROW')).toHaveAttribute('data-stage', '1');
+  await spot('ADD_CARRY').click();
+  await expect(page.getByTestId('tree-say')).toContainText('14번 맞혔어요');
+  await expect(page.getByTestId('tree-say')).toContainText('16번 더 맞히면 열매');
+  // fewer than last week: only what was done, no shortfall
+  await expect(page.getByTestId('week-say')).toHaveText('이번 주 9문제 해냈어!');
+  await page.getByTestId('tree-close').click();
+  await week(15, 12);
+  await openTreasure(page);
+  await key.press('Enter');
+  await expect(page.getByTestId('week-say')).toHaveText('지난주보다 3문제 더!');
+  await expect(page.getByTestId('tree-week')).toHaveAttribute('data-last', '12');
+  await page.keyboard.press('Escape');
+
+  // saved: still there after a reload
+  const saved = () =>
+    page.evaluate(async () => {
+      const open = indexedDB.open('numberisland');
+      const db: IDBDatabase = await new Promise((r) => {
+        open.onsuccess = () => r(open.result);
+      });
+      const all: { grown: Record<string, number> }[] = await new Promise((r) => {
+        const q = db.transaction('profiles').objectStore('profiles').getAll();
+        q.onsuccess = () => r(q.result);
+      });
+      db.close();
+      return all[0]?.grown.ADD_CARRY;
+    });
+  await expect.poll(saved).toBe(14);
+  await page.reload();
+  await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+  await openTreasure(page);
+  await expect(key).toHaveAttribute('data-growth', /3/);
+  expect(errors).toEqual([]);
+});
+
+interface HubState {
+  profile: { maps: Record<string, number> };
+  setProfile(p: object): void;
+}
+
+test('[A5] 🎁 tomorrow’s map: told today, open on a later day however late, kept after a reload', async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000);
+  await startFresh(page, url(info, '/?tier=low'));
+  await throughPlacement(page);
+  await openTreasure(page);
+  await expect(page.getByTestId('tomorrow')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('egg')).toContainText('1판 더');
+  /** Promise pizza's second map on the day `ago` days back, with today's play time used up or not. */
+  const promise = (ago: number, playedMs: number) =>
+    page.evaluate(
+      ([ago, playedMs]) => {
+        const st = (globalThis as unknown as { __store: { getState(): HubState } }).__store.getState();
+        const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000 - ago * 86_400_000);
+        st.setProfile({
+          ...st.profile,
+          gift: { day: local.toISOString().slice(0, 10), stage: 'pizza', map: 1 },
+          dailyPlayMs: { date: new Date().toISOString().slice(0, 10), ms: playedMs },
+        });
+      },
+      [ago, playedMs] as const,
+    );
+  /** The profile on disk (a reload right after a change must not race the save on a busy machine). */
+  const saved = () =>
+    page.evaluate(
+      () =>
+        new Promise<{ gift: { day: string } | null; maps: Record<string, number>; ms: number }>((ok, no) => {
+          const open = indexedDB.open('numberisland');
+          open.onerror = () => no(open.error);
+          open.onsuccess = () => {
+            const all = open.result.transaction('profiles').objectStore('profiles').getAll();
+            all.onsuccess = () => {
+              const p = all.result[0];
+              open.result.close();
+              ok({ gift: p.gift, maps: p.maps, ms: p.dailyPlayMs.ms });
+            };
+          };
+        }),
+    );
+  await promise(0, 9_000_000);
+  await openTreasure(page);
+  await expect(page.getByTestId('tomorrow')).toContainText('내일');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('gift-open')).toHaveCount(0);
+  await expect.poll(async () => (await saved()).ms).toBe(9_000_000);
+  // the day's play time is used up: the rest card says what comes tomorrow
+  await page.reload();
+  await expect(page.getByTestId('rest-tomorrow')).toContainText('내일은', { timeout: 30_000 });
+  await page.getByTestId('rest-ok').click();
+  await expect(page.getByTestId('gift-open')).toHaveCount(0);
+  // nine days later it is still there
+  await promise(9, 0);
+  await expect.poll(async () => (await saved()).ms, { timeout: 20_000 }).toBe(0);
+  await page.reload();
+  await expect(page.getByTestId('gift-open')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('gift-go').click();
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'pizza');
+  await page.getByTestId('start').click();
+  await expect(page.getByTestId('maps')).toHaveAttribute('data-open', '2');
+  await expect(page.getByTestId('maps')).toHaveAttribute('data-map', '1');
+  await expect.poll(async () => (await saved()).maps.pizza).toBe(2);
+  await page.reload();
+  await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('gift-open')).toHaveCount(0);
+  const kept = await page.evaluate(
+    () =>
+      (globalThis as unknown as { __store: { getState(): HubState } }).__store.getState().profile.maps.pizza,
+  );
+  expect(kept).toBe(2);
+});
+
+test('[P6] 🎆 number festival: enough orbs open it, the island wears the season, and it stays after a reload', async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000);
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/?tier=low'));
+  await throughPlacement(page);
+  await expect(page.getByTestId('festival-ready')).toHaveCount(0);
+  await openTreasure(page);
+  await expect(page.getByTestId('open-festival')).toContainText('구슬 0/8');
+  await page.keyboard.press('Escape');
+  /** The first `n` games of the island have three stars. */
+  const stars = (n: number) =>
+    page.evaluate((n) => {
+      const st = (globalThis as unknown as { __store: { getState(): FestState } }).__store.getState();
+      const stats = { ...st.profile.stageStats };
+      for (const s of ['bomb', 'zombie', 'fishing', 'slime', 'escape'].slice(0, n))
+        stats[s] = { ...(stats[s] as object), stars: 3, plays: 1 };
+      st.setProfile({ ...st.profile, stageStats: stats });
+    }, n);
+  await stars(3); // nine orbs: past the first mark
+  await expect(page.getByTestId('festival-ready')).toContainText('꽃잎 축제');
+  await page.getByTestId('festival-start').click();
+  await expect(page.getByTestId('festival-ready')).toHaveCount(0);
+  const names = () =>
+    page.evaluate(() => {
+      const found: string[] = [];
+      (
+        globalThis as unknown as { __world: { scene: { traverse(f: (o: { name: string }) => void): void } } }
+      ).__world.scene.traverse((o) => {
+        if (o.name.startsWith('season-')) found.push(o.name);
+      });
+      return found.join();
+    });
+  await expect.poll(names, { timeout: 20_000 }).toBe('season-spring');
+  // the sheet: this one can be taken off and put on again, the next one says how many orbs are left
+  await openTreasure(page);
+  await page.getByTestId('open-festival').click();
+  const sheet = page.getByTestId('festival');
+  await expect(sheet).toHaveAttribute('data-worn', 'spring');
+  await expect(page.getByTestId('season-autumn')).toContainText('구슬 5개 더');
+  // a locked one does nothing (forced: Playwright would wait for it to become enabled)
+  await page.getByTestId('season-autumn').click({ force: true });
+  await expect(sheet).toHaveAttribute('data-worn', 'spring');
+  await page.getByTestId('season-spring').click();
+  await expect(sheet).toHaveAttribute('data-worn', '');
+  await expect.poll(names, { timeout: 20_000 }).toBe('');
+  await page.getByTestId('season-spring').press('Enter');
+  await expect(sheet).toHaveAttribute('data-worn', 'spring');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('open-festival')).toBeFocused();
+  await page.keyboard.press('Escape');
+  // "나중에" is not the end: the waiting festival can be opened from the sheet too
+  await stars(5);
+  await page.getByTestId('festival-ready').getByRole('button').nth(1).click();
+  await openTreasure(page);
+  await page.getByTestId('open-festival').click();
+  await page.getByTestId('season-autumn').click();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(names, { timeout: 20_000 }).toBe('season-autumn');
+  // saved: the island still wears it after a reload, and the festival does not ask again
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const open = indexedDB.open('numberisland');
+        const db: IDBDatabase = await new Promise((r) => {
+          open.onsuccess = () => r(open.result);
+        });
+        const all: { festivals: Record<number, { worn: number }> }[] = await new Promise((r) => {
+          const q = db.transaction('profiles').objectStore('profiles').getAll();
+          q.onsuccess = () => r(q.result);
+        });
+        db.close();
+        return all[0]?.festivals[1]?.worn;
+      }),
+    )
+    .toBe(2);
+  await page.reload();
+  await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(names, { timeout: 30_000 }).toBe('season-autumn');
+  await expect(page.getByTestId('festival-ready')).toHaveCount(0);
+  expect(errors.filter((e) => !/Device Lost|Instance|popErrorScope|\[render\]|experimental/.test(e))).toEqual(
+    [],
+  );
+});
+
+test('[A3] a big moment is skipped by any key, a click or its button, and the key does not press what comes next', async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000);
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/?tier=low'));
+  await throughPlacement(page);
+  const moment = page.getByTestId('ceremony');
+  await showCeremony(page, 'record');
+  await expect(moment).toContainText('신기록');
+  await page.waitForTimeout(450);
+  await page.keyboard.press('Enter');
+  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  // Enter ended the moment only: the card is there, "again" is ready but was not pressed
+  await expect(page.getByTestId('result')).toBeVisible();
+  await expect(page.getByTestId('again')).toBeFocused();
+  await page.getByTestId('to-hub').click();
+  await showCeremony(page, 'course');
+  await expect(moment).toContainText('새 코스');
+  await page.waitForTimeout(450);
+  await page.getByTestId('ceremony-skip').click();
+  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  await page.getByTestId('to-hub').click();
+  await showCeremony(page, 'evolve');
+  await expect(moment).toContainText('친구가 자랐어요');
+  await page.waitForTimeout(450);
+  await page.keyboard.press('ArrowRight');
+  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'fishing');
+  // reduced motion: the same moment, standing still
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await showCeremony(page, 'first');
+  await expect(moment).toHaveAttribute('data-still', 'true');
+  await expect(moment).toContainText('첫 성공');
+  expect(await moment.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 8000 });
+  expect(errors.filter((e) => !/Device Lost|Instance|popErrorScope|\[render\]|experimental/.test(e))).toEqual(
+    [],
+  );
+});
+
+interface FestState {
+  profile: { stageStats: Record<string, unknown> };
+  setProfile(p: object): void;
+}

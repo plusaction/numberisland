@@ -7,7 +7,7 @@
 
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, RingGeometry, Vector3 } from 'three/webgpu';
 import { ball, roundedBox } from '../../engine/geo/shapes';
-import { cat } from '../../engine/life/critters';
+import { sittingCat } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial, woodMaterial } from '../../engine/tsl/materials';
@@ -148,9 +148,9 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
 
   // the cat customer with a basket
   const cust = CUSTOMER.clone();
-  const customer = cat(1.5);
+  const customer = sittingCat(1.5);
   customer.position.copy(cust);
-  customer.rotation.y = 1.1;
+  customer.rotation.y = 0.55;
   root.add(customer);
   // the cat's reactions (D65): hearts float up when it gets its fruit; a puzzled "?" over its head on a miss
   const hearts: Group[] = [];
@@ -190,7 +190,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
 
   const tagsG = new Group();
   root.add(tagsG);
-  const tags = new Map<number, { g: Group; label: NumberLabel; home: Vector3 }>();
+  const tags = new Map<number, { g: Group; board: Group; label: NumberLabel; home: Vector3 }>();
   const proxies: Mesh[] = [];
   let puzzleRef: FruitPuzzle | null = null;
   let cursorId: number | null = null;
@@ -224,14 +224,14 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
       stick.position.y = 0.25;
       back.castShadow = true;
       const label = new NumberLabel(tg.value, { size: 0.56, placeColors: true, badge: false });
-      label.position.set(0, 1.02, 0.4);
+      label.centreOn(0, 0.9, 0, 0.35); // the middle of the board
       const proxy = hitCylinder(0.65, 1.4, tg.id);
       proxy.position.y = 0.6;
       g.add(board, stick, label, proxy);
       const home = new Vector3((i - (n - 1) / 2) * tagGap - 0.8, 0, TAG_Z);
       g.position.copy(home);
       tagsG.add(g);
-      tags.set(tg.id, { g, label, home });
+      tags.set(tg.id, { g, board, label, home });
       proxies.push(proxy);
     });
   };
@@ -263,14 +263,13 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     root.traverse((o) => {
       if (o instanceof NumberLabel && o !== puzzled) o.scale.setScalar(boost);
     });
-    // bigger tag numbers stand in front of the board, never sunk into it (this used to run once, before
-    // any tag existed, so it never moved them — D67)
-    for (const tg of tags.values()) tg.label.position.set(0, 1.02 + (boost - 1) * 0.12, 0.4);
     const n = tags.size;
     let i = 0;
     for (const tg of tags.values()) {
       tg.home.x = (i++ - (n - 1) / 2) * tagGap - 0.8;
-      tg.g.scale.setScalar(tagGap > 1.6 ? 1.3 : 1);
+      tg.g.scale.setScalar(tagGap > 1.6 ? 1.55 : 1);
+      // a phone looks down steeply: the board leans further back there, or it would look like a thin strip
+      tg.board.rotation.x = tagGap > 1.6 ? -0.95 : -0.42;
     }
   };
   const fitCamera = () => {
@@ -280,7 +279,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     const tall = world.camera.aspect < 0.8;
     cust.copy(tall ? CUSTOMER_TALL : CUSTOMER);
     customer.position.copy(cust);
-    customer.rotation.y = tall ? 0.5 : 1.1;
+    customer.rotation.y = tall ? 0.15 : 0.55;
     fitCameraToPoints(
       world,
       [
@@ -301,7 +300,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     applyBoost();
   };
 
-  const juice = juiceKit(ctx, world.camera);
+  const juice = juiceKit(ctx, world.camera, { squash: [customer] });
 
   return {
     sync(state, prev, dt) {
@@ -428,7 +427,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
       // sold: a happy wiggle-dance and three hearts drifting up; packed a crate of ten: a little clap-hop
       const dance = state.phase === 'sold' && !ctx.reducedMotion;
       customer.rotation.y =
-        (world.camera.aspect < 0.8 ? 0.5 : 1.1) + (dance ? Math.sin(f * Math.PI * 6) * 0.35 : 0);
+        (world.camera.aspect < 0.8 ? 0.15 : 0.55) + (dance ? Math.sin(f * Math.PI * 6) * 0.35 : 0);
       if (state.phase === 'packing' && !ctx.reducedMotion)
         customer.position.y += Math.abs(Math.sin(f * Math.PI * 2)) * 0.15;
       hearts.forEach((h, k) => {

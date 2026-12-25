@@ -2,6 +2,7 @@
  * Grown-up report + wrong-answer notebook (V2 6.2/6.3) — pure reads of the saved answer history.
  * Nothing here changes a profile; the notebook only hides a question once it was answered right again.
  */
+import { dayKey } from '../day';
 import type { AnswerLog } from '../profile';
 import type { SkillId } from './types';
 
@@ -29,10 +30,14 @@ export interface LearningReport {
 }
 
 const DAY = 86_400_000;
-const dayOf = (iso: string) => iso.slice(0, 10);
 
 /** Skills by how often they came up (most first), the last 7 days (oldest first), the 3 most frequent slips. */
-export function learningReport(history: readonly AnswerLog[], nowIso: string): LearningReport {
+export function learningReport(
+  history: readonly AnswerLog[],
+  nowIso: string,
+  tzOffsetMin: number,
+): LearningReport {
+  const dayOf = (iso: string) => dayKey(iso, tzOffsetMin);
   const bySkill = new Map<SkillId, { n: number; correct: number }>();
   const tags = new Map<string, number>();
   let correct = 0;
@@ -79,13 +84,14 @@ export interface NoteQuestion {
 }
 
 /**
- * Read `${level}:${skill}|${form}|operands|ops|missing|…` (see `mathKey`). Only plain expressions and
- * fill-the-box questions can be asked again away from their stage; anything else returns null.
+ * Read `${level}:${skill}|${form}|operands|ops|missing|…` (see `mathKey`). Only plain expressions, story
+ * sums (asked again as the bare sum) and fill-the-box questions can be asked again away from their stage; anything else returns null.
  */
 export function parseQid(qid: string): Omit<NoteQuestion, 'answer' | 'given'> | null {
   const body = qid.slice(qid.indexOf(':') + 1);
-  const [, form, nums, signs, miss] = body.split('|');
-  if ((form !== 'EXPR' && form !== 'MISSING') || !nums || signs === undefined) return null;
+  const [, form, nums, signs, miss, , word] = body.split('|');
+  const story = form === 'WORD' && word !== 'GROUPS'; // so many bags of so many: not a sum to write out
+  if ((form !== 'EXPR' && form !== 'MISSING' && !story) || !nums || signs === undefined) return null;
   const operands = nums.split(',').map(Number);
   const ops = [...signs].map((c) => (c === '+' ? '+' : '-')) as ('+' | '-')[];
   if (operands.some((n) => !Number.isInteger(n) || n < 0) || ops.length !== operands.length - 1) return null;

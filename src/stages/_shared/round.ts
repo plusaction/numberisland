@@ -37,7 +37,12 @@ import {
 import type { LevelId, Question, SkillId } from '../../domain/edu/types';
 import { createRng, type Rng, type RngState } from '../../domain/rng/rng';
 import { coinsForAnswer, starsFor } from '../../domain/scoring/medals';
-import type { AnswerRecord, RoundResult, StageId } from '../../domain/stage/types';
+import {
+  type AnswerRecord,
+  type RoundResult,
+  type StageId,
+  THREE_TERM_STAGES,
+} from '../../domain/stage/types';
 
 export interface RoundOptions {
   puzzles?: number;
@@ -57,6 +62,8 @@ export interface RoundOptions {
    * adaptive-level path (kept for replays and tests).
    */
   step?: NumberStep;
+  /** Questions of the last rounds of this game, not to be asked again right away (V3 7.3). */
+  recent?: readonly string[];
 }
 
 export interface RoundCore {
@@ -102,7 +109,10 @@ export function initRound(
     stage,
     tick: 0,
     rng: rng.state(),
-    session: createSession({ ...adaptive, level: adaptive.level ?? start }),
+    session: {
+      ...createSession({ ...adaptive, level: adaptive.level ?? start }),
+      recentKeys: (opts.recent ?? []).slice(-BALANCE.recentRounds),
+    },
     shift: opts.step ? stepShift(opts.step) : (opts.shift ?? 0),
     term: opts.term ?? DEFAULT_SETTINGS.term,
     easyStep: !opts.step && opts.shift === -1 ? (opts.easyStep ?? 0) : 0,
@@ -127,6 +137,10 @@ export function initRound(
   };
 }
 
+/** The term shapes sentences of three numbers: everywhere at step ①, at every step in the three-number stages. */
+const shapeTerm = (core: Pick<RoundCore, 'stage'> & Partial<Pick<RoundCore, 'term' | 'step'>>) =>
+  THREE_TERM_STAGES.includes(core.stage) || core.step === 1 ? core.term : undefined;
+
 function emptyAdaptive(start: LevelId): AdaptiveState {
   return createAdaptiveState(start);
 }
@@ -137,6 +151,21 @@ export function withRng<T>(core: RoundCore, fn: (rng: Rng) => T): { core: RoundC
   const value = fn(rng);
   return { core: { ...core, rng: rng.state() }, value };
 }
+
+/**
+ * `withRng` for a change of the whole core: the random numbers it used stay used. (V3 7.3: the old state came back,
+ * so the next question was drawn from the very same numbers — one round in four asked the same thing twice running.)
+ */
+function advanceRng(core: RoundCore, fn: (rng: Rng) => RoundCore): RoundCore {
+  const r = withRng(core, fn);
+  return { ...r.value, rng: r.core.rng };
+}
+
+/** The question really asked is the one not to ask again (not the engine's first idea, which a stage may drop). */
+const remember = (session: SessionState, before: readonly string[], q: Question): SessionState => ({
+  ...session,
+  recentKeys: [...before, q.key].slice(-BALANCE.sessionAvoid),
+});
 
 /** Is a level usable for a stage that needs these skills, and within the child's school term? */
 function levelFits(level: LevelId, usable: readonly SkillId[], term: TermSetting): boolean {
@@ -193,8 +222,9 @@ export function stepQuestion(
   keep?: (q: Question) => boolean,
 ): Question {
   const src = step >= 4 ? sourcesForTerm(STEP_SOURCES[step], core.term) : STEP_SOURCES[step];
+  const term = shapeTerm({ ...core, step });
   const ok = (q: Question) =>
-    usable.includes(q.skill) && fitsStep(q, step) && (!prefer || prefer(q)) && (!keep || keep(q));
+    usable.includes(q.skill) && fitsStep(q, step, term) && (!prefer || prefer(q)) && (!keep || keep(q));
   // V2 R2: two first-try misses in a row → the gentlest question of the same step (smallest numbers)
   if ((core.missRun ?? 0) >= BALANCE.adapt.gentleAfterMisses) {
     const soft = gentleQuestion(src.easy, step, rng, avoid, usable, ok);
@@ -281,18 +311,19 @@ export function nextStageQuestion(
   /** A stage's own question source (e.g. the bomb's easy ladder); null falls back to the adaptive pick. */
   custom?: (rng: Rng, avoid: readonly string[]) => Question | null,
 ): RoundCore {
-  return withRng(core, (rng) => {
+  const before = core.session.recentKeys;
+  return advanceRng(core, (rng) => {
     const r = nextQuestion(core.session, rng, core.day);
     let { question } = r.asked;
     const pick = r.asked.pick;
-    const own0 = custom?.(rng, r.session.recentKeys) ?? null;
+    const own0 = custom?.(rng, before) ?? null;
     // a stage's own question still has to have the island step's shape
-    const own = own0 && core.step && !fitsStep(own0, core.step) ? null : own0;
+    const own = own0 && core.step && !fitsStep(own0, core.step, shapeTerm(core)) ? null : own0;
     if (!own && core.step) {
-      const q = stepQuestion(core, core.step, rng, r.session.recentKeys, usable, pick.skill, prefer);
+      const q = stepQuestion(core, core.step, rng, before, usable, pick.skill, prefer);
       return {
         ...core,
-        session: r.session,
+        session: remember(r.session, before, q),
         asked: { question: q, pick: { ...pick, skill: q.skill } },
         puzzleHints: 0,
         hintCarry: 0,
@@ -303,7 +334,7 @@ export function nextStageQuestion(
     if (own) {
       return {
         ...core,
-        session: r.session,
+        session: remember(r.session, before, own),
         asked: { question: own, pick: { ...pick, skill: own.skill } },
         puzzleHints: 0,
         hintCarry: 0,
@@ -329,7 +360,7 @@ export function nextStageQuestion(
         const lvSkills = lv === level ? order : levelSpec(lv).skills.filter((sk) => usable.includes(sk));
         for (const skill of lvSkills) {
           for (let i = 0; i < 25 && !found; i++) {
-            const cand = generateQuestion({ level: lv, skill, rng, avoid: r.session.recentKeys });
+            const cand = generateQuestion({ level: lv, skill, rng, avoid: before });
             if (fits(cand)) found = cand;
           }
           if (found) break;
@@ -341,14 +372,14 @@ export function nextStageQuestion(
     }
     return {
       ...core,
-      session: r.session,
+      session: remember(r.session, before, question),
       asked: { question, pick: { ...pick, skill: question.skill } },
       puzzleHints: 0,
       hintCarry: 0,
       puzzleWrong: 0,
       puzzleStart: core.tick,
     };
-  }).value;
+  });
 }
 
 /** Record a puzzle attempt. Wrong attempts never cost anything (P2); only the first try counts for mastery. */
@@ -495,21 +526,20 @@ export function sameKindQuestion(
   prefer?: (q: Question) => boolean,
   /** Pair-finding puzzles whose kind fixes the answer (e.g. "make 10"): new parts are enough. */
   sameAnswerOk = false,
+  /** A stage's own question source (the same one it gives `nextStageQuestion`). */
+  custom?: (rng: Rng, avoid: readonly string[]) => Question | null,
 ): RoundCore {
   const asked = core.asked;
   if (!asked) return core;
   const old = asked.question;
-  return withRng(core, (rng) => {
+  return advanceRng(core, (rng) => {
     let q = old;
     for (let i = 0; i < 200; i++) {
-      const cand = generateQuestion({
-        level: old.level,
-        skill: old.skill,
-        rng,
-        avoid: [...core.session.recentKeys, old.key],
-        forceSkill: true,
-      });
-      if (core.step && !fitsStep(cand, core.step)) continue;
+      const avoid = [...core.session.recentKeys, old.key];
+      const cand =
+        custom?.(rng, avoid) ??
+        generateQuestion({ level: old.level, skill: old.skill, rng, avoid, forceSkill: true });
+      if (core.step && !fitsStep(cand, core.step, shapeTerm(core))) continue;
       const sameShape =
         cand.form === old.form &&
         cand.missingIndex === old.missingIndex &&
@@ -528,10 +558,10 @@ export function sameKindQuestion(
     return {
       ...core,
       asked: { ...asked, question: q },
-      session: { ...core.session, recentKeys: [...core.session.recentKeys, q.key] },
+      session: remember(core.session, core.session.recentKeys, q),
       // the new puzzle starts with a fresh hint ladder (no glowing answer); spent hints carry over
       hintCarry: core.hintCarry + core.puzzleHints,
       puzzleHints: 0,
     };
-  }).value;
+  });
 }

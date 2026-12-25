@@ -26,17 +26,21 @@ export function koreanVoice(
 
 /**
  * What is actually said for a line shown on screen: pictures (emoji) are dropped — a voice would read
- * "🐙 젤리 문어" as "문어 젤리 문어" — and number sentences are spoken as words ("12 − 7 = 5" → "12 빼기 7 은 5").
+ * "🐙 젤리 문어" as "문어 젤리 문어" — and number sentences are spoken as words ("12 − 7 = 5" → "12 빼기 7은 5").
  */
 export function speechText(text: string): string {
-  return text
-    .replace(/\p{Extended_Pictographic}|\u{FE0F}|\u{200D}/gu, ' ')
-    .replace(/(\d)\s*[−-]\s*(?=\d|\?|□)/g, '$1 빼기 ')
-    .replace(/(\d)\s*\+\s*(?=\d|\?|□)/g, '$1 더하기 ')
-    .replace(/\s*=\s*/g, ' 은 ')
-    .replace(/[?□]\s*(?=은|빼기|더하기)/g, '어떤 수 ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (
+    text
+      .replace(/\p{Extended_Pictographic}|\u{FE0F}|\u{200D}/gu, ' ')
+      .replace(/(\d)\s*[−-]\s*(?=\d|\?|□)/g, '$1 빼기 ')
+      .replace(/(\d)\s*\+\s*(?=\d|\?|□)/g, '$1 더하기 ')
+      // the particle follows the way the last digit is said: 삼은 · 칠은 · 십은, but 이는 · 사는 · 오는 · 구는
+      .replace(/(\d)\s*=\s*/g, (_, d: string) => `${d}${'2459'.includes(d) ? '는' : '은'} `)
+      .replace(/[?□]\s*=\s*/g, '어떤 수는 ')
+      .replace(/[?□]\s*(?=빼기|더하기)/g, '어떤 수 ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }
 
 /** Stop any line being read (leaving a screen must not leave the voice talking). */

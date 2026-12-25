@@ -15,6 +15,7 @@ import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
+import { cloudTop } from '../_shared/cloud-top';
 import {
   boxPoints,
   disposeTree,
@@ -28,7 +29,7 @@ import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
-import { dressParcel, PARCEL_LOOKS, PARCEL_MOODS } from './maps';
+import { dressParcel, PARCEL_LOOKS, PARCEL_MOODS, PARCEL_WATER } from './maps';
 import {
   actionFor,
   BOX_ID,
@@ -37,6 +38,7 @@ import {
   digitCount,
   ERASE_ID,
   MARK_ID,
+  OOPS_TICKS,
   type ParcelAction,
   type ParcelPuzzle,
   type ParcelState,
@@ -95,9 +97,17 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
   const CAM_D = 11.4;
   stageCamera(world, CAM_D, CAM_H, 40, 1.2);
   const juice = juiceKit(ctx, world.camera);
-  const env = startStageMap(world, root, ctx, PARCEL_MOODS);
+  const env = startStageMap(world, root, ctx, PARCEL_MOODS, null, true);
   const look = PARCEL_LOOKS[env.map] as (typeof PARCEL_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
+  root.add(
+    cloudTop(look.shape, look.ground, 7, {
+      tier: world.tier,
+      seed: `parcel:${env.map}`,
+      still: ctx.reducedMotion,
+      avoid: PARCEL_WATER[env.map] ?? [],
+    }),
+  );
   dressParcel(env.map, root, env.life);
 
   // ── the slanted shelf: everything on it lives in its plane (x right, y up the slope)
@@ -139,6 +149,11 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
   van.rotation.y = -0.5;
   root.add(van);
   const vanSpring = new Spring(0, 220, 9);
+  // a wrong answer: a parcel jumps out of the van's roof, turns over and lands on it like a hat (V3 7.3)
+  const jump = crate(0.62, 0.5, '#ffd84d', false);
+  jump.visible = false;
+  jump.castShadow = true;
+  van.add(jump);
 
   // ── digit parcels and the take-out crate in front
   const keys = new Group();
@@ -163,7 +178,7 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
   ORDER.forEach((d, k) => {
     const g = crate(0.62, 0.42, '#e8b07a', false);
     const label = new NumberLabel(d, { size: 0.4, tint: placeTint(0), placeColors: false });
-    label.position.set(0, 0.7, 0);
+    label.centreOn(0, 0.21, 0, 0.6);
     digitLabels.push(label);
     g.add(label);
     const row = k < 5 ? 0 : 1;
@@ -279,12 +294,14 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
     const now = world.camera.aspect < 0.8;
     if (now === tall) return;
     tall = now;
+    // big parcels on the wide table: small ones' numbers touched in a low window
+    keys.scale.setScalar(now ? 1 : 1.25);
     // the shelf (with its carry circles at the top) and the parcels both fill the screen between the HUD bars
     fitCameraToPoints(
       world,
       [
         ...boxPoints({ x: -2.7, y: 0, z: -3.3 }, { x: 2.7, y: 3.9, z: -0.4 }),
-        ...boxPoints({ x: -2.5, y: 0, z: 1.6 }, { x: now ? 3.4 : 5.2, y: 0.8, z: 3.2 }),
+        ...boxPoints({ x: -2.5, y: 0, z: 1.6 }, { x: now ? 3.4 : 5.2, y: 0.8, z: now ? 3.2 : 3.45 }),
       ],
       now ? 40 : 34,
       now ? { top: 0.2, bottom: 0.14, side: 0.02 } : { top: 0.24, bottom: 0.13, side: 0.04 },
@@ -354,7 +371,16 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
       van.position.x = VAN_X + drive;
       const vs = squashScale(vanSpring.update(vdt) * 0.1);
       van.scale.set(vs.x, vs.y, vs.z);
-      van.rotation.z = state.phase === 'oops' && !ctx.reducedMotion ? Math.sin(t * 30) * 0.04 : 0;
+      const oops = state.phase === 'oops' ? (OOPS_TICKS - state.phaseLeft) / 60 : -1;
+      van.rotation.z =
+        oops >= 0 && !ctx.reducedMotion ? Math.sin(t * 26) * 0.09 * Math.max(0.2, 1 - oops) : 0;
+      jump.visible = oops >= 0.08;
+      if (jump.visible) {
+        const k = Math.min(1, (oops - 0.08) / 0.6);
+        const arc = ctx.reducedMotion ? 0 : Math.sin(k * Math.PI) * 1.5;
+        jump.position.set(-0.3 + k * 0.85, 1.35 + arc - k * 0.1, 0);
+        jump.rotation.set(0, 0, ctx.reducedMotion ? 0.2 : k * (Math.PI * 2 + 0.2));
+      }
 
       for (const [id, k] of picks) {
         k.pulse = Math.max(0, k.pulse - dt * 4);

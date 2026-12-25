@@ -1,12 +1,15 @@
 /** Saved profile shape (SPEC §15) — pure types + defaults. Validation lives in infra/storage. */
 import type { TermSetting } from './curriculum/curriculum';
+import { dayKey } from './day';
 import { type AdaptiveState, clampLevel, createAdaptiveState, DEFAULT_SETTINGS } from './edu/adaptive';
 import { DEFAULT_STEP, type NumberStep } from './edu/steps';
 import type { LevelId, SkillId } from './edu/types';
+import { type Festivals, noFestivals } from './festival';
+import { type DayCount, noGrowth } from './growth';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 11;
+export const PROFILE_VERSION = 16;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -54,6 +57,15 @@ export interface StageStat {
   lastPlayed?: string;
 }
 
+/** A map promised for a later day (V3 3.4, rules in `tomorrow.ts`). */
+export interface MapGift {
+  /** Local day it was promised ("YYYY-MM-DD"): it opens on any later day. */
+  day: string;
+  stage: StageId;
+  /** The map (1–4, counted from 0) it opens. */
+  map: number;
+}
+
 export interface Profile {
   id: string;
   nickname: string;
@@ -89,8 +101,20 @@ export interface Profile {
   island2Seen: boolean;
   /** The same card for the toy-town cloud island (V2 7.3). */
   island3Seen: boolean;
+  /** The same card for the coral village under the sea (V3 5.1). */
+  island4Seen: boolean;
   /** Wrong-answer notebook (V2 6.3): questions answered right again from the notebook (newest 200). */
   notebookDone: string[];
+  /** Keyrings hanging on the bag (V3 3.2; only decoration — which ones are owned comes from `badges`). */
+  keyringsOn: string[];
+  /** Right answers so far per skill (V3 3.3: the number tree); only ever grows. */
+  grown: Record<SkillId, number>;
+  /** Right answers per local day, oldest first, the newest 28 play days ("last week's me"). */
+  rightDays: DayCount[];
+  /** The map promised for "tomorrow" (V3 3.4): opens on the first visit of a later day, however late. */
+  gift: MapGift | null;
+  /** Number festivals held and the season worn, per island (V3 3.5). */
+  festivals: Festivals;
   version: number;
 }
 
@@ -142,7 +166,13 @@ export function defaultProfile(id: string, nickname: string, now: string): Profi
     lastIsland: 1,
     island2Seen: false,
     island3Seen: false,
+    island4Seen: false,
     notebookDone: [],
+    keyringsOn: [],
+    grown: noGrowth(),
+    rightDays: [],
+    gift: null,
+    festivals: noFestivals(),
     version: PROFILE_VERSION,
   };
 }
@@ -171,10 +201,10 @@ export function fitProfileToTerm(p: Profile): Profile {
 
 /**
  * Count play time for today's total (the grown-up menu shows it; nothing is ever blocked by it).
- * A new day starts the count again.
+ * A new day (the child's own midnight, not UTC's) starts the count again.
  */
-export function addPlayTime(p: Profile, ms: number, nowIso: string): Profile {
-  const date = nowIso.slice(0, 10);
+export function addPlayTime(p: Profile, ms: number, nowIso: string, tzOffsetMin: number): Profile {
+  const date = dayKey(nowIso, tzOffsetMin);
   const add = Math.max(0, Math.round(ms));
   const base = p.dailyPlayMs.date === date ? p.dailyPlayMs.ms : 0;
   return { ...p, dailyPlayMs: { date, ms: base + add } };

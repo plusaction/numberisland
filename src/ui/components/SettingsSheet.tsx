@@ -2,6 +2,7 @@
  * Settings sheet (hub ⚙): the few switches a child or parent needs — music, sound effects, read-aloud,
  * screen shake, reduced motion. Every change applies at once and is saved with the profile (P7: local only).
  */
+
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
@@ -9,15 +10,20 @@ import { saveFileName, saveSummary } from '../../application/usecases/savefile';
 import type { Profile, Settings } from '../../domain/profile';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
+import { retryImport } from '../../infra/platform/chunk';
 import { blobToProfile, profileToBlob } from '../../infra/storage/savefile';
 import type { Store } from '../../infra/storage/store';
+import { Icon } from '../icons/Icon';
 import { Button } from './Button';
 import { ParentGate } from './ParentGate';
 import { Seg } from './Seg';
 import { StepPicker } from './StepPicker';
+import { useSheetKeys } from './useSheetKeys';
 
 /** The grown-up menu (report, notebook…) is fetched only when the door opens — not in the first bundle. */
-const ParentPanel = lazy(() => import('./ParentMenu').then((m) => ({ default: m.ParentPanel })));
+const ParentPanel = lazy(() =>
+  retryImport(() => import('./ParentMenu')).then((m) => ({ default: m.ParentPanel })),
+);
 
 /** Nearest listed option (saved values may sit between the steps). */
 const nearest = (v: number, steps: readonly number[]) =>
@@ -150,8 +156,6 @@ function SaveRow({ store, db }: { store: GameStore; db: Store }) {
 
 export function SettingsSheet({ store, db, onClose }: { store: GameStore; db?: Store; onClose(): void }) {
   const settings = useStore(store, (s) => s.profile?.settings);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
   const sheet = useRef<HTMLElement | null>(null);
   /** The grown-up page is showing (after the 3-second hold). */
   const [parent, setParent] = useState(false);
@@ -161,27 +165,7 @@ export function SettingsSheet({ store, db, onClose }: { store: GameStore; db?: S
   useEffect(() => {
     closeKey.current?.focus({ preventScroll: true });
   }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') closeRef.current();
-      if (e.code !== 'Tab' || !sheet.current) return;
-      // Tab stays inside the sheet (wraps at both ends)
-      const keys = [...sheet.current.querySelectorAll<HTMLElement>('button:not(:disabled)')];
-      const first = keys[0];
-      const last = keys.at(-1);
-      if (!first || !last) return;
-      const at = document.activeElement;
-      if (e.shiftKey && (at === first || !sheet.current.contains(at))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (at === last || !sheet.current.contains(at))) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  useSheetKeys(sheet, onClose);
   if (!settings) return null;
   const set = (patch: Partial<Settings>) => {
     const p = store.getState().profile;
@@ -219,7 +203,13 @@ export function SettingsSheet({ store, db, onClose }: { store: GameStore; db?: S
         data-testid="settings"
       >
         {parent ? (
-          <Suspense fallback={<p className="parent-loading">⏳</p>}>
+          <Suspense
+            fallback={
+              <p className="parent-loading">
+                <Icon e="⏳" />
+              </p>
+            }
+          >
             <ParentPanel store={store} onBack={() => setParent(false)}>
               <Seg<Settings['restMinutes']>
                 label={s.rest}
@@ -313,7 +303,7 @@ export function SettingsSheet({ store, db, onClose }: { store: GameStore; db?: S
         <p className="sheet-build" data-testid="build">
           {s.build} v{__APP_VERSION__} ({__APP_BUILD__})
         </p>
-        <div className="mt-5 flex justify-end">
+        <div className="sheet-foot">
           <Button tone="primary" ref={closeKey} onClick={onClose} data-testid="settings-close">
             {s.close}
           </Button>

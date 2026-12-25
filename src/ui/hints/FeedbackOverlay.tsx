@@ -10,12 +10,14 @@ import { MathText } from '../question/MathText';
 import { Column, NumberLine } from './Representations';
 
 /** Stage miss: "what you made" vs the target on a number line — never the correct parts. */
-function MadeVsTarget({ made, target }: { made: number; target: number }) {
+function MadeVsTarget({ made, target, targetFirst }: { made: number; target: number; targetFirst: boolean }) {
   const lo = Math.min(made, target);
+  // the seesaw's sentence has the target on its left: the sign must point the same way as up there
+  const [l, r] = targetFirst ? [target, made] : [made, target];
   return (
     <div className="text-center">
       <p className="question-main text-5xl">
-        <MathText text={`${made} ${made > target ? '>' : '<'} ${target}`} />
+        <MathText text={`${l} ${l > r ? '>' : '<'} ${r}`} />
       </p>
       <NumberLine from={lo} hop={Math.abs(made - target)} op="+" />
     </div>
@@ -29,12 +31,18 @@ export function FeedbackOverlay({
   made,
   target,
   slip,
+  targetFirst = false,
+  resting = false,
 }: {
   q: Question;
   given: number;
   tag?: string;
   made?: number;
   target?: number;
+  /** Which side of the sign the target is on in the stage's own sentence. */
+  targetFirst?: boolean;
+  /** The funny miss is over and the child may choose again: the card draws back into its corner. */
+  resting?: boolean;
   /** A built answer's named slip (V2 R3): one short cue under the made-vs-target picture. */
   slip?: MisconceptionTag;
 }) {
@@ -43,7 +51,7 @@ export function FeedbackOverlay({
   const { a, b, op } = coreComputation({ ...q, form: q.form });
   let body: ReactElement;
   if (made !== undefined && target !== undefined && !tag) {
-    body = <MadeVsTarget made={made} target={target} />;
+    body = <MadeVsTarget made={made} target={target} targetFirst={targetFirst} />;
   } else
     switch (fb.animation) {
       case 'CARRY_DOT_RISE':
@@ -67,7 +75,7 @@ export function FeedbackOverlay({
       case 'OP_SIGN_PULSE':
         body = (
           <motion.p
-            className="question-main text-7xl"
+            className="question-main text-center text-7xl"
             animate={reduce ? {} : { scale: [1, 1.35, 1] }}
             transition={{ duration: 0.6, repeat: 1 }}
           >
@@ -80,7 +88,7 @@ export function FeedbackOverlay({
     }
   return (
     <motion.div
-      className="feedback card"
+      className={`feedback card ${resting ? 'feedback-rest' : ''}`}
       role="status"
       data-testid="feedback"
       data-anim={fb.animation}
@@ -93,7 +101,7 @@ export function FeedbackOverlay({
           {ko.question.slipCue[slip]}
         </p>
       )}
-      <p className="mt-2 text-center text-2xl font-extrabold">{ko.question.tryAgain}</p>
+      <p className="try-again mt-2 text-center text-2xl font-extrabold">{ko.question.tryAgain}</p>
     </motion.div>
   );
 }

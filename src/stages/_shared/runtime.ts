@@ -4,6 +4,7 @@
  */
 import { type Object3D, Raycaster, Vector2 } from 'three/webgpu';
 import type { InputFrame } from '../../domain/stage/types';
+import { pruneShadowCasters } from '../../engine/geo/budget';
 import { keepReadable } from '../../engine/numbers/keep-readable';
 import type { RenderWorld } from '../../engine/world';
 import type { ActionSnapshot } from '../../infra/input/input';
@@ -12,6 +13,9 @@ import type { PointerInfo, SceneController } from '../../scenes/common/controlle
 import type { StageCtx, StageModule, StageScene } from './module';
 import { setPreview } from './press-preview';
 import type { RoundCore } from './round';
+
+/** Parts smaller than this (world radius) cast no shadow on a stage (V3 1.4). */
+const STAGE_SHADOW_MIN_R = 0.2;
 
 export interface StageRuntime<S, A> extends SceneController {
   readonly state: S;
@@ -259,6 +263,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   };
   // render-rate sync lives in update's caller via world frame; we hook a light per-frame sync here
   const origUpdate = rt.update;
+  let pruneAge = 1;
   rt.update = (dt, input) => {
     origUpdate(dt, input);
     if (pulse) pulse.obj.scale.divideScalar(pulse.k);
@@ -279,6 +284,13 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     // every number stays readable on this screen size (V2 3.1)
     const el = world.renderer.domElement;
     keepReadable(world.scene, world.camera, el.clientWidth, el.clientHeight, dt);
+    // draw budget (V3 1.4): tiny parts (eyes, beads, rivets) cast no shadow — each caster is one more draw
+    // in the shadow pass. Puzzles add pieces as they go, so this looks again twice a second.
+    pruneAge += dt;
+    if (pruneAge > 0.5) {
+      pruneAge = 0;
+      pruneShadowCasters(world.scene, STAGE_SHADOW_MIN_R);
+    }
     if (consumedAt !== null) {
       latencyMs.push(performance.now() - consumedAt);
       consumedAt = null;

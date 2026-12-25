@@ -30,6 +30,8 @@ export function createCpuParticles(capacity: number, rng: Rng): ParticleSystem {
   const kinds: ParticleKind[] = ['confetti', 'sparkle', 'dust', 'droplet'];
   let head = 0;
   let alive = 0;
+  /** Something changed since the last upload: an idle system sends nothing (20 000 matrices are 1.3 MB). */
+  let dirty = true;
   const m = new Matrix4();
   const q = new Quaternion();
   const s = new Vector3();
@@ -50,6 +52,7 @@ export function createCpuParticles(capacity: number, rng: Rng): ParticleSystem {
     },
     emit(kind: ParticleKind, at: Vector3Like, count: number) {
       const k = KINDS[kind];
+      dirty = true;
       for (let n = 0; n < count; n++) {
         const i = head;
         head = (head + 1) % capacity;
@@ -71,6 +74,7 @@ export function createCpuParticles(capacity: number, rng: Rng): ParticleSystem {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     },
     update(dt: number) {
+      if (!dirty) return;
       alive = 0;
       for (let i = 0; i < capacity; i++) {
         if ((life[i] as number) <= 0) continue;
@@ -96,6 +100,8 @@ export function createCpuParticles(capacity: number, rng: Rng): ParticleSystem {
         mesh.setMatrixAt(i, m.compose(p, q, s));
       }
       mesh.instanceMatrix.needsUpdate = true;
+      mesh.count = alive > 0 ? capacity : 1; // never 0: the shader stays compiled for the first burst
+      dirty = alive > 0;
     },
     dispose() {
       geo.dispose();

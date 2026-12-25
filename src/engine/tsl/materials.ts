@@ -13,10 +13,12 @@ import {
   color,
   cos,
   float,
+  instanceIndex,
   materialColor,
   mix,
   normalLocal,
   normalView,
+  normalViewGeometry,
   positionLocal,
   positionViewDirection,
   positionWorld,
@@ -36,6 +38,7 @@ import {
   type BufferGeometry,
   Color,
   type ColorRepresentation,
+  DoubleSide,
   Mesh,
   MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
@@ -258,6 +261,23 @@ export function grassMaterial(hex: ColorRepresentation): MeshStandardNodeMateria
 }
 
 /**
+ * `grassMaterial` coloured per vertex (V3 1.4): several leaf balls of close shades merged into one mesh draw
+ * once instead of once per shade.
+ */
+export function grassVertexMaterial(): MeshStandardNodeMaterial {
+  return shared('grass|vertex', () => {
+    const m = grassMaterial('#ffffff').clone();
+    m.vertexColors = true;
+    // the flat stand-in keeps the vertex colours too: a pink or golden crown stays pink or golden on weak devices
+    const low = new MeshLambertNodeMaterial({ vertexColors: true });
+    low.userData.shared = true;
+    low.userData.isLow = true;
+    m.userData = { ...m.userData, shared: true, lowMaterial: low };
+    return m;
+  });
+}
+
+/**
  * The island lawn (D66): the grass colour broken up at five scales — sunny patches, mid mottling, clumps,
  * blade speckle and a very fine grain — sampled in flat xz so close-up views stay crisp instead of blurry.
  * Same one-shader-per-colour trick as `grassMaterial`.
@@ -285,6 +305,37 @@ export function lawnMaterial(hex: ColorRepresentation): MeshStandardNodeMaterial
   });
 }
 
+/** Wind strength for every meadow (1 = breeze, 0 = still: reduced motion sets it to 0). */
+export const meadowWind = uniform(1);
+/** Height of a meadow tuft in its own space (the sway grows from 0 at the root to full at this height). */
+export const MEADOW_BLADE_H = 0.34;
+
+/**
+ * Instanced meadow tufts and flowers (V3 1.2): a white base tinted per instance, darker at the root, and a
+ * breeze that bends each tuft from the root up — two sines with a per-instance phase so neighbours never
+ * move in step. Vertex work only; one shader for every island.
+ */
+export function meadowMaterial(): MeshStandardNodeMaterial {
+  return shared('meadow', () => {
+    const m = new MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0, side: DoubleSide });
+    m.userData.lowColor = 0x8fd17f;
+    const h = positionLocal.y.div(MEADOW_BLADE_H).clamp(0, 1);
+    const bend = h.mul(h);
+    const ph = instanceIndex.toFloat().mul(2.399);
+    const sway = sin(time.mul(1.6).add(ph))
+      .mul(0.65)
+      .add(sin(time.mul(0.57).add(ph.mul(0.37))).mul(0.35))
+      .mul(bend)
+      .mul(meadowWind);
+    m.positionNode = positionLocal.add(vec3(sway.mul(0.07), float(0), sway.mul(0.04)));
+    m.colorNode = materialColor.mul(mix(float(0.58), float(1.02), h));
+    // the blades' normals point mostly up on both faces; double-sided lighting would flip them down on the back
+    // face, which turned half the meadow near-black (V3 1.3 art review) — keep the geometry normal as is
+    m.normalNode = normalViewGeometry;
+    return m;
+  });
+}
+
 /** Painted / brushed metal (bomb shells, buckets, rims). */
 export function metalMaterial(hex: ColorRepresentation, roughness = 0.32): MeshStandardNodeMaterial {
   return shared(`metal|${new Color(hex).getHexString()}|${roughness}`, () => {
@@ -304,11 +355,61 @@ export interface JellyMaterial {
   wobble: { value: number };
 }
 
+export interface SoapMaterial {
+  material: MeshPhysicalNodeMaterial;
+  /** 0 = whole, 1 = gone: the film tears open from the front and runs back to the edge. */
+  tear: { value: number };
+}
+
+/**
+ * Soap film: nearly clear in the middle and strong at the edge, with bands of thin-film colour that drift down
+ * it (the film is thinner at the top) and two soft window lights. The tint stays: the two bubbles of a pair
+ * must be told apart, and the numbers on them read, whatever the film is doing.
+ */
+export function soapMaterial(hex: ColorRepresentation): SoapMaterial {
+  const m = new MeshPhysicalNodeMaterial({ roughness: 0.06, metalness: 0, transparent: true, clearcoat: 1 });
+  m.clearcoatRoughness = 0.03;
+  m.depthWrite = false; // seen through: what is behind it is never cut out
+  const tear = uniform(0);
+  m.color.set(hex);
+  const n = normalView;
+  const facing = n.dot(positionViewDirection).abs().clamp(0, 1);
+  const edge = float(1).sub(facing);
+  // film thickness: thin at the top, stirred by slow swirls
+  const p = positionLocal;
+  const swirl = texture(
+    noiseTexture(),
+    vec2(p.x.add(p.z.mul(0.6)).mul(0.16), p.y.mul(0.2).sub(time.mul(0.012))),
+  ).r;
+  const film = p.y.mul(-0.55).add(swirl.mul(2.1)).add(edge.mul(1.5)).add(time.mul(0.05));
+  const band = cos(vec3(film, film.mul(1.24).add(0.33), film.mul(1.5).add(0.67)).mul(6.283))
+    .mul(0.5)
+    .add(0.5);
+  const sheen = band.mul(smoothstep(0.12, 0.85, edge)).mul(0.62);
+  // two windows of the workshop: a big soft one top left, its little reflection bottom right
+  const light = (x: number, y: number, r: number) =>
+    smoothstep(r, r * 0.55, vec2(n.x.sub(x), n.y.sub(y).mul(1.35).add(n.x.sub(x).mul(0.35))).length());
+  const windows = light(-0.5, 0.56, 0.2)
+    .mul(0.95)
+    .add(light(0.56, -0.55, 0.11).mul(0.55));
+  m.colorNode = mix(materialColor, vec3(1), edge.mul(0.25));
+  m.emissiveNode = materialColor.mul(0.2).add(sheen).add(windows);
+  // the hole opens on the side of the child and runs to the rim, with a bright thick lip
+  const gone = p.normalize().z.mul(-0.5).add(0.5);
+  const lip = tear.mul(1.15);
+  const whole = smoothstep(lip.sub(0.01), lip.add(0.05), gone.add(0.05));
+  m.opacityNode = mix(float(0.44), float(0.96), smoothstep(0.15, 1, edge))
+    .add(windows.mul(0.5))
+    .clamp(0, 1)
+    .mul(whole);
+  return { material: m, tear };
+}
+
 /**
  * Wet, glossy jelly: clear coat + sheen + thin-film shimmer + faked subsurface glow (per slime: own wobble).
- * `displace`: an optional per-vertex offset node (e.g. a soft-body shell, `physics/softbody.ts`).
+ * A soft body brings its own moving skin (`physics/jelly.ts`), so nothing bends here but the gooey ripples.
  */
-export function jellyMaterial(hex: ColorRepresentation, displace?: Node<'vec3'>): JellyMaterial {
+export function jellyMaterial(hex: ColorRepresentation): JellyMaterial {
   const m = new MeshPhysicalNodeMaterial({
     roughness: 0.14,
     metalness: 0,
@@ -327,9 +428,7 @@ export function jellyMaterial(hex: ColorRepresentation, displace?: Node<'vec3'>)
   const w = sin(time.mul(7).add(positionLocal.y.mul(4.5)))
     .mul(wobble)
     .mul(0.1);
-  m.positionNode = displace
-    ? positionLocal.add(displace).add(normalLocal.mul(w))
-    : positionLocal.add(normalLocal.mul(w));
+  m.positionNode = positionLocal.add(normalLocal.mul(w));
   return { material: m, wobble };
 }
 
@@ -351,8 +450,13 @@ export function waterMaterial(
    * its toys wobble in the waves. High tiers only — it renders the scene a second time. Not cached.
    */
   mirror?: ReflectorNode,
+  /**
+   * An island in the middle: inside this radius the swell lies down (shallow water in its lee), so the foam
+   * round the beach is one soft band. Full swell there cut the flat foam into white shards (D100).
+   */
+  lee = 0,
 ): MeshStandardNodeMaterial {
-  const key = `water|${new Color(deep).getHexString()}|${new Color(shallow).getHexString()}|${radius}|${waves.name}|${opaque}`;
+  const key = `water|${new Color(deep).getHexString()}|${new Color(shallow).getHexString()}|${radius}|${waves.name}|${opaque}|${lee}`;
   const build = () => {
     const m = new MeshStandardNodeMaterial({ roughness: 0.05, metalness: 0, transparent: !opaque });
     m.userData.lowColor = new Color(opaque ? deep : shallow).getHex();
@@ -393,7 +497,15 @@ export function waterMaterial(
     const r = xz.length();
     // keep the shoreline still so the water never pulls away from the bank
     const shore = smoothstep(radius, radius * 0.82, r);
-    m.positionNode = p.add(vec3(dx, dy, dz).mul(shore));
+    const swell =
+      lee > 0
+        ? shore.mul(
+            smoothstep(lee, lee * 1.7, r)
+              .mul(0.9)
+              .add(0.1),
+          )
+        : shore;
+    m.positionNode = p.add(vec3(dx, dy, dz).mul(swell));
     // fine ripples running over the swell: two noise layers scrolling against each other tilt the normal
     // (cheap: two texture reads), so light and reflections shimmer all over the surface
     const rippleA = texture(noiseTexture(), xz.mul(0.9).add(vec2(waterTime.mul(0.07), waterTime.mul(0.045))));
@@ -403,7 +515,7 @@ export function waterMaterial(
       float(0),
       rippleA.g.add(rippleB.r).sub(1).mul(0.45),
     ).mul(shore);
-    const n = vec3(nx.mul(shore), ny, nz.mul(shore)).add(chop).normalize();
+    const n = vec3(nx.mul(swell), ny, nz.mul(swell)).add(chop).normalize();
     m.normalNode = transformNormalToView(n);
     const facing = normalView.dot(positionViewDirection).abs().clamp(0, 1);
     const fresnel = float(0.02).add(float(0.98).mul(float(1).sub(facing).pow(5)));
@@ -411,14 +523,21 @@ export function waterMaterial(
     const scrollA = xz.mul(0.35).add(vec2(waterTime.mul(0.02), waterTime.mul(0.013)));
     const scrollB = xz.mul(0.5).sub(vec2(waterTime.mul(0.017), waterTime.mul(0.021)));
     const ripple = texture(noiseTexture(), scrollA).g;
-    const edge = smoothstep(radius * 0.93, radius * 0.99, r.add(ripple.mul(0.12)));
+    // a foam rim where a pond meets its bank; the open sea's far ring (r beyond `radius`) has no bank, and
+    // foam there turned the whole horizon white (V3)
+    const edge = smoothstep(radius * 0.93, radius * 0.99, r.add(ripple.mul(0.12))).mul(
+      opaque ? float(1).sub(smoothstep(radius * 0.97, radius * 1.0, r)) : float(1),
+    );
     const foam = crest.add(edge).clamp(0, 1);
     // pond: deep in the middle; open sea: shallow turquoise around the island, deep blue further out
     const body = opaque
       ? mix(color(new Color(shallow)), color(new Color(deep)), smoothstep(radius * 0.36, radius * 0.75, r))
       : mix(color(new Color(deep)), color(new Color(shallow)), smoothstep(radius * 0.45, radius * 1.05, r));
     m.colorNode = mix(body, vec3(1, 1, 1), foam.mul(0.85));
-    m.roughnessNode = mix(float(0.04), float(0.6), foam);
+    // far out (the open-sea ring) the grazing mirror of a pale sky used to pile up into a white band at the
+    // horizon: there the surface turns a little matte and keeps more of its own deep blue (V3)
+    const farOut = smoothstep(radius * 1.15, radius * 3.2, r);
+    m.roughnessNode = mix(float(0.04), float(0.6), foam).add(farOut.mul(0.35));
     // tiny sparkling glints (sun on wave facets), strongest at grazing angles
     const sparkle = texture(noiseTexture(), scrollA.mul(6)).r.mul(texture(noiseTexture(), scrollB.mul(7)).r);
     const glint = smoothstep(0.5, 0.75, sparkle);
@@ -439,7 +558,8 @@ export function waterMaterial(
     const reflectAmount = fresnel
       .mul(0.75)
       .add(0.08)
-      .mul(float(1).sub(foam.mul(0.8)));
+      .mul(float(1).sub(foam.mul(0.8)))
+      .mul(float(1).sub(farOut.mul(0.55)));
     m.emissiveNode = reflected
       .mul(reflectAmount)
       .add(vec3(1, 0.95, 0.82).mul(sunStreak.add(glint.mul(fresnel.add(0.15)).mul(1.4))))
@@ -458,7 +578,12 @@ export function waterMaterial(
  * Low-tier water: unlit, no vertex waves — but not a flat dark disc: the body colour, a sky tint that grows
  * toward the far side, and bright ripple lines drifting over it (one texture read).
  */
-function waterLow(deep: ColorRepresentation, shallow: ColorRepresentation, radius: number, opaque: boolean) {
+export function waterLow(
+  deep: ColorRepresentation,
+  shallow: ColorRepresentation,
+  radius: number,
+  opaque: boolean,
+) {
   const key = `waterLow|${new Color(deep).getHexString()}|${new Color(shallow).getHexString()}|${radius}|${opaque}`;
   return shared(key, () => {
     const m = new MeshBasicNodeMaterial({ transparent: !opaque });
@@ -470,8 +595,12 @@ function waterLow(deep: ColorRepresentation, shallow: ColorRepresentation, radiu
       : mix(color(new Color(deep)), color(new Color(shallow)), smoothstep(radius * 0.45, radius * 1.05, rr));
     const toEye = cameraPosition.sub(positionWorld).normalize();
     const grazing = float(1).sub(toEye.y.abs()).pow(3);
-    const n = texture(noiseTexture(), xz.mul(0.6).add(vec2(waterTime.mul(0.05), waterTime.mul(0.03))));
-    const lines = smoothstep(0.62, 0.72, n.r).mul(0.35);
+    // on the open sea long soft swells: a fine hard-edged pattern there read as white grit (V3 3.4)
+    const n = texture(
+      noiseTexture(),
+      xz.mul(opaque ? vec2(0.08, 0.17) : vec2(0.6, 0.6)).add(vec2(waterTime.mul(0.03), waterTime.mul(0.02))),
+    );
+    const lines = opaque ? smoothstep(0.45, 0.9, n.r).mul(0.24) : smoothstep(0.58, 0.74, n.r).mul(0.3);
     m.colorNode = mix(body, waterSkyTop, grazing.mul(0.55)).add(vec3(lines, lines, lines));
     if (!opaque) m.opacityNode = float(0.9).mul(smoothstep(radius, radius * 0.97, rr));
     m.userData.shared = true;

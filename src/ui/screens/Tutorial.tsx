@@ -2,11 +2,13 @@
  * Wordless tutorial (SPEC §11): a ghost hand shows the solution of the first puzzle twice (~15 s),
  * input stays locked meanwhile, then the child solves that same puzzle. Skippable at any time.
  */
+
 import { useEffect, useRef, useState } from 'react';
 import { ko } from '../../i18n/ko';
 import type { StageRuntime } from '../../stages/_shared/runtime';
 import type { AnyStageModule } from '../../stages/registry';
 import { Button } from '../components/Button';
+import { Icon } from '../icons/Icon';
 
 export function Tutorial({
   runtime,
@@ -73,11 +75,11 @@ export function Tutorial({
           className={`ghost-hand ${pos.press ? 'ghost-press' : ''}`}
           style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%` }}
         >
-          👆
+          <Icon e="👆" />
         </span>
       )}
       <Button className="tutorial-skip" onClick={onDone} data-testid="skip-tutorial">
-        {ko.stageHud.skip} ⏭
+        {ko.stageHud.skip}
       </Button>
     </div>
   );

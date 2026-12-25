@@ -18,7 +18,7 @@
 | B4 | B | 2-1 | 덧셈과 뺄셈의 관계, □ 구하기 | RELATION, MISSING_TERM, ESTIMATE_CLOSE | ≤199 | some | numberline, blocks | 🟡 partial | 2-1 "덧셈과 뺄셈" 단원의 관계·□ 구하기 차시 | 141 − 84 = 57<br>□ − 69 = 21 → □=90<br>42+51 vs 199-94 (목표 110) → 105 |
 | B5 | B | 2-1 | 문장제, 같은 수 여러 번 더하기 | WORD, REPEATED_ADD | ≤199 | some | dots, blocks, numberline | 🟠 assumed | 2-1 "곱셈" 단원 도입(묶어 세기, 몇의 몇 배)로 가정 | 34 + 41 = 75<br>9 + 9 + 9 = 27 |
 | C1 | C | 2-2 | 네 자리 수: 자릿값·뛰어 세기 | PLACE_VALUE, SKIP_COUNT, COMPARE_EXPR | ≤9999 | none | blocks, numberline | ✅ confirmed | 2-2 "네 자리 수" 단원 | 7000 + 700 + 60 + 2 = 7762<br>1300, 1400, 1500, □, 1700 → 1600<br>5947 vs 5847 → 5947 |
-| C2 | C | 2-2 | 네 자리 수 범위의 몇백·몇십 덧셈·뺄셈 | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW | ≤9999 | some | blocks, column | 🟠 assumed | 2-2 네 자리 수 뛰어 세기와 연계한 몇백 단위 계산으로 가정 | 200 + 2100 = 2300<br>6690 + 40 = 6730<br>9500 − 400 = 9100<br>9020 − 310 = 8710 |
+| C2 | C | 2-2 | 네 자리 수 범위의 몇백·몇십 덧셈·뺄셈 | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW | ≤9999 | some | blocks, column | 🟠 assumed | 2-2 네 자리 수 뛰어 세기와 연계한 몇백 단위 계산으로 가정 | 200 + 2100 = 2300<br>6690 + 40 = 6730<br>9500 − 400 = 9100<br>2100 − 200 = 1900 |
 | C3 | C | 2-2 | (세 자리) ± (두 자리), 받아올림·내림 포함 | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW, MISSING_TERM | ≤999 | some | column, blocks, numberline | 🟠 assumed | 교과 근거 약함(3-1 단원 일부). 2-2 확장으로 가정 — 대조 필요 | 554 + 33 = 587<br>91 + 313 = 404<br>552 − 41 = 511<br>575 − 80 = 495<br>□ − 65 = 754 → □=819 |
 | C4 | C | 3-1 | [선행·도전] (세 자리) ± (세 자리) | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW | ≤1998 | some | column, blocks | ⭐ 선행(교과 초과) | 3-1 "덧셈과 뺄셈" 단원 내용(교과 초과 선행). 부모가 끌 수 있음 | 757 + 200 = 957<br>401 + 816 = 1217<br>484 − 324 = 160<br>674 − 638 = 36 |
 | C5 | C | 2-2 | 혼합 세 수, 문장제, 반복 덧셈·뛰어 세기(2~9) | THREE_TERM, WORD, REPEATED_ADD, SKIP_COUNT | ≤999 | some | numberline, dots, column | 🟠 assumed | 2-2 "곱셈구구" 단원과 연계한 뛰어 세기·반복 덧셈으로 가정 | 28 + 29 + 79 = 136<br>574 + 47 = 621<br>7 + 7 + 7 + 7 = 28<br>24, 30, 36, 42, □ → 48 |
@@ -32,8 +32,17 @@
 | ① 한 자리 | 1-1~ | L0_1 ADD_NOCARRY, L0_1 SUB_NOBORROW, L0_1 MISSING_TERM, L0_1 COMPOSE_10, L0_1 COMPARE_EXPR, A6 THREE_TERM | 3 + 2 = 5<br>9 − 8 = 1<br>0 + □ = 7 | A2 ADD_CARRY, A2 COMPOSE_10 | 8 + 5 = 13<br>3 + □ = 10 | 1-1 9 이내 + / −. 받아올림은 1-2 "(몇)+(몇)=(십몇)"(A2) — 잘 맞히면 섞임 |
 | ② 두 자리와 한 자리 | 1-2~ | A3 ADD_NOCARRY, A3 SUB_NOBORROW | 22 + 6 = 28<br>87 − 4 = 83 | A3 ADD_CARRY, A3 SUB_BORROW, A2 SUB_BORROW | 55 + 9 = 64<br>41 − 7 = 34<br>11 − 2 = 9 | 받아올림 없는 (두 자리)±(한 자리)는 1-2. **받아올림 있는 27+5·32−8은 2-1 내용** — D61: 단계 안에서 잘 맞히면 섞고, 틀리면 빠짐 |
 | ③ 두 자리끼리 | 1-2~ | A4 ADD_NOCARRY, A4 SUB_NOBORROW, A4 MISSING_TERM | 41 + 21 = 62<br>78 − 77 = 1<br>44 − □ = 13 | A5 ADD_CARRY, A5 SUB_BORROW | 15 + 68 = 83<br>32 − 16 = 16 | 받아올림 없는 (두 자리)±(두 자리)는 1-2 "덧셈과 뺄셈(1)". **받아올림 있는 38+24(A5)는 2-1** — D61로 ③ 안에 둠(진도 1-2라도 잘 맞히면 나옴) |
-| ④ 세 자리 | 2-1~ | B1 ADD_NOCARRY, B1 SUB_NOBORROW, C3 ADD_NOCARRY, C3 SUB_NOBORROW | 100 + 400 = 500<br>700 − 100 = 600<br>71 + 706 = 777 | B2 ADD_CARRY, B3 SUB_BORROW, B4 MISSING_TERM, C3 ADD_CARRY, C3 SUB_BORROW | 23 + 99 = 122<br>192 − 63 = 129<br>179 − □ = 117 | 진도 2-1부터 열림(D78). 2-1: 받아올림 없음 = 세 자리 수의 몇십·몇백 뛰어 세기(B1), 받아올림 = 합이 세 자리인 (두 자리)+(두 자리)(B2)와 그 뺄셈·□(B3·B4). **(세 자리)±(두 자리)(C3, 교과 근거 약함)는 진도 2-2일 때만** 섞임(7.5) |
-| ⑤ 네 자리 | 2-2 | C2 ADD_NOCARRY, C2 SUB_NOBORROW | 2100 + 200 = 2300<br>5590 − 560 = 5030 | C2 ADD_CARRY, C2 SUB_BORROW | 500 + 6500 = 7000<br>2400 − 700 = 1700 | 진도 2-2에서만 열림(D78). 2-2 "네 자리 수"의 몇백·몇십 덧셈·뺄셈(C2, 가정) |
+| ④ 세 자리 | 2-1~ | B1 ADD_NOCARRY, B1 SUB_NOBORROW, C3 ADD_NOCARRY, C3 SUB_NOBORROW | 300 + 400 = 700<br>700 − 500 = 200<br>71 + 706 = 777 | B2 ADD_CARRY, B3 SUB_BORROW, B4 MISSING_TERM, C3 ADD_CARRY, C3 SUB_BORROW | 23 + 99 = 122<br>192 − 63 = 129<br>179 − □ = 117 | 진도 2-1부터 열림(D78). 2-1: 받아올림 없음 = 세 자리 수의 몇십·몇백 뛰어 세기(B1), 받아올림 = 합이 세 자리인 (두 자리)+(두 자리)(B2)와 그 뺄셈·□(B3·B4). **(세 자리)±(두 자리)(C3, 교과 근거 약함)는 진도 2-2일 때만** 섞임(7.5) |
+| ⑤ 네 자리 | 2-2 | C2 ADD_NOCARRY, C2 SUB_NOBORROW | 2100 + 200 = 2300<br>5700 − 600 = 5100 | C2 ADD_CARRY, C2 SUB_BORROW | 500 + 6500 = 7000<br>2400 − 700 = 1700 | 진도 2-2에서만 열림(D78). 2-2 "네 자리 수"의 몇백·몇십 덧셈·뺄셈(C2, 가정) |
+
+### 모든 놀이에 걸리는 규칙 (D110·D111, `tests/unit/curriculum-review.test.ts`가 24놀이의 실제 문제로 검사)
+
+- 1학년 진도의 세 수: 부호는 한 가지(더하기만 또는 빼기만), 합이 9를 넘으면 두 수가 10이 되는 짝이 꼭 있음. 섞인 세 수(8 + 5 − 3)는 2-1부터.
+- 103 − 66처럼 십의 자리가 비어 백에서 빌려 오는 빼기는 어느 놀이에도 나오지 않음(3-1 내용).
+- 받아올림 없는 문제에는 비눗방울·저울의 다른 쪽 식에도 받아올림이 없음(10 가르기만 예외).
+- 힌트의 시범 문제는 본 문제와 부호가 같고 받아올림·내림이 더 많지 않음. 한 판에 같은 문제가 두 번 나오지 않고, 다음 판은 바로 앞 두 판의 문제를 피함.
+- 첫 화면의 배치 놀이도 같은 규칙: 부호가 섞인 세 수와 103 − 67 꼴은 내지 않음.
+- **교과서로 확인할 것**: 1학년 진도에서도 단계 ③을 고르면 24 + 37 같은 받아올림이 나옴(사용자 결정 D61). 132 − 47, 네 자리 ±몇백·몇십, 718 − 91 꼴.
 
 ### 놀이별 단계 상한
 
@@ -46,7 +55,7 @@
 | 숫자 낚시 | ⑤ | ADD_CARRY, SUB_BORROW, MISSING_TERM |
 | 슬라임 합체 | ⑤ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, COMPOSE_10 |
 | 이상한 자물쇠 방탈출 | ③ | MISSING_TERM, ADD_CARRY, THREE_TERM |
-| 피자 가게 둘이서 | ③ | ADD_CARRY, SUB_BORROW, RELATION |
+| 피자 가게 | ③ | ADD_CARRY, SUB_BORROW, RELATION |
 | 숫자 카드 배틀 | ⑤ | ADD_CARRY, SUB_NOBORROW, COMPARE_EXPR |
 | 정답 달리기 레이스 | ⑤ | ADD_CARRY, SUB_BORROW, SKIP_COUNT |
 | 개구리 징검다리 | ③ | SKIP_COUNT, COMPOSE_10, MISSING_TERM |
@@ -61,6 +70,10 @@
 | 동전 시장 | ⑤ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW, MISSING_TERM |
 | 캥거루 뛰어 세기 | ⑤ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW, MISSING_TERM |
 | 택배 배달 | ⑤ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW |
+| 문어 계산대 | ③ | THREE_TERM, COMPOSE_10, ADD_CARRY |
+| 조개 가족 | ③ | RELATION, MISSING_TERM |
+| 물고기 떼 길 | ⑤ | WORD, ADD_CARRY, SUB_BORROW |
+| 잠수함 깊이 | ④ | ADD_NOCARRY, ADD_CARRY, SUB_NOBORROW, SUB_BORROW |
 
 ## 사람 확인 (E2b)
 

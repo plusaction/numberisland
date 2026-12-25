@@ -1,9 +1,9 @@
 # 숫자섬 탐험대 3D — 작업 규칙
 
-초등 1-2 ~ 2-2 덧셈·뺄셈을 3D 장난감 섬 허브 + 8개 스테이지로 익히는 오프라인 웹게임(PWA).
+초등 1-2 ~ 2-2 덧셈·뺄셈을 3D 장난감 섬 허브 + 24개 스테이지로 익히는 오프라인 웹게임(PWA).
 전체 사양: `docs/SPEC.md`, 품질 루브릭: `docs/QUALITY96.md` (충돌 시 QUALITY96 우선).
 **큰 문서는 통째로 읽지 말고 필요한 § 만 grep/부분 읽기.** 진행 상황은 `docs/PROGRESS.md` 먼저.
-**v2.0 완료(2026-12-19, main)**: 기록은 `docs/V2_PLAN.md`·`docs/AUDIT.md`·`docs/PROGRESS.md`. 남은 약점은 PROGRESS "다음 할 일".
+**v3.0 완료(2026-12-25, main)**: 기록은 `docs/V3_PLAN.md`·`docs/AUDIT.md`·`docs/PROGRESS.md`. 남은 약점은 PROGRESS "다음 할 일"(v3.1 후보).
 
 ## 불변 원칙 (위반 = 실패)
 - P1 네트워크 0: fetch/XHR/WebSocket/외부 CDN·폰트 금지. `tools/check-offline.mjs`가 빌드 검사.
@@ -14,7 +14,7 @@
 - P6 시드 RNG(xoshiro128**) + 고정 60Hz → 리플레이 재현.
 - P7 IndexedDB만, 별명 외 개인정보 X.
 - P8 60fps 목표/30fps 하한, 품질 티어 자동.
-- P9 키보드·마우스·터치·패드 전 기능, 색+모양 이중 인코딩, 모션 감소.
+- P9 키보드·마우스 전 기능(혼자 전용, D91), 색+모양 이중 인코딩, 모션 감소.
 - P10 언제든 다시 하기/나가기.
 - 기대감 윤리: 확률 뽑기·FOMO·사라지는 보상·카운트다운 압박 금지.
 
@@ -29,6 +29,7 @@
 | `pnpm bench` | 사용자 기기용 성능 측정 → JSON (`docs/HUMAN_INPUT.md`에 붙여넣기) |
 | `pnpm curriculum:verify` | `docs/CURRICULUM_VERIFY.md` 재생성 |
 | `pnpm machines:doc` | `docs/STATE_MACHINES.md` 재생성(전이표를 고쳤으면 실행) |
+| `pnpm physics:build` | Rust 물리(`native/toyphys`, D94)를 WebAssembly로 다시 빌드(Rust 필요, 고쳤으면 실행) |
 
 ## 폴더
 ```

@@ -1,5 +1,6 @@
 /** Shared celebration: grows with the correct-answer streak (SPEC §7.4 "정답 연속 시 점진적 연출 상승"). */
 import type { Vector3Like } from 'three/webgpu';
+import { smileAll } from '../../engine/life/eyes';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 
@@ -11,6 +12,7 @@ export function celebrationSize(streak: number): { confetti: number; sparkle: nu
 
 export function celebrate(world: RenderWorld, at: Vector3Like, streak: number, sixSeven: boolean) {
   const c = celebrationSize(streak);
+  smileAll(world.scene);
   world.particles.emit('confetti', at, c.confetti);
   // gems (the currency) rain down, bounce and roll on the diorama (decorative physics; particles alone on low tiers)
   world.burst('coin', { x: at.x, y: at.y + 1, z: at.z }, 5 + Math.min(4, Math.max(1, streak)) * 2);

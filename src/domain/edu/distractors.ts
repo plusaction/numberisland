@@ -217,6 +217,9 @@ export function buildChoices(
         ]
       : []),
   ]);
+  // 7 + 3: the slip of this age is one too many or one too few, not ten
+  if (core.operands.length === 2 && core.operands.every((v) => v < 10))
+    offs.sort((x, y) => Number(x.tag === 'OFF_BY_TEN') - Number(y.tag === 'OFF_BY_TEN'));
   add(offs[0] as Candidate);
   for (const m of mistakes) add(m);
   for (const o of offs) add(o);

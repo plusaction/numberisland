@@ -13,10 +13,29 @@ interface Disposable {
   userData?: Record<string, unknown>;
 }
 
+/**
+ * Who decides *when* GPU resources are let go. The world holds them back while a `compileAsync` is in
+ * flight: three queues pipeline work for every object it saw and runs it later; work that runs after the
+ * object's `dispose` re-registers its geometry with the renderer, and nothing ever unregisters it again
+ * (V3 6.1: the island built just before a stage starts leaked ~25–60 geometries and its JS per visit).
+ */
+type DisposeGate = (release: () => void) => void;
+let gate: DisposeGate | null = null;
+export function setDisposeGate(g: DisposeGate | null) {
+  gate = g;
+}
+
 export function releaseTree(root: Object3D, keep?: (material: unknown) => boolean) {
   const objects: Object3D[] = [];
   root.traverse((o) => objects.push(o));
+  // off the screen at once; the GPU side may wait for a running shader compile (see `setDisposeGate`)
   root.removeFromParent();
+  const release = () => disposeAll(objects, keep);
+  if (gate) gate(release);
+  else release();
+}
+
+function disposeAll(objects: Object3D[], keep?: (material: unknown) => boolean) {
   for (const o of objects) {
     const mesh = o as Object3D & {
       geometry?: Disposable & { userData: Record<string, unknown> };

@@ -193,18 +193,19 @@ export function NumberLine({
   const lo = Math.min(from, end);
   const hi = Math.max(from, end);
   const span = Math.max(1, hi - lo);
-  const X = (v: number) => 30 + ((v - lo) / span) * 440;
+  // room for a four-digit number under either end: the numbers are what the child reads, so they are big
+  const X = (v: number) => 46 + ((v - lo) / span) * 408;
   const step = span <= 20 ? 1 : span <= 100 ? 10 : span <= 1000 ? 100 : 1000;
   const ticks: number[] = [];
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
   return (
     <svg viewBox="0 0 500 110" className="hint-svg" role="img" aria-label="number line">
-      <line x1={20} y1={80} x2={480} y2={80} stroke={INK} strokeWidth={4} strokeLinecap="round" />
+      <line x1={20} y1={66} x2={480} y2={66} stroke={INK} strokeWidth={4} strokeLinecap="round" />
       {ticks.map((v) => (
-        <line key={v} x1={X(v)} y1={72} x2={X(v)} y2={88} stroke={INK} strokeWidth={2} />
+        <line key={v} x1={X(v)} y1={60} x2={X(v)} y2={72} stroke={INK} strokeWidth={2} />
       ))}
       <path
-        d={`M ${X(from)} 76 Q ${(X(from) + X(end)) / 2} 0 ${X(end)} 76`}
+        d={`M ${X(from)} 62 Q ${(X(from) + X(end)) / 2} -38 ${X(end)} 62`}
         fill="none"
         stroke="#ff8fab"
         strokeWidth={5}
@@ -223,14 +224,14 @@ export function NumberLine({
           <path d="M0,0 L10,5 L0,10 z" fill="#ff8fab" />
         </marker>
       </defs>
-      <text x={X(from)} y={106} textAnchor="middle" fontSize={20} fontWeight={800} fill={INK}>
+      <text x={X(from)} y={105} textAnchor="middle" fontSize={34} fontWeight={800} fill={INK}>
         {from}
       </text>
-      <text x={(X(from) + X(end)) / 2} y={30} textAnchor="middle" fontSize={20} fontWeight={800} fill={INK}>
+      <text x={(X(from) + X(end)) / 2} y={51} textAnchor="middle" fontSize={32} fontWeight={800} fill={INK}>
         {op === '+' ? '+' : '−'}
         {hideHop ? '?' : hop}
       </text>
-      <text x={X(end)} y={106} textAnchor="middle" fontSize={20} fontWeight={800} fill={INK}>
+      <text x={X(end)} y={105} textAnchor="middle" fontSize={34} fontWeight={800} fill={INK}>
         {hideEnd ? '?' : end}
       </text>
     </svg>

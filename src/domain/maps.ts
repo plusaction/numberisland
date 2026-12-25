@@ -161,6 +161,35 @@ export const MISSIONS: Record<StageId, readonly Check[]> = {
     (r) => done(r) && r.hintsUsed === 0,
     (r) => r.stars === 3,
   ],
+  // 바닷속 산호 마을 (V3 5.1)
+  octopus: [
+    done,
+    (r) => cleanRight(r) >= 3,
+    (r) => stat(r, 'tens') >= 2,
+    (r) => done(r) && r.hintsUsed === 0,
+    (r) => r.stars === 3,
+  ],
+  shells: [
+    done,
+    (r) => cleanRight(r) >= 3,
+    (r) => stat(r, 'families') >= 4,
+    (r) => done(r) && r.hintsUsed === 0,
+    (r) => r.stars === 3,
+  ],
+  shoal: [
+    done,
+    (r) => cleanRight(r) >= 3,
+    (r) => stat(r, 'stories') >= 4,
+    (r) => done(r) && r.hintsUsed === 0,
+    (r) => r.stars === 3,
+  ],
+  submarine: [
+    done,
+    (r) => cleanRight(r) >= 3,
+    (r) => stat(r, 'close') >= 3,
+    (r) => done(r) && r.hintsUsed === 0,
+    (r) => r.stars === 3,
+  ],
   elevator: [
     done,
     (r) => cleanRight(r) >= 3,

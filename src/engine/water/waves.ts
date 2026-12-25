@@ -36,6 +36,13 @@ export const WAVES_POND: WaveParams = {
   ],
 };
 
+/** A shallow pond with things floating in fixed places (lily pads): the same ripples, much lower. */
+export const WAVES_CALM: WaveParams = {
+  name: 'calm',
+  foamAt: 0.03,
+  list: WAVES_POND.list.map((w) => ({ ...w, amp: w.amp * 0.3 })),
+};
+
 /** Sea around the hub island: a big rolling swell with choppy little waves riding on it. */
 export const WAVES_SEA: WaveParams = {
   name: 'sea',

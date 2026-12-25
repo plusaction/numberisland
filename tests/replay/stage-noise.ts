@@ -12,12 +12,16 @@ import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { fruitModule } from '../../src/stages/fruit/index';
 import { kangarooModule } from '../../src/stages/kangaroo/index';
+import { octopusModule } from '../../src/stages/octopus/index';
 import { parcelModule } from '../../src/stages/parcel/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
 import { rocketModule } from '../../src/stages/rocket/index';
 import { scaleModule } from '../../src/stages/scale/index';
+import { shellsModule } from '../../src/stages/shells/index';
+import { shoalModule } from '../../src/stages/shoal/index';
 import { slimeModule } from '../../src/stages/slime/index';
+import { submarineModule } from '../../src/stages/submarine/index';
 import { trainModule } from '../../src/stages/train/index';
 import { zombieModule } from '../../src/stages/zombie/index';
 
@@ -85,6 +89,27 @@ export const noise: Record<string, (s: Any, r: Rand, m: Any) => Any[]> = {
         : r.chance(0.08)
           ? [{ t: 'mark', i: r.int(1, 2) }]
           : [{ t: 'digit', d: r.int(0, 9) }],
+  // baskets 0-2 (the third is not ready in a take-away), plates 20.., putting the pair back
+  octopus: (_s, r) =>
+    r.chance(0.08)
+      ? [{ t: 'undo' }]
+      : r.chance(0.05)
+        ? [{ t: 'hint' }]
+        : [r.chance(0.5) ? { t: 'basket', id: r.int(0, 2) } : { t: 'plate', id: 20 + r.int(0, 2) }],
+  // half the time a step towards the answer, else any lamp or key — and the light now and then, often too early
+  submarine: (s, r, m) =>
+    r.chance(0.05)
+      ? [{ t: 'hint' }]
+      : r.chance(0.2)
+        ? [{ t: 'lamp', id: r.int(0, 2) }]
+        : r.chance(0.15)
+          ? [{ t: 'press', id: 399 }]
+          : r.chance(0.6)
+            ? m.solution(s).slice(0, 1)
+            : [{ t: 'press', id: 300 + r.int(0, 3) }],
+  shoal: (_s, r) => (r.chance(0.06) ? [{ t: 'hint' }] : [{ t: 'gate', id: r.int(0, 2) }]),
+  shells: (_s, r) =>
+    r.chance(0.08) ? [{ t: 'undo' }] : r.chance(0.05) ? [{ t: 'hint' }] : [{ t: 'pearl', id: r.int(0, 3) }],
   zombie: (_s, r) => [
     r.chance(0.25) ? { t: 'aim', who: r.chance(0.5) ? 1 : 0 } : { t: 'card', id: r.int(0, 3) },
   ],
@@ -111,4 +136,8 @@ export const MODULES = [
   coinsModule,
   kangarooModule,
   parcelModule,
+  octopusModule,
+  shellsModule,
+  shoalModule,
+  submarineModule,
 ] as const;

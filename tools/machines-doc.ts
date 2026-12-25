@@ -13,12 +13,16 @@ import { FISHING_PHASES, FISHING_PHASES_INITIAL } from '../src/stages/fishing/ru
 import { FROG_PHASES, FROG_PHASES_INITIAL } from '../src/stages/frog/rules';
 import { FRUIT_PHASES, FRUIT_PHASES_INITIAL } from '../src/stages/fruit/rules';
 import { KANGAROO_PHASES, KANGAROO_PHASES_INITIAL } from '../src/stages/kangaroo/rules';
+import { OCTOPUS_PHASES, OCTOPUS_PHASES_INITIAL } from '../src/stages/octopus/rules';
 import { PARCEL_PHASES, PARCEL_PHASES_INITIAL } from '../src/stages/parcel/rules';
 import { PIZZA_PHASES, PIZZA_PHASES_INITIAL } from '../src/stages/pizza/rules';
 import { RACE_PHASES, RACE_PHASES_INITIAL } from '../src/stages/race/rules';
 import { ROCKET_PHASES, ROCKET_PHASES_INITIAL } from '../src/stages/rocket/rules';
 import { SCALE_PHASES, SCALE_PHASES_INITIAL } from '../src/stages/scale/rules';
+import { SHELLS_PHASES, SHELLS_PHASES_INITIAL } from '../src/stages/shells/rules';
+import { SHOAL_PHASES, SHOAL_PHASES_INITIAL } from '../src/stages/shoal/rules';
 import { SLIME_PHASES, SLIME_PHASES_INITIAL } from '../src/stages/slime/rules';
+import { SUBMARINE_PHASES, SUBMARINE_PHASES_INITIAL } from '../src/stages/submarine/rules';
 import { TRAIN_PHASES, TRAIN_PHASES_INITIAL } from '../src/stages/train/rules';
 import { ZOMBIE_PHASES, ZOMBIE_PHASES_INITIAL } from '../src/stages/zombie/rules';
 
@@ -37,10 +41,14 @@ const STAGES: [string, string, string, PhaseTable<string>][] = [
   ['coins', '💰 동전 시장', COINS_PHASES_INITIAL, COINS_PHASES],
   ['kangaroo', '🦘 캥거루 뛰어 세기', KANGAROO_PHASES_INITIAL, KANGAROO_PHASES],
   ['parcel', '📦 택배 배달', PARCEL_PHASES_INITIAL, PARCEL_PHASES],
+  ['octopus', '🐙 문어 계산대', OCTOPUS_PHASES_INITIAL, OCTOPUS_PHASES],
+  ['shells', '🐚 조개 가족', SHELLS_PHASES_INITIAL, SHELLS_PHASES],
+  ['shoal', '🐠 물고기 떼 길', SHOAL_PHASES_INITIAL, SHOAL_PHASES],
+  ['submarine', '🤿 잠수함 깊이', SUBMARINE_PHASES_INITIAL, SUBMARINE_PHASES],
   ['fishing', '③ 숫자 낚시', FISHING_PHASES_INITIAL, FISHING_PHASES],
   ['slime', '④ 슬라임 합체', SLIME_PHASES_INITIAL, SLIME_PHASES],
   ['escape', '⑤ 이상한 자물쇠 방탈출', ESCAPE_PHASES_INITIAL, ESCAPE_PHASES],
-  ['pizza', '⑥ 피자 가게 둘이서', PIZZA_PHASES_INITIAL, PIZZA_PHASES],
+  ['pizza', '⑥ 피자 가게', PIZZA_PHASES_INITIAL, PIZZA_PHASES],
   ['cardbattle', '⑦ 숫자 카드 배틀', CARD_PHASES_INITIAL, CARD_PHASES],
   ['race', '⑧ 정답 달리기 레이스', RACE_PHASES_INITIAL, RACE_PHASES],
 ];

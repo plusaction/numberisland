@@ -22,6 +22,7 @@ import { penguin } from '../../engine/life/critters';
 import { bob, critters, fall, flock, flutter, glow, type Life } from '../../engine/life/life';
 import { toyMaterial, waterMaterial, woodMaterial } from '../../engine/tsl/materials';
 import type { Mood } from '../../engine/world';
+import type { PlantKind } from './plants';
 
 export interface RaceLook {
   land: string;
@@ -29,6 +30,8 @@ export interface RaceLook {
   kerbs: [string, string];
   tree: [low: string, top: string];
   trunk: string;
+  /** What grows by the road (default pine). */
+  plant?: PlantKind;
   roof: string;
   cloud: string;
 }
@@ -47,8 +50,9 @@ export const RACE_LOOKS: readonly RaceLook[] = [
     land: '#e8c48a',
     planks: ['#b9875a', '#c99a68'],
     kerbs: ['#ff8a3c', '#fff3dc'],
-    tree: ['#4f9c5a', '#6fbd78'],
-    trunk: '#4f9c5a',
+    tree: ['#4fae6a', '#ff8fb8'],
+    trunk: '#4fae6a',
+    plant: 'cactus',
     roof: '#ff8a3c',
     cloud: '#fff6e8',
   },
@@ -65,8 +69,9 @@ export const RACE_LOOKS: readonly RaceLook[] = [
     land: '#f2d39a',
     planks: ['#b97a4c', '#c98a5c'],
     kerbs: ['#ff7a6b', '#ffffff'],
-    tree: ['#2f9c5a', '#47b86f'],
+    tree: ['#2f9c5a', '#5cc77e'],
     trunk: '#a0743f',
+    plant: 'palm',
     roof: '#2fb4cc',
     cloud: '#ffffff',
   },

@@ -22,7 +22,7 @@ import {
   TorusGeometry,
   Vector3,
 } from 'three/webgpu';
-import { HitStop, Shake, Spring } from '../../engine/fx/juice';
+import { HitStop, Shake, Spring, squashScale } from '../../engine/fx/juice';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule, disc, gemGeo, ring, roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -36,6 +36,7 @@ import { celebrate } from '../_shared/fx';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { dressRace, RACE_LOOKS, RACE_MOODS } from './maps';
+import { plantParts } from './plants';
 import {
   BOOST_TICKS,
   CROSS_ID,
@@ -77,7 +78,7 @@ const ease = (x: number) => {
 interface Kart {
   group: Group;
   body: Group;
-  wheels: Mesh[];
+  wheels: Group[];
   /** Exhaust flames: they flare on a boost. */
   flames: Mesh[];
   spin: number;
@@ -146,26 +147,30 @@ function kartModel(color: string, driver: Object3D): Kart {
     flames.push(flame);
   }
   // every fixed part of one material becomes one mesh (a kart was ~30 draw calls, now ~8)
-  mergeStatic(body);
+  mergeStatic(body, { colors: true });
   driver.position.set(0, 0.8, 0.12);
   body.add(driver);
-  const wheels: Mesh[] = [];
+  const wheels: Group[] = [];
   const tyre = toyMaterial('#6b7080', { finish: 'matte' });
-  const gold = metalMaterial('#f2b632', 0.3);
+  const gold = toyMaterial('#f2b632', { finish: 'matte' });
+  const spokeMat = toyMaterial(PALETTE.white, { finish: 'matte' });
   for (const [x, z, r] of [
     [-0.88, -0.98, 0.38],
     [0.88, -0.98, 0.38],
     [-0.92, 0.82, 0.48],
     [0.92, 0.82, 0.48],
   ] as const) {
-    const w = new Mesh(disc(r, 0.42, 22), tyre);
+    // tyre, gold hub and spoke share one matte look → one vertex-coloured mesh per wheel (V3 1.6)
+    const w = new Group();
     w.rotation.z = Math.PI / 2;
     w.position.set(x, r, z);
-    w.castShadow = true;
+    const tread = new Mesh(disc(r, 0.42, 22), tyre);
+    tread.castShadow = true;
     const hub = new Mesh(disc(r * 0.58, 0.44, 14), gold);
     // a spoke bar so the spin reads
-    const spoke = new Mesh(roundedBox(r * 1.05, 0.46, 0.08, 0.02), white);
-    w.add(hub, spoke);
+    const spoke = new Mesh(roundedBox(r * 1.05, 0.46, 0.08, 0.02), spokeMat);
+    w.add(markStatic(tread), markStatic(hub), markStatic(spoke));
+    mergeStatic(w, { colors: true });
     wheels.push(w);
     group.add(w);
   }
@@ -200,6 +205,9 @@ function rivalDriver(i: number): Group {
       g.add(puff);
     }
   }
+  // the face never changes: head + eyes + hat merge by look (8 draws → 2–3)
+  for (const c of g.children) markStatic(c as Mesh);
+  mergeStatic(g, { colors: true });
   return g;
 }
 
@@ -238,18 +246,11 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
     PLANKS,
   );
   const TREES = 20;
-  const trees = new InstancedMesh(
-    new ConeGeometry(0.9, 2.6, 10),
-    toyMaterial(look.tree[0], { finish: 'matte' }),
-    TREES,
-  );
-  // a second, smaller cone on top and a trunk under each tree (same matrices, offset)
-  const treeTops = new InstancedMesh(
-    new ConeGeometry(0.65, 1.8, 10),
-    toyMaterial(look.tree[1], { finish: 'matte' }),
-    TREES,
-  );
-  const trunks = new InstancedMesh(new CylinderGeometry(0.2, 0.26, 1.1, 8), woodMaterial(look.trunk), TREES);
+  const plant = plantParts(look.plant ?? 'pine');
+  const trees = new InstancedMesh(plant.low, toyMaterial(look.tree[0], { finish: 'matte' }), TREES);
+  // a second, smaller piece on top and a trunk under each tree (same matrices, offset)
+  const treeTops = new InstancedMesh(plant.top, toyMaterial(look.tree[1], { finish: 'matte' }), TREES);
+  const trunks = new InstancedMesh(plant.trunk, woodMaterial(look.trunk), TREES);
   // grandstands: a stepped stand of three tiers and a crowd of round toy fans (four shirt colours)
   const STANDS = 4;
   const STAND_GAP = 26;
@@ -319,13 +320,16 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       post.position.set(x, 1.9, 0);
       const balloon = new Mesh(ball(0.5, 16), toyMaterial(c, { rimStrength: 0.5 }));
       balloon.position.set(x, 4.3, 0);
-      g.add(post, balloon);
+      g.add(markStatic(post), markStatic(balloon));
     }
-    const beam = new Mesh(roundedBox(LANE * 3 + 1.4, 0.4, 0.3, 0.14), toyMaterial(c));
+    const beam = new Mesh(roundedBox(LANE * 3 + 1.4, 0.4, 0.3, 0.14), toyMaterial(c, { rimStrength: 0.5 }));
     beam.position.y = 3.8;
-    const label = new NumberLabel(1, { size: 0.7, placeColors: true });
+    g.add(markStatic(beam));
+    mergeStatic(g, { colors: true }); // posts + balloons + beam: 5 draws → 2
+    // phones see the arch from further back: a bigger sign, so its number stays readable (V3 7.1)
+    const label = new NumberLabel(1, { size: world.camera.aspect < 0.7 ? 1.1 : 0.7, placeColors: true });
     label.position.set(0, 3.8, 0.3);
-    g.add(beam, label);
+    g.add(label);
     root.add(g);
     return { g, label };
   });
@@ -333,7 +337,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
   for (const x of [-LANE * 1.5 - 0.6, LANE * 1.5 + 0.6]) {
     const post = new Mesh(capsule(0.2, 4.2), toyMaterial(PALETTE.berry, { finish: 'satin' }));
     post.position.set(x, 2.3, 0);
-    gate.add(post);
+    gate.add(markStatic(post));
   }
   const CHECK = 14;
   for (let r = 0; r < 2; r++)
@@ -343,8 +347,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         toyMaterial((i + r) % 2 ? '#6f86c9' : PALETTE.white, { finish: 'satin' }),
       );
       sq.position.set((i - (CHECK - 1) / 2) * 0.58, 4.2 + r * 0.5, 0);
-      gate.add(sq);
+      gate.add(markStatic(sq));
     }
+  mergeStatic(gate, { colors: true }); // 2 posts + 28 checker squares → 1 draw
   root.add(gate);
   const stars = STAR_SQUARES.map((sq) => {
     // a big spinning gem (the currency) floating over the track
@@ -446,6 +451,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         if (turbo) {
           ringT = 0;
           world.particles.emit('confetti', tmp.set(0, 2, -2), 60);
+          // the dash's own gem
+          world.particles.emit('sparkle', tmp.set(0, 2.2, -1), 30);
+          audio.play('coin', { delay: 0.25 });
         }
       }
       if (prev && prev.phase !== 'slip' && state.phase === 'slip') {
@@ -668,7 +676,8 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         slot.label.visible = n === numbered;
         // … and on wide screens it hangs under the beam: the chase camera's top edge cuts the beam at the start
         // (only there: on tall screens a nearer beam would cover a hanging number)
-        slot.label.position.y = wide ? 3.0 : 3.8;
+        // phones: it stands on top of the beam, clear of the nearer arch's beam that crosses in front (V3 7.1)
+        slot.label.position.y = wide ? 3.0 : world.camera.aspect < 0.7 ? 4.75 : 3.8;
         onRoad(slot.g, n * SEG, 0);
         slot.g.rotation.x = 0;
       }
@@ -704,6 +713,9 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       me.group.rotation.set(Math.atan(slope(me.vis)), 0, 0);
       me.body.rotation.x = wheelie + (reduced ? 0 : Math.sin(t * 30) * 0.004 * (1 + fast * 3));
       me.body.position.y = mb * 0.04 + (state.phase === 'start' && !reduced ? Math.sin(t * 40) * 0.015 : 0);
+      // boost / slip bounce: the kart stretches up and squashes down (volume kept), none with less motion
+      const msq = squashScale(reduced ? 0 : mb * 0.12);
+      me.body.scale.set(msq.x, msq.y, msq.z);
       if (slipT >= 0) {
         slipT += vdt;
         const k = Math.min(1, slipT / (SLIP_TICKS / 60));
@@ -738,6 +750,8 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         onRoad(r.group, rel >= 0 ? r.vis : me.vis - 1.6 * (1 - Math.exp(rel / 4)), x, 0.12);
         const rb = r.bounce.update(vdt);
         r.body.position.y = rb * 0.04;
+        const rsq = squashScale(reduced ? 0 : rb * 0.12);
+        r.body.scale.set(rsq.x, rsq.y, rsq.z);
         r.body.rotation.x = reduced ? 0 : -Math.max(0, rb) * 0.02;
         let spin = 0;
         const st = rivalSlip[i] ?? -1;
@@ -806,7 +820,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       world.camera.lookAt(0, AIM_Y + fin * 3.4, -5 * Math.cos(orbit));
     },
     pointer() {
-      // answers are the HUD's cross (touch / mouse) or the arrow keys / pad
+      // answers are the HUD's cross (mouse) or the arrow keys
     },
     screenPos(_s, id) {
       // the answers are HUD keys: the tutorial hand points at the key in that slot of the cross

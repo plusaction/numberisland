@@ -88,6 +88,17 @@ export function generateQuestion(args: GenerateArgs): Question {
     }
   }
   if (!core) throw new GenerationError(`cannot generate for ${level.id}`);
+  return questionFromCore(core, skill, level, rng, avoid);
+}
+
+/** The full question round a core: picture, choices with their slips, the hint ladder. */
+export function questionFromCore(
+  core: Core,
+  skill: SkillId,
+  level: LevelSpec,
+  rng: Rng,
+  avoid: ReadonlySet<string> = new Set(),
+): Question {
   const key = mathKey(core);
   const representation = chooseRepresentation(level, core, rng);
   const visual = visualFor(core, representation);

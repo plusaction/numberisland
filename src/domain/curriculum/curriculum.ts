@@ -15,6 +15,11 @@ export interface ArithSpec {
   multipleOf?: number;
   /** Alternative multiple picked half the time (e.g. 10 for 1230+40 — 백·십 단위). */
   multipleOfAlt?: number;
+  /**
+   * One jump on the number line: b is hundreds or tens, never both, and at most one place carries
+   * (6700 + 900, 3480 + 50; not 8530 + 570 or 3980 + 40).
+   */
+  oneJump?: boolean;
 }
 
 export interface LevelSpec {
@@ -182,8 +187,24 @@ export const CURRICULUM: readonly LevelSpec[] = [
     placeDigits: 3,
     skipSteps: [1, 10, 100],
     // step ④'s no-carry ± (V2 7.5): tens/hundreds jumps on a three-digit number (340 + 50, 600 − 100)
-    add: { a: [100, 900], b: [10, 100], minResult: 110, maxResult: 990, multipleOf: 100, multipleOfAlt: 10 },
-    sub: { a: [110, 990], b: [10, 100], minResult: 100, maxResult: 980, multipleOf: 100, multipleOfAlt: 10 },
+    add: {
+      a: [100, 900],
+      b: [10, 800],
+      oneJump: true,
+      minResult: 110,
+      maxResult: 990,
+      multipleOf: 100,
+      multipleOfAlt: 10,
+    },
+    sub: {
+      a: [110, 990],
+      b: [10, 800],
+      oneJump: true,
+      minResult: 100,
+      maxResult: 980,
+      multipleOf: 100,
+      multipleOfAlt: 10,
+    },
     challenge: false,
     verified: 'confirmed',
     evidence: '2-1 "세 자리 수" 단원(백·십·일, 뛰어 세기, 크기 비교)',
@@ -291,6 +312,7 @@ export const CURRICULUM: readonly LevelSpec[] = [
       maxResult: 9900,
       multipleOf: 100,
       multipleOfAlt: 10,
+      oneJump: true,
     },
     sub: {
       a: [1100, 9900],
@@ -299,6 +321,7 @@ export const CURRICULUM: readonly LevelSpec[] = [
       maxResult: 9800,
       multipleOf: 100,
       multipleOfAlt: 10,
+      oneJump: true,
     },
     challenge: false,
     verified: 'assumed',

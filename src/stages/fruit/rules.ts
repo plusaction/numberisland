@@ -8,7 +8,7 @@
  * tag gets a puzzled "음?" and the child picks again — nothing is lost (P2).
  */
 
-import type { Question, SkillId } from '../../domain/edu/types';
+import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
 import type { InputFrame, StageRules } from '../../domain/stage/types';
@@ -52,7 +52,7 @@ export interface FruitState {
   phase: FruitPhase;
   phaseLeft: number;
   picked: number | null;
-  lastWrong: { value: number } | null;
+  lastWrong: { value: number; tag?: MisconceptionTag } | null;
 }
 
 /** `pack` may carry the key's id (`PACK_ID`) so the tutorial hand knows where to point. */
@@ -201,7 +201,7 @@ export function stepFruit(state: FruitState, input: InputFrame<FruitAction>): Fr
           phase: 'oops',
           phaseLeft: OOPS_TICKS,
           picked: tag.id,
-          lastWrong: { value: tag.value },
+          lastWrong: misc ? { value: tag.value, tag: misc } : { value: tag.value },
         };
       }
     }

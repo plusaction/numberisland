@@ -103,6 +103,9 @@ export type HintKind = 'visual' | 'strategy' | 'steps' | 'demo';
 export type StrategyId =
   | 'MAKE_TEN'
   | 'SPLIT_SUBTRAHEND'
+  | 'LEFT_TO_RIGHT'
+  | 'UNIT_COUNT'
+  | 'ZERO_SAME'
   | 'PLACE_SPLIT'
   | 'COUNT_ON'
   | 'INVERSE_OP'

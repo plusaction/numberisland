@@ -16,7 +16,7 @@ import { createCoinsScene } from './scene';
 
 /**
  * Goal line: "💰 245 + 130 = ?" (the total), "💰 500 − 347 = ?" (the change) or "💰 245 + ? = 400" (what is
- * missing). After paying it tells the truth about the tray ("245 + 120 = 365"), never a false "= 375".
+ * missing). After paying it tells the truth about the tray ("245 + 120 = 365" when b was asked), never a false one.
  */
 export function coinsGoal(s: CoinsState): string {
   const p = s.puzzle;
@@ -27,7 +27,8 @@ export function coinsGoal(s: CoinsState): string {
     return p.kind === 'missing' ? `💰 ${p.a} ${op} ? = ${result}` : `💰 ${p.a} ${op} ${p.b} = ?`;
   const v = trayValue(p, s.tray);
   if (p.kind === 'missing') return `💰 ${p.a} ${op} ${v} = ${p.op === '+' ? p.a + v : p.a - v}`;
-  return `💰 ${p.a} ${op} ${p.b} = ${v}`;
+  // "1 + 38 = 1" would be a lie: the ? stays until the tray really holds the total
+  return `💰 ${p.a} ${op} ${p.b} = ${v === p.target ? v : '?'}`;
 }
 
 export const coinsModule: StageModule<CoinsState, CoinsAction> = {

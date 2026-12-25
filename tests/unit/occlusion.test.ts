@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blockWeight, nearEye, sightBlock } from '../../src/engine/fx/occlusion';
-import { CLOUD_R } from '../../src/scenes/island/island';
+import { CLOUD_R } from '../../src/scenes/island/lands/rainbow';
 
 const eye = { x: 0, y: 8, z: 13 };
 const portal = { x: 0, y: 1, z: 4.7 };

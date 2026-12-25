@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
+import { noFestivals } from '../../src/domain/festival';
 import { defaultProfile, HISTORY_LIMIT, pushHistory } from '../../src/domain/profile';
+import { ISLAND_STAGES } from '../../src/domain/stage/types';
 import { parseProfile } from '../../src/infra/storage/schema';
 import { exportProfiles, importProfiles, memoryStore, openStore } from '../../src/infra/storage/store';
 
@@ -66,6 +68,11 @@ describe('[P4] 데이터 안정성', () => {
       'migrated to v9',
       'migrated to v10',
       'migrated to v11',
+      'migrated to v12',
+      'migrated to v13',
+      'migrated to v14',
+      'migrated to v15',
+      'migrated to v16',
     ]);
     expect(profile.economy).toEqual({ coins: 321, snacks: 17 });
     expect(profile.trophies.total).toBe(12);
@@ -93,6 +100,11 @@ describe('[P4] 데이터 안정성', () => {
       'migrated to v9',
       'migrated to v10',
       'migrated to v11',
+      'migrated to v12',
+      'migrated to v13',
+      'migrated to v14',
+      'migrated to v15',
+      'migrated to v16',
     ]);
     expect(profile.settings.numberStep).toBe(1);
     expect(profile.settings.haptics).toBe(true);
@@ -114,6 +126,11 @@ describe('[P4] 데이터 안정성', () => {
       'migrated to v9',
       'migrated to v10',
       'migrated to v11',
+      'migrated to v12',
+      'migrated to v13',
+      'migrated to v14',
+      'migrated to v15',
+      'migrated to v16',
     ]);
     expect(profile.maps.fishing).toBe(1);
     expect(profile.maps.race).toBe(1);
@@ -140,6 +157,11 @@ describe('[P4] 데이터 안정성', () => {
       'migrated to v9',
       'migrated to v10',
       'migrated to v11',
+      'migrated to v12',
+      'migrated to v13',
+      'migrated to v14',
+      'migrated to v15',
+      'migrated to v16',
     ]);
     expect(profile.lastIsland).toBe(1);
     expect(profile.island2Seen).toBe(false);
@@ -156,7 +178,17 @@ describe('[P4] 데이터 안정성', () => {
     delete set.allIslands;
     set.numberStep = 3;
     const { profile, repaired } = parseProfile(p, now);
-    expect(repaired).toEqual(['migrated to v8', 'migrated to v9', 'migrated to v10', 'migrated to v11']);
+    expect(repaired).toEqual([
+      'migrated to v8',
+      'migrated to v9',
+      'migrated to v10',
+      'migrated to v11',
+      'migrated to v12',
+      'migrated to v13',
+      'migrated to v14',
+      'migrated to v15',
+      'migrated to v16',
+    ]);
     expect(profile.settings.allIslands).toBe(false);
     expect(profile.settings.numberStep).toBe(3);
   });
@@ -175,7 +207,16 @@ describe('[P4] 데이터 안정성', () => {
     } as never;
     (p.maps as Record<string, number>).frog = 4;
     const { profile, repaired } = parseProfile(p, now);
-    expect(repaired).toEqual(['migrated to v9', 'migrated to v10', 'migrated to v11']);
+    expect(repaired).toEqual([
+      'migrated to v9',
+      'migrated to v10',
+      'migrated to v11',
+      'migrated to v12',
+      'migrated to v13',
+      'migrated to v14',
+      'migrated to v15',
+      'migrated to v16',
+    ]);
     expect(profile.stageStats.bubble).toEqual({ stars: 0, plays: 0, bestCorrect: 0 });
     expect(profile.tutorialSeen.rocket).toBe(false);
     expect(profile.maps.castle).toBe(1);
@@ -189,7 +230,15 @@ describe('[P4] 데이터 안정성', () => {
     delete p.notebookDone;
     (p.economy as { coins: number }).coins = 77;
     const { profile, repaired } = parseProfile(p, now);
-    expect(repaired).toEqual(['migrated to v10', 'migrated to v11']);
+    expect(repaired).toEqual([
+      'migrated to v10',
+      'migrated to v11',
+      'migrated to v12',
+      'migrated to v13',
+      'migrated to v14',
+      'migrated to v15',
+      'migrated to v16',
+    ]);
     expect(profile.notebookDone).toEqual([]);
     expect(profile.economy.coins).toBe(77);
   });
@@ -203,11 +252,140 @@ describe('[P4] 데이터 안정성', () => {
     (stats.frog as { plays: number }).plays = 4;
     (p.economy as { coins: number }).coins = 321;
     const { profile, repaired } = parseProfile(p, now);
-    expect(repaired).toEqual(['migrated to v11']);
+    expect(repaired).toEqual([
+      'migrated to v11',
+      'migrated to v12',
+      'migrated to v13',
+      'migrated to v14',
+      'migrated to v15',
+      'migrated to v16',
+    ]);
     expect(profile.island3Seen).toBe(false);
     expect(profile.stageStats.elevator).toEqual({ stars: 0, plays: 0, bestCorrect: 0 });
     expect(profile.stageStats.frog.plays).toBe(4);
     expect(profile.economy.coins).toBe(321);
+  });
+
+  it('[A2] migrates v12 → v13: the number tree is filled from the kept answers, old fruits and history stay', () => {
+    const p = defaultProfile('t', '해', now) as unknown as Record<string, unknown>;
+    p.version = 12;
+    delete p.grown;
+    delete p.rightDays;
+    p.history = [1, 2, 3].map((i) => ({
+      qid: `q${i}`,
+      skill: 'ADD_CARRY',
+      level: 'A2',
+      correct: i < 3,
+      hints: 0,
+      ms: 900,
+      given: 1,
+      answer: 1,
+      at: '2026-12-20T15:30:00.000Z',
+      stage: 'fishing',
+    }));
+    (p.adaptive as { mastery: Record<string, number> }).mastery.SUB_BORROW = 0.95;
+    const { profile, repaired } = parseProfile(p, now, -540);
+    expect(repaired).toEqual(['migrated to v13', 'migrated to v14', 'migrated to v15', 'migrated to v16']);
+    expect(profile.grown.ADD_CARRY).toBe(2);
+    expect(profile.grown.SUB_BORROW).toBe(30);
+    expect(profile.rightDays).toEqual([{ d: '2026-12-21', n: 2 }]);
+    expect(profile.history).toHaveLength(3);
+    // one broken count is put right alone; the other branches keep theirs
+    const hurt = { ...profile, grown: { ...profile.grown, SUB_BORROW: 'x' } };
+    expect(parseProfile(hurt, now).profile.grown).toMatchObject({ ADD_CARRY: 2, SUB_BORROW: 0 });
+  });
+
+  it('[A5] migrates v13 → v14: no map is promised yet; a broken promise is dropped alone', () => {
+    const p = defaultProfile('g', '별', now) as unknown as Record<string, unknown>;
+    p.version = 13;
+    delete p.gift;
+    (p.economy as { coins: number }).coins = 77;
+    const { profile, repaired } = parseProfile(p, now);
+    expect(repaired).toEqual(['migrated to v14', 'migrated to v15', 'migrated to v16']);
+    expect(profile.gift).toBeNull();
+    expect(profile.economy.coins).toBe(77);
+    const kept = { ...profile, gift: { day: '2026-12-20', stage: 'pizza', map: 2 } };
+    expect(parseProfile(kept, now).profile.gift).toEqual(kept.gift);
+    const hurt = parseProfile(
+      { ...profile, gift: { day: '2026-12-20', stage: 'pizza', map: 9 } },
+      now,
+    ).profile;
+    expect(hurt.gift === null || (hurt.gift.map >= 1 && hurt.gift.map <= 4)).toBe(true);
+    expect(hurt.economy.coins).toBe(77);
+  });
+
+  it('[P6] migrates v14 → v15: no festival held yet, every star kept; a broken entry is put right alone', () => {
+    const p = defaultProfile('f', '별', now) as unknown as Record<string, unknown>;
+    p.version = 14;
+    delete p.festivals;
+    (p.stageStats as { bomb: { stars: number } }).bomb.stars = 3;
+    const { profile, repaired } = parseProfile(p, now);
+    expect(repaired).toEqual(['migrated to v15', 'migrated to v16']);
+    expect(profile.festivals).toEqual(noFestivals());
+    expect(profile.stageStats.bomb.stars).toBe(3);
+    const hurt = {
+      ...profile,
+      festivals: { 1: { held: 2, worn: 1 }, 2: { held: 9, worn: 1 }, 3: 'x' },
+    };
+    const back = parseProfile(hurt, now).profile.festivals;
+    expect(back[1]).toEqual({ held: 2, worn: 1 });
+    expect(back[2]).toEqual({ held: 3, worn: 1 }); // past the top: the top (P2)
+    expect(back[3]).toEqual({ held: 0, worn: 0 });
+  });
+
+  it('[V3 5.1] migrates v15 → v16: the coral village is new, everything earned and every festival stays', () => {
+    const p = defaultProfile('c', '산호', now) as unknown as Record<string, unknown>;
+    p.version = 15;
+    delete p.island4Seen;
+    p.lastIsland = 3;
+    p.festivals = { 1: { held: 3, worn: 2 }, 2: { held: 1, worn: 0 }, 3: { held: 2, worn: 2 } };
+    for (const rec of ['stageStats', 'tutorialSeen', 'maps'])
+      for (const s of ISLAND_STAGES[4]) delete (p[rec] as Record<string, unknown>)[s];
+    (p.stageStats as { parcel: object }).parcel = { stars: 3, plays: 9, bestCorrect: 8 };
+    (p.maps as { parcel: number }).parcel = 4;
+    const { profile, repaired } = parseProfile(p, now);
+    expect(repaired).toEqual(['migrated to v16']);
+    expect(profile.island4Seen).toBe(false);
+    expect(profile.lastIsland).toBe(3);
+    expect(profile.stageStats.parcel).toEqual({ stars: 3, plays: 9, bestCorrect: 8 });
+    expect(profile.maps.parcel).toBe(4);
+    expect(profile.festivals).toEqual({
+      1: { held: 3, worn: 2 },
+      2: { held: 1, worn: 0 },
+      3: { held: 2, worn: 2 },
+      4: { held: 0, worn: 0 },
+    });
+    for (const s of ISLAND_STAGES[4]) {
+      expect(profile.stageStats[s]).toEqual({ stars: 0, plays: 0, bestCorrect: 0 });
+      expect(profile.maps[s]).toBe(1);
+      expect(profile.tutorialSeen[s]).toBe(false);
+    }
+    // the child comes back to the coral village once it was the last one shown
+    expect(parseProfile({ ...profile, lastIsland: 4 }, now).profile.lastIsland).toBe(4);
+    expect(parseProfile({ ...profile, lastIsland: 5 }, now).profile.lastIsland).toBe(1);
+  });
+
+  it('[P1] migrates v11 → v12: an empty bag, and the badges (so the keyrings) are all kept', () => {
+    const p = defaultProfile('m', '바다', now) as unknown as Record<string, unknown>;
+    p.version = 11;
+    delete p.keyringsOn;
+    p.badges = ['frog.noHint', 'frog.perfect'];
+    (p.economy as { coins: number }).coins = 321;
+    const { profile, repaired } = parseProfile(p, now);
+    expect(repaired).toEqual([
+      'migrated to v12',
+      'migrated to v13',
+      'migrated to v14',
+      'migrated to v15',
+      'migrated to v16',
+    ]);
+    expect(profile.keyringsOn).toEqual([]);
+    expect(profile.badges).toEqual(['frog.noHint', 'frog.perfect']);
+    expect(profile.economy.coins).toBe(321);
+    // a broken bag entry drops only itself
+    const fixed = parseProfile({ ...profile, keyringsOn: ['shape.0', 7] }, now).profile;
+    expect(fixed.keyringsOn).toEqual(['shape.0']);
+    expect(fixed.badges).toHaveLength(2);
   });
 
   it('migrates v0 drafts and refuses newer versions', () => {
@@ -215,7 +393,7 @@ describe('[P4] 데이터 안정성', () => {
     delete p.firsts;
     p.version = 0;
     const { profile, repaired } = parseProfile(p, now);
-    expect(profile.version).toBe(11);
+    expect(profile.version).toBe(16);
     expect(profile.bombEasyStep).toBe(1);
     expect(repaired).toContain('migrated to v1');
     expect(repaired).toContain('migrated to v2');
@@ -254,7 +432,7 @@ describe('[P4] 데이터 안정성', () => {
     expect(profile.history).toHaveLength(2);
     expect(profile.economy).toEqual({ coins: 0, snacks: 50 });
     expect(profile.stageStats.fishing.stars).toBe(3);
-    expect(profile.stageStats.bomb.stars).toBe(0);
+    expect(profile.stageStats.bomb.stars).toBe(3); // past the top: the top (P2)
     expect(profile.adaptive.level).toBe('B3');
     expect(profile.adaptive.mastery.SUB_BORROW).toBe(base.adaptive.mastery.SUB_BORROW);
   });

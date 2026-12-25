@@ -63,6 +63,8 @@ export interface HudView {
   hintMode?: 'standard' | 'pair';
   target?: number;
   pairOp?: '+' | '-';
+  /** No two items make the target, three do: the shape of that sum ("★ + ★ − ★") for hint step 2. */
+  pairWay?: string;
   /** A big one-tap key the child should press now (e.g. "감아요!"), with dots for the presses left. */
   primary?: { label: string; left: number; off?: boolean };
   /** Four answers in a cross (↑ ← → ↓) at the bottom; the stage maps a value to an action (`crossAction`). */
@@ -79,6 +81,8 @@ export interface HudView {
   };
   /** The friend says this (speech bubble + read-aloud); spoken again only when `key` changes. */
   say?: { key: string; text: string };
+  /** A story in short lines, shown in the goal box instead of the sentence and read aloud once per `key`. */
+  story?: { key: string; lines: readonly string[] };
   /** Scene-change card (iris wipe + big title) while `key` is the same. */
   cut?: { key: string; title: string };
   /** Big on-screen toggle keys (e.g. + / −); the stage maps an id to an action with `toggleAction`. */

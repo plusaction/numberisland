@@ -3,12 +3,14 @@
  * chosen by default), locked ones show a padlock and the mission that opens them. Icon + name + number:
  * never colour alone (P9).
  */
+
 import { useStore } from 'zustand';
 import { currentMap, type GameStore } from '../../application/stores/game';
 import { MAP_COUNT } from '../../domain/maps';
 import type { StageId } from '../../domain/stage/types';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
+import { Icon } from '../icons/Icon';
 
 export function MapRow({ store, stage }: { store: GameStore; stage: StageId }) {
   const open = useStore(store, (s) => Math.max(1, s.profile?.maps?.[stage] ?? 1));
@@ -40,7 +42,7 @@ export function MapRow({ store, stage }: { store: GameStore; stage: StageId }) {
               }}
             >
               <span className="map-icon" aria-hidden="true">
-                {locked ? '🔒' : m.icon}
+                {locked ? <Icon e="🔒" /> : m.icon}
               </span>
               <span className="map-no">{i + 1}</span>
               <span className="sr-only">
@@ -54,7 +56,10 @@ export function MapRow({ store, stage }: { store: GameStore; stage: StageId }) {
       <p className="map-caption" data-testid="map-caption">
         <b>{maps[cur]?.name}</b> · {ko.maps.mission}: {maps[cur]?.mission}
         {next && cur === open - 1 && (
-          <span className="map-next"> → 🔓 {fmt(ko.maps.cut, { n: open + 1, name: next.name })}</span>
+          <span className="map-next">
+            {' '}
+            → <Icon e="🔓" /> {fmt(ko.maps.cut, { n: open + 1, name: next.name })}
+          </span>
         )}
       </p>
     </div>

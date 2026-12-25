@@ -1,48 +1,31 @@
 /** Result screen — fixed order (SPEC §12.2): ① stars one by one ② "새로 해낸 것" ③ next goal. */
-import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+
+import { motion } from 'motion/react';
+import { type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
+import { useWorld } from '../../app/WorldHost';
 import type { GameStore } from '../../application/stores/game';
 import type { BadgeKind } from '../../domain/badges';
 import { bestStreak } from '../../domain/combo';
-import type { Achievement, NextGoal } from '../../domain/progression/progression';
+import { DEX, eggOf } from '../../domain/dex/dex';
+import { KEYRINGS } from '../../domain/keyrings';
+import { islandOf } from '../../domain/stage/types';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
+import { landReady, loadLand } from '../../scenes/island/lands';
+import { createPodium, type FreeArea, type Podium } from '../../scenes/result/podium';
+import { achievementText } from '../achievementText';
+import { KeyringIcon } from '../bag/KeyringIcon';
+import { Ceremony } from '../ceremony/Ceremony';
 import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
-
-export function achievementText(a: Achievement): string {
-  switch (a.kind) {
-    case 'firstSkill':
-      return fmt(ko.achievements.firstSkill, { skill: ko.skills[a.skill] });
-    case 'firstClear':
-      return fmt(ko.achievements.firstClear, { stage: ko.stages[a.stage].name });
-    case 'moreStars':
-      return fmt(ko.achievements.moreStars, { stars: a.stars });
-    case 'fewerHints':
-      return fmt(ko.achievements.fewerHints, { diff: a.diff });
-    case 'moreCorrect':
-      return fmt(ko.achievements.moreCorrect, { diff: a.diff });
-    case 'perfect':
-      return ko.achievements.perfect;
-    case 'effort':
-      return fmt(ko.achievements.effort, { correct: a.correct });
-    case 'rankUp':
-      return fmt(ko.achievements.rankUp, { rank: ko.ranks[a.rank] ?? '' });
-  }
-}
-
-export function goalText(g: NextGoal): string {
-  switch (g.kind) {
-    case 'rank':
-      return fmt(ko.goals.rank, { have: g.have, need: g.need, rank: ko.ranks[g.rank] ?? '' });
-    case 'stars':
-      return fmt(ko.goals.stars, { stage: ko.stages[g.stage].name, stars: g.stars });
-    case 'tryStage':
-      return fmt(ko.goals.tryStage, { stage: ko.stages[g.stage].name });
-  }
-}
+import { EggHatch } from '../dex/EggHatch';
+import { EggIcon } from '../dex/EggIcon';
+import { goalText } from '../goalText';
+import { GrowthIcon } from '../growth/GrowthIcon';
+import { Icon } from '../icons/Icon';
+import { mapName } from '../mapName';
 
 /** Gems counted up one by one with a soft clink (shown at once with reduced motion). */
 function CountUp({ to, delay, still }: { to: number; delay: number; still: boolean }) {
@@ -72,33 +55,83 @@ function CountUp({ to, delay, still }: { to: number; delay: number; still: boole
   return <span data-testid="gem-count">{n}</span>;
 }
 
-/** A shower of paper confetti over the card for a three-star round (DOM only, skipped with reduced motion). */
-function Confetti() {
-  const bits = Array.from({ length: 28 }, (_, i) => i);
-  const colours = ['#ff7fa8', '#ffd84d', '#3ddc97', '#4a9fe0', '#b18cff', '#ffb347'];
-  return (
-    <div className="result-confetti" aria-hidden="true">
-      {bits.map((i) => (
-        <i
-          key={i}
-          style={{
-            left: `${(i * 37) % 100}%`,
-            background: colours[i % colours.length],
-            animationDelay: `${1.5 + (i % 7) * 0.08}s`,
-            animationDuration: `${1.6 + (i % 5) * 0.25}s`,
-            rotate: `${(i * 53) % 360}deg`,
-          }}
-        />
-      ))}
-    </div>
+interface ResultProps {
+  store: GameStore;
+  /** The child's own setting, else the system's. */
+  reducedMotion: boolean;
+}
+
+/** The round's big moment first, if it had one (V3 4.1), then the card beside its 3D podium (V3 4.3). */
+export function ResultScreen(props: ResultProps) {
+  const [moment, setMoment] = useState(() => props.store.getState().lastOutcome?.ceremony ?? null);
+  const api = useWorld();
+  const podium = useRef<Podium | null>(null);
+  const card = useRef<HTMLDivElement | null>(null);
+  const { store, reducedMotion } = props;
+  // built while the big moment plays, so it is ready when the card comes up
+  useEffect(() => {
+    const r = store.getState().lastResult;
+    if (!api || !r) return;
+    let gone = false;
+    const build = () => {
+      const p = createPodium(api.world, { stage: r.stage, stars: r.stars, still: reducedMotion });
+      podium.current = p;
+      api.setController(p);
+      if (card.current) {
+        p.setFree(freeBeside(card.current));
+        p.play();
+      }
+    };
+    // the game's island is already here, unless the screen was opened straight away
+    const home = islandOf(r.stage);
+    if (landReady(home)) build();
+    else
+      void loadLand(home).then(() => {
+        if (!gone) build();
+      });
+    return () => {
+      gone = true;
+      api.setController(null);
+      podium.current = null;
+    };
+  }, [api, store, reducedMotion]);
+  // the podium takes the room the card leaves, whatever the screen's shape and the card's height
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (moment || !el) return;
+    const fit = () => podium.current?.setFree(freeBeside(el));
+    fit();
+    podium.current?.play();
+    const seen = new ResizeObserver(fit);
+    seen.observe(el);
+    window.addEventListener('resize', fit);
+    return () => {
+      seen.disconnect();
+      window.removeEventListener('resize', fit);
+    };
+  }, [moment]);
+  return moment ? (
+    <Ceremony moment={moment} still={reducedMotion} onDone={() => setMoment(null)} />
+  ) : (
+    <ResultCard {...props} cardRef={card} />
   );
 }
 
-export function ResultScreen({ store }: { store: GameStore }) {
+/** The free part of the screen beside the card (a wide screen) or above it (a tall one), as fractions. */
+function freeBeside(card: HTMLElement): FreeArea {
+  const r = card.getBoundingClientRect();
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  return w > h ? { x0: 0, y0: 0.03, x1: r.left / w, y1: 0.97 } : { x0: 0, y0: 0.01, x1: 1, y1: r.top / h };
+}
+
+function ResultCard({
+  store,
+  reducedMotion: reduce,
+  cardRef,
+}: ResultProps & { cardRef: Ref<HTMLDivElement> }) {
   const result = useStore(store, (s) => s.lastResult);
-  const duo = useStore(store, (s) => s.lastDuo);
   const outcome = useStore(store, (s) => s.lastOutcome);
-  const reduce = useReducedMotion();
   useEffect(() => {
     if (!result) return;
     audio.playBgm('result', result.correct);
@@ -108,20 +141,25 @@ export function ResultScreen({ store }: { store: GameStore }) {
   }, [result, store]);
   if (!result || !outcome) return null;
   const newThing = achievementText(outcome.achievement);
-  const badges = [...new Set(result.highlights)]
-    .map((h) => ko.result.highlights[h])
-    .filter((b): b is string => !!b)
-    .slice(0, 4);
   const goal = goalText(outcome.next);
   const delay = (i: number) => (reduce ? 0 : 0.35 + i * 0.45);
   const best = bestStreak(result.answers);
+  const grew = outcome.newGrowth;
+  /** The next guest of this stage, still in its egg. */
+  const egg = eggOf(outcome.profile.stageStats[result.stage].plays);
+  const gift = outcome.newGift;
+  const rings = KEYRINGS.filter((r) => outcome.newKeyrings.includes(r.id));
+  const at = (i: number) => (reduce ? null : 1.6 + i * 0.25);
+  const opened =
+    outcome.mapUnlocked !== undefined ? ko.maps.stages[result.stage][outcome.mapUnlocked] : undefined;
+  const kinds = outcome.newBadges.map((id) => id.split('.')[1] as BadgeKind);
   return (
-    <div className="screen-center" data-testid="result">
-      <div className="card relative max-w-2xl text-center">
-        {result.stars === 3 && !reduce && <Confetti />}
-        <h2 className="title">{ko.result.title}</h2>
+    <div className="screen-center result-back" data-testid="result">
+      <div className="card result-card" ref={cardRef}>
+        <SpeakButton text={`${newThing}. ${ko.result.nextGoal}: ${goal}`} className="result-speak" />
+        <h2 className="sr-only">{ko.result.title}</h2>
         <div
-          className="my-4 flex justify-center gap-3 text-7xl"
+          className="result-stars"
           data-testid="result-stars"
           data-stars={result.stars}
           role="img"
@@ -136,127 +174,135 @@ export function ResultScreen({ store }: { store: GameStore }) {
               animate={{ scale: 1, rotate: 0 }}
               transition={{ type: 'spring', stiffness: 260, damping: 12, delay: delay(i) }}
             >
-              {i < result.stars ? '★' : '☆'}
+              <Icon e={i < result.stars ? '★' : '☆'} />
             </motion.span>
           ))}
         </div>
-        <motion.div
+        <motion.p
+          className="result-new"
+          data-testid="new-thing"
           initial={reduce ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: delay(3) }}
         >
-          <p className="text-xl font-bold opacity-70">{ko.result.newThing}</p>
-          <p className="text-3xl font-extrabold" data-testid="new-thing">
-            {newThing}
-          </p>
-        </motion.div>
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: delay(4) }}
-          className="mt-4"
-        >
-          <p className="text-xl font-bold opacity-70">{ko.result.nextGoal}</p>
-          <p className="text-2xl font-bold" data-testid="next-goal">
-            {goal}
-          </p>
-        </motion.div>
-        {duo && (
-          <div className="duo-result" data-testid="duo-result">
-            <p className="text-xl font-bold">{ko.duo.title}</p>
-            {([1, 2] as const).map((seat) => (
-              <p key={seat} className={`seat-badge seat-${seat}`} data-seat={seat}>
-                <span aria-hidden="true">{seat === 1 ? '●' : '▲'}</span>{' '}
-                {fmt(ko.duo.line, { seat, solved: duo[seat].solved, clean: duo[seat].clean })}
-              </p>
-            ))}
-          </div>
-        )}
-        {badges.length > 0 && (
-          <ul className="result-badges" data-testid="highlights">
-            {badges.map((b) => (
-              <li key={b} className="tag">
-                {b}
-              </li>
-            ))}
-          </ul>
-        )}
-        {outcome.newBadges.length > 0 && (
-          <motion.ul
-            className="result-badges new-badges"
-            data-testid="new-badges"
-            initial={reduce ? false : { scale: 0.6, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 12, delay: delay(5) }}
-          >
-            <li className="new-badges-title">{ko.badges.fresh}</li>
-            {outcome.newBadges.map((id) => {
-              const kind = id.split('.')[1] as BadgeKind;
-              return (
-                <li key={id} className="badge badge-on">
-                  <span aria-hidden="true">{ko.badges.icons[kind]}</span>
-                  {kind === 'special' ? ko.badges.special[result.stage] : ko.badges.kinds[kind]}
-                </li>
-              );
-            })}
-          </motion.ul>
-        )}
-        {best >= 3 && (
-          <motion.p
-            className="ribbon best-streak mx-auto mt-3"
-            data-testid="best-streak"
-            initial={reduce ? false : { scale: 0, rotate: -8 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 11, delay: delay(4.5) }}
-          >
-            🔥 {fmt(ko.result.best, { n: best })}
-          </motion.p>
-        )}
-        {outcome.stamped && (
-          <p className="ribbon mx-auto mt-3" data-testid="stamped">
-            {ko.daily.stamped}
-          </p>
-        )}
-        {/* the map mission (D62): a new map opened, met again, or what to try next time (never a penalty) */}
-        {(() => {
-          const maps = ko.maps.stages[result.stage];
-          const m = maps[result.map ?? 0];
-          const opened = outcome.mapUnlocked !== undefined ? maps[outcome.mapUnlocked] : undefined;
-          if (!m) return null;
-          return (
-            <motion.p
-              className={`ribbon mx-auto mt-4 ${opened ? 'map-prize' : outcome.missionMet ? '' : 'map-again'}`}
-              data-testid="map-mission"
-              data-met={outcome.missionMet ? '1' : '0'}
-              initial={reduce ? false : { scale: 0, rotate: 4 }}
-              animate={{ scale: 1, rotate: 0 }}
-              transition={{ type: 'spring', stiffness: 260, damping: 12, delay: delay(5.5) }}
-            >
-              {opened
-                ? `🗺️ ${ko.maps.success} ${fmt(ko.maps.opened, { icon: opened.icon, name: opened.name })}`
-                : outcome.missionMet
-                  ? `🗺️ ${ko.maps.success} · ${m.mission}`
-                  : `🗺️ ${fmt(ko.maps.again, { mission: m.mission })}`}
-            </motion.p>
-          );
-        })()}
-        {outcome.newToy && (
-          <motion.p
-            className="ribbon toy-prize mx-auto mt-4"
-            data-testid="new-toy"
-            initial={reduce ? false : { scale: 0, rotate: -6 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 11, delay: delay(5) }}
-          >
-            🎁 {fmt(ko.result.newToy, { toy: ko.toys[outcome.newToy] })}
-          </motion.p>
-        )}
-        <p className="mt-3 text-xl">
-          <GemIcon /> +<CountUp to={outcome.coins} delay={delay(3)} still={!!reduce} /> {ko.result.gems} ·{' '}
-          {fmt(ko.result.trophies, { n: outcome.trophies })}
+          {newThing}
+        </motion.p>
+        {/* everything won in this round: one picture and a word or two each (D102) */}
+        <div className="prizes">
+          {outcome.newDex.map((id) => {
+            const e = DEX.find((d) => d.id === id);
+            return e ? <EggHatch key={id} entry={e} delay={delay(3)} still={reduce} /> : null;
+          })}
+          {egg && outcome.newDex.length === 0 && (
+            <Prize
+              id="egg"
+              tone="mint"
+              at={at(0)}
+              icon={<EggIcon cracks={egg.cracks} />}
+              label={fmt(ko.dex.eggShort, { n: egg.left })}
+            />
+          )}
+          {opened && (
+            <Prize
+              id="map-mission"
+              tone="sun"
+              at={at(1)}
+              icon={opened.icon}
+              label={fmt(ko.result.newMap, { name: opened.name })}
+            />
+          )}
+          {outcome.newFestival && (
+            <Prize
+              id="new-festival"
+              tone="pink"
+              at={at(1)}
+              icon={<Icon e="🎆" />}
+              label={ko.festival.opens}
+            />
+          )}
+          {outcome.newToy && (
+            <Prize
+              id="new-toy"
+              tone="sun"
+              at={at(1)}
+              icon={<Icon e="🧸" />}
+              label={ko.toys[outcome.newToy]}
+            />
+          )}
+          {grew[0] && (
+            <Prize
+              id="new-growth"
+              n={grew.length}
+              tone="leaf"
+              at={at(2)}
+              icon={<GrowthIcon stage={grew[0].stage} />}
+              label={grew.length === 1 ? (ko.tree.grewShort[grew[0].stage] ?? '') : ko.tree.grewMany}
+            />
+          )}
+          {kinds[0] && (
+            <Prize
+              id="new-badges"
+              n={kinds.length}
+              tone="sun"
+              at={at(3)}
+              icon={kinds.map((k) => <Icon key={k} e={ko.badges.icons[k]} />)}
+              label={ko.badges.fresh}
+            />
+          )}
+          {rings[0] && (
+            <Prize
+              id="new-keyrings"
+              n={rings.length}
+              tone="peach"
+              at={at(3)}
+              icon={<KeyringIcon ring={rings[0]} />}
+              label={rings.length > 1 ? `${ko.bag.fresh} ×${rings.length}` : ko.bag.fresh}
+            />
+          )}
+          {outcome.beatLastWeek !== undefined && (
+            <Prize id="beat-last-week" tone="sky" at={at(4)} icon={<Icon e="🌟" />} label={ko.tree.beat} />
+          )}
+          {outcome.stamped && (
+            <Prize id="stamped" tone="sky" at={at(4)} icon={<Icon e="🧭" />} label={ko.daily.stamped} />
+          )}
+          {best >= 3 && (
+            <Prize
+              id="best-streak"
+              tone="peach"
+              at={at(4)}
+              icon={<Icon e="🔥" />}
+              label={fmt(ko.result.best, { n: best })}
+            />
+          )}
+          {gift && (
+            <Prize
+              id="new-gift"
+              tone="pink"
+              at={at(5)}
+              icon={<Icon e="🎁" />}
+              label={fmt(ko.tomorrow.pill, { name: mapName(gift) })}
+            />
+          )}
+        </div>
+        <p className="result-goal" data-testid="next-goal">
+          <Icon e="🎯" /> {ko.result.nextGoal}: <b>{goal}</b>
         </p>
-        <SpeakButton text={`${newThing}. ${ko.result.nextGoal}: ${goal}`} className="mx-auto mt-2" />
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <div className="result-foot">
+          <span className="result-got">
+            <GemIcon />{' '}
+            <span>
+              +<CountUp to={outcome.coins} delay={delay(3)} still={reduce} />
+            </span>
+            <span className="sr-only">{ko.result.gems}</span>
+            <Icon e="🏆" /> +{outcome.trophies}
+            <span className="sr-only">{ko.hub.trophies}</span>
+            {outcome.newOrbs > 0 && (
+              <span data-testid="new-orbs">
+                <Icon e="🔮" /> +{outcome.newOrbs}
+                <span className="sr-only">{ko.festival.orb}</span>
+              </span>
+            )}
+          </span>
           <Button onClick={() => store.getState().go('hub')} data-testid="to-hub">
             {ko.result.home}
           </Button>
@@ -266,5 +312,38 @@ export function ResultScreen({ store }: { store: GameStore }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** One won thing: a big picture over a word or two; it pops in at `at` seconds (null: it is simply there). */
+function Prize({
+  id,
+  icon,
+  label,
+  tone,
+  at,
+  n,
+}: {
+  id: string;
+  icon: ReactNode;
+  label: string;
+  tone: 'mint' | 'sun' | 'leaf' | 'peach' | 'sky' | 'pink';
+  at: number | null;
+  n?: number;
+}) {
+  return (
+    <motion.p
+      className={`prize prize-${tone}`}
+      data-testid={id}
+      data-n={n}
+      initial={at === null ? false : { scale: 0 }}
+      animate={{ scale: 1 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 14, delay: at ?? 0 }}
+    >
+      <span className="prize-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="prize-label">{label}</span>
+    </motion.p>
   );
 }

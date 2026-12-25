@@ -6,8 +6,12 @@
  *   calendar. A missed day costs nothing and no streak is shown (no FOMO).
  */
 import { BALANCE } from './balance';
+import { dayKey } from './day';
+
 import type { Profile } from './profile';
-import type { StageId } from './stage/types';
+import { islandOf, type StageId } from './stage/types';
+
+export { dayKey };
 
 export const DECOR = [
   'flags',
@@ -57,12 +61,8 @@ export function feedFriend<P extends Pick<Profile, 'economy' | 'friendFed'>>(p: 
   return snacksLeft(p) > 0 ? { ...p, friendFed: p.friendFed + 1 } : p;
 }
 
-/** Local calendar day of an ISO time ("2026-11-16"), given the device's timezone offset in minutes. */
-export function dayKey(iso: string, tzOffsetMin: number): string {
-  return new Date(new Date(iso).getTime() - tzOffsetMin * 60_000).toISOString().slice(0, 10);
-}
-
-function hash(text: string): number {
+/** A plain text hash (FNV-1a): the same day always picks the same things. */
+export function hashText(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
@@ -75,14 +75,16 @@ export const DAILY_STAGES = 3;
 /**
  * Today's three stages, chosen by the date alone: the course changes every day but stays the same all day
  * (it must not shift while the child is half-way through it) and for everyone replaying that day.
+ * Only the first island (always open), so it never asks for a locked boat. The island screen and the stamp
+ * both ask here: they once picked from different lists, and the stamp never came (V3 7.3).
  */
 export function dailyCourse(day: string, playable: readonly StageId[]): StageId[] {
-  const rest = [...playable];
+  const rest = playable.filter((s) => islandOf(s) === 1);
   const course: StageId[] = [];
-  let h = hash(day);
-  while (course.length < Math.min(DAILY_STAGES, playable.length) && rest.length) {
+  let h = hashText(day);
+  while (course.length < DAILY_STAGES && rest.length) {
     course.push(...rest.splice(h % rest.length, 1));
-    h = hash(`${day}:${h}`);
+    h = hashText(`${day}:${h}`);
   }
   return course;
 }

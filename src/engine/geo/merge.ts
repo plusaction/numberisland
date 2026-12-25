@@ -7,12 +7,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   type BufferGeometry,
   Float32BufferAttribute,
-  type Group,
   InstancedMesh,
   type Material,
   Matrix4,
   Mesh,
   type MeshStandardNodeMaterial,
+  type Object3D,
 } from 'three/webgpu';
 import { toyVertexMaterial } from '../tsl/materials';
 import { isShared } from './shapes';
@@ -21,7 +21,16 @@ import { isShared } from './shapes';
  * `colors`: toy parts of different colours but the same look share one vertex-coloured mesh (V2 4.4) —
  * one draw call per look instead of one per colour.
  */
-export function mergeStatic(root: Group, opts: { colors?: boolean } = {}): { before: number; after: number } {
+/**
+ * Module-level no-op: an arrow made inside `mergeStatic` would share its closure context and keep `victims`
+ * (every source mesh) alive for as long as the batch lives (V3 6.1 heap snapshot: ~600 orphan meshes).
+ */
+const noRaycast = () => {};
+
+export function mergeStatic(
+  root: Object3D,
+  opts: { colors?: boolean } = {},
+): { before: number; after: number } {
   root.updateMatrixWorld(true);
   const inv = new Matrix4().copy(root.matrixWorld).invert();
   const byMat = new Map<Material, { geos: BufferGeometry[]; cast: boolean; receive: boolean }>();
@@ -30,8 +39,10 @@ export function mergeStatic(root: Group, opts: { colors?: boolean } = {}): { bef
     if (!(o instanceof Mesh) || o instanceof InstancedMesh || !o.userData.static || Array.isArray(o.material))
       return;
     const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()) as BufferGeometry;
+    // a toy baked before keeps its colours when it is baked again into something bigger
+    const painted = (o.material as MeshStandardNodeMaterial).vertexColors === true;
     for (const name of Object.keys(g.attributes))
-      if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+      if (name !== 'position' && name !== 'normal' && !(painted && name === 'color')) g.deleteAttribute(name);
     g.applyMatrix4(new Matrix4().multiplyMatrices(inv, o.matrixWorld));
     let mat: Material = o.material;
     const look = mat.userData.toyLook as string | undefined;
@@ -65,10 +76,13 @@ export function mergeStatic(root: Group, opts: { colors?: boolean } = {}): { bef
     mesh.castShadow = slot.cast;
     mesh.receiveShadow = slot.receive;
     mesh.matrixAutoUpdate = false;
-    mesh.raycast = () => {};
+    mesh.raycast = noRaycast;
     root.add(mesh);
   }
-  return { before: victims.length, after: byMat.size };
+  const result = { before: victims.length, after: byMat.size };
+  victims.length = 0;
+  byMat.clear();
+  return result;
 }
 
 /** Mark a mesh (and its children) as never moving, so `mergeStatic` may batch it. */
@@ -79,4 +93,15 @@ export function markStatic<
     c.userData.static = true;
   });
   return o;
+}
+
+/**
+ * Bake a toy model: its direct mesh children never move on their own, so they merge by look into one or
+ * two vertex-coloured meshes (V3 1.6). Sub-groups (a head that tilts, a wheel that spins) stay movable —
+ * bake those separately. Meshes added after the call are untouched.
+ */
+export function bakeParts<T extends Object3D>(g: T): T {
+  for (const c of g.children) if (c instanceof Mesh && !(c instanceof InstancedMesh)) markStatic(c);
+  mergeStatic(g, { colors: true });
+  return g;
 }

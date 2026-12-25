@@ -68,7 +68,7 @@ function cardModel(color: string, value: number) {
   board.castShadow = true;
   g.add(board);
   const label = new NumberLabel(value, { size: 0.6, placeColors: true });
-  label.position.set(0, 0.85, 0.35);
+  label.centreOn(0, 0.75, 0, 0.4);
   g.add(label);
   return { g, label };
 }
@@ -194,7 +194,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     );
   };
 
-  const juice = juiceKit(ctx, world.camera);
+  const juice = juiceKit(ctx, world.camera, { squash: [rocket.g] });
 
   return {
     sync(state, prev, dt) {
@@ -248,6 +248,12 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
       const y = yOf(h);
       const hoverBob = ctx.reducedMotion || burning ? 0 : Math.sin(t * 2) * 0.05;
       rocket.g.position.set(ROCKET_X, y + hoverBob, 0);
+      // the wrong height: it has no ring to stand on and wriggles about like a caught fish (V3 7.3)
+      const lostFor = phase === 'hover' ? Math.max(0, Math.min(1, (e - 0.9) * 4)) : 0;
+      rocket.g.rotation.z =
+        ctx.reducedMotion || phase !== 'hover'
+          ? 0
+          : Math.sin(e * 16) * 0.38 * lostFor * Math.max(0, 1.6 - e * 0.55);
       rocket.flame.visible = burning || phase === 'play';
       rocket.flame.scale.set(1, (burning ? 1.2 : 0.5) + Math.sin(t * 30) * 0.15, 1);
       atLabel.visible = phase === 'hover' && !!card;

@@ -3,21 +3,10 @@
  * toy plastic, faces with two eyes. Original, generic animals (P3). Front faces +Z.
  */
 import { ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
+import { bakeParts } from '../geo/merge';
 import { ball, capsule, disc, roundedBox } from '../geo/shapes';
 import { toyMaterial } from '../tsl/materials';
-
-const eyeWhite = () => toyMaterial('#ffffff', { finish: 'satin' });
-const eyeDark = () => toyMaterial('#2a2440', { finish: 'satin' });
-
-function eyes(g: Group, y: number, z: number, gap: number, r = 0.05) {
-  for (const sx of [-1, 1]) {
-    const w = new Mesh(ball(r, 10), eyeWhite());
-    w.position.set(sx * gap, y, z);
-    const p = new Mesh(ball(r * 0.55, 8), eyeDark());
-    p.position.set(sx * gap, y, z + r * 0.6);
-    g.add(w, p);
-  }
-}
+import { eyeDark, eyes } from './eyes';
 
 export function frog(scale = 1, color = '#5fcf6a'): Group {
   const g = new Group();
@@ -38,7 +27,7 @@ export function frog(scale = 1, color = '#5fcf6a'): Group {
   g.traverse((o) => {
     o.castShadow = true;
   });
-  return g;
+  return bakeParts(g);
 }
 
 export function duck(scale = 1, color = '#ffd84a'): Group {
@@ -57,7 +46,7 @@ export function duck(scale = 1, color = '#ffd84a'): Group {
   g.add(body, head, beak, tail);
   eyes(g, 0.39, 0.3, 0.06, 0.03);
   g.scale.setScalar(scale);
-  return g;
+  return bakeParts(g);
 }
 
 export function penguin(scale = 1): Group {
@@ -85,7 +74,7 @@ export function penguin(scale = 1): Group {
   g.traverse((o) => {
     o.castShadow = true;
   });
-  return g;
+  return bakeParts(g);
 }
 
 export function crab(scale = 1): Group {
@@ -110,7 +99,7 @@ export function crab(scale = 1): Group {
   }
   eyes(g, 0.32, 0.1, 0.07, 0.035);
   g.scale.setScalar(scale);
-  return g;
+  return bakeParts(g);
 }
 
 export function cat(scale = 1, color = '#ffb36b'): Group {
@@ -137,7 +126,51 @@ export function cat(scale = 1, color = '#ffb36b'): Group {
     g.add(lid);
   }
   g.scale.setScalar(scale);
-  return g;
+  return bakeParts(g);
+}
+
+/** A cat sitting up and looking at us (shopkeepers and customers): round head, pointed ears, whiskers. */
+export function sittingCat(scale = 1, color = '#ffb36b'): Group {
+  const g = new Group();
+  const fur = toyMaterial(color);
+  const cream = toyMaterial('#fff3e0', { finish: 'satin' });
+  const pink = toyMaterial('#ff9fb5', { finish: 'satin' });
+  const put = (
+    geo: Mesh['geometry'],
+    mat: typeof fur,
+    x: number,
+    y: number,
+    z: number,
+    sx = 1,
+    sy = 1,
+    sz = 1,
+  ) => {
+    const m = new Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  };
+  put(ball(0.26, 16), fur, 0, 0.24, 0, 1, 1.05, 0.9);
+  put(ball(0.18, 14), cream, 0, 0.22, 0.12, 0.9, 1.05, 0.75);
+  put(ball(0.25, 18), fur, 0, 0.62, 0.04, 1.12, 0.94, 0.95);
+  put(ball(0.09, 12), cream, 0, 0.55, 0.24, 1.35, 0.8, 0.7);
+  put(ball(0.028, 8), pink, 0, 0.585, 0.305, 1.3, 0.8, 0.8);
+  for (const sx of [-1, 1]) {
+    put(new ConeGeometry(0.095, 0.17, 12), fur, sx * 0.16, 0.86, 0.04).rotation.z = -sx * 0.25;
+    put(new ConeGeometry(0.055, 0.11, 10), pink, sx * 0.157, 0.85, 0.085).rotation.z = -sx * 0.25;
+    put(ball(0.08, 10), cream, sx * 0.12, 0.05, 0.2, 1, 0.7, 1.2);
+    for (const dy of [-0.02, 0.025]) {
+      const w = put(roundedBox(0.16, 0.012, 0.012, 0.005), eyeDark(), sx * 0.23, 0.545 + dy, 0.24);
+      w.rotation.set(0, sx * 0.4, sx * dy * 6);
+    }
+  }
+  const tail = put(capsule(0.05, 0.34), fur, 0.27, 0.2, -0.1);
+  tail.rotation.z = -0.55;
+  eyes(g, 0.66, 0.245, 0.105, 0.055);
+  g.scale.setScalar(scale);
+  return bakeParts(g);
 }
 
 export function snail(scale = 1): Group {
@@ -160,7 +193,7 @@ export function snail(scale = 1): Group {
     g.add(st, tip);
   }
   g.scale.setScalar(scale);
-  return g;
+  return bakeParts(g);
 }
 
 export function squirrel(scale = 1): Group {
@@ -178,7 +211,7 @@ export function squirrel(scale = 1): Group {
   g.add(body, head, tail, nut);
   eyes(g, 0.5, 0.17, 0.06, 0.03);
   g.scale.setScalar(scale);
-  return g;
+  return bakeParts(g);
 }
 
 export function snowman(scale = 1): Group {
@@ -205,7 +238,7 @@ export function snowman(scale = 1): Group {
   g.traverse((o) => {
     o.castShadow = true;
   });
-  return g;
+  return bakeParts(g);
 }
 
 /** A self-lit toadstool for caves and night maps (glows in every tier). */
@@ -268,63 +301,5 @@ export function tree(kind: 'round' | 'pine', crown: string, scale = 1, snow = fa
   g.traverse((o) => {
     o.castShadow = true;
   });
-  return g;
-}
-
-/**
- * A toy kangaroo (V2 7.4) standing up, about 1 tall, facing +Z, with a baby peeking out of the pouch.
- * `userData.joey` is the baby's head (the scene bobs it), `userData.legs` the feet group (squashes on landing).
- */
-export function kangaroo(scale = 1, color = '#f0a868'): Group {
-  const g = new Group();
-  const fur = toyMaterial(color);
-  const belly = toyMaterial('#ffe2bf');
-  const body = new Mesh(ball(0.26, 16), fur);
-  body.scale.set(0.95, 1.25, 0.9);
-  body.position.y = 0.42;
-  const tummy = new Mesh(ball(0.2, 14), belly);
-  tummy.scale.set(0.85, 1.1, 0.6);
-  tummy.position.set(0, 0.38, 0.13);
-  const head = new Mesh(ball(0.17, 14), fur);
-  head.position.set(0, 0.82, 0.04);
-  const snout = new Mesh(ball(0.09, 12), belly);
-  snout.scale.set(1, 0.8, 1.1);
-  snout.position.set(0, 0.78, 0.18);
-  const nose = new Mesh(ball(0.03, 8), eyeDark());
-  nose.position.set(0, 0.81, 0.27);
-  g.add(body, tummy, head, snout, nose);
-  for (const sx of [-1, 1]) {
-    const ear = new Mesh(capsule(0.045, 0.16), fur);
-    ear.position.set(sx * 0.09, 1.0, 0.0);
-    ear.rotation.z = -sx * 0.25;
-    const arm = new Mesh(capsule(0.04, 0.12), fur);
-    arm.position.set(sx * 0.15, 0.52, 0.17);
-    arm.rotation.x = 0.9;
-    g.add(ear, arm);
-  }
-  eyes(g, 0.87, 0.14, 0.065, 0.04);
-  // big feet and the tail for balance
-  const legs = new Group();
-  for (const sx of [-1, 1]) {
-    const foot = new Mesh(capsule(0.06, 0.2), fur);
-    foot.rotation.x = Math.PI / 2;
-    foot.position.set(sx * 0.12, 0.06, 0.08);
-    legs.add(foot);
-  }
-  const tail = new Mesh(capsule(0.06, 0.45), fur);
-  tail.rotation.x = 1.15;
-  tail.position.set(0, 0.17, -0.3);
-  g.add(legs, tail);
-  // the baby in the pouch
-  const joey = new Group();
-  const jh = new Mesh(ball(0.075, 12), fur);
-  const je = new Group();
-  eyes(je, 0.02, 0.05, 0.03, 0.02);
-  joey.add(jh, je);
-  joey.position.set(0, 0.42, 0.24);
-  g.add(joey);
-  g.userData.joey = joey;
-  g.userData.legs = legs;
-  g.scale.setScalar(scale);
-  return g;
+  return bakeParts(g);
 }

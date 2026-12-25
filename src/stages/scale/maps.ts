@@ -182,9 +182,6 @@ export function dressScale(map: number, root: Group, life: Life) {
       break;
     }
     case 3: {
-      const sea = new Mesh(disc(6, 0.05, 40), toyMaterial('#7fd4ea', { roughness: 0.1 }));
-      sea.scale.set(1.6, 1, 0.5);
-      add(sea, 0, 0.04, -8.4);
       const umbrella = new Group();
       const pole = new Mesh(new CylinderGeometry(0.05, 0.05, 2.4, 6), toyMaterial('#fffaf0'));
       pole.position.y = 1.2;

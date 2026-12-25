@@ -10,13 +10,14 @@
 import { ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three/webgpu';
 import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
 import { ball, roundedBox } from '../../engine/geo/shapes';
-import { kangaroo } from '../../engine/life/critters';
+import { kangaroo } from '../../engine/life/kangaroo';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { placeColor } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
+import { cloudTop } from '../_shared/cloud-top';
 import {
   boxPoints,
   disposeTree,
@@ -38,6 +39,7 @@ import {
   type KangarooAction,
   type KangarooState,
   MAX_TRAIL,
+  OOPS_TICKS,
 } from './rules';
 
 /** Hop sizes wear their place colour (1 green · 10 blue · 100 purple · 1000 gold), like every digit (V2 art review). */
@@ -77,9 +79,16 @@ export function createKangarooScene(
   const CAM_D = 11;
   stageCamera(world, CAM_D, CAM_H, 40, 0.4);
   const juice = juiceKit(ctx, world.camera);
-  const env = startStageMap(world, root, ctx, KANGAROO_MOODS);
+  const env = startStageMap(world, root, ctx, KANGAROO_MOODS, null, true);
   const look = KANGAROO_LOOKS[env.map] as (typeof KANGAROO_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
+  root.add(
+    cloudTop(look.shape, look.ground, 7, {
+      tier: world.tier,
+      seed: `kangaroo:${env.map}`,
+      still: ctx.reducedMotion,
+    }),
+  );
   dressKangaroo(env.map, root, env.life);
 
   // ── the number line
@@ -181,10 +190,12 @@ export function createKangarooScene(
       ticks.remove(c);
       disposeTree(c);
     }
-    // tall phones: a number on every other tick, bigger, so each stays readable (scene audit: 22px < 28px)
-    const narrow = world.camera.aspect < 0.8;
-    let k = 0;
-    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step, k++) {
+    // only as many numbers as fit side by side, the round ones first: on a phone 8, 10 and 12 ran into one
+    const room = W * (world.camera.aspect < 0.8 ? 0.135 : 0.07);
+    const named = [xOf(p.start)];
+    const values: number[] = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) values.push(v);
+    for (const v of values.sort((x, y) => Number(isRound(y)) - Number(isRound(x)) || x - y)) {
       const round = isRound(v);
       const post = new Mesh(
         roundedBox(0.05, round ? 0.32 : 0.2, 0.05, 0.02),
@@ -192,8 +203,9 @@ export function createKangarooScene(
       );
       post.position.set(xOf(v), 0.2, LINE_Z - 0.2);
       ticks.add(post);
-      if (v === p.start || v === p.target || (narrow && k % 2 === 1 && !round)) continue;
-      const label = new NumberLabel(v, { size: narrow ? 0.34 : 0.24, placeColors: true });
+      if (v === p.start || v === p.target || named.some((x) => Math.abs(x - xOf(v)) < room)) continue;
+      named.push(xOf(v));
+      const label = new NumberLabel(v, { size: 0.34, placeColors: true });
       // in front of the line like the start number: behind it, the kangaroo standing next door hid it (audit)
       label.position.set(xOf(v), 0.42, LINE_Z + 0.45);
       ticks.add(label);
@@ -246,19 +258,16 @@ export function createKangarooScene(
       const nose = new Mesh(new ConeGeometry(0.14, 0.22, 3), toyMaterial(color));
       nose.rotation.set(0, 0, fwd ? -Math.PI / 2 : Math.PI / 2);
       nose.position.set(fwd ? 0.55 : -0.55, 0.12, 0);
-      // a dot of the hop size's colour: the same colour as its arcs
-      const dot = new Mesh(ball(0.07, 8), toyMaterial(SIZE_COLOR[Math.abs(k.step)] ?? '#ffffff'));
-      dot.position.set(fwd ? -0.33 : 0.33, 0.22, 0.2);
-      g.add(body, nose, dot);
+      g.add(body, nose);
       const label = new NumberLabel(`${fwd ? '+' : '-'}${Math.abs(k.step)}`, {
         size: 0.34,
         tint: placeColor(k.step),
         placeColors: false,
       });
-      label.position.set(0, 0.42, 0.05);
+      label.centreOn(0, 0.14, 0, 0.35);
       g.add(label);
-      const proxy = hitCylinder(0.52, 0.8, k.id);
-      proxy.position.y = 0.3;
+      const proxy = hitCylinder(0.5, 0.34, k.id); // low: a tall one hid the key behind it (+10 gave −10)
+      proxy.position.y = 0.17;
       g.add(proxy);
       proxies.push(proxy);
       const col = i % n;
@@ -281,7 +290,8 @@ export function createKangarooScene(
     tall = now;
     W = now ? NARROW : WIDE;
     strip.scale.x = (W + 1.2) / (WIDE + 1.2);
-    panel.scale.setScalar(now ? 0.85 : 1);
+    panel.position.z = now ? 2.2 : 1.8;
+    panel.scale.setScalar(now ? 1.3 : 1.4); // big keys: the numbers grow on a small screen, and covered them
     if (puzzleRef) {
       layoutLine(puzzleRef, lastSpot);
       trailRef = [];
@@ -298,8 +308,19 @@ export function createKangarooScene(
         { top: 0.2, bottom: 0.14, side: 0.02 },
       );
     } else {
-      world.camera.position.set(0, CAM_H, CAM_D);
-      world.camera.lookAt(0, 0.4, 0.2);
+      // the line is what to read: it fills the width, close up (it lay small in a wide empty meadow, V3 7.3)
+      fitCameraToPoints(
+        world,
+        [
+          ...boxPoints(
+            { x: -W / 2 - 0.6, y: 0, z: LINE_Z - 0.4 },
+            { x: W / 2 + 0.6, y: 2.4, z: LINE_Z + 0.5 },
+          ),
+          ...boxPoints({ x: -2.3, y: 0, z: 0.8 }, { x: 2.3, y: 0.6, z: 3.0 }),
+        ],
+        36,
+        { top: 0.235, bottom: 0.15, side: 0.04 },
+      );
     }
   };
 
@@ -370,6 +391,11 @@ export function createKangarooScene(
       }
       // joy jumps on the right spot, a look down at the number on a wrong one
       let joy = 0;
+      // there: the kangaroo's own number says it, and the flag's "?" would only stand behind it
+      flagLabel.visible = state.phase !== 'land' && state.phase !== 'done';
+      // the kangaroo stands right by the flag: its number and the flag's never share one spot
+      const near = Math.abs(shownX - flag.position.x) < W * 0.15;
+      flagLabel.position.y += ((near ? 2.55 : 1.75) - flagLabel.position.y) * (1 - Math.exp(-dt * 10));
       if (state.phase === 'land' && !ctx.reducedMotion) joy = Math.abs(Math.sin(t * 9)) * 0.45;
       roo.position.set(shownX, 0.12 + lift + joy, LINE_Z);
       roo.rotation.x = state.phase === 'oops' ? 0.35 : 0;
@@ -377,6 +403,15 @@ export function createKangarooScene(
       const ks = squashScale(rooSpring.update(vdt) * 0.12);
       roo.scale.set(ROO * ks.x, ROO * ks.y, ROO * ks.z);
       joey.position.y = 0.42 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 2.4)) * 0.04 + joy * 0.1);
+      // a wrong spot: the baby shoots out of the pouch to look round for the flag, spinning (V3 7.3)
+      const peek =
+        state.phase === 'oops' && !ctx.reducedMotion
+          ? Math.sin(Math.PI * Math.min(1, (OOPS_TICKS - state.phaseLeft) / OOPS_TICKS))
+          : 0;
+      joey.position.y += peek * 0.75;
+      joey.position.z = 0.24 + peek * 0.25;
+      joey.rotation.y = peek > 0 ? Math.sin(t * 7) * 0.9 : 0;
+      joey.scale.setScalar(1 + peek * 0.35);
       spotLabel.set(state.spot);
       // standing on the start stone: one number is enough (the one over its head)
       startLabel.visible = Math.abs(shownX - xOf(p.start)) > 0.5;

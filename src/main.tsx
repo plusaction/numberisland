@@ -9,6 +9,7 @@ import './styles/index.css';
 
 // every key goes down the instant it is touched (sound + buzz), springs back on release
 installPressFeel();
+// a chunk that cannot be fetched (new deploy under an old tab): reload once instead of a broken screen
 
 const root = document.getElementById('root');
 if (root) {

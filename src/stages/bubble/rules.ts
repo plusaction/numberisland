@@ -6,6 +6,8 @@
  * real values and wobble — then the child tries again, nothing is lost (P2). No timer (expectation ethics).
  */
 
+import { isCarrySkill } from '../../domain/edu/steps';
+import { carries } from '../../domain/edu/three';
 import type { Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
@@ -111,7 +113,9 @@ export function otherSide(q: Question, twin: boolean, rng: Rng): Side {
       d <= Math.max(9, Math.min(a, b) + 9) &&
       (Math.min(a, b) < 10 ? d < 10 : d >= 10) &&
       (big < 10 || c >= 10);
-    if (shapeOk && c <= 99 && !(c === a && d === b) && !(c === b && d === a)) {
+    // a question without carrying faces one without carrying too (52 − 1 against 53 − 5 slipped a borrow in)
+    const gentle = isCarrySkill(q.skill) || !carries(c, useMinus ? '-' : '+', d);
+    if (shapeOk && gentle && c <= 99 && !(c === a && d === b) && !(c === b && d === a)) {
       return { a: c, op: useMinus ? '-' : '+', b: d };
     }
   }

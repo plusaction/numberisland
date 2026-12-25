@@ -1,7 +1,7 @@
 /**
  * Number badges that drift over each other (fish swimming past, balloons crossing) become unreadable
- * (D69 graphics audit). Each frame this measures the badges on screen; when two overlap, the one further
- * from the camera floats up just enough to clear the nearer one, and eases back down once they part.
+ * (D69 graphics audit). Each frame this measures the badges on screen; when two overlap, the higher one
+ * floats up just enough to clear the lower one, and eases back down once they part.
  * Decoration only (P5): the badge's tap target is its owner, not the badge.
  */
 import { type Camera, type Object3D, Vector3 } from 'three/webgpu';
@@ -28,7 +28,6 @@ interface Proj {
   x: number;
   y: number;
   h: number;
-  dist: number;
   want: number;
 }
 
@@ -68,12 +67,12 @@ export function declutter(tags: readonly Tag[], camera: Camera, aspect: number, 
       x: a.x * aspect,
       y: a.y,
       h: Math.abs(b.y - a.y),
-      dist: camera.position.distanceTo(tag.base),
       want: 0,
     });
   }
-  // nearest first: a nearer badge stays, a further one moves up over it (up the screen = further back)
-  ps.sort((p, q) => p.dist - q.dist);
+  // lowest on screen first (on the ground that is also the nearest): it stays, the one above it moves further up.
+  // By distance alone, a hooked fish leaping over a far one pressed its badge onto the other's (V3 7.3)
+  ps.sort((p, q) => p.y - q.y);
   for (let j = 1; j < ps.length; j++) {
     const back = ps[j] as Proj;
     for (let i = 0; i < j; i++) {
@@ -84,13 +83,17 @@ export function declutter(tags: readonly Tag[], camera: Camera, aspect: number, 
       // badge width ≈ 0.6 h per digit + the plate's rim; two badges clear when apart by half of each
       const width = Math.max(front.chars, back.chars) * 0.6 + 0.5;
       const up = clearLift(back.x - front.x, backY - frontY, h, width);
-      if (up > 0) back.want += up;
+      // `up` counts in the taller badge's heights, `want` in the badge's own: a small one behind a big one
+      // rose too little (V3 7.1)
+      if (up > 0) back.want += (up * h) / Math.max(1e-6, back.h);
     }
   }
-  const k = 1 - Math.exp(-dt * 16); // quick enough to keep up with a fish swimming past
+  // up at once (a hooked fish darts, V3 7.1), down gently
+  const rise = 1 - Math.exp(-dt * 45);
+  const sink = 1 - Math.exp(-dt * 12);
   for (const p of ps) {
-    const want = Math.min(1.6, p.want) * p.tag.size * p.boost;
-    p.tag.lift += (want - p.tag.lift) * k;
+    const want = Math.min(2, p.want) * p.tag.size * p.boost;
+    p.tag.lift += (want - p.tag.lift) * (want > p.tag.lift ? rise : sink);
     if (p.tag.place) p.tag.place(p.tag.lift);
     else p.tag.o.position.set(p.tag.base.x, p.tag.base.y + p.tag.lift, p.tag.base.z);
   }

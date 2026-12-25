@@ -8,7 +8,7 @@ import { clampMap } from '../../domain/maps';
 import { type Point3, SightFade } from '../../engine/fx/occlusion';
 import { Life } from '../../engine/life/life';
 import { rainbowDress } from '../../engine/rainbow/dress';
-import type { Mood, RenderWorld } from '../../engine/world';
+import { type Grade, type Mood, OPEN_SKY_GRADE, type RenderWorld } from '../../engine/world';
 import { framedPoints } from './diorama';
 import type { StageCtx } from './module';
 
@@ -28,7 +28,12 @@ export function startStageMap(
   ctx: StageCtx,
   moods: readonly Mood[],
   /** Rainbow-island stages: the shared dress around the island (V2 Phase 4), given the island top's radius. */
-  rainbow?: { radius: number; seed: string },
+  rainbow?: { radius: number; seed: string } | null,
+  /**
+   * Under a bright open sky (the rainbow sea, the cloud city) pastels wash out: these get a deeper look (V3).
+   * A place with its own light (under the sea) passes its grade.
+   */
+  graded: boolean | Readonly<Grade> = !!rainbow,
 ): StageMapEnv {
   const map = clampMap(ctx.map ?? 0);
   const dress = rainbow
@@ -36,11 +41,14 @@ export function startStageMap(
         radius: rainbow.radius,
         low: world.tier === 'low',
         calm: ctx.reducedMotion,
+        foam: false,
+        meadowTier: world.tier,
         seed: `${rainbow.seed}:${map}`,
         emit: (at, n) => world.particles.emit('sparkle', at, n),
       })
     : null;
   if (dress) root.add(dress.group);
+  if (graded) world.setGrade(graded === true ? OPEN_SKY_GRADE : graded);
   const mood = moods[map];
   if (mood) world.setMood(mood);
   const life = new Life({ low: world.tier === 'low', calm: ctx.reducedMotion });
@@ -67,6 +75,8 @@ export function startStageMap(
     dispose: () => {
       fade?.dispose();
       dress?.dispose();
+      // grade first, so the mood's own values come back exactly
+      if (graded) world.setGrade(null);
       world.clearMood();
     },
   };

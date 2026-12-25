@@ -34,7 +34,10 @@ function goal(s: FishingState): string {
   // a difference reads bigger − smaller once both are picked (like the bomb's wires)
   const shown = p.mode === 'diff' && vals.length === 2 ? [...vals].sort((a, b) => b - a) : vals;
   const slot = (i: number) => (shown[i] !== undefined ? String(shown[i]) : '?');
-  return `🎣 ${slot(0)} ${p.mode === 'diff' ? '−' : '+'} ${slot(1)} = ${rhs}`;
+  // the second pair is no recorded miss (no `lastWrong`), but its sentence must be true all the same
+  const [x = 0, y = 0] = shown;
+  const real = s.phase === 'bounce' && shown.length === 2 ? (p.mode === 'diff' ? x - y : x + y) : rhs;
+  return `🎣 ${slot(0)} ${p.mode === 'diff' ? '−' : '+'} ${slot(1)} = ${real}`;
 }
 
 export const fishingModule: StageModule<FishingState, FishingAction> = {

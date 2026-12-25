@@ -19,7 +19,7 @@ import { createPizzaScene } from './scene';
 function goal(s: PizzaState): string {
   const o = s.order;
   if (!o) return '';
-  const ans = s.phase === 'serve' ? String(o.answer) : s.added > 0 ? String(s.added) : '?';
+  const ans = s.phase === 'serve' ? String(o.answer) : '?';
   return o.role === 'bake' ? `🍕 ${o.a} + ${o.b} = ${ans}` : `📦 ${o.a} − ${o.b} = ${ans}`;
 }
 
@@ -37,7 +37,6 @@ function say(s: PizzaState): HudView['say'] {
   if (s.phase === 'jam')
     return { key: `jam-${s.core.wrong}`, text: o.role === 'bake' ? ko.pizza.jamBake : ko.pizza.jamPack };
   const ask = fill(o.role === 'bake' ? ko.pizza.bake : ko.pizza.pack, { a: o.a, b: o.b });
-  if (at === 0) return { key: `ask-${at}-${o.a}-${o.b}`, text: `${ko.pizza.intro} ${ask}` };
   if (o.vip) return { key: `ask-${at}-${o.a}-${o.b}`, text: `${ko.pizza.vipLine} ${ask}` };
   if (countable(o)) return { key: `ask-${at}-${o.a}-${o.b}`, text: `${ask} ${ko.pizza.tapBox}` };
   return { key: `ask-${at}-${o.a}-${o.b}`, text: ask };

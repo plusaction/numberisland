@@ -34,7 +34,7 @@ describe('[E8] [V2 6.2] 학습 리포트', () => {
         misconception: 'OFF_BY_ONE',
       }),
     ];
-    const r = learningReport(h, '2026-12-18T20:00:00Z');
+    const r = learningReport(h, '2026-12-18T20:00:00Z', 0);
     expect(r.total).toBe(3);
     expect(r.correct).toBe(1);
     expect(r.skills[0]).toMatchObject({ skill: 'ADD_CARRY', n: 2, correct: 1, rate: 0.5 });
@@ -46,9 +46,16 @@ describe('[E8] [V2 6.2] 학습 리포트', () => {
   });
 
   it('an empty history gives an empty report', () => {
-    const r = learningReport([], '2026-12-18T00:00:00Z');
+    const r = learningReport([], '2026-12-18T00:00:00Z', 0);
     expect(r).toMatchObject({ total: 0, correct: 0, skills: [], misconceptions: [] });
     expect(r.days.every((d) => d.n === 0)).toBe(true);
+  });
+
+  it('counts a morning in Korea as that day, not the day before (V3 7.3)', () => {
+    // 2026-12-18 08:00 in Korea is still the 17th in UTC
+    const h = [log('A2:ADD_CARRY|EXPR|5,7|+|||||', true, '2026-12-17T23:00:00Z')];
+    const r = learningReport(h, '2026-12-18T03:00:00Z', -540);
+    expect(r.days.at(-1)).toEqual({ date: '2026-12-18', n: 1, correct: 1 });
   });
 });
 
@@ -61,6 +68,10 @@ describe('[E8] [V2 6.3] 오답 노트', () => {
     expect(noteText({ ...box!, answer: 7, given: null })).toBe('29 − □ = 22');
     const three = parseQid('A6:THREE_TERM|EXPR|3,5,1|+-|||||');
     expect(noteText({ ...three!, answer: 7, given: null })).toBe('3 + 5 − 1 = □');
+    // a story comes back as its sum; groups of things are no sum
+    const story = parseQid('A6:WORD_ADDSUB|WORD|43,15|-|||TAKE||');
+    expect(story).toMatchObject({ operands: [43, 15], ops: ['-'], missing: -1 });
+    expect(parseQid('B4:MUL_INTRO|WORD|3,4|+|||GROUPS||')).toBeNull();
     expect(parseQid('A2:COMPOSE_10|SPLIT|9,1|+|1||||')).toBeNull();
     expect(parseQid('garbage')).toBeNull();
   });
@@ -103,14 +114,14 @@ import { addPlayTime, defaultProfile } from '../../src/domain/profile';
 describe('[V2 6.4] 오늘 놀이 시간', () => {
   it('adds up within a day and starts again on a new day', () => {
     const p = defaultProfile('t', '해', '2026-12-18T08:00:00Z');
-    const a = addPlayTime(p, 60_000, '2026-12-18T09:00:00Z');
-    const b = addPlayTime(a, 30_000, '2026-12-18T10:00:00Z');
+    const a = addPlayTime(p, 60_000, '2026-12-18T09:00:00Z', 0);
+    const b = addPlayTime(a, 30_000, '2026-12-18T10:00:00Z', 0);
     expect(b.dailyPlayMs).toEqual({ date: '2026-12-18', ms: 90_000 });
-    expect(addPlayTime(b, 1000, '2026-12-19T07:00:00Z').dailyPlayMs).toEqual({
+    expect(addPlayTime(b, 1000, '2026-12-19T07:00:00Z', 0).dailyPlayMs).toEqual({
       date: '2026-12-19',
       ms: 1000,
     });
-    expect(addPlayTime(b, -5, '2026-12-18T11:00:00Z').dailyPlayMs.ms).toBe(90_000);
+    expect(addPlayTime(b, -5, '2026-12-18T11:00:00Z', 0).dailyPlayMs.ms).toBe(90_000);
   });
 });
 
@@ -118,9 +129,21 @@ import { dayDone } from '../../src/domain/rest';
 
 describe('[P5] [V2 6.4] 하루 놀이 알림', () => {
   it('suggests stopping once today reaches the limit; off at 0; a new day starts fresh', () => {
-    expect(dayDone({ date: '2026-12-18', ms: 40 * 60_000 }, 40, '2026-12-18T12:00:00Z')).toBe(true);
-    expect(dayDone({ date: '2026-12-18', ms: 39 * 60_000 }, 40, '2026-12-18T12:00:00Z')).toBe(false);
-    expect(dayDone({ date: '2026-12-18', ms: 99 * 60_000 }, 0, '2026-12-18T12:00:00Z')).toBe(false);
-    expect(dayDone({ date: '2026-12-17', ms: 99 * 60_000 }, 40, '2026-12-18T12:00:00Z')).toBe(false);
+    expect(dayDone({ date: '2026-12-18', ms: 40 * 60_000 }, 40, '2026-12-18T12:00:00Z', 0)).toBe(true);
+    expect(dayDone({ date: '2026-12-18', ms: 39 * 60_000 }, 40, '2026-12-18T12:00:00Z', 0)).toBe(false);
+    expect(dayDone({ date: '2026-12-18', ms: 99 * 60_000 }, 0, '2026-12-18T12:00:00Z', 0)).toBe(false);
+    expect(dayDone({ date: '2026-12-17', ms: 99 * 60_000 }, 40, '2026-12-18T12:00:00Z', 0)).toBe(false);
+  });
+
+  it("a new day starts at the child's own midnight (V3 7.3)", () => {
+    const p = defaultProfile('t', '해', '2026-12-17T08:00:00Z');
+    // the evening of the 17th in Korea (20:00), then 08:00 on the 18th — the same UTC day
+    const evening = addPlayTime(p, 45 * 60_000, '2026-12-17T11:00:00Z', -540);
+    expect(dayDone(evening.dailyPlayMs, 40, '2026-12-17T11:10:00Z', -540)).toBe(true);
+    expect(dayDone(evening.dailyPlayMs, 40, '2026-12-17T23:00:00Z', -540)).toBe(false);
+    expect(addPlayTime(evening, 1000, '2026-12-17T23:00:00Z', -540).dailyPlayMs).toEqual({
+      date: '2026-12-18',
+      ms: 1000,
+    });
   });
 });

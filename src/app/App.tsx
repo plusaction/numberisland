@@ -3,11 +3,11 @@ import { useStore } from 'zustand';
 import { createAdaptiveState, DEFAULT_SETTINGS } from '../domain/edu/adaptive';
 import type { StageId } from '../domain/stage/types';
 import { ko } from '../i18n/ko';
+import { retryImport } from '../infra/platform/chunk';
 import { STAGE_LOADERS } from '../stages/registry';
 import { ErrorBoundary } from '../ui/components/ErrorBoundary';
 import { HubScreen } from '../ui/screens/HubScreen';
-import { IntroScreen } from '../ui/screens/IntroScreen';
-import { PlacementScreen } from '../ui/screens/PlacementScreen';
+import type { IntroScreen } from '../ui/screens/IntroScreen';
 import { WelcomeScreen } from '../ui/screens/WelcomeScreen';
 import { type App as AppHandle, bootApp, newProfile } from './bootstrap';
 import { WorldHost } from './WorldHost';
@@ -16,8 +16,11 @@ const params = new URLSearchParams(location.search);
 
 // Not needed for the first screen: fetched later (and warmed up in idle time once the island is up),
 // so the title screen's own download stays small
-const loadStage = () => import('../ui/screens/StageScreen');
-const loadResult = () => import('../ui/screens/ResultScreen');
+const loadStage = () => retryImport(() => import('../ui/screens/StageScreen'));
+const loadResult = () => retryImport(() => import('../ui/screens/ResultScreen'));
+/** Played once in a profile's life: fetched while the child types their name. */
+const loadPlacement = () => retryImport(() => import('../ui/screens/PlacementScreen'));
+const PlacementScreen = lazy(() => loadPlacement().then((m) => ({ default: m.PlacementScreen })));
 const StageScreen = lazy(() => loadStage().then((m) => ({ default: m.StageScreen })));
 const ResultScreen = lazy(() => loadResult().then((m) => ({ default: m.ResultScreen })));
 const EngineDemo = lazy(() => import('./EngineDemo').then((m) => ({ default: m.EngineDemo })));
@@ -36,6 +39,26 @@ export function prefetchPlay(stage?: StageId) {
   else globalThis.setTimeout(go, 300);
 }
 
+type Intro = typeof IntroScreen;
+let introReady: Intro | null = null;
+/**
+ * The getting-ready card, fetched as soon as the island is up. No Suspense: until it is here the island's own card
+ * stays, so a slow device never shows an island with nothing to press.
+ */
+function useIntro(wanted: boolean): Intro | null {
+  const [card, setCard] = useState<Intro | null>(() => introReady);
+  useEffect(() => {
+    if (!wanted || card) return;
+    void retryImport(() => import('../ui/screens/IntroScreen'))
+      .then((m) => {
+        introReady = m.IntroScreen;
+        setCard(() => m.IntroScreen);
+      })
+      .catch(() => {}); // retryImport has already reloaded the page once
+  }, [wanted, card]);
+  return card;
+}
+
 function usePrefersReducedMotion(): boolean {
   const [r, setR] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
@@ -52,13 +75,19 @@ function Screens({ app }: { app: AppHandle }) {
   const screen = useStore(store, (s) => s.screen);
   const profile = useStore(store, (s) => s.profile);
   const system = usePrefersReducedMotion();
+  const Intro = useIntro(screen === 'hub' || screen === 'intro');
   // the child's own setting wins over the system preference (설정 → 움직임 줄이기)
   const pref = profile?.settings.reducedMotion ?? 'system';
   const reduced = pref === 'system' ? system : pref;
+  // CSS-only motion (UI pop-ins, glows) reads this too: `:root[data-calm]` switches it off
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-calm', reduced);
+  }, [reduced]);
   switch (screen) {
     case 'boot':
       return null;
     case 'welcome':
+      void loadPlacement().catch(() => {});
       return (
         <WelcomeScreen
           reducedMotion={reduced}
@@ -72,21 +101,23 @@ function Screens({ app }: { app: AppHandle }) {
       );
     case 'placement':
       return profile ? (
-        <PlacementScreen
-          reducedMotion={reduced}
-          settings={{
-            ...DEFAULT_SETTINGS,
-            term: profile.settings.term,
-            challengeEnabled: profile.settings.challengeEnabled,
-          }}
-          seed={profile.id}
-          onDone={(level) => {
-            store
-              .getState()
-              .setProfile({ ...profile, placementDone: true, adaptive: createAdaptiveState(level) });
-            store.getState().go('hub');
-          }}
-        />
+        <Suspense fallback={null}>
+          <PlacementScreen
+            reducedMotion={reduced}
+            settings={{
+              ...DEFAULT_SETTINGS,
+              term: profile.settings.term,
+              challengeEnabled: profile.settings.challengeEnabled,
+            }}
+            seed={profile.id}
+            onDone={(level) => {
+              store
+                .getState()
+                .setProfile({ ...profile, placementDone: true, adaptive: createAdaptiveState(level) });
+              store.getState().go('hub');
+            }}
+          />
+        </Suspense>
       ) : null;
     case 'hub':
     case 'intro':
@@ -94,8 +125,13 @@ function Screens({ app }: { app: AppHandle }) {
       // the intro card floats over the living island (same HubScreen instance: the 3D scene stays up)
       return (
         <>
-          <HubScreen store={store} db={db} reducedMotion={reduced} quiet={screen === 'intro'} />
-          {screen === 'intro' && <IntroScreen store={store} />}
+          <HubScreen
+            store={store}
+            db={db}
+            reducedMotion={reduced}
+            quiet={screen === 'intro' && Intro !== null}
+          />
+          {screen === 'intro' && Intro && <Intro store={store} />}
         </>
       );
     case 'stage':
@@ -107,7 +143,7 @@ function Screens({ app }: { app: AppHandle }) {
     case 'result':
       return (
         <Suspense fallback={null}>
-          <ResultScreen store={store} />
+          <ResultScreen store={store} reducedMotion={reduced} />
         </Suspense>
       );
   }

@@ -8,14 +8,8 @@ import { mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial, woodMaterial } from '../../engine/tsl/materials';
-// the rainbow island's own ten (V2 R5) live in decor-rainbow.ts
-import { rainbowDecor } from './decor-rainbow';
-
-export interface Decor {
-  group: Group;
-  /** Optional idle motion. */
-  update?(t: number): void;
-}
+import { landOf } from './lands';
+import type { Decor } from './lands/land';
 
 /** Where each one stands: [angle°, radius]. Between the portals, clear of the paths. */
 export const DECOR_SPOT: Record<DecorId, readonly [number, number]> = {
@@ -241,7 +235,8 @@ function buildDecor(id: DecorId): Decor {
       return { group: g };
     }
     default:
-      return rainbowDecor(id, g);
+      // the rainbow island's own ten (V2 R5) come with its land
+      return landOf(2)?.decor?.(id, g) ?? { group: g };
   }
 }
 

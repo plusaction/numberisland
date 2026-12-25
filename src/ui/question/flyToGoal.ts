@@ -36,7 +36,7 @@ export function flyToGoal(from: { x: number; y: number }, value: string) {
       { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 90}px) scale(1.2) rotate(-8deg)`, offset: 0.55 },
       { transform: 'none' },
     ],
-    { duration: 560, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)' },
+    { duration: 400, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)' },
   );
   // never leave the box hidden: if the animation is cut short (tab hidden, element re-rendered), a timer
   // shows the number anyway
@@ -46,7 +46,7 @@ export function flyToGoal(from: { x: number; y: number }, value: string) {
     landed = true;
     chip.remove();
     target.style.visibility = '';
-  }, 900);
+  }, 700);
   anim.onfinish = anim.oncancel = () => {
     if (landed) return;
     landed = true;

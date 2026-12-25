@@ -3,7 +3,9 @@
  * (ones green, tens blue — the same as the 3D badges), operators are small round tokens, and an empty "?"/"□"
  * is a dashed slot. When a picked number fills a slot the tile drops in (motion answers the child's action).
  */
+
 import { useRef } from 'react';
+import { Icon } from '../icons/Icon';
 
 /** Digit colour by place: ones · tens · hundreds · thousands (V2 art review: big numbers had ink hundreds). */
 const PLACE_CLASS = ['d-ones', 'd-tens', 'd-hundreds', 'd-thousands'];
@@ -21,7 +23,8 @@ export function tokenize(goal: string): Token[] {
     .map((t): Token => {
       if (/^-?\d+$/.test(t)) return { kind: 'num', text: t };
       if (t === '?' || t === '□') return { kind: 'slot', text: t };
-      if (/^[+\-−=×÷<>]$/.test(t)) return { kind: 'op', text: t };
+      // a sign, or a short word before the box ("약 ?")
+      if (/^([+\-−=×÷<>]|\p{Script=Hangul}+)$/u.test(t)) return { kind: 'op', text: t };
       return { kind: 'icon', text: t };
     });
 }
@@ -36,7 +39,7 @@ const OP_CLASS: Record<string, string> = {
   '>': 'gt-op--cmp',
 };
 
-function Digits({ text }: { text: string }) {
+export function Digits({ text }: { text: string }) {
   const neg = text.startsWith('-');
   const digits = neg ? text.slice(1) : text;
   return (
@@ -76,7 +79,7 @@ export function GoalTiles({ goal, hideNew = false }: { goal: string; hideNew?: b
         if (t.kind === 'icon')
           return (
             <span key={key} className="gt-icon" aria-hidden="true">
-              {t.text}
+              <Icon e={t.text} />
             </span>
           );
         if (t.kind === 'slot')

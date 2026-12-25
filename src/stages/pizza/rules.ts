@@ -1,5 +1,5 @@
 /**
- * ⑥ 피자 가게 둘이서 — pure rules (P5).
+ * ⑥ 피자 가게 — pure rules (P5).
  *
  * The child runs a toy pizza shop with a partner monster (피자랑). Customers come one at a time; roles swap
  * every order: the child BAKES (addition — "a slices with mushroom + b with cheese, how many in all?") or

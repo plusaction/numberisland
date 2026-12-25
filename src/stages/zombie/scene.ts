@@ -12,6 +12,7 @@
 import { ConeGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, Object3D, Vector3 } from 'three/webgpu';
 import { HitStop, Shake, Spring } from '../../engine/fx/juice';
 import { ball, capsule, ring, roundedBox } from '../../engine/geo/shapes';
+import { canLaugh } from '../../engine/life/eyes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial, woodMaterial } from '../../engine/tsl/materials';
@@ -29,6 +30,7 @@ import {
   HAND,
   HIT_TICKS,
   KNOCK_TICKS,
+  NOPE_TICKS,
   POP_TICKS,
   WAVE_TICKS,
   type Zombie,
@@ -91,6 +93,7 @@ function zombieModel(z: Zombie): ZView {
   tuft.position.set(-0.08, 1.62, 0);
   tuft.rotation.z = 0.3;
   group.add(mouth, patch, tuft);
+  canLaugh(group, { y: 1.12, z: 0.42, r: 0.13, gap: 0.2, mouthY: 0.92 });
   const arms: Group[] = [];
   for (const x of [-0.42, 0.42]) {
     const arm = new Group();
@@ -142,18 +145,29 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
   // Two layouts. Wide screens: a long yard, four cards in a row right of the speech bubble. Portrait (phone):
   // a short yard and the cards two by two, so everything fits the narrow view.
   const narrow = world.camera.aspect < 1;
+  // a tablet is wider than a phone, so its question bar hangs lower over the yard: stand a little further back
+  // and look a little higher, or the bar covers half of the balloon's number (V3 7.3)
+  const tablet = narrow && world.camera.aspect > 0.6;
   const L = narrow
     ? {
         gate: 3.3,
         door: -1.4,
         house: -4.0,
         camX: 0.9,
-        hand: [
-          [-0.05, 2.15, 5.0],
-          [1.85, 2.15, 5.0],
-          [-0.05, 0.85, 6.3],
-          [1.85, 0.85, 6.3],
-        ],
+        // a tablet has room for one row of four, low on the screen: two rows stood in front of the zombie
+        hand: tablet
+          ? [
+              [-1.07, 0.8, 6.3],
+              [0.245, 0.8, 6.3],
+              [1.555, 0.8, 6.3],
+              [2.87, 0.8, 6.3],
+            ]
+          : [
+              [-0.05, 2.15, 5.0],
+              [1.85, 2.15, 5.0],
+              [-0.05, 0.85, 6.3],
+              [1.85, 0.85, 6.3],
+            ],
         spot0: -1.3,
         spotGap: 0.55,
       }
@@ -173,7 +187,7 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
         spotGap: 0.95,
       };
   /** Wide screens: cards a little smaller so the row clears the hint button (D69). */
-  const CARD_SCALE = narrow ? 1 : 0.9;
+  const CARD_SCALE = tablet ? 0.8 : narrow ? 1 : 0.9;
   const GATE_X = L.gate;
   const DOOR_X = L.door;
   const handAt = (i: number) => (L.hand[i] ?? L.hand[0]) as [number, number, number];
@@ -284,9 +298,9 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
     // are sized to fit inside the card (no plate spilling over the edge)
     // the sign takes its card's bright colour (blue −, pink +) — no dark ink on the cards
     const sign = new NumberLabel('-', { size: 0.7, badge: false });
-    sign.position.set(-0.47, -0.02, 0.45);
+    sign.position.set(-0.47, 0.06, 0.16);
     const label = new NumberLabel(1, { size: 0.78, placeColors: true, badge: false });
-    label.position.set(0.14, -0.02, 0.45);
+    label.position.set(0.14, 0.06, 0.16);
     const proxy = hitCylinder(0.95, 2.2, i);
     g.add(face, paper, sign, label, proxy);
     root.add(g);
@@ -322,6 +336,8 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
   const party: { v: ZView; from: Vector3; to: Vector3 }[] = [];
   let shown = 0;
   let eqT = -1;
+  /** Seconds since a card was refused: the aimed zombie shakes its head "no". */
+  let nopeT = 9;
   const eqAt = new Vector3();
   const hitStop = new HitStop();
   const shake = new Shake(!reduced && ctx.shakeIntensity > 0);
@@ -344,6 +360,9 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
       env.update(dt);
       const vdt = hitStop.filter(dt);
       t += vdt;
+      nopeT += vdt;
+      const headShake =
+        nopeT < 1.1 ? Math.sin(nopeT * 17) * 0.5 * (1 - nopeT / 1.1) * (reduced ? 0.4 : 1) : 0;
       const z = state.zombie;
       // a new zombie at the gate (a retry keeps the same one and just swaps its number)
       if (z && z.id !== viewId) {
@@ -376,10 +395,10 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
           c.label.set(mag);
           // two digits are a little smaller so they stay inside the card
           // (D69: two digits used to run into the sign — "−39" read as one smudge; now a clear gap)
-          c.label.scale.setScalar(mag >= 10 ? 0.7 : 1);
-          c.label.position.x = mag >= 10 ? 0.2 : 0.16;
-          c.sign.scale.setScalar(mag >= 10 ? 0.8 : 1);
-          c.sign.position.x = mag >= 10 ? -0.52 : -0.32;
+          c.label.scale.setScalar(mag >= 10 ? 0.82 : 0.95);
+          c.label.position.x = mag >= 10 ? 0.19 : 0.2;
+          c.sign.scale.setScalar(mag >= 10 ? 0.7 : 1);
+          c.sign.position.x = mag >= 10 ? -0.47 : -0.34;
           c.face.material = delta < 0 ? matMinus : matPlus;
           c.spring.impulse(7);
         }
@@ -388,9 +407,24 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
         const hover = cursorId === i ? 1.08 : 1;
         const s = (1 + c.spring.update(vdt) * 0.05) * glowing * hover * dealK;
         c.g.scale.setScalar(flying ? 0.001 : Math.max(0.001, s * CARD_SCALE));
-        const [hx, hy] = handAt(i);
+        const [hx, hy, hz] = handAt(i);
         c.g.position.x = hx + c.nope.update(vdt) * 0.05;
         c.g.position.y = hy + (cursorId === i ? 0.18 : 0);
+        c.g.position.z = hz;
+        // refused: the card hops to the balloon, bounces off it and drops back into the hand
+        const no =
+          state.phase === 'nope' && i === state.slot ? (state.aim === 1 && mini ? mini : view) : null;
+        if (no && !reduced) {
+          const k = 1 - state.phaseLeft / NOPE_TICKS;
+          no.balloon.getWorldPosition(tmp);
+          c.g.position.lerp(tmp, k < 0.4 ? ease(k / 0.4) * 0.8 : 0.8 * (1 - ease((k - 0.4) / 0.6)));
+          c.g.rotation.z = k < 0.4 ? 0 : ((k - 0.4) * (Math.PI * 2)) / 0.6;
+          if (k >= 0.4)
+            once(`nope-${state.core.tick - (NOPE_TICKS - state.phaseLeft)}`, () => {
+              no.spring.impulse(11);
+              world.particles.emit('sparkle', tmp, 14);
+            });
+        } else c.g.rotation.z = 0;
         if (glowId === i && Math.floor(t * 6) % 3 === 0)
           world.particles.emit('sparkle', tmp.copy(c.g.position).setY(hy + 1), 2);
       });
@@ -398,10 +432,11 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
       if (prev && prev.phase !== 'nope' && state.phase === 'nope') {
         audio.play('zombie.nope');
         cards[state.slot]?.nope.impulse(26);
-        view?.spring.impulse(5);
+        nopeT = 0;
       }
       if (prev && prev.phase !== 'hit' && state.phase === 'hit') {
         fired.delete('land');
+        nopeT = 9;
         audio.play('whoosh', { pitch: 1.4 });
         dart.material = (state.eq?.delta ?? -1) < 0 ? matMinus : matPlus;
       }
@@ -449,7 +484,11 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
           0.3 + (walking && !reduced ? Math.abs(Math.sin(t * 7)) * 0.1 : 0),
           LANE_Z[m.lane] ?? 0,
         );
-        g.rotation.set(0, -Math.PI / 2 + 0.55, walking && !reduced ? Math.sin(t * 7) * 0.14 : 0);
+        g.rotation.set(
+          0,
+          -Math.PI / 2 + 0.55 + (state.aim === 1 ? headShake : 0),
+          walking && !reduced ? Math.sin(t * 7) * 0.14 : 0,
+        );
         const sp = mini.spring.update(vdt);
         mini.body.scale.set(1 - sp * 0.04, 1 + sp * 0.07, 1 - sp * 0.04);
         if (!(state.phase === 'hit' && state.hitMini)) mini.label.set(m.value);
@@ -476,7 +515,11 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
         if (state.phase !== 'pop') {
           g.position.set(x, 0.3 + (walking && !reduced ? Math.abs(Math.sin(t * 5)) * 0.12 : 0), laneZ);
           aimProxy[0].position.set(x, 2, laneZ);
-          g.rotation.set(0, -Math.PI / 2 + 0.55, walking && !reduced ? Math.sin(t * 5) * 0.12 : 0);
+          g.rotation.set(
+            0,
+            -Math.PI / 2 + 0.55 + (state.aim === 1 ? 0 : headShake),
+            walking && !reduced ? Math.sin(t * 5) * 0.12 : 0,
+          );
           if (state.phase === 'knock' && !reduced) {
             const k = 1 - state.phaseLeft / KNOCK_TICKS;
             g.position.y += Math.sin(Math.min(1, k * 1.6) * Math.PI) * 1.3;
@@ -574,11 +617,11 @@ export function createZombieScene(world: RenderWorld, ctx: StageCtx): StageScene
       door.position.x = 1.52 - Math.max(0, hs) * 0.02;
       friend.update(vdt, t, reduced);
       const sh = shake.update(dt);
-      world.camera.position.set(L.camX + sh.x, CAM.y + sh.y, CAM.z);
+      world.camera.position.set(L.camX + sh.x, CAM.y + sh.y, CAM.z + (tablet ? 1.5 : 0));
       // portrait: look lower so the yard sits in the upper half and the cards below it
-      // tablets in portrait: aim a little higher so the near zombie's balloon clears the top bar (scene audit);
-      // phones keep the lower aim — their speech bubble sits where the balloon would go
-      const aimY = !narrow ? CAM.lookY : world.camera.aspect < 0.6 ? -0.9 : -0.45;
+      // … but not too low: the near zombie's balloon must clear the question bar (scene audit). The
+      // speech bubble sits at the bottom beside the hint button there, below the cards (V3 7.1)
+      const aimY = tablet ? 0.95 : narrow ? 0.25 : CAM.lookY;
       world.camera.lookAt(L.camX, aimY, narrow ? 1.2 : 0);
     },
     pointer(p: PointerInfo, state, emit) {

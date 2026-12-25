@@ -99,7 +99,8 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
   resultMine.visible = resultBot.visible = false;
   root.add(resultMine, resultBot);
   const line = new Group();
-  line.position.set(0, 0.3, 1.9);
+  // well in front of the cards: its flag used to stand on the monster's card (V3 7.3)
+  line.position.set(0, 0.3, 3.1);
   const bar = new Mesh(roundedBox(7.6, 0.08, 0.16, 0.04), toyMaterial(PALETTE.white, { rimStrength: 0.5 }));
   const flag = new Mesh(roundedBox(0.1, 0.9, 0.1, 0.04), toyMaterial(PALETTE.sun, { rimStrength: 0.8 }));
   const flagLabel = new NumberLabel(0, { size: 0.5, placeColors: true });
@@ -229,11 +230,14 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
           tmp.z += 0.35;
         }
         if (cursorId === i && !picked) tmp.y += 0.2;
+        // cards not played shrink away (sinking, they stuck half out of the table: V3 7.3)
+        let left = 1;
         if (reveal >= 0) {
           const m = ease(reveal / 0.25);
           if (idx >= 0) tmp.lerp(tmp2.set(-2.9 + idx * 1.45, 1.55, 0.55), m);
-          else tmp.y -= m * 1.6;
+          else left = Math.max(0.001, 1 - m);
         }
+        g.visible = left > 0.01;
         // deal: fly from the deck (front right), spinning
         tmp2.set(4.5, 0.6, 3.6);
         g.position.lerpVectors(tmp2, tmp, k);
@@ -243,7 +247,7 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
           (1 - k) * 0.6,
         );
         const glow = glowId === i ? 1 + Math.abs(Math.sin(t * 4)) * 0.08 : 1;
-        g.scale.setScalar((picked ? 1.1 : 1) * (1 + sp * 0.05) * glow);
+        g.scale.setScalar((picked ? 1.1 : 1) * (1 + sp * 0.05) * glow * left);
         if (v.proxy) v.proxy.position.copy(g.position);
       });
       // the monster's cards: face down at the back; its pair flips and flies to the middle at the reveal
@@ -255,18 +259,20 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
         tmp.set(BOT_X[i] as number, 0.85, -1.9);
         let flip = 0;
         let grow = 0;
+        let left = 1;
         if (reveal >= 0) {
           const m = ease(reveal / 0.25);
           if (idx >= 0) {
             tmp.lerp(tmp2.set(1.45 + idx * 1.45, 1.55, 0.55), m);
             flip = ease((reveal - 0.12) / 0.2);
             grow = m;
-          } else tmp.y -= m * 1.6;
+          } else left = Math.max(0.001, 1 - m);
         }
+        g.visible = left > 0.01;
         tmp2.set(-4.5, 0.6, -3.6);
         g.position.lerpVectors(tmp2, tmp, k);
         g.rotation.set(-0.28, Math.PI * (1 - flip) + (1 - k) * Math.PI * 2, 0);
-        g.scale.setScalar(BOT_SCALE + (1 - BOT_SCALE) * grow);
+        g.scale.setScalar((BOT_SCALE + (1 - BOT_SCALE) * grow) * left);
         // a face-down card shows no number: the label (a camera-facing sprite) would peek past the card's
         // edge at some angles and give the monster's hand away (V2 audit)
         v.card.label.visible = Math.cos(g.rotation.y) > 0.2;
@@ -294,7 +300,7 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
         line.scale.x = ease((reveal - 0.45) / 0.1);
         flag.position.set(X(d.target), 0.45, 0);
         flagLabel.set(d.target);
-        flagLabel.position.set(X(d.target), 1.2, 0);
+        flagLabel.position.set(X(d.target), 1.1, 0);
         const xm = X(d.target) + (X(state.mine.result) - X(d.target)) * slide;
         const xb = X(d.target) + (X(d.bot.result) - X(d.target)) * slide;
         markMine.position.set(xm, 0.12, 0.22);
@@ -314,6 +320,15 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
         bot.think.children.forEach((dot, i) => {
           dot.position.y = ctx.reducedMotion ? 0 : Math.max(0, Math.sin(t * 5 - i * 0.7)) * 0.15;
         });
+        // the child won: the monster's own card flies up and sticks to its face (V3 7.3)
+        const lost = state.outcome === 1 ? Math.max(0, (reveal - 0.7) / 0.08) : 0;
+        bot.slap.visible = lost > 0;
+        if (lost > 0) {
+          const k = Math.min(1, lost);
+          bot.slap.position.set(0.05, 0.98 - (1 - k) * 0.9, 0.98 + (1 - k) * 0.9);
+          bot.slap.rotation.set(-0.12, 0, ctx.reducedMotion ? 0.16 : 0.16 + Math.sin(lost * 3) * 0.12);
+          bot.slap.scale.setScalar(k);
+        }
         const dance = reveal > 0.72 && state.outcome === -1 && !ctx.reducedMotion;
         bot.group.rotation.y = dance ? Math.sin(t * 8) * 0.4 : Math.sin(t * 0.8) * 0.15;
         bot.group.position.y = 0.25 + (dance ? Math.abs(Math.sin(t * 8)) * 0.35 : 0);

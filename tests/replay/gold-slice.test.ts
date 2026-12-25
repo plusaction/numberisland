@@ -145,7 +145,7 @@ const STAGES: [string, Bot][] = [
 ];
 
 for (const [stage, bot] of STAGES) {
-  describe(`[G3:${stage}] 두 전략 모두 클리어`, () => {
+  describe(`${stage}: 봇 두 전략 모두 클리어 (G3 증거는 strategies.test)`, () => {
     it('strategy A and B both clear every band', () => {
       for (const band of ['A', 'B', 'C'] as const) {
         for (const strategy of ['A', 'B'] as const) {

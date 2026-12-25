@@ -1,13 +1,17 @@
 /** Valibot schema + migrations for saved profiles (SPEC §8.3). */
 import * as v from 'valibot';
 import { LEVEL_IDS, SKILLS } from '../../domain/edu/types';
+import { noFestivals } from '../../domain/festival';
+import { seedGrowth } from '../../domain/growth';
 import { allMaps, defaultProfile, PROFILE_VERSION, type Profile } from '../../domain/profile';
-import { STAGE_IDS } from '../../domain/stage/types';
+import { ISLAND_IDS, STAGE_IDS } from '../../domain/stage/types';
 
 const levelId = v.picklist(LEVEL_IDS);
 const skillId = v.picklist(SKILLS);
 const stageId = v.picklist(STAGE_IDS);
 const nonNeg = v.pipe(v.number(), v.minValue(0));
+const seasonNo = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3));
+const festival = v.object({ held: seasonNo, worn: seasonNo });
 const prob = v.pipe(v.number(), v.minValue(0), v.maxValue(1));
 
 const settings = v.object({
@@ -91,17 +95,29 @@ export const ProfileSchema = v.object({
   friendFed: nonNeg,
   decorSeen: nonNeg,
   stamps: v.array(v.pipe(v.string(), v.maxLength(10))),
-  lastIsland: v.picklist([1, 2, 3]),
+  lastIsland: v.picklist(ISLAND_IDS),
   island2Seen: v.boolean(),
   island3Seen: v.boolean(),
+  island4Seen: v.boolean(),
   notebookDone: v.array(v.pipe(v.string(), v.maxLength(80))),
+  keyringsOn: v.array(v.pipe(v.string(), v.maxLength(12))),
+  grown: v.record(skillId, nonNeg),
+  rightDays: v.array(v.object({ d: v.pipe(v.string(), v.maxLength(10)), n: nonNeg })),
+  gift: v.nullable(
+    v.object({
+      day: v.pipe(v.string(), v.maxLength(10)),
+      stage: stageId,
+      map: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(4)),
+    }),
+  ),
+  festivals: v.object({ 1: festival, 2: festival, 3: festival, 4: festival }),
   version: v.literal(PROFILE_VERSION),
 });
 
 type Raw = Record<string, unknown>;
 
 /** Ordered migrations: index n migrates version n → n+1. Version 0 = pre-release drafts. */
-const MIGRATIONS: ((p: Raw) => Raw)[] = [
+const MIGRATIONS: ((p: Raw, tzOffsetMin: number) => Raw)[] = [
   (p) => ({ ...p, firsts: Array.isArray(p.firsts) ? p.firsts : [], version: 1 }),
   (p) => ({ ...p, toys: Array.isArray(p.toys) ? p.toys : [], version: 2 }),
   (p) => ({ ...p, bombEasyStep: 1, version: 3 }),
@@ -145,6 +161,28 @@ const MIGRATIONS: ((p: Raw) => Raw)[] = [
     island3Seen: false,
     version: 11,
   }),
+  // v11 → v12 (V3 3.2): nothing hangs on the bag yet; the keyrings themselves come from the badges already kept
+  (p) => ({ ...p, keyringsOn: [], version: 12 }),
+  // v12 → v13 (V3 3.3): the number tree counts right answers — filled from the kept answers; old fruits stay
+  (p, tz) => ({
+    ...p,
+    ...seedGrowth(p.history, (p.adaptive as Raw | undefined)?.mastery, tz),
+    version: 13,
+  }),
+  // v13 → v14 (V3 3.4): no map is promised yet (the first finished round promises one)
+  (p) => ({ ...p, gift: null, version: 14 }),
+  // v14 → v15 (V3 3.5): no festival was held yet; the stars already won open them one by one on the island
+  (p) => ({ ...p, festivals: noFestivals(), version: 15 }),
+  // v15 → v16 (V3 5.1): the coral village — its four stages get empty records, its festivals none held yet
+  (p) => ({
+    ...p,
+    stageStats: fillStages(p.stageStats, () => ({ stars: 0, plays: 0, bestCorrect: 0 })),
+    tutorialSeen: fillStages(p.tutorialSeen, () => false),
+    maps: fillStages(p.maps, () => 1),
+    festivals: { ...noFestivals(), ...((p.festivals as Raw | undefined) ?? {}) },
+    island4Seen: false,
+    version: 16,
+  }),
 ];
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */
@@ -164,7 +202,11 @@ export interface LoadResult {
  * Migrate + validate. Corrupt fields are repaired from defaults instead of throwing away progress:
  * counters never go down (P2) and unknown levels fall back to the nearest valid default.
  */
-export function parseProfile(input: unknown, now = new Date().toISOString()): LoadResult {
+export function parseProfile(
+  input: unknown,
+  now = new Date().toISOString(),
+  tzOffsetMin = new Date().getTimezoneOffset(),
+): LoadResult {
   const repaired: string[] = [];
   if (typeof input !== 'object' || input === null) throw new Error('profile is not an object');
   let raw = { ...(input as Raw) };
@@ -173,7 +215,7 @@ export function parseProfile(input: unknown, now = new Date().toISOString()): Lo
   while (version < PROFILE_VERSION) {
     const m = MIGRATIONS[version];
     if (!m) throw new Error(`no migration from ${version}`);
-    raw = m(raw);
+    raw = m(raw, tzOffsetMin);
     version++;
     repaired.push(`migrated to v${version}`);
   }
@@ -204,6 +246,9 @@ type Schemaish = v.GenericSchema & {
   item?: v.GenericSchema;
   value?: v.GenericSchema;
 };
+
+/** Picked, not earned: a broken choice goes back to its default, never to the hardest step or a far island. */
+const CHOICES = /^(settings\.(numberStep|restMinutes)|lastIsland)$/;
 
 /** Repair one value against its schema, recursing into objects, arrays (drop bad items) and records (per key). */
 function repairValue(
@@ -246,12 +291,16 @@ function repairValue(
     }
     return out;
   }
-  // numbers that went negative are clamped instead of wiped
+  // a number out of its range goes to the nearest one that fits instead of being wiped (six open maps → five, not one)
   if (typeof value === 'number' && Number.isFinite(value) && typeof fallback === 'number') {
-    const clamped = Math.max(0, value);
-    if (v.safeParse(schema, clamped).success) {
+    const floor = Math.floor(Math.max(0, value));
+    const near = CHOICES.test(path)
+      ? []
+      : Array.from({ length: Math.min(floor, 5) + 1 }, (_, i) => Math.min(floor, 5) - i);
+    for (const n of [Math.max(0, value), floor, ...near]) {
+      if (!v.safeParse(schema, n).success) continue;
       log.push(`clamped ${path}`);
-      return clamped;
+      return n;
     }
   }
   log.push(`reset ${path}`);

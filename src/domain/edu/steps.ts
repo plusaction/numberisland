@@ -5,6 +5,7 @@
  * the child answers well, and goes away again after a miss — the size of the numbers never leaves the step.
  * Grade 2 adds ④ three-digit and ⑤ four-digit (V2 7.1); sources above the grown-up's term are skipped.
  */
+import { type TermSetting, termRank } from '../curriculum/curriculum';
 import type { LevelId, Question, SkillId } from './types';
 
 export type NumberStep = 1 | 2 | 3 | 4 | 5;
@@ -124,11 +125,33 @@ export const lowRunAfter = (prev: number, stars: number, step: NumberStep, maxSt
 const one = (n: number) => n >= 0 && n <= 9;
 const two = (n: number) => n >= 10 && n <= 99;
 
+/** Borrowing from an empty tens place: 103 − 66, 200 − 35. (Round hundreds from round hundreds are fine.) */
+export const borrowsAcrossZero = (a: number, b: number): boolean =>
+  a >= 100 && Math.floor(a / 10) % 10 === 0 && a % 10 < b % 10;
+
+/**
+ * Three numbers in grade 1 (1-2 "세 수의 덧셈과 뺄셈", "10 만들기"): all + or all −, and a sum past nine only when
+ * two of them make ten. Mixed signs (8 − 6 + 1) and 8 + 7 + 4 are grade 2.
+ */
+export function gradeOneThree(
+  q: Pick<Question, 'operands' | 'result'> & { ops?: readonly string[] },
+): boolean {
+  if (new Set(q.ops ?? []).size > 1) return false;
+  if (q.ops?.[0] === '-' || q.result <= 9) return true;
+  const [a = 0, b = 0, c = 0] = q.operands;
+  return a + b === 10 || b + c === 10 || a + c === 10;
+}
+
 /**
  * Do the numbers the child combines have this step's shape? Looks at the operands (the hidden one too):
  * ①~③ keep every number within 0..99, ④/⑤ within 999/9999 with at least one number of that many digits.
+ * Three numbers in one sentence (V3 5.2) are one-digit in grade 1 whatever the step (two-digit ones are 2-1).
  */
-export function fitsStep(q: Pick<Question, 'operands' | 'result' | 'answer'>, step: NumberStep): boolean {
+export function fitsStep(
+  q: Pick<Question, 'operands' | 'result' | 'answer'> & { ops?: readonly string[] },
+  step: NumberStep,
+  term?: TermSetting,
+): boolean {
   const ops = q.operands;
   if (ops.length < 2) return false;
   if (step >= 4) {
@@ -137,13 +160,20 @@ export function fitsStep(q: Pick<Question, 'operands' | 'result' | 'answer'>, st
     const low = step === 4 ? 100 : 1000;
     const all = [...ops, q.result, q.answer];
     if (all.some((n) => n < 0 || n > top || !Number.isInteger(n))) return false;
+    // 103 − 66 borrows through an empty tens place: past grade 2, for every game (V3 7.3)
+    if (q.ops?.[0] === '-' && borrowsAcrossZero(ops[0] ?? 0, ops[1] ?? 0)) return false;
     return ops.length === 2 && all.some((n) => n >= low);
   }
   if (q.result < 0 || q.result > 99 || q.answer < 0 || q.answer > 99) return false;
   const ones = ops.filter(one).length;
   const twos = ops.filter(two).length;
   if (ones + twos !== ops.length) return false;
+  if (ops.length === 3 && term && termRank(term) < termRank('2-1') && !gradeOneThree(q)) return false;
   if (step === 1) return twos === 0;
+  if (ops.length === 3 && term) {
+    if (termRank(term) < termRank('2-1')) return twos === 0;
+    if (step === 3) return twos >= 2;
+  }
   if (step === 2) return twos === 1 && ones >= 1;
   return ops.length === 2 && twos === 2;
 }

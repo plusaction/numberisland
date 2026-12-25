@@ -5,28 +5,31 @@
 
 import { newBadges } from '../badges';
 import { BALANCE } from '../balance';
+import { dexNewlyOpen } from '../dex/dex';
 import type { SkillId } from '../edu/types';
-import { mapsOpenAfter, missionMet } from '../maps';
+import { festivalsReached, orbsOf, SEASONS, type SeasonId } from '../festival';
+import { addRight, type GrowthStage, newGrowth, weekCompare } from '../growth';
+import { keyringsNewlyOpen } from '../keyrings';
+import { MAP_COUNT, mapsOpenAfter, missionMet } from '../maps';
 import { dailyCourse, dailyDone, dayKey } from '../meta';
-import { type Profile, pushHistory } from '../profile';
+import { type MapGift, type Profile, pushHistory } from '../profile';
 import { coinsForClear, type Stars, trophiesFor } from '../scoring/medals';
-import type { RoundResult, StageId } from '../stage/types';
+import { islandOf, type RoundResult, type StageId } from '../stage/types';
+import { planGift } from '../tomorrow';
 import { nextToy, type ToyId } from '../toys';
+import type { Achievement } from './achievement';
+import { type Ceremony, ceremonyFor } from './ceremony';
 
-export type Achievement =
-  | { kind: 'firstSkill'; skill: SkillId }
-  | { kind: 'firstClear'; stage: StageId }
-  | { kind: 'moreStars'; stage: StageId; stars: Stars }
-  | { kind: 'fewerHints'; diff: number }
-  | { kind: 'moreCorrect'; diff: number }
-  | { kind: 'perfect' }
-  | { kind: 'effort'; correct: number }
-  | { kind: 'rankUp'; rank: number };
+export type { Achievement } from './achievement';
 
 export type NextGoal =
   | { kind: 'rank'; have: number; need: number; rank: number }
   | { kind: 'stars'; stage: StageId; stars: Stars }
-  | { kind: 'tryStage'; stage: StageId };
+  | { kind: 'tryStage'; stage: StageId }
+  /** Open the next map (1-based `map`) of a stage by meeting its newest map's mission. */
+  | { kind: 'map'; stage: StageId; map: number }
+  /** Every star, stage, rank and map is done: nothing left to chase, just play. */
+  | { kind: 'allDone' };
 
 export function rankFor(trophies: number): number {
   let r = 0;
@@ -39,6 +42,8 @@ export function rankFor(trophies: number): number {
 export interface ApplyOutcome {
   profile: Profile;
   achievement: Achievement;
+  /** The big moment shown before the result card (V3 4.1), at most one a round. */
+  ceremony: Ceremony | null;
   next: NextGoal;
   coins: number;
   trophies: number;
@@ -47,6 +52,19 @@ export interface ApplyOutcome {
   newToy?: ToyId;
   /** Challenge badges earned for the first time in this round. */
   newBadges: string[];
+  /** Monster-dex guests this round opened (ids like `pizza.1`, V3 3.1). */
+  newDex: string[];
+  /** Keyrings the new badges opened (ids like `fruit.0`, V3 3.2). */
+  newKeyrings: string[];
+  /** Skills whose branch grew a leaf (1), a blossom (2) or a fruit (3) with this round (V3 3.3). */
+  newGrowth: { skill: SkillId; stage: GrowthStage }[];
+  /** This round took the week past the whole of the child's own last week: by how many right answers. */
+  beatLastWeek?: number;
+  /** The map this round promised for tomorrow (V3 3.4; the first round of a day, then the promise just waits). */
+  newGift?: MapGift;
+  /** Stars newly won here = number orbs, and the festival they opened (V3 3.5). */
+  newOrbs: number;
+  newFestival?: SeasonId;
   /** This round completed today's adventure (a new stamp). */
   stamped: boolean;
   /** This round's map mission was met. */
@@ -95,11 +113,10 @@ export function nextGoal(p: Profile, justPlayed: StageId, playable: readonly Sta
   const unplayed = playable.find((s) => p.stageStats[s].plays === 0);
   if (unplayed) return { kind: 'tryStage', stage: unplayed };
   if (nextNeed !== undefined) return { kind: 'rank', have: p.trophies.total, need: nextNeed, rank: rank + 1 };
-  const lowest = playable.reduce(
-    (a, b) => (p.stageStats[b].stars < p.stageStats[a].stars ? b : a),
-    playable[0] as StageId,
-  );
-  return { kind: 'stars', stage: lowest, stars: Math.min(3, p.stageStats[lowest].stars + 1) as Stars };
+  // Every goal above is met: the next map to open (this stage first), else nothing is left.
+  const mapStage = [justPlayed, ...playable].find((s) => (p.maps[s] ?? 1) < MAP_COUNT);
+  if (mapStage) return { kind: 'map', stage: mapStage, map: (p.maps[mapStage] ?? 1) + 1 };
+  return { kind: 'allDone' };
 }
 
 export function applyRoundResult(
@@ -113,23 +130,12 @@ export function applyRoundResult(
   const coins = result.coins + coinsForClear(result.stars);
   const trophies = trophiesFor(result.stars);
   const rankBefore = rankFor(before.trophies.total);
-  let history = before.history;
+  const history = logAnswers(before, result, nowIso);
+  const today = dayKey(nowIso, tzOffsetMin ?? 0);
+  const growth = addRight(before, result.answers, today);
   const newFirsts: SkillId[] = [];
   const firsts = new Set(before.firsts);
   for (const a of result.answers) {
-    history = pushHistory(history, {
-      qid: a.questionId,
-      skill: a.skill,
-      level: a.level,
-      correct: a.correct,
-      hints: a.hintsUsed,
-      ms: Math.round((a.ticks / 60) * 1000),
-      given: a.given,
-      answer: a.answer,
-      ...(a.misconception ? { misconception: a.misconception } : {}),
-      at: nowIso,
-      stage: result.stage,
-    });
     if (a.correct && !firsts.has(a.skill)) {
       firsts.add(a.skill);
       newFirsts.push(a.skill);
@@ -158,6 +164,7 @@ export function applyRoundResult(
       },
     },
     history,
+    ...growth,
     firsts: [...firsts],
     toys: newToy ? [...before.toys, newToy] : before.toys,
     maps: { ...before.maps, [result.stage]: mapsAfter },
@@ -179,16 +186,33 @@ export function applyRoundResult(
       profile = { ...profile, stamps: [...profile.stamps, day] };
     }
   }
+  // tomorrow's present: one at a time, fixed by today's date (V3 3.4)
+  const gift = tzOffsetMin === undefined ? before.gift : planGift(profile, today, playable);
+  if (gift !== profile.gift) profile = { ...profile, gift };
   const rankAfter = rankFor(profile.trophies.total);
+  const isl = islandOf(result.stage);
+  const reached = festivalsReached(profile, isl);
+  const weekBefore = weekCompare(before.rightDays, today);
+  const week = weekCompare(growth.rightDays, today);
+  const achievement = pickAchievement(before, result, newFirsts, rankBefore, rankAfter);
   return {
     profile,
-    achievement: pickAchievement(before, result, newFirsts, rankBefore, rankAfter),
+    achievement,
+    ceremony: ceremonyFor(before.adaptive.best, profile.adaptive.best, achievement, prev.plays > 0),
     next: nextGoal(profile, result.stage, playable),
     coins,
     trophies,
     newFirsts,
     ...(newToy ? { newToy } : {}),
     newBadges: earned,
+    newDex: dexNewlyOpen(result.stage, prev.plays, prev.plays + 1).map((e) => e.id),
+    newKeyrings: keyringsNewlyOpen(before.badges.length, profile.badges.length).map((r) => r.id),
+    newGrowth: newGrowth(before.grown, growth.grown),
+    // said once a week, in the round that passes last week's count
+    ...(week.more > 0 && weekBefore.more === 0 ? { beatLastWeek: week.more } : {}),
+    ...(gift && gift !== before.gift ? { newGift: gift } : {}),
+    newOrbs: orbsOf(profile, isl) - orbsOf(before, isl),
+    ...(reached > festivalsReached(before, isl) ? { newFestival: SEASONS[reached - 1] as SeasonId } : {}),
     stamped,
     missionMet: missionMet(result.stage, result.map ?? 0, result),
     ...(mapsAfter > mapsBefore ? { mapUnlocked: mapsAfter - 1 } : {}),
@@ -214,11 +238,8 @@ export function recommendedStage(
   return best;
 }
 
-/**
- * Leaving mid-round keeps what was learned (adaptive state + answer log) but gives no clear reward.
- * Nothing decreases (P2).
- */
-export function applyPartialRound(before: Profile, result: RoundResult, nowIso: string): Profile {
+/** The answer log with a round's answers added. */
+function logAnswers(before: Profile, result: RoundResult, nowIso: string): Profile['history'] {
   let history = before.history;
   for (const a of result.answers) {
     history = pushHistory(history, {
@@ -235,9 +256,23 @@ export function applyPartialRound(before: Profile, result: RoundResult, nowIso: 
       stage: result.stage,
     });
   }
+  return history;
+}
+
+/**
+ * Leaving mid-round keeps what was learned (adaptive state, answer log, the tree) but gives no clear reward.
+ * Nothing decreases (P2).
+ */
+export function applyPartialRound(
+  before: Profile,
+  result: RoundResult,
+  nowIso: string,
+  tzOffsetMin: number,
+): Profile {
   return {
     ...before,
-    history,
+    history: logAnswers(before, result, nowIso),
+    ...addRight(before, result.answers, dayKey(nowIso, tzOffsetMin)),
     economy: { ...before.economy, coins: before.economy.coins + result.coins },
     ...(result.adaptiveAfter ? { adaptive: result.adaptiveAfter } : {}),
   };

@@ -1,4 +1,5 @@
 /** Hosts a stage plugin: runtime + 3D scene + HUD + hints + tutorial + result hand-off. */
+
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useStore } from 'zustand';
@@ -20,7 +21,6 @@ import {
 } from '../../domain/progression/progression';
 import { createRng } from '../../domain/rng/rng';
 import { pickPraise, praiseCategory } from '../../domain/scoring/praise';
-import { type DuoLog, emptyDuo, logPuzzle, type Seat, seatOf, tally } from '../../domain/stage/turns';
 import { PLAYABLE, STAGE_STEP_CAP } from '../../domain/stage/types';
 import { auditLabels } from '../../engine/numbers/label-audit';
 import { fmt, ko, PRAISE_POOL_SIZES, praiseText } from '../../i18n/ko';
@@ -32,12 +32,12 @@ import { isBonus } from '../../stages/_shared/round';
 import { createStageRuntime, type StageRuntime } from '../../stages/_shared/runtime';
 import { type AnyStageModule, STAGE_LOADERS } from '../../stages/registry';
 import { Button } from '../components/Button';
-import { GemIcon } from '../components/GemIcon';
 import { FeedbackOverlay } from '../hints/FeedbackOverlay';
 import { HintBody, HintPanel, PairHint } from '../hints/HintPanel';
 import { CheerFriend, cheerWho } from '../hud/CheerFriend';
 import { FingerPreview } from '../hud/FingerPreview';
-import { RaceBar, RoomCut, SayBubble, StepGuide } from '../hud/StageGuide';
+import { RaceBar, RoomCut, SayBubble, StepGuide, StoryCard } from '../hud/StageGuide';
+import { Icon } from '../icons/Icon';
 import { ChoiceCross } from '../question/ChoiceCross';
 import { flyToGoal } from '../question/flyToGoal';
 import { GoalTiles } from '../question/GoalTiles';
@@ -45,6 +45,19 @@ import { Tutorial } from './Tutorial';
 
 /** Local calendar day number (the child's device clock, e.g. Asia/Seoul). */
 const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000);
+
+/** The last questions of each game (per child), so the next round starts with new ones (V3 7.3). Memory only. */
+const askedBefore = new Map<string, string[]>();
+
+type Missed = {
+  n: number;
+  q: NonNullable<HudView['question']>;
+  wrong: NonNullable<HudView['wrong']>;
+  target: HudView['target'];
+  at: number;
+};
+/** How long the help card after a miss stays, counted from the miss. */
+const MISS_READ_MS = 3400;
 
 export function StageScreen({ store, reducedMotion }: { store: GameStore; reducedMotion: boolean }) {
   const api = useWorld();
@@ -64,15 +77,11 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
   const [praise, setPraise] = useState<string | null>(null);
   /** combo step just reached (3 · 5 · 8 in a row, D65): badge + edge glow for a moment */
   const [combo, setCombo] = useState<{ n: number; level: number } | null>(null);
+  /** The last miss: its help card stays long enough for a seven-year-old to read, or until the next try (V3 7.3). */
+  const [missed, setMissed] = useState<Missed | null>(null);
   const [finale, setFinale] = useState(false);
   /** The announced bonus puzzle is on (V2 5.3) — same ribbon place as the finale. */
   const [bonus, setBonus] = useState(false);
-  // 👫 번갈아 하기: whose turn it is, and the finished puzzles with their misses (V2 Phase 8)
-  const players = useStore(store, (st) => st.players);
-  const [seat, setSeat] = useState<Seat>(1);
-  const duoRef = useRef<DuoLog>(emptyDuo());
-  const duoIdx = useRef(0);
-  const duoMiss = useRef(0);
   const sessionRef = useRef<SessionState>(SESSION.initial);
   // one explicit state for the sitting (tutorial / playing / hint / finished) instead of loose flags
   const [session, send] = useReducer(
@@ -97,7 +106,12 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     const t0 = performance.now();
     return () => {
       const p = store.getState().profile;
-      if (p) store.getState().setProfile(addPlayTime(p, performance.now() - t0, new Date().toISOString()));
+      if (p)
+        store
+          .getState()
+          .setProfile(
+            addPlayTime(p, performance.now() - t0, new Date().toISOString(), new Date().getTimezoneOffset()),
+          );
     };
   }, [store]);
 
@@ -123,7 +137,10 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
 
   useEffect(() => {
     let alive = true;
-    void STAGE_LOADERS[selected]?.().then((m) => alive && setMod(m));
+    // the loader already retries and reloads once; a rejection left here would only be noise
+    STAGE_LOADERS[selected]?.()
+      .then((m) => alive && setMod(m))
+      .catch(() => {});
     return () => {
       alive = false;
     };
@@ -142,6 +159,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       term: profile.settings.term,
       day: today(),
       adaptive: profile.adaptive,
+      recent: askedBefore.get(`${profile.id}:${mod.id}`) ?? [],
     });
     const rt = createStageRuntime(
       mod,
@@ -151,12 +169,6 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       (final) => {
         send('round.done');
         const result = { ...mod.rules.summary(final), map: mapIdx };
-        if (store.getState().players === 2) {
-          let log = duoRef.current;
-          for (let i = 0; i < final.core.puzzles; i++)
-            log = logPuzzle(log, i, i === duoIdx.current ? duoMiss.current : 0);
-          store.getState().setDuo(tally(log));
-        } else store.getState().setDuo(null);
         // gems banked when the page was hidden are already saved: add only the rest (V2 1.3)
         const outcome = applyRoundResult(
           store.getState().profile ?? profile,
@@ -172,10 +184,12 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       },
     );
     rtRef.current = rt as StageRuntime<unknown, unknown>;
+    // kept for the next round of this game while the app is open
+    const remember = () => {
+      const core = (rt.state as { core?: { session?: { recentKeys?: string[] } } }).core;
+      askedBefore.set(`${profile.id}:${mod.id}`, core?.session?.recentKeys ?? []);
+    };
     bankedRef.current = 0;
-    duoRef.current = emptyDuo();
-    duoIdx.current = 0;
-    duoMiss.current = 0;
     // the page is being hidden (tab switched, closed, phone locked): put this round's gems away now (V2 1.3)
     const bank = () => {
       if (!document.hidden || rt.state.phase === 'done') return;
@@ -222,6 +236,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     audio.duck(true);
     let lastCorrect = init.core.correct;
     let lastWrong = init.core.wrong;
+    let missedN = init.core.wrong;
     let lastHints = init.core.puzzleHints;
     let lastSig = '';
     let praiseTimer = 0;
@@ -232,23 +247,26 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     const update = (s: typeof init) => {
       // re-render the HUD only when something it shows changed (state changes every tick)
       const c = s.core;
-      if (c.index !== duoIdx.current) {
-        if (c.index > duoIdx.current)
-          duoRef.current = logPuzzle(duoRef.current, duoIdx.current, duoMiss.current);
-        duoIdx.current = c.index;
-        duoMiss.current = 0;
-      }
-      duoMiss.current = Math.max(duoMiss.current, c.puzzleWrong);
       const sig = `${s.phase}|${c.asked?.question.key ?? ''}|${c.index}|${c.coins}|${c.correct}|${c.wrong}|${c.puzzleHints}|${mod.hudKey(s)}`;
       const pickedNow = mod.picks?.(s)?.length ?? 0;
       const flying = pickedNow > lastPicks && !reducedMotion;
       if (sig !== lastSig) {
         lastSig = sig;
         setFlyHold(flying);
-        setHud(mod.hud(s));
+        const view = mod.hud(s);
+        setHud(view);
+        if (view.wrong && view.question && c.wrong !== missedN) {
+          missedN = c.wrong;
+          setMissed({
+            n: c.wrong,
+            q: view.question,
+            wrong: view.wrong,
+            target: view.target,
+            at: performance.now(),
+          });
+        }
         setFinale(!!mod.finale?.(s));
         setBonus(isBonus(c) && !c.highlights.includes('bonus') && s.phase !== 'done');
-        setSeat(seatOf(Math.min(c.index, Math.max(0, c.puzzles - 1))));
       }
       // a picked number flies from the 3D thing into its ? box (bomb wires)
       const picks = mod.picks?.(s);
@@ -261,7 +279,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         else setFlyHold(false); // nothing will fly: show the number in place right away
       }
       lastPicks = picks?.length ?? 0;
-      if (c.puzzleHints > lastHints) send('hint.open'); // keyboard H / pad X opens the panel too
+      if (c.puzzleHints > lastHints) send('hint.open'); // keyboard H opens the panel too
       lastHints = c.puzzleHints;
       // a little buzz for a miss (two soft taps) — never a punishment, just the "boing" felt in the hand
       if (s.core.wrong > lastWrong) {
@@ -308,12 +326,14 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     });
     return () => {
       document.removeEventListener('visibilitychange', bank);
+      remember();
       offKeys();
       unsub();
       window.clearTimeout(praiseTimer);
       window.clearTimeout(comboTimer);
       setPraise(null);
       setCombo(null);
+      setMissed(null);
       stopSpeaking(); // the friend's line stops with the stage
       audio.duck(false);
       api.setController(null);
@@ -351,12 +371,13 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
             p,
             unbanked(mod.rules.summary(rt.state), bankedRef.current),
             new Date().toISOString(),
+            new Date().getTimezoneOffset(),
           ),
         );
     }
     store.getState().go('hub');
   };
-  /** Closing the panel after step 4 (button, Esc or pad) always starts the new-numbers retry. */
+  /** Closing the panel after step 4 (button or Esc) always starts the new-numbers retry. */
   const closeHint = () => {
     send('hint.close');
     const rt = rtRef.current as StageRuntime<{ core: { puzzleHints: number } }, unknown> | null;
@@ -419,6 +440,21 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     return () => window.clearInterval(id);
   }, [mod]);
 
+  // once the funny miss is over, the card waits to be read; the child's next press takes it away at once
+  const missing = !!hud?.wrong;
+  useEffect(() => {
+    if (!missed || missing) return;
+    const off = () => setMissed(null);
+    const timer = window.setTimeout(off, Math.max(900, missed.at + MISS_READ_MS - performance.now()));
+    window.addEventListener('pointerdown', off, true);
+    window.addEventListener('keydown', off, true);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pointerdown', off, true);
+      window.removeEventListener('keydown', off, true);
+    };
+  }, [missed, missing]);
+
   if (!mod || !hud) return null;
   const q = hud.question;
   const core = hud.core;
@@ -428,6 +464,26 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
     send('hint.open');
   };
   const anchored = anchor !== undefined;
+  // two misses on one puzzle: the picture comes by itself (no hint is spent). It waits in the bottom-left corner,
+  // where the miss card was: inside the sum card it grew over the very numbers to choose from (V3 7.1).
+  // Games whose answers fill the bottom row keep it with the sum.
+  const cornerHelp = !(selected === 'race' || selected === 'zombie' || selected === 'cardbattle');
+  const autoHelp = q &&
+    core.puzzleWrong >= 2 &&
+    !hintOpen &&
+    !tutorial &&
+    !(cornerHelp && (missed || missing)) &&
+    (hud.hintMode !== 'pair' || hud.target !== undefined) && (
+      <div className={`auto-help${cornerHelp ? ' help-corner card' : ''}`} data-testid="auto-help">
+        <p className="auto-help-title">{ko.stageHud.countTogether}</p>
+        {hud.hintMode === 'pair' && hud.target !== undefined ? (
+          // pair puzzles: the strategy line ("9 − ★ = ?"), never the answer pair itself
+          <PairHint q={q} level={2} target={hud.target} op={hud.pairOp ?? '+'} way={hud.pairWay} />
+        ) : (
+          <HintBody q={q} level={1} />
+        )}
+      </div>
+    );
   const primaryKey = hud.primary && mod.primaryAction && (
     <Button
       tone="sea"
@@ -473,14 +529,46 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
             />
           ))}
         </div>
-        <div className="pill" data-testid="stage-coins">
-          <GemIcon /> {core.coins}
+        {/* praise takes the empty end of the top row: under the goal box it hid the very numbers and faces that
+            were cheering, on every right answer (V3 7.3) */}
+        <div className="hud-praise" aria-live="polite">
+          <AnimatePresence>
+            {/* on a streak the badge takes the praise's place: one line, so the cheering scene stays in view */}
+            {praise && !combo && (
+              <motion.p
+                key={praise}
+                className="toast toast-good"
+                data-testid="praise"
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ opacity: 0 }}
+              >
+                {praise}
+              </motion.p>
+            )}
+            {combo && (
+              <motion.p
+                key={`combo-${combo.n}`}
+                className={`combo-badge combo-${combo.level}`}
+                data-testid="combo"
+                data-level={combo.level}
+                initial={reducedMotion ? false : { scale: 0.3, rotate: -12, opacity: 0 }}
+                animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 12 }}
+              >
+                <CheerFriend who={cheerWho(selected, combo.level)} />
+                <span aria-hidden="true">
+                  {Array.from({ length: combo.level }, (_, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length decorative list
+                    <Icon key={i} e="★" />
+                  ))}
+                </span>{' '}
+                {fmt(ko.stageHud.combo, { n: combo.n })}
+              </motion.p>
+            )}
+          </AnimatePresence>
         </div>
-        {mapInfo && (
-          <div className="pill map-chip" data-testid="map-chip">
-            <span aria-hidden="true">{mapInfo.icon}</span> {ko.maps.mission}: {mapInfo.mission}
-          </div>
-        )}
       </header>
       {mapInfo && bannerRun !== runId && (
         // the map's title card: removed once it has faded (an invisible card must never catch taps)
@@ -501,73 +589,27 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       )}
 
       <section className="hud-goal card" data-testid="goal" aria-live="polite">
-        {finale && (
+        {/* one badge at a time: a combo has the top of the screen for its moment */}
+        {finale && !combo && (
           <p className="finale-ribbon" data-testid="finale">
-            <CheerFriend who={cheerWho(selected, 2)} />
             {selected === 'cardbattle' ? ko.stageHud.matchPoint : ko.stageHud.finale}
           </p>
         )}
-        {players === 2 && (
-          <p className={`seat-badge seat-${seat}`} data-testid="seat" data-seat={seat}>
-            <span aria-hidden="true">{seat === 1 ? '●' : '▲'}</span> {fmt(ko.stageHud.seat, { n: seat })}
-          </p>
-        )}
-        {bonus && !finale && (
+        {bonus && !finale && !combo && (
           <p className="finale-ribbon bonus-ribbon" data-testid="bonus">
             {fmt(ko.stageHud.bonus, { n: BALANCE.bonus.coins })}
           </p>
         )}
-        <GoalTiles goal={hud.goal} hideNew={flyHold} />
+        {hud.story ? (
+          <StoryCard story={hud.story} voice={voice} />
+        ) : (
+          <GoalTiles goal={hud.goal} hideNew={flyHold} />
+        )}
         {hud.steps && <StepGuide steps={hud.steps} />}
         {hud.race && <RaceBar race={hud.race} />}
-        {/* two misses on one puzzle: the picture comes by itself (no hint is spent) */}
-        {q &&
-          core.puzzleWrong >= 2 &&
-          !hintOpen &&
-          !tutorial &&
-          (hud.hintMode !== 'pair' || hud.target !== undefined) && (
-            <div className="auto-help" data-testid="auto-help">
-              <p className="auto-help-title">{ko.stageHud.countTogether}</p>
-              {hud.hintMode === 'pair' && hud.target !== undefined ? (
-                // pair puzzles: the strategy line ("9 − ★ = ?"), never the answer pair itself
-                <PairHint q={q} level={2} target={hud.target} op={hud.pairOp ?? '+'} />
-              ) : (
-                <HintBody q={q} level={1} />
-              )}
-            </div>
-          )}
-        {/* praise hangs right under the goal box: never over the numbers in the scene */}
-        <AnimatePresence>
-          {praise && (
-            <motion.p
-              key={praise}
-              className="toast toast-good"
-              data-testid="praise"
-              initial={{ scale: 0.6, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              {praise}
-            </motion.p>
-          )}
-          {combo && (
-            <motion.p
-              key={`combo-${combo.n}`}
-              className={`combo-badge combo-${combo.level}`}
-              data-testid="combo"
-              data-level={combo.level}
-              initial={reducedMotion ? false : { scale: 0.3, rotate: -12, opacity: 0 }}
-              animate={{ scale: 1, rotate: 0, opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 12 }}
-            >
-              <CheerFriend who={cheerWho(selected, combo.level)} />
-              <span aria-hidden="true">{'★'.repeat(combo.level)}</span>{' '}
-              {fmt(ko.stageHud.combo, { n: combo.n })}
-            </motion.p>
-          )}
-        </AnimatePresence>
+        {cornerHelp ? null : autoHelp}
       </section>
+      {cornerHelp && autoHelp}
       {hud.say && !tutorial && <SayBubble say={hud.say} voice={voice} />}
       {hud.toggles && mod.toggleAction && (
         <div ref={togglesRef} className={`hud-toggles${anchored ? ' anchored' : ''}`} data-testid="toggles">
@@ -605,35 +647,38 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       {hud.cut && <RoomCut cut={hud.cut} />}
 
       <div className="hud-bottom">
-        <Button tone="sun" onClick={openHint} disabled={!q} data-testid="hint" aria-keyshortcuts="H">
-          💡 {ko.hint.button}
-        </Button>
         {mod.undoAction && (
           <Button
             onClick={() => rtRef.current?.dispatch(mod.undoAction)}
             disabled={!hud.canUndo}
+            // only there while there is something to take back (its place stays, so nothing jumps)
+            className={hud.canUndo ? '' : 'invisible'}
             data-testid="undo"
           >
             ↩ {ko.stageHud.undo}
           </Button>
         )}
+        <Button tone="sun" onClick={openHint} disabled={!q} data-testid="hint" aria-keyshortcuts="H">
+          <Icon e="💡" /> {ko.hint.button}
+        </Button>
       </div>
 
       {!(anchored && hud.toggles) && primaryKey}
       {hud.stuck && (
-        <p className="toast" data-testid="stuck">
+        <p className="toast toast-stuck" data-testid="stuck">
           {ko.stageHud.stuck}
         </p>
       )}
-      {hud.wrong && q && !hintOpen && (
+      {missed && missed.q === q && !hintOpen && (
         <FeedbackOverlay
-          key={`${core.wrong}`}
-          q={q}
-          given={hud.wrong.value}
-          {...(hud.wrong.tag ? { tag: hud.wrong.tag } : {})}
-          {...(hud.wrong.slip ? { slip: hud.wrong.slip as MisconceptionTag } : {})}
-          {...(hud.wrong.made !== undefined && hud.target !== undefined
-            ? { made: hud.wrong.made, target: hud.target }
+          key={`${missed.n}`}
+          q={missed.q}
+          given={missed.wrong.value}
+          resting={!missing}
+          {...(missed.wrong.tag ? { tag: missed.wrong.tag } : {})}
+          {...(missed.wrong.slip ? { slip: missed.wrong.slip as MisconceptionTag } : {})}
+          {...(missed.wrong.made !== undefined && missed.target !== undefined
+            ? { made: missed.wrong.made, target: missed.target, targetFirst: selected === 'scale' }
             : {})}
         />
       )}
@@ -645,7 +690,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
           onClose={closeHint}
           pair={
             hud.hintMode === 'pair' && hud.target !== undefined
-              ? { target: hud.target, op: hud.pairOp ?? '+' }
+              ? { target: hud.target, op: hud.pairOp ?? '+', way: hud.pairWay }
               : undefined
           }
         />

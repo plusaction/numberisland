@@ -2,8 +2,18 @@
  * Owns the single canvas + RenderWorld + fixed loop for the whole app; screens swap scene controllers.
  * Pointer events are turned into rays for the active controller (big invisible hit proxies live in scenes).
  */
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Raycaster, Vector2 } from 'three/webgpu';
+import { sharedGeometryCount } from '../engine/geo/shapes';
 import { createFixedLoop, type FixedLoop } from '../engine/loop/fixed-loop';
 import { initDigitAtlas } from '../engine/numbers/number-label';
 import { tierFromUrl } from '../engine/quality/quality';
@@ -11,7 +21,9 @@ import { RenderWorld } from '../engine/world';
 import { ko } from '../i18n/ko';
 import { InputManager } from '../infra/input/input';
 import type { SceneController } from '../scenes/common/controller';
-import { DebugHud } from '../ui/hud/DebugHud';
+
+/** Only with `?debug=1`. */
+const DebugHud = lazy(() => import('../ui/hud/DebugHud').then((m) => ({ default: m.DebugHud })));
 
 export interface WorldApi {
   world: RenderWorld;
@@ -111,6 +123,10 @@ export function WorldHost({ children }: { children: ReactNode }) {
       loopRef.current = loop;
       loop.start();
       (globalThis as { __world?: RenderWorld }).__world = w;
+      // tests: the last actions from the keyboard
+      (globalThis as { __input?: { recent: readonly string[] } }).__input = input;
+      // leak checks: how many cached (shared, never disposed) geometries exist
+      (globalThis as { __geoCache?: () => number }).__geoCache = sharedGeometryCount;
       setApi({
         world: w,
         input,
@@ -129,7 +145,11 @@ export function WorldHost({ children }: { children: ReactNode }) {
         w.dispose();
         host.replaceChildren();
       };
-    })();
+    })().catch((e) => {
+      // no way to draw 3D on this device (or the start failed): say so instead of an empty sea
+      console.error('[render] could not start', e);
+      if (!disposed) setFatal(true);
+    });
     return () => {
       disposed = true;
       cleanup();
@@ -140,13 +160,21 @@ export function WorldHost({ children }: { children: ReactNode }) {
     <Ctx.Provider value={api}>
       {/* sky behind the canvas: what shows while the first scene's shaders are still being prepared */}
       <div ref={holder} className="fixed inset-0 world-sky" />
-      {debug && <DebugHud world={api?.world ?? null} frameMs={() => loopRef.current?.frameMs ?? 0} />}
+      {debug && (
+        <Suspense fallback={null}>
+          <DebugHud world={api?.world ?? null} frameMs={() => loopRef.current?.frameMs ?? 0} />
+        </Suspense>
+      )}
       {children}
       {fatal && (
         <div className="screen-center" role="alertdialog" aria-label={ko.errors.title} data-testid="fatal">
           <div className="card text-center">
             <p className="title">{ko.errors.title}</p>
-            <button type="button" className="toy-btn mt-4 bg-white px-8" onClick={() => location.reload()}>
+            <button
+              type="button"
+              className="toy-btn key-sun mt-4 min-h-16 px-8 text-[1.6rem]"
+              onClick={() => location.reload()}
+            >
               {ko.errors.retry}
             </button>
           </div>

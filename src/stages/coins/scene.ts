@@ -9,13 +9,14 @@
 import { CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
 import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
 import { ball, roundedBox } from '../../engine/geo/shapes';
-import { cat } from '../../engine/life/critters';
+import { sittingCat } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { placeColor } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
+import { cloudTop } from '../_shared/cloud-top';
 import {
   boxPoints,
   disposeTree,
@@ -77,9 +78,16 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const CAM_D = 11.5;
   stageCamera(world, CAM_D, CAM_H, 40, 0.8);
   const juice = juiceKit(ctx, world.camera);
-  const env = startStageMap(world, root, ctx, COINS_MOODS);
+  const env = startStageMap(world, root, ctx, COINS_MOODS, null, true);
   const look = COINS_LOOKS[env.map] as (typeof COINS_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7, undefined, 'cloud'));
+  root.add(
+    cloudTop(look.shape, look.ground, 7, {
+      tier: world.tier,
+      seed: `coins:${env.map}`,
+      still: ctx.reducedMotion,
+    }),
+  );
   dressCoins(env.map, root, env.life);
 
   // ── the stall: counter, posts, a striped awning, the cat behind the counter
@@ -109,11 +117,17 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   }
   // the shopkeeper sits behind the tray, facing the child
   const KEEPER = 1.6;
-  const keeper = cat(KEEPER, '#ffc27a');
+  const keeper = sittingCat(KEEPER, '#ffc27a');
   keeper.position.set(0, 1.1, -0.62);
-  keeper.rotation.y = -Math.PI / 2;
   stall.add(keeper);
   const keeperSpring = new Spring(0, 240, 11);
+  // a wrong tray: a coin plops onto the cat's head and it tries to balance it (V3 7.3 — a miss is a joke)
+  const hat = new Mesh(
+    new CylinderGeometry(0.21, 0.21, 0.06, 24),
+    toyMaterial('#ffcf3f', { rimStrength: 0.8 }),
+  );
+  hat.visible = false;
+  keeper.add(hat);
   // goods on the counter, each with its price tag
   const leftGoods = goods('#ff8fbf');
   leftGoods.position.set(-1.95, 1.1, 0.1);
@@ -133,9 +147,9 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   }
   purse.position.set(-1.95, 1.1, 0.1);
   stall.add(leftGoods, rightGoods, purse);
-  const tagA = new NumberLabel(0, { size: 0.4, placeColors: true });
+  const tagA = new NumberLabel(0, { size: 0.7, placeColors: true });
   tagA.position.set(-1.95, 2.0, 0.3);
-  const tagB = new NumberLabel(0, { size: 0.4, placeColors: true });
+  const tagB = new NumberLabel(0, { size: 0.7, placeColors: true });
   tagB.position.set(1.95, 2.0, 0.3);
   stall.add(tagA, tagB);
 
@@ -147,7 +161,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   board.position.y = 0.05;
   tray.add(board);
   // the running total sits on the counter's front, below the tray, never on top of the stacks
-  const total = new NumberLabel(0, { size: 0.55, placeColors: true });
+  const total = new NumberLabel(0, { size: 0.72, placeColors: true });
   total.position.set(0, 0.5, 0.78);
   stall.add(total);
   let stacks: StackView[] = [];
@@ -177,7 +191,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
     // stacks on the tray, biggest coin on the left (like the digits of the number)
     stacks = p.coins.map((coin, i) => {
       const g = new Group();
-      g.position.set((i - (n - 1) / 2) * 0.62, 0.1, 0);
+      g.position.set((i - (n - 1) / 2) * 0.82, 0.1, 0);
       tray.add(g);
       const discs: Mesh[] = [];
       for (let k = 0; k < 9; k++) {
@@ -191,7 +205,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         g.add(d);
         discs.push(d);
       }
-      const label = new NumberLabel(coin, { size: 0.3, placeColors: true });
+      const label = new NumberLabel(coin, { size: n > 2 ? 0.4 : 0.5, placeColors: true });
       label.position.set(0, 0.1, 0.38);
       g.add(label);
       return { coin, group: g, discs, label };
@@ -218,14 +232,14 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         g.add(plate);
       }
       const label = new NumberLabel(`${put ? '+' : '-'}${k.coin}`, {
-        size: put ? 0.34 : 0.3,
+        size: k.coin >= 100 ? (put ? 0.34 : 0.3) : put ? 0.42 : 0.38,
         tint: placeColor(k.coin),
         placeColors: false,
       });
-      label.position.set(0, put ? 0.45 : 0.38, 0.05);
+      label.centreOn(0, put ? 0.16 : 0.12, 0, 0.35);
       g.add(label);
-      const proxy = hitCylinder(0.5, 0.9, k.id);
-      proxy.position.y = 0.35;
+      const proxy = hitCylinder(0.5, 0.34, k.id); // low: a tall one hid the key behind it (+10 gave −10)
+      proxy.position.y = 0.17;
       g.add(proxy);
       proxies.push(proxy);
       const col = i % n;
@@ -255,6 +269,8 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
     if (now) {
       // the stall (posts to awning) and the key rows fill the narrow screen between the HUD bars (D65)
       root.scale.setScalar(1);
+      panel.position.z = 2.3;
+      panel.scale.setScalar(1);
       fitCameraToPoints(
         world,
         [
@@ -266,8 +282,18 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       );
     } else {
       root.scale.setScalar(1);
-      world.camera.position.set(0, CAM_H, CAM_D);
-      world.camera.lookAt(0, 0.8, 0);
+      panel.position.z = 1.35; // big keys close to the counter (the numbers of small ones touched in a low window)
+      panel.scale.setScalar(1.65);
+      // the whole stall below the question bar: awning, the cat's face, goods and keys (V3 4.4)
+      fitCameraToPoints(
+        world,
+        [
+          ...boxPoints({ x: -2.7, y: 0, z: -2.3 }, { x: 2.7, y: 3.6, z: -1.2 }),
+          ...boxPoints({ x: -2.2, y: 0, z: 0.2 }, { x: 2.2, y: 0.5, z: 3.25 }),
+        ],
+        30,
+        { top: 0.265, bottom: 0.15, side: 0.03 },
+      );
     }
   };
 
@@ -339,7 +365,16 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       tray.position.z = 0.25 + slide;
       const ks = squashScale(keeperSpring.update(vdt) * 0.1);
       keeper.scale.set(KEEPER * ks.x, KEEPER * ks.y, KEEPER * ks.z);
-      if (!ctx.reducedMotion) keeper.rotation.y = -Math.PI / 2 + Math.sin(t * 0.8) * 0.15;
+      if (!ctx.reducedMotion) keeper.rotation.y = Math.sin(t * 0.8) * 0.15;
+      hat.visible = state.phase === 'oops';
+      keeper.rotation.z = 0;
+      if (hat.visible) {
+        const e = (OOPS_TICKS - state.phaseLeft) / 60;
+        const sway = ctx.reducedMotion ? 0 : Math.sin(e * 7) * 0.2;
+        keeper.rotation.z = sway;
+        hat.position.set(-sway * 0.5, 0.9 + (ctx.reducedMotion ? 0 : Math.max(0, 0.18 - e) * 6), 0.06);
+        hat.rotation.set(0.08, 0, -sway * 1.2);
+      }
 
       for (const [id, k] of keyViews) {
         k.pulse = Math.max(0, k.pulse - dt * 4);

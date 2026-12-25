@@ -92,6 +92,8 @@ export interface SightFadeOpts {
   pad?: number;
   /** Also fade anything in the foreground of the view (see `foreground`). */
   front?: { halfDeg: number; tMax: number };
+  /** Extra block weight 0..1 for a world point, e.g. "it is behind a UI panel on screen" (V3 1.3). */
+  screen?: (p: Vector3) => number;
 }
 
 interface Entry {
@@ -109,11 +111,13 @@ export class SightFade {
   private near: number;
   private minAlpha: number;
   private front: { halfDeg: number; tMax: number } | undefined;
+  private screen: ((p: Vector3) => number) | undefined;
   constructor(objects: readonly Object3D[], opts: SightFadeOpts = {}) {
     this.radius = (opts.radius ?? 1.1) + (opts.pad ?? 0);
     this.near = opts.near ?? 3.5;
     this.minAlpha = opts.minAlpha ?? 0.2;
     this.front = opts.front;
+    this.screen = opts.screen;
     for (const o of objects) this.add(o);
   }
   /** Register one more object (its meshes get private transparent material copies). */
@@ -142,6 +146,7 @@ export class SightFade {
       e.o.getWorldPosition(wp);
       let w = blockWeight(eye, targets, wp, this.radius, this.near);
       if (look && this.front) w = Math.max(w, foreground(eye, look, wp, this.front.halfDeg, this.front.tMax));
+      if (this.screen && w < 1) w = Math.max(w, this.screen(wp));
       const want = 1 - (1 - this.minAlpha) * w;
       e.alpha += (want - e.alpha) * k;
       if (Math.abs(e.alpha - want) < 0.002) e.alpha = want;

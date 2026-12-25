@@ -48,6 +48,10 @@ for (const stage of [
   'coins',
   'kangaroo',
   'parcel',
+  'octopus',
+  'shells',
+  'shoal',
+  'submarine',
 ] as const) {
   test(`[A1:${stage}] [G2:${stage}] round → result with stars, new thing, next goal`, async ({
     page,
@@ -94,7 +98,9 @@ for (const stage of [
             __stage?: { solveOne(): void; runtime: { state: { phase: string } } };
             __wasReady?: boolean;
           };
-          const ready = !!g.__stage && ['play', 'hook', 'pack'].includes(g.__stage.runtime.state.phase);
+          const ready =
+            !!g.__stage &&
+            ['play', 'hook', 'pack', 'pick', 'part', 'last'].includes(g.__stage.runtime.state.phase);
           if (ready && (!settle || g.__wasReady)) g.__stage?.solveOne();
           g.__wasReady = ready;
         },
@@ -115,6 +121,25 @@ for (const stage of [
     await expect(page.getByTestId('new-thing')).not.toBeEmpty();
     await expect(page.getByTestId('next-goal')).toBeVisible();
     await expect(page.getByTestId('next-goal')).not.toBeEmpty();
+    // the first finished round of a stage meets its first monster-dex guest (V3 3.1)
+    await expect(page.getByTestId('new-dex')).toHaveCount(1);
+    // A5: the egg opens by itself, a next goal is named, and the day's first round promises tomorrow's map
+    await expect(page.locator('[data-testid=new-dex][data-open]')).toHaveCount(1, { timeout: 20_000 });
+    await expect(page.getByTestId('new-gift')).toContainText('내일');
+    // each new challenge badge brings a keyring (V3 3.2; one per badge for the first twenty)
+    const badges = page.getByTestId('new-badges');
+    const fresh = (await badges.count()) > 0 ? Number(await badges.getAttribute('data-n')) : 0;
+    if (fresh > 0) await expect(page.getByTestId('new-keyrings')).toHaveAttribute('data-n', String(fresh));
+    // the number tree: every skill that grew a leaf, a blossom or a fruit in this round is told (V3 3.3)
+    const grew = await page.evaluate(
+      () =>
+        (
+          globalThis as unknown as {
+            __store: { getState(): { lastOutcome?: { newGrowth: unknown[] } } };
+          }
+        ).__store.getState().lastOutcome?.newGrowth.length ?? 0,
+    );
+    if (grew > 0) await expect(page.getByTestId('new-growth')).toHaveAttribute('data-n', String(grew));
     await page.waitForTimeout(2500); // let the star animation finish before the screenshot
     const lat = await page.evaluate(() => {
       const rt = (globalThis as { __stage?: { runtime: { latencyTicks: number[]; latencyMs: number[] } } })
@@ -146,6 +171,8 @@ for (const stage of [
       `[latency:${stage}] frame interval median ${frame.toFixed(0)} ms (in play ${stageFrame.toFixed(0)})`,
     );
     expect(p25).toBeLessThanOrEqual(Math.max(300, frame * 1.5));
+    // G2: input → the sync that shows it, within 100 ms at the median in every game (measured 2–31 ms here)
+    expect(median).toBeLessThanOrEqual(100);
     await page.screenshot({ path: `docs/review/m4/e2e-${stage}-result-${info.project.name}.png` });
     // the round was saved: back on the island the stage shows its stars
     await page.getByTestId('to-hub').click();
@@ -188,6 +215,18 @@ test('[G7] keyboard H opens the hint panel; Escape closes it, then leaves the st
   await page.getByTestId('start').click();
   await page.getByTestId('go').click();
   await page.getByTestId('skip-tutorial').click();
+  // keys count once the demo has let go of the stage and its picture is up (until then the clock stands still)
+  await page.waitForFunction(
+    () => {
+      const g = globalThis as {
+        __stage?: { runtime: { locked: boolean }; info(): { acceptsInput: boolean } };
+        __world?: { ready: boolean };
+      };
+      return !!g.__stage && !g.__stage.runtime.locked && g.__stage.info().acceptsInput && !!g.__world?.ready;
+    },
+    null,
+    { timeout: 60_000 },
+  );
   await page.locator('body').press('KeyH');
   // the first frames of a stage are slow in this CPU-only browser; the key is handled on the next frame
   await expect(page.getByTestId('hint-panel')).toBeVisible({ timeout: 15_000 });
@@ -302,6 +341,11 @@ test('[fishing] tapping a fish puts its number into the goal sentence (user repo
   await page.waitForFunction(() => (globalThis as unknown as Rt).__stage?.info().acceptsInput, null, {
     timeout: 120_000,
   });
+  // the fish are on screen (on a busy machine the first frame can come after the rules are ready)
+  await page.waitForFunction(() => {
+    const rt = (globalThis as unknown as Rt).__stage.runtime;
+    return rt.state.puzzle.fish.every((f) => f.caught || rt.screenPos(f.id));
+  });
   const t = await page.evaluate(() => {
     const st = (globalThis as unknown as Rt).__stage;
     const state = st.runtime.state as unknown as {
@@ -392,46 +436,4 @@ test('[V2 1.3] closing the tab mid-round keeps the gems earned so far (P2)', asy
   await page.reload();
   await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
   expect(await coins()).toBe(before + earned);
-});
-
-test('[V2 8] 👫 둘이 번갈아: whose turn shows, turns swap, the result praises both', async ({
-  page,
-}, info) => {
-  test.setTimeout(300_000);
-  await startFresh(page, url(info, '/'));
-  await throughPlacement(page);
-  await page.getByTestId('duo').click();
-  await expect(page.getByTestId('duo')).toHaveAttribute('aria-pressed', 'true');
-  await page.evaluate(() => {
-    // biome-ignore lint/suspicious/noExplicitAny: test hook
-    const st = (globalThis as any).__store.getState();
-    const p = structuredClone(st.profile);
-    p.tutorialSeen.bubble = true;
-    p.settings.allIslands = true;
-    st.setProfile(p);
-    st.sail(2);
-    st.select('bubble');
-    st.go('intro');
-  });
-  await page.getByTestId('go').click();
-  await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', 'bubble', { timeout: 30_000 });
-  const seat = page.getByTestId('seat');
-  await expect(seat).toHaveAttribute('data-seat', '1');
-  type H = { __stage: { info(): { acceptsInput: boolean }; solveOne(): void } };
-  const ready = () => page.evaluate(() => (globalThis as unknown as H).__stage.info().acceptsInput);
-  for (let k = 0; k < 40; k++) {
-    if (await page.getByTestId('result').isVisible()) break;
-    if (!(await ready())) {
-      await page.waitForTimeout(150);
-      continue;
-    }
-    await page.evaluate(() => (globalThis as unknown as H).__stage.solveOne());
-    if (k === 0) await expect(seat).toHaveAttribute('data-seat', '2', { timeout: 20_000 });
-    await page.waitForTimeout(300);
-  }
-  await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 });
-  const duo = page.getByTestId('duo-result');
-  await expect(duo).toBeVisible();
-  await expect(duo.locator('[data-seat="1"]')).toContainText('1P');
-  await expect(duo.locator('[data-seat="2"]')).toContainText('2P');
 });

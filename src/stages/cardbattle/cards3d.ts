@@ -6,7 +6,14 @@
  * material per tint keeps it to a couple of draw calls per card (face + back), all original toys (P3).
  */
 import { color, cos, float, mix, normalView, sin, smoothstep, texture, time, uv, vec3 } from 'three/tsl';
-import { ConeGeometry, Group, Mesh, MeshStandardNodeMaterial, OctahedronGeometry } from 'three/webgpu';
+import {
+  ConeGeometry,
+  Group,
+  Mesh,
+  MeshStandardNodeMaterial,
+  OctahedronGeometry,
+  TorusGeometry,
+} from 'three/webgpu';
 import { ball, capsule, disc, roundedBox, starGeo } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
@@ -56,7 +63,7 @@ export function card(tint: string, value: number): Card {
   const label = new NumberLabel(value, { size: 0.82, placeColors: true });
   // well in front of the face: the label always faces the camera, the card is tilted back — closer to the
   // face its top would sink behind the card
-  label.position.set(0, -0.05, 0.42);
+  label.centreOn(0, 0, 0.025, 0.5);
   group.add(rim, face, back, star, label);
   return {
     group,
@@ -95,6 +102,8 @@ export interface Bot {
   body: Mesh;
   /** A little "…" thinking bubble. */
   think: Group;
+  /** Its own card, slapped over its eyes when the child wins the round. */
+  slap: Group;
 }
 
 const BOT_TINT: Record<BotId, string> = { chick: '#ffd23f', octopus: '#ff8fc8', robot: '#8fb7e8' };
@@ -159,5 +168,18 @@ export function botModel(id: BotId): Bot {
   }
   think.position.set(0.9, 2.1, 0.3);
   group.add(think);
-  return { group, body, think };
+  const slap = new Group();
+  slap.add(
+    new Mesh(roundedBox(0.92, 1.0, 0.05, 0.1), toyMaterial(PALETTE.white)),
+    new Mesh(roundedBox(0.8, 0.88, 0.07, 0.09), toyMaterial('#5a63c8')),
+  );
+  // two dizzy eyes drawn on it, so the face is never lost
+  for (const x of [-0.2, 0.2]) {
+    const eye = new Mesh(new TorusGeometry(0.1, 0.035, 8, 20), white);
+    eye.position.set(x, 0.08, 0.06);
+    slap.add(eye);
+  }
+  slap.visible = false;
+  group.add(slap);
+  return { group, body, think, slap };
 }

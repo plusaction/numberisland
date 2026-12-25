@@ -1,6 +1,12 @@
 import { defineConfig } from '@playwright/test';
 
-const base = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+// --expose-gc: the leak test ([S5]) collects garbage before it reads the heap
+const base = [
+  '--use-angle=swiftshader',
+  '--enable-unsafe-swiftshader',
+  '--ignore-gpu-blocklist',
+  '--js-flags=--expose-gc',
+];
 
 /**
  * Two projects: WebGPU (SwiftShader Vulkan adapter in headless Chromium) and forced WebGL2 (`?renderer=webgl`).

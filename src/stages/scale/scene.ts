@@ -54,9 +54,9 @@ function weightModel(value: number, color: string) {
   const knob = new Mesh(ball(0.12, 10), toyMaterial(color));
   knob.position.y = 0.58;
   g.add(drum, knob);
-  // the number sits on the drum's front, toward the child (D67): above the drum it crossed the pan strings
   const label = new NumberLabel(value, { size: 0.56, placeColors: true });
-  label.position.set(0, 0.34, r + 0.14);
+  // a little below the middle: the plate is as big as the drum, so centred it hid the whole weight
+  label.centreOn(0, 0.08, 0, r + 0.25);
   g.add(label);
   return { g, label, r };
 }
@@ -105,7 +105,12 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       if (o instanceof NumberLabel) o.scale.setScalar(boost);
     });
     // the weights still on the shelf stand apart: their numbers can grow more on a phone
-    for (const w of weights.values()) w.label.scale.setScalar(boost > 1.3 ? 1.7 : boost);
+    for (const w of weights.values()) {
+      const s = boost > 1.3 ? 1.5 : boost;
+      w.label.scale.setScalar(s);
+      // a bigger plate hangs lower, so the weight's top and knob stay in sight
+      w.label.position.y = 0.08 - Math.max(0, s - 1) * 0.75;
+    }
   };
   const fitView = () => {
     const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
@@ -129,7 +134,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       ],
       // a little steeper and tighter (D71): the scale fills the screen and the weights on the pans show
       tall ? 40 : 36,
-      tall ? { top: 0.15, bottom: 0.06, side: 0.02 } : { top: 0.18, bottom: 0.06, side: 0.02 },
+      tall ? { top: 0.15, bottom: 0.1, side: 0.02 } : { top: 0.18, bottom: 0.06, side: 0.02 },
     );
     boost = tall ? 1.5 : 1.25;
     applyBoost();
@@ -240,7 +245,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
     wasPlaced = null;
   };
 
-  const juice = juiceKit(ctx, world.camera);
+  const juice = juiceKit(ctx, world.camera, { squash: [leftG, rightG] });
 
   return {
     sync(state, prev, dt) {

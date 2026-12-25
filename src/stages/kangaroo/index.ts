@@ -23,7 +23,9 @@ export function kangarooGoal(s: KangarooState): string {
   const op = p.op === '+' ? '+' : '−';
   if (s.phase === 'play')
     return p.asksSpot ? `🦘 ${p.start} ${op} ${p.amount} = ?` : `🦘 ${p.start} ${op} ? = ${p.target}`;
-  return `🦘 ${p.start} ${op} ${Math.abs(s.spot - p.start)} = ${s.spot}`;
+  // hopped the other way? then the sign says so too ("9 − 2 = 7", not "9 + 2 = 7")
+  const went = s.spot === p.start ? op : s.spot > p.start ? '+' : '−';
+  return `🦘 ${p.start} ${went} ${Math.abs(s.spot - p.start)} = ${s.spot}`;
 }
 
 export const kangarooModule: StageModule<KangarooState, KangarooAction> = {

@@ -45,6 +45,11 @@ export interface Defect {
 export const MIN_GLYPH = { phone: 28, tablet: 24, desktop: 24 } as Record<string, number>;
 /** Two numbers overlapping by more than this share of the smaller one read as one blob. */
 export const OVERLAP_SHARE = 0.25;
+/**
+ * A number may lose this much of its plate to the screen edge or a HUD box (its rim), no more: "73" cut in half
+ * reads as "3". (Only its middle was checked before, so a half-hidden number passed: art review, V3 7.3.)
+ */
+export const HIDDEN_SHARE = 0.12;
 
 const inside = (p: { x: number; y: number }, r: Rect, pad = 0) =>
   p.x >= r.x - pad && p.x <= r.x + r.w + pad && p.y >= r.y - pad && p.y <= r.y + r.h + pad;
@@ -66,18 +71,25 @@ export function defects(s: Scene): Defect[] {
     const labels = snap.labels ?? [];
     const hud = snap.hud ?? [];
     labels.forEach((l, i) => {
-      const c = { x: l.x + l.w / 2, y: l.y + l.h / 2 };
-      if (c.x < 0 || c.y < 0 || c.x > vw || c.y > vh) {
-        out.push({ ...at, kind: 'offscreen', detail: `"${l.text}"` });
-        return;
-      }
+      const area = Math.max(1, l.w * l.h);
+      const cut = 1 - overlapArea(l, { x: 0, y: 0, w: vw, h: vh }) / area;
+      if (cut > HIDDEN_SHARE)
+        out.push({ ...at, kind: 'offscreen', detail: `"${l.text}" ${(cut * 100).toFixed(0)}%` });
+      if (cut > 0.95) return;
       // a sign or a star alone (★ + =) is decoration next to the numbers: size rules are for digits and ?
       if (/[0-9?]/.test(l.text) && l.glyphPx < min)
         out.push({ ...at, kind: 'small', detail: `"${l.text}" ${l.glyphPx.toFixed(0)}px < ${min}px` });
       if (l.occluded)
         out.push({ ...at, kind: 'occluded', detail: `"${l.text}" behind ${l.occluder ?? '?'}` });
-      const h = hud.find((r) => inside(c, r));
-      if (h) out.push({ ...at, kind: 'label-hud', detail: `"${l.text}" under ${h.sel}` });
+      for (const r of hud) {
+        const share = overlapArea(l, r) / area;
+        if (share > HIDDEN_SHARE)
+          out.push({
+            ...at,
+            kind: 'label-hud',
+            detail: `"${l.text}" under ${r.sel} ${(share * 100).toFixed(0)}%`,
+          });
+      }
       for (let j = i + 1; j < labels.length; j++) {
         const m = labels[j] as Label;
         const share = overlapArea(l, m) / Math.max(1, Math.min(l.w * l.h, m.w * m.h));
@@ -91,7 +103,12 @@ export function defects(s: Scene): Defect[] {
     });
     const cv = snap.canvas;
     for (const t of snap.targets ?? []) {
-      if (!t.at || !cv) continue;
+      if (!t.at) {
+        // a thing the child should be able to tap is not on the screen at all (the odd fish, 1000, comes and goes)
+        if (t.id < 1000) out.push({ ...at, kind: 'target-off', detail: `target ${t.id} not drawn` });
+        continue;
+      }
+      if (!cv) continue;
       const p = { x: cv.left + ((t.at.x + 1) / 2) * cv.width, y: cv.top + ((1 - t.at.y) / 2) * cv.height };
       if (p.x < 8 || p.y < 8 || p.x > vw - 8 || p.y > vh - 8) {
         out.push({ ...at, kind: 'target-off', detail: `target ${t.id}` });

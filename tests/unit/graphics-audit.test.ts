@@ -1,15 +1,15 @@
-import { Color } from 'three/webgpu';
+import { Color, SRGBColorSpace } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { foreground } from '../../src/engine/fx/occlusion';
 import { capLightness, liftLightness, MOOD_FLOOR } from '../../src/engine/world';
 import { clearOfPortals } from '../../src/scenes/island/island';
 import { clearLift } from '../../src/stages/_shared/declutter';
-import { SEA_GROUND_MAX_L } from '../../src/stages/_shared/diorama';
+import { SEA_GROUND_MAX_L, SEA_GROUND_MIN_SAT } from '../../src/stages/_shared/diorama';
 import { SCALE_LOOKS } from '../../src/stages/scale/maps';
 
 const lightness = (hex: string) => {
   const hsl = { h: 0, s: 0, l: 0 };
-  new Color(hex).getHSL(hsl);
+  new Color(hex).getHSL(hsl, SRGBColorSpace);
   return hsl.l;
 };
 
@@ -49,7 +49,7 @@ describe('[D69] graphics audit rules', () => {
   });
   it('[D71] pale sea-stage grounds are deepened so toys stand out; strong colours stay', () => {
     for (const look of SCALE_LOOKS) {
-      expect(lightness(capLightness(look.ground, SEA_GROUND_MAX_L, 0.35))).toBeLessThanOrEqual(
+      expect(lightness(capLightness(look.ground, SEA_GROUND_MAX_L, SEA_GROUND_MIN_SAT))).toBeLessThanOrEqual(
         SEA_GROUND_MAX_L + 0.01,
       );
     }

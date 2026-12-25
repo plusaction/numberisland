@@ -42,4 +42,12 @@ describe('[V2 0.1] scene audit rules', () => {
     ).map((x) => x.kind);
     expect(d).toEqual(['target-hud', 'target-off']);
   });
+  it('a number cut in half by the screen edge or a HUD box is reported, a hidden rim is not (V3 7.3)', () => {
+    const hud = [{ sel: 'goal', x: 100, y: 0, w: 200, h: 100 }];
+    const kinds = (l: ReturnType<typeof label>) => defects(scene({ hud, labels: [l] })).map((d) => d.kind);
+    expect(kinds(label('73', -20, 300))).toEqual(['offscreen']);
+    expect(kinds(label('73', -5, 300))).toEqual([]);
+    expect(kinds(label('20', 150, 80))).toEqual(['label-hud']);
+    expect(kinds(label('20', 150, 96))).toEqual([]);
+  });
 });

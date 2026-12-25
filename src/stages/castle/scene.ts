@@ -8,6 +8,7 @@
 
 import { CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
 import { roundedBox } from '../../engine/geo/shapes';
+import { crab } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
@@ -129,7 +130,7 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
   banner.position.set(2.6, 1.55, WALL_Z + 0.4);
   root.add(banner);
   const targetLabel = new NumberLabel('', { size: 0.85, placeColors: true });
-  targetLabel.position.set(2.6, 1.55, WALL_Z + 0.6);
+  targetLabel.centreOn(2.6, 1.55, WALL_Z + 0.4, 0.3);
   root.add(targetLabel);
   // the flag on the right tower: rises when the tower is right
   const pole = new Mesh(new CylinderGeometry(0.05, 0.05, 2.2, 8), toyMaterial('#fffaf0'));
@@ -169,6 +170,11 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
     cubes.push(c);
     cubeBorn.push(-9);
   }
+
+  // a wrong tower: a crab scuttles out of the gate, snaps at it and goes back in (V3 7.3 — a miss is a joke)
+  const guard = crab(2.1);
+  guard.visible = false;
+  root.add(guard);
 
   const tenCrate = crateModel('#f2c28a', barModel(look.ten).rotateZ(Math.PI / 2), 10);
   tenCrate.g.position.set(-1.7, 0, CRATE_Z);
@@ -226,7 +232,7 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
     );
   };
 
-  const juice = juiceKit(ctx, world.camera);
+  const juice = juiceKit(ctx, world.camera, { squash: [wall, banner] });
 
   return {
     sync(state, prev, dt) {
@@ -274,7 +280,9 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
         const fb = Math.max(0, 1 - (t - (barBorn[i] as number)) / 0.25);
         const fc = Math.max(0, 1 - (t - (cubeBorn[i] as number)) / 0.2);
         const wob =
-          phase === 'tumble' && !ctx.reducedMotion ? Math.sin(e * 18 + i) * 0.08 * Math.max(0, 1 - e) : 0;
+          phase === 'tumble' && !ctx.reducedMotion
+            ? Math.sin(e * 15 - i * 0.5) * 0.2 * Math.max(0, 1 - e / 1.3)
+            : 0;
         const b = bars[i] as Group;
         b.position.y = 0.12 + (ctx.reducedMotion ? 0 : fb * fb * 2.5);
         b.rotation.z = wob;
@@ -293,6 +301,13 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
           world.particles.emit('confetti', tmp.set(4.2, 6.4, WALL_Z), 90);
         } else if (phase === 'tumble') audio.play('wrong.boing');
         lastPhase = phase;
+      }
+      guard.visible = phase === 'tumble';
+      if (guard.visible) {
+        const out = ctx.reducedMotion ? 1 : Math.min(1, e / 0.3) * Math.min(1, Math.max(0, (1.5 - e) / 0.3));
+        guard.position.set(0.55 + out * 0.5, 0.05, WALL_Z + 0.5 + out * 0.9);
+        guard.rotation.set(0, ctx.reducedMotion ? 0 : Math.sin(e * 16) * 0.35, 0);
+        guard.position.y += ctx.reducedMotion ? 0 : Math.abs(Math.sin(e * 16)) * 0.16;
       }
       // the flag: half-mast while building, up to the top on a right tower
       const up = phase === 'raise' ? Math.min(1, e / 0.8) : 0;

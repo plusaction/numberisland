@@ -1,4 +1,5 @@
 import { fmt, ko } from '../../i18n/ko';
+import { Icon } from '../icons/Icon';
 
 /** Stars with shape (filled vs outline) — never colour alone (P9). */
 export function Stars({ n, max = 3, size = 'text-3xl' }: { n: number; max?: number; size?: string }) {
@@ -7,7 +8,7 @@ export function Stars({ n, max = 3, size = 'text-3xl' }: { n: number; max?: numb
       {Array.from({ length: max }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length decorative list
         <span key={i} aria-hidden="true" className={i < n ? 'star-on' : 'star-off'}>
-          {i < n ? '★' : '☆'}
+          <Icon e={i < n ? '★' : '☆'} />
         </span>
       ))}
     </span>

@@ -6,6 +6,7 @@
  */
 
 import { BoxGeometry, CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
+import { bakeParts } from '../../engine/geo/merge';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { toyMaterial } from '../../engine/tsl/materials';
@@ -58,7 +59,7 @@ function carModel(color: string, value: number | null) {
   let label: NumberLabel;
   if (value === null) {
     label = new NumberLabel('?', { size: 0.7 });
-    label.position.set(0, 0.95, 0.7);
+    label.centreOn(0, 0.7, 0, 0.9);
   } else {
     const body = new Mesh(roundedBox(1.6, 0.85, 1.05, 0.16), toyMaterial(color));
     body.position.y = 0.95;
@@ -67,8 +68,9 @@ function carModel(color: string, value: number | null) {
     label = new NumberLabel(value, { size: 0.66, placeColors: true });
     // well in front of the box: the camera looks down, and a sprite's depth is its centre's (the roof's
     // front edge would cut the top of the badge)
-    label.position.set(0, 0.95, 1.05);
+    label.centreOn(0, 0.95, 0, 1.1);
   }
+  bakeParts(g); // chassis + four wheels + box: 6 draws → 1 (V3 1.6)
   g.add(label);
   return { g, label };
 }
@@ -91,7 +93,9 @@ function engineModel(color: string) {
   const nose = new Mesh(ball(0.22, 12), toyMaterial('#ffd23f'));
   nose.position.set(1.05, 0.98, 0);
   for (const c of [chassis, boiler, cab, roof, chimney]) c.castShadow = true;
-  g.add(boiler, cab, roof, chimney, nose);
+  g.add(boiler, cab, roof, nose);
+  bakeParts(g); // the chimney puffs (scales), so it stays its own mesh
+  g.add(chimney);
   return { g, chimney };
 }
 
@@ -110,7 +114,7 @@ function track(length: number, rail: string, sleeper: string) {
     s.receiveShadow = true;
     g.add(s);
   }
-  return g;
+  return bakeParts(g); // rails + sleepers: ~24 draws → 1
 }
 
 interface SidingCar {
@@ -119,6 +123,22 @@ interface SidingCar {
   g: Group;
   label: NumberLabel;
   home: Vector3;
+}
+
+/** The track with its siding, train and loose cars, in its own coordinates (the scene places and frames it). */
+export interface TrainYard {
+  group: Group;
+  /** The rolling train (the juice squash pulls on it). */
+  train: Group;
+  /** Changes when the yard needs a new camera fit (a train with more or fewer cars). */
+  fitKey(): string;
+  /** Lay out for a tall or wide screen; returns the yard-space points the camera must see. */
+  layout(tall: boolean): { x: number; y: number; z: number }[];
+  sync(state: TrainState, dt: number, t: number): void;
+  pointer(p: PointerInfo, state: TrainState, emit: (a: TrainAction) => void): void;
+  screenPos(id: number, camera: RenderWorld['camera']): { x: number; y: number } | null;
+  setCursor(id: number | null): void;
+  setGlow(id: number | null): void;
 }
 
 export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<TrainState, TrainAction> {
@@ -130,6 +150,51 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const look = TRAIN_LOOKS[env.map] as (typeof TRAIN_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.6, undefined, 'sea'));
   dressTrain(env.map, root, env.life);
+  const yard = createTrainYard(world, ctx, look);
+  root.add(yard.group);
+
+  let fitKey = '';
+  const fitView = () => {
+    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}|${yard.fitKey()}`;
+    if (key === fitKey) return;
+    fitKey = key;
+    const tall = world.camera.aspect < 0.8;
+    fitCameraToPoints(
+      world,
+      yard.layout(tall),
+      tall ? 40 : 32,
+      tall ? { top: 0.2, bottom: 0.06, side: 0.02 } : { top: 0.22, bottom: 0.06, side: 0.03 },
+    );
+  };
+
+  let t = 0;
+  const juice = juiceKit(ctx, world.camera, { squash: [yard.train] });
+  return {
+    sync(state, prev, dt) {
+      env.update(dt);
+      // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
+      t += juice.step(state, prev, dt);
+      yard.sync(state, dt, t);
+      fitView();
+    },
+    pointer: (info, state, emit) => yard.pointer(info, state, emit),
+    screenPos: (_s, id) => yard.screenPos(id, world.camera),
+    setCursor: (id) => yard.setCursor(id),
+    setGlow: (id) => yard.setGlow(id),
+    dispose() {
+      env.dispose();
+      disposeTree(root);
+    },
+  };
+}
+
+export function createTrainYard(
+  world: RenderWorld,
+  ctx: StageCtx,
+  look: (typeof TRAIN_LOOKS)[number],
+): TrainYard {
+  const root = new Group();
+  root.name = 'train-yard';
   const main = track(15, look.rail, look.sleeper);
   main.position.z = TRACK_Z;
   const side = track(8.4, look.rail, look.sleeper);
@@ -199,51 +264,38 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
     applyBoost();
   };
 
-  let fitKey = '';
   const applyBoost = () => {
     for (const c of cars) c.label.scale.setScalar(boost);
     for (const c of sidingCars.values()) c.label.scale.setScalar(boost * 1.1);
   };
-  const fitView = () => {
-    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}|${puzzleRef?.cars.length ?? 0}`;
-    if (key === fitKey) return;
-    fitKey = key;
-    const tall = world.camera.aspect < 0.8;
-    spacing = tall ? 1.85 : 2.0;
-    boost = tall ? 1.55 : 1.2;
-    const half = trainSpan(puzzleRef?.cars.length ?? 5) / 2;
-    if (puzzleRef) layout(puzzleRef);
-    fitCameraToPoints(
-      world,
-      [
-        ...boxPoints({ x: -half, y: 0, z: TRACK_Z - 0.7 }, { x: half, y: 2.0, z: TRACK_Z + 0.7 }),
-        ...boxPoints({ x: -3.6, y: 0, z: SIDING_Z - 0.6 }, { x: 3.6, y: 1.6, z: SIDING_Z + 0.7 }),
-      ],
-      tall ? 40 : 32,
-      tall ? { top: 0.2, bottom: 0.06, side: 0.02 } : { top: 0.22, bottom: 0.06, side: 0.03 },
-    );
-    applyBoost();
-  };
-
-  const juice = juiceKit(ctx, world.camera);
 
   return {
-    sync(state, prev, dt) {
-      env.update(dt);
-      // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
-      t += juice.step(state, prev, dt);
+    group: root,
+    train,
+    fitKey: () => `${puzzleRef?.cars.length ?? 0}`,
+    layout(tall) {
+      spacing = tall ? 1.85 : 2.0;
+      boost = tall ? 1.55 : 1.2;
+      const half = trainSpan(puzzleRef?.cars.length ?? 5) / 2;
+      if (puzzleRef) layout(puzzleRef);
+      applyBoost();
+      return [
+        ...boxPoints({ x: -half, y: 0, z: TRACK_Z - 0.7 }, { x: half, y: 2.0, z: TRACK_Z + 0.7 }),
+        ...boxPoints({ x: -3.6, y: 0, z: SIDING_Z - 0.6 }, { x: 3.6, y: 1.6, z: SIDING_Z + 0.7 }),
+      ];
+    },
+    sync(state, dt, time) {
+      t = time;
       const p = state.puzzle;
       if (p !== puzzleRef) {
         const first = puzzleRef === null;
         puzzleRef = p;
         if (p) {
           build(p);
-          fitKey = '';
           rollT = first || ctx.reducedMotion ? ROLL_IN : 0;
           if (!first && !ctx.reducedMotion) audio.play('slide', { pitch: 0.8 });
         }
       }
-      fitView();
       if (!p) return;
       rollT += dt;
       const phase = state.phase;
@@ -262,8 +314,8 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
           audio.play('pizza.box', { delay: HOP });
           audio.play('train.toot', { delay: HOP + 0.5 }); // the whistle as it sets off (V2 5.1)
           audio.play('tada', { delay: HOP + 0.2 });
-          tmp.copy(gapSlot).setY(1.6);
-          celebrate(world, tmp, state.core.streak, false);
+          root.updateWorldMatrix(true, false);
+          celebrate(world, root.localToWorld(tmp.copy(gapSlot).setY(1.6)), state.core.streak, false);
         } else if (phase === 'clunk') {
           audio.play('wrong.boing', { delay: HOP });
         }
@@ -282,7 +334,8 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
         world.particles.emit('dust', tmp.setY(tmp.y + 0.4), 2);
       }
       const gapCar = cars[p.gap];
-      if (gapCar) gapCar.label.visible = state.hooked === null || phase === 'clunk';
+      // the "?" makes room for the car on its way to the gap, right or wrong
+      if (gapCar) gapCar.label.visible = state.hooked === null;
       gapCar?.label.scale.setScalar(boost * (ctx.reducedMotion ? 1 : 1 + Math.sin(t * 4) * 0.08));
 
       for (const [id, c] of sidingCars) {
@@ -293,8 +346,11 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
           const f = Math.min(1, hookT / HOP);
           if (phase === 'clunk' && e > HOP + 0.6) {
             const b = Math.min(1, (e - HOP - 0.6) / 0.45);
+            // straight down in front of the gap first, then along: sideways it went across the next car's number
             c.g.position.lerpVectors(onBed, c.home, b);
-            c.g.position.y += Math.sin(Math.PI * b) * 1.0;
+            c.g.position.x = onBed.x + (c.home.x - onBed.x) * b * b;
+            c.g.position.z = onBed.z + (c.home.z - onBed.z) * Math.min(1, b * 1.6);
+            c.g.position.y += Math.sin(Math.PI * b) * 0.35;
             c.g.rotation.z = ctx.reducedMotion || b >= 1 ? 0 : Math.sin(b * Math.PI * 3) * 0.3;
           } else {
             c.g.position.lerpVectors(c.home, onBed, f);
@@ -315,16 +371,16 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
         }
       }
     },
-    pointer(info: PointerInfo, state, emit) {
+    pointer(info, state, emit) {
       if (info.type !== 'down' || state.phase !== 'play') return;
       const id = hitId(proxies, info.raycaster);
       if (id !== null) emit({ t: 'hook', id });
     },
-    screenPos(_s, id) {
+    screenPos(id, camera) {
       const c = sidingCars.get(id);
       if (!c) return null;
       c.label.getWorldPosition(tmp);
-      const v = tmp.project(world.camera);
+      const v = tmp.project(camera);
       return { x: v.x, y: v.y };
     },
     setCursor(id) {
@@ -332,10 +388,6 @@ export function createTrainScene(world: RenderWorld, ctx: StageCtx): StageScene<
     },
     setGlow(id) {
       glowId = id;
-    },
-    dispose() {
-      env.dispose();
-      disposeTree(root);
     },
   };
 }

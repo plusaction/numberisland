@@ -23,7 +23,10 @@ import {
 } from 'three/webgpu';
 import type { Rng } from '../../domain/rng/rng';
 import { createRng } from '../../domain/rng/rng';
+import { createMeadow, type Meadow } from '../geo/meadow';
+import { releaseTree } from '../geo/release';
 import { disc } from '../geo/shapes';
+import type { Tier } from '../quality/quality';
 import { sandMaterial, toyMaterial } from '../tsl/materials';
 
 const CANDY = ['#ff8fb8', '#ffd166', '#8ee6a8', '#7fd3f0', '#c7b3ff', '#ffffff'] as const;
@@ -42,6 +45,13 @@ export interface RainbowDressOptions {
   arc?: boolean;
   /** Flower tufts on the rim (off where the scene grows its own). Default on. */
   flowers?: boolean;
+  /**
+   * A swaying lawn on the rim (V3 1.2), same blades as the hub islands, sized for a stage's thin outer ring.
+   * Needs the quality tier for its count; off when absent.
+   */
+  meadowTier?: Tier;
+  /** The round foam band (off for the stages: their play tops bring one in their own shape). Default on. */
+  foam?: boolean;
   /** Height of the foam band (the water level). Default -0.9 (stage maps). */
   foamY?: number;
 }
@@ -89,7 +99,7 @@ export function rainbowDress(o: RainbowDressOptions): RainbowDress {
   foam.rotation.x = Math.PI / 2;
   foam.scale.z = 0.3; // a flat band on the water, not a pipe
   foam.position.y = o.foamY ?? -0.9;
-  group.add(foam);
+  if (o.foam !== false) group.add(foam);
 
   // flower tufts on the outer rim of the island top
   const count = o.flowers === false ? 0 : o.low ? 28 : 64;
@@ -130,13 +140,30 @@ export function rainbowDress(o: RainbowDressOptions): RainbowDress {
   heads.castShadow = false;
   group.add(stems, heads);
 
+  // a lawn on the same rim the flowers grow on: the play area further in stays bare
+  if (o.meadowTier) {
+    const meadow: Meadow = createMeadow({
+      inner: o.radius * 0.84,
+      outer: o.radius * 0.98,
+      y: 0,
+      tier: o.meadowTier,
+      grass: ['#a8e6a0', '#94dc8a', '#bdeeb0'],
+      flowers: CANDY,
+      avoid: [],
+      rand: () => rng.float(),
+      still: o.calm,
+      counts: RIM_MEADOW,
+    });
+    group.add(meadow.tufts, meadow.flowers);
+  }
+
   // tiny islets far out at sea (behind and to the sides of the play area, never in front of it)
   if (!o.low) {
     for (const deg of [-150, -110, -60, -25, 30, 150]) {
       const a = (deg * Math.PI) / 180;
       const r = 17 + rng.float() * 7;
       const g = islet(rng);
-      g.position.set(Math.cos(a) * r, -0.9, Math.sin(a) * r - 4);
+      g.position.set(Math.cos(a) * r, (o.foamY ?? -0.9) + 0.4, Math.sin(a) * r - 4);
       g.rotation.y = rng.float() * Math.PI;
       group.add(g);
     }
@@ -179,11 +206,13 @@ export function rainbowDress(o: RainbowDressOptions): RainbowDress {
       }
     },
     dispose() {
-      group.removeFromParent();
-      stemGeo.dispose();
-      headGeo.dispose();
-      stems.dispose();
-      heads.dispose();
+      // everything the dress built (foam band, islets, rainbow arcs, flower instances): leaving a rainbow
+      // stage used to keep ~7 geometries alive each visit (V3 6.1 leak test)
+      // the lawn's instances are in the group: releaseTree lets them go (after any running shader compile)
+      releaseTree(group);
     },
   };
 }
+
+/** Tufts on a stage's rim ring (a thin band, so far fewer than a hub island's lawn). */
+const RIM_MEADOW: Record<Tier, number> = { low: 50, balanced: 110, high: 170, ultra: 230 };

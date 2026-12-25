@@ -9,24 +9,27 @@ import {
   CylinderGeometry,
   Group,
   Mesh,
+  Plane,
   RingGeometry,
   TorusGeometry,
   Vector3,
 } from 'three/webgpu';
 import { goldenFrog } from '../../domain/combo';
 import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
-import { disc, roundedBox } from '../../engine/geo/shapes';
+import { roundedBox } from '../../engine/geo/shapes';
 import { frog as frogModel } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
-import { sandMaterial, toyMaterial } from '../../engine/tsl/materials';
+import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
 import { disposeTree, hitCylinder, hitId, mapDiorama, stageCamera } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
+import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
-import { dressFrog, FROG_LOOKS, FROG_MOODS } from './maps';
+import { dressFrog, FROG_LOOKS, FROG_MOODS, FROG_WEATHER } from './maps';
+import { createPond, WATER_Y } from './pond';
 import {
   type FrogAction,
   type FrogPuzzle,
@@ -41,13 +44,17 @@ import {
 /** Card colours (with the number on each card, colour is never the only cue). */
 const CARD_COLORS = ['#ff9fc5', '#ffd23f', '#b9a6f2', '#ffb27a'];
 const LINE_Z = -0.5;
-const PAD_Y = 0.24;
+/** Top of a lily pad on calm water. */
+const PAD_Y = WATER_Y + 0.06;
 const CARD_Z = 4.3;
 interface PadView {
   value: number;
   pad: Mesh;
   label: NumberLabel;
   pulse: number;
+  /** Radius at scale 1, and how high the water lifts it right now. */
+  r: number;
+  y: number;
 }
 
 interface CardView {
@@ -68,22 +75,18 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   const env = startStageMap(world, root, ctx, FROG_MOODS, { radius: 7.4, seed: 'frog' });
   const look = FROG_LOOKS[env.map] as (typeof FROG_LOOKS)[number];
   root.add(mapDiorama(look.shape, look.ground, 7.4, undefined, 'sea')); // in the rainbow island's sea (D67)
-  dressFrog(env.map, root, env.life);
+  const afloat = dressFrog(env.map, root, env.life);
 
-  // the pond: an oval of water with a sandy rim, long enough for the number line
-  const rim = new Mesh(disc(4.9, 0.1, 64), sandMaterial(look.bank));
-  rim.scale.set(1.5, 1, 0.78);
-  rim.position.set(0, 0.06, LINE_Z);
-  rim.receiveShadow = true;
-  root.add(rim);
-  const pond = new Mesh(
-    disc(4.6, 0.06, 64),
-    toyMaterial(look.water[1], { roughness: 0.08, finish: 'satin' }),
+  // the pond: an oval of living water with a sandy bank, long enough for the number line (D97)
+  const pond = createPond(
+    root,
+    look,
+    FROG_WEATHER[env.map] ?? 'calm',
+    LINE_Z,
+    ctx.reducedMotion,
+    world.governor.tier !== 'low',
   );
-  pond.scale.set(1.5, 1, 0.74);
-  pond.position.set(0, 0.14, LINE_Z);
-  pond.receiveShadow = true;
-  root.add(pond);
+  pond.drift(afloat);
 
   const green = frogModel(1);
   // five right jumps in a row (a fixed rule, never luck — D65): the frog turns golden and wears a crown
@@ -121,6 +124,8 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   let wasGolden = false;
   const spring = new Spring(0, 260, 12);
   const hitStop = new HitStop();
+  // the splash comes when the frog lands, not when the card is played: the camera wobble is timed here
+  const juice = juiceKit(ctx, world.camera, { auto: false });
 
   // target marker: a pink ring round the pad + a little flag
   const target = new Group();
@@ -146,10 +151,12 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   let t = 0;
   let lastHop = -1;
   let landed = false;
+  /** The pad the frog weighs down (−1 = in the air or the water). */
+  let frogOn = -1;
+  const surface = new Plane(new Vector3(0, 1, 0), -WATER_Y);
+  const touch = new Vector3();
+  const touched = new Vector3();
   const tmp = new Vector3();
-
-  const padMat = toyMaterial(look.pad, { finish: 'satin' });
-  const bigPadMat = toyMaterial('#4fbf5a', { finish: 'satin' });
 
   const build = (p: FrogPuzzle) => {
     // release the old pads and cards (each child; the groups themselves stay in the scene)
@@ -158,27 +165,27 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     proxies.length = 0;
     pads = padValues(p).map((value) => {
       const ten = value % 10 === 0;
-      const pad = new Mesh(disc(ten ? 0.56 : 0.46, 0.08, 20), ten ? bigPadMat : padMat);
-      pad.receiveShadow = true;
+      const pad = pond.leaf(ten ? '#4fbf5a' : look.pad);
       lineG.add(pad);
       const label = new NumberLabel(value, { size: ten ? 0.5 : 0.44, placeColors: true });
       lineG.add(label);
-      return { value, pad, label, pulse: 0 };
+      return { value, pad, label, pulse: 0, r: ten ? 0.62 : 0.52, y: 0 };
     });
+    pond.setPads(pads.length);
     p.cards.forEach((c, i) => {
       const g = new Group();
       const tile = new Mesh(
-        roundedBox(1.25, 0.26, 0.95, 0.12),
+        roundedBox(1.25, 0.26, 1.12, 0.12),
         toyMaterial(CARD_COLORS[c.color] ?? '#ffd23f'),
       );
       tile.castShadow = true;
       tile.position.y = 0.13;
-      const sole = new Mesh(roundedBox(1.05, 0.04, 0.75, 0.04), toyMaterial('#fffaf0'));
+      const sole = new Mesh(roundedBox(1.05, 0.04, 0.92, 0.04), toyMaterial('#fffaf0'));
       sole.position.y = 0.28;
       g.add(tile, sole);
       // just the number (D67): the sentence above already says + or −, a sign on the card only confused
       const label = new NumberLabel(frogCardText(c.value), { size: 0.5, placeColors: true });
-      label.position.set(0, 0.62, 0.05);
+      label.centreOn(0, 0.26, 0, 0.4);
       g.add(label);
       const proxy = hitCylinder(0.72, 1.4, c.id);
       proxy.position.y = 0.5;
@@ -202,7 +209,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     tall = now;
     if (now) {
       world.camera.position.set(0, 10.4, 6.4);
-      world.camera.lookAt(0, 0, 1.5);
+      world.camera.lookAt(0, 0, 0.8); // the back row clear of the sum card (V3 7.1)
     } else {
       world.camera.position.set(0, CAM_H, CAM_D);
       world.camera.lookAt(0, 0.6, 0);
@@ -217,17 +224,18 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     const cam = world.camera;
     const dist = Math.hypot(cam.position.z - LINE_Z, cam.position.y);
     const halfW = (Math.tan(((cam.fov / 2) * Math.PI) / 180) / Math.max(0.3, cam.zoom)) * dist * cam.aspect;
-    const avail = Math.min(6.6, halfW * (cam.aspect < 0.8 ? 0.66 : 0.9) - 0.45) * 2;
+    const avail = Math.min(5.85, halfW * (cam.aspect < 0.8 ? 0.66 : 0.9) - 0.45) * 2;
     const n = Math.max(1, pads.length);
-    const maxPerRow = Math.max(3, Math.floor(avail / 1.45) + 1);
-    const rows = Math.min(3, Math.ceil(n / maxPerRow));
+    const maxPerRow = Math.max(3, Math.floor(avail / (cam.aspect < 0.8 ? 1.45 : 1.25)) + 1);
+    const rows = Math.min(cam.aspect < 0.8 ? 4 : 3, Math.ceil(n / maxPerRow));
     const perRow = Math.ceil(n / rows);
     const gap = Math.min(2.1, avail / Math.max(1, perRow - 1));
     return { gap, perRow, rows };
   };
   type Layout = ReturnType<typeof layout>;
   // rows far enough apart that the back row's numbers never sit on the front row's (D69: 1.35 merged them)
-  const rowGap = (L: Layout) => (L.rows >= 3 ? 1.6 : 1.9);
+  // four rows only on a phone: 16 pads in three rows of six ran into one long number there (V3 7.3)
+  const rowGap = (L: Layout) => (L.rows >= 4 ? 1.45 : L.rows === 3 ? 1.6 : 1.9);
   const padAt = (i: number, L: Layout, out: Vector3) => {
     const r = Math.floor(i / L.perRow);
     const c = i % L.perRow;
@@ -254,6 +262,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   return {
     sync(state, prev, dt) {
       env.update(dt);
+      juice.step(state, prev, dt);
       const vdt = hitStop.filter(dt);
       t += vdt;
       const p = state.puzzle;
@@ -266,25 +275,58 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       const L = layout();
       const gap = L.gap;
       // short lines get bigger pads and numbers; crowded ones shrink a little so neighbours never overlap
-      const fit = Math.min(1.35, gap / 1.2);
-      // the pad the frog sits on lifts its number above the frog's head, so the frog never hides it (D67)
+      // …and rows close together: the number at the frog's feet landed on the row in front (V3 7.1)
+      const fit = Math.min(1.35, gap / 1.2, L.rows > 1 ? rowGap(L) / 1.36 : 2);
+      // the pad the frog sits on shows its number in front of the frog, so the frog never hides it (D67)
       const sitting = state.phase === 'play' ? padIndex(p.start) : -1;
+      pond.step(vdt);
       pads.forEach((v, i) => {
         padAt(i, L, pa);
-        const bob = ctx.reducedMotion ? 0 : Math.sin(t * 1.6 + i * 0.7) * 0.02;
         v.pulse = Math.max(0, v.pulse - dt * 2.5);
-        v.pad.position.set(pa.x, PAD_Y + bob, pa.z);
-        v.pad.scale.setScalar(fit * (1 + v.pulse * 0.3));
-        // (D69) up a little and out in front of the frog, not high over its head: high up it landed on the
-        // number of the pad in the row behind ("49" over "42")
-        const lift = i === sitting ? 0.5 * fit : 0;
-        const ahead = i === sitting ? 0.75 * fit : 0;
-        v.label.position.set(pa.x, PAD_Y + 0.36 + lift + v.pulse * 0.25, pa.z + 0.55 + 0.15 * fit + ahead);
+        // it floats: the water carries it (D97), and dips where the frog sits
+        pond.place(i, pa.x, pa.z, v.r * fit, i === frogOn ? 0.035 : 0);
+        v.y = pond.ride(i, v.pad);
+        if (!pond.live && !ctx.reducedMotion) v.pad.position.y += Math.sin(t * 1.6 + i * 0.7) * 0.02;
+        v.pad.scale.setScalar(v.r * fit * (1 + v.pulse * 0.12));
+        pa.x = v.pad.position.x;
+        pa.z = v.pad.position.z;
+        // (D69, D93) at the front edge of the pad, low: high over its head it landed on the row behind, further
+        // out on the row in front. In the back row of two nothing is behind, and the row in front is close: there
+        // it goes over the head (V3 7.1; three rows reach up to the sum card, so not there)
+        if (i === sitting && L.rows === 2 && i < L.perRow)
+          v.label.centreOn(pa.x, PAD_Y + 1.12 * fit + v.y + v.pulse * 0.25, pa.z, 0.4);
+        else if (i === sitting)
+          v.label.centreOn(pa.x, PAD_Y + 0.1 + v.y + v.pulse * 0.25, pa.z + 0.5 * fit, 0.5);
+        // landed: the number it jumped to rises over its head (it used to sit on the answer, V3 7.3)
+        else if (i === frogOn && landed && !(L.rows > 2 && i < L.perRow))
+          v.label.centreOn(pa.x, PAD_Y + 1.2 * fit + v.y + v.pulse * 0.25, pa.z, 0.5);
+        else v.label.centreOn(pa.x, PAD_Y + 0.05 + v.y + v.pulse * 0.25, pa.z, 0.4);
         v.label.scale.setScalar(Math.max(0.9, fit) * (1 + v.pulse * 0.35));
       });
       const ti = padIndex(p.target);
       target.position.copy(padAt(ti, L, pa));
+      const goal = pads[ti];
+      if (goal) {
+        target.position.copy(goal.pad.position).setY(PAD_Y + goal.y);
+        target.quaternion.copy(goal.pad.quaternion);
+      }
       target.scale.setScalar(fit);
+      // the flag stands between two numbers of the row behind, never in front of one (V3 7.1)
+      const row = Math.floor(ti / L.perRow);
+      if (row > 0) {
+        // the middle between two neighbours behind, nearest to the pad — seen from the camera, so nearer things
+        // stand further out
+        const away = (x: Vector3) => x.sub(world.camera.position).dot(world.camera.getWorldDirection(tmp));
+        padAt((row - 1) * L.perRow, L, pa);
+        const first = pa.x;
+        const near = away(pb.copy(target.position).setY(PAD_Y + 0.86 * fit)) / away(pa.setY(PAD_Y + 0.05));
+        const k = Math.max(
+          0,
+          Math.min(L.perRow - 2, Math.round((target.position.x / near - first) / gap - 0.5)),
+        );
+        flag.position.x = ((first + (k + 0.5) * gap) * near - target.position.x) / fit;
+      } else flag.position.x = 0.52;
+      pole.position.x = flag.position.x - 0.18;
       target.scale.multiplyScalar(ctx.reducedMotion ? 1 : 1 + Math.sin(t * 3) * 0.06);
 
       // the frog: on its pad, or hopping along the route of the card it jumped with
@@ -293,7 +335,8 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       const startZ = pa.z;
       let fx = startX;
       let fz = startZ;
-      let fy = PAD_Y + 0.08;
+      let fy = PAD_Y + 0.02;
+      let under = padIndex(p.start);
       let face = 0;
       const jumped = state.jumped === null ? null : p.cards.find((c) => c.id === state.jumped);
       if ((state.phase === 'hop' || state.phase === 'oops') && jumped) {
@@ -317,10 +360,20 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         face = bx > ax ? 1 : bx < ax ? -1 : 0;
         // count each pad as the frog lands on it
         const count = Math.floor(k);
+        under = path[Math.min(hops, Math.round(k))] ?? -1;
+        if (count === 0 && lastHop < 0) {
+          lastHop = 0;
+          pond.land(path[0] ?? 0, pa.x, pa.z, 0, 0.6); // the push-off
+        }
         if (count > lastHop && count > 0) {
           lastHop = count;
           const pad = pads[path[count] ?? -1];
-          if (pad) pad.pulse = 1;
+          if (pad) {
+            pad.pulse = 1;
+            pond.land(path[count] ?? 0, pad.pad.position.x, pad.pad.position.z, Math.sign(bx - ax));
+            tmp.set(pad.pad.position.x, WATER_Y + 0.1, pad.pad.position.z + 0.4);
+            world.particles.emit('droplet', tmp, 5);
+          }
           audio.play('pop', { pitch: 0.9 + Math.min(count, 12) * 0.06 });
           spring.impulse(4);
         }
@@ -335,8 +388,10 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
             audio.play('splash');
             audio.play('slide', { delay: 0.1 });
             audio.play('wrong.boing', { delay: 0.55 });
-            world.particles.emit('droplet', tmp, 24);
+            world.particles.emit('droplet', tmp, 40);
+            pond.splash(bx, bz, 0.8, 3.2);
             hitStop.trigger(60);
+            juice.wobble();
           }
         }
         // a wrong pad: after a moment the frog paddles back to the start (low in the water)
@@ -346,7 +401,9 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
           const b = Math.min(1, back / span);
           fx = bx + (startX - bx) * b;
           fz = bz + (startZ - bz) * b;
-          fy = PAD_Y + 0.02 - Math.sin(Math.PI * b) * 0.08;
+          fy = WATER_Y - Math.sin(Math.PI * b) * 0.08;
+          under = -1;
+          if (b < 0.97) pond.stir(fx, fz, 22 * dt, 0.34); // a wake behind the swimmer
           face = startX > bx ? 1 : -1;
           swimRing.visible = b < 0.97;
         }
@@ -373,7 +430,9 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
           spring.impulse(8);
         }
       }
-      swimRing.position.set(fx, PAD_Y + 0.12, fz);
+      frogOn = under;
+      fy += pads[under]?.y ?? 0;
+      swimRing.position.set(fx, WATER_Y + 0.16, fz);
       const s = squashScale(spring.update(vdt) * 0.12);
       frog.position.set(fx, fy, fz);
       const fs = 2.2 * Math.min(1.2, Math.max(0.85, fit));
@@ -394,6 +453,15 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       if (prev && prev.puzzle !== p) audio.play('splash', { pitch: 1.4 });
     },
     pointer(p: PointerInfo, state, emit) {
+      if (p.type !== 'up' && p.raycaster.ray.intersectPlane(surface, touch)) {
+        // the hand trails through the water
+        const gone = touch.distanceTo(touched);
+        if (p.type === 'down' || gone > 0.14) {
+          if (p.type === 'down') pond.stir(touch.x, touch.z, 5.5, 0.4);
+          else pond.stir(touch.x, touch.z, 1.8);
+          touched.copy(touch);
+        }
+      }
       if (p.type !== 'down' || state.phase !== 'play') return;
       const id = hitId(proxies, p.raycaster);
       if (id !== null) emit({ t: 'jump', id });
@@ -413,6 +481,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     },
     dispose() {
       env.dispose();
+      pond.dispose();
       disposeTree(root);
     },
   };

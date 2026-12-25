@@ -34,7 +34,9 @@ function say(s: CardState): HudView['say'] {
   if (!d) return undefined;
   const name = ko.cards.bots[s.bot];
   const at = s.core.index;
-  if (s.phase === 'reveal' && s.mine && s.phaseLeft < 120) {
+  // the cards are flying: "pick two" would be late, the comparison comes when they lie open
+  if (s.phase === 'reveal' && s.phaseLeft >= 120) return undefined;
+  if (s.phase === 'reveal' && s.mine) {
     const v = {
       t: d.target,
       r: s.mine.result,

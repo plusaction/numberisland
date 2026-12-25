@@ -13,12 +13,16 @@ import { fishingModule } from '../../src/stages/fishing/index';
 import { frogModule } from '../../src/stages/frog/index';
 import { fruitModule } from '../../src/stages/fruit/index';
 import { kangarooModule } from '../../src/stages/kangaroo/index';
+import { octopusModule } from '../../src/stages/octopus/index';
 import { parcelModule } from '../../src/stages/parcel/index';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { raceModule } from '../../src/stages/race/index';
 import { rocketModule } from '../../src/stages/rocket/index';
 import { scaleModule } from '../../src/stages/scale/index';
+import { shellsModule } from '../../src/stages/shells/index';
+import { shoalModule } from '../../src/stages/shoal/index';
 import { slimeModule } from '../../src/stages/slime/index';
+import { submarineModule } from '../../src/stages/submarine/index';
 import { trainModule } from '../../src/stages/train/index';
 import { zombieModule } from '../../src/stages/zombie/index';
 
@@ -43,6 +47,10 @@ const MODULES = [
   ['coins', coinsModule],
   ['kangaroo', kangarooModule],
   ['parcel', parcelModule],
+  ['octopus', octopusModule],
+  ['shells', shellsModule],
+  ['shoal', shoalModule],
+  ['submarine', submarineModule],
 ] as const;
 
 function playOut(mod: unknown, seed: string, step: 1 | 2 | 3): RoundResult {

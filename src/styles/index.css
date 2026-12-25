@@ -82,7 +82,7 @@
     position: fixed;
     inset: 0;
     display: grid;
-    place-items: center;
+    place-items: safe center;
     padding: 1.5rem;
     overflow-y: auto; /* a tall result card on a short phone scrolls instead of being cut */
     background: color-mix(in oklab, var(--color-sand) 55%, transparent);
@@ -121,6 +121,8 @@
   .toy-btn {
     --key: var(--color-milk);
     --key-deep: color-mix(in oklab, var(--color-ink) 22%, var(--color-milk));
+    /* a key never gets narrower than its words (a squeezed row used to push the text out of the key) */
+    flex-shrink: 0;
     min-width: 4rem;
     min-height: 4rem;
     border: 0;
@@ -149,6 +151,7 @@
       inset 0 3px 0 rgb(255 255 255 / 0.4),
       0 1px 0 var(--key-deep),
       0 4px 8px -6px color-mix(in oklab, var(--color-ink) 50%, transparent);
+    transition-duration: 0s;
   }
   /* press feel (ui/press.ts): down the instant it is touched, a springy pop back on release */
   .toy-btn[data-pressed]:not(:disabled) {
@@ -157,14 +160,13 @@
       inset 0 3px 0 rgb(255 255 255 / 0.4),
       0 1px 0 var(--key-deep),
       0 4px 8px -6px color-mix(in oklab, var(--color-ink) 50%, transparent);
-    transition-duration: 0.04s;
+    /* no easing on the way in: an eased press only shows one drawn frame later, 0.1 s and more on a slow device */
+    transition-duration: 0s;
   }
-  :where(.seg-btn, .pill, .step-key, .meta-pill)[data-pressed] {
+  :where(.seg-btn, .pill, .step-key)[data-pressed] {
     transform: scale(0.93);
     filter: brightness(0.95);
-    transition:
-      transform 0.04s ease,
-      filter 0.04s ease;
+    transition: none;
   }
   .press-release {
     animation: press-release 0.22s cubic-bezier(0.3, 1.6, 0.5, 1);
@@ -180,10 +182,18 @@
       scale: 1;
     }
   }
+  /* every key answers the pointer and shows where the keyboard is (V3 4.2, F7); a key's own look wins over these */
   @media (hover: hover) {
-    :where(.seg-btn, .step-key):hover:not(:disabled) {
-      filter: brightness(1.05);
+    :where(button):hover:where(:not(:disabled, [aria-disabled="true"])) {
+      filter: brightness(1.05) saturate(1.08);
     }
+  }
+  :where(button):active:where(:not(:disabled, [aria-disabled="true"])) {
+    translate: 0 3px;
+  }
+  :where(button, input):focus-visible {
+    outline: 4px solid var(--color-sun);
+    outline-offset: 3px;
   }
   /* a ripple where the finger touched the 3D scene */
   .touch-ripple {
@@ -217,7 +227,7 @@
       opacity: 0.6;
       scale: 0.5;
     }
-    :where(.seg-btn, .pill, .step-key, .meta-pill)[data-pressed] {
+    :where(.seg-btn, .pill, .step-key)[data-pressed] {
       transform: none;
     }
   }
@@ -258,6 +268,8 @@
     border-radius: 50%;
     font-family: var(--font-num);
     font-size: 1.5rem;
+    /* a line taller than the disc would push the digit down */
+    line-height: 1;
     background: #fff;
     box-shadow: inset 0 -3px 0 color-mix(in oklab, var(--color-ink) 15%, white);
   }
@@ -459,11 +471,6 @@
     font-size: 2.5rem;
     line-height: 1.05;
   }
-  .stage-group {
-    font-size: 1.05rem;
-    font-weight: 600;
-    color: color-mix(in oklab, var(--color-ink) 85%, transparent);
-  }
   .tag {
     border-radius: 999px;
     padding: 0.15rem 0.75rem;
@@ -471,9 +478,6 @@
     color: var(--color-ink);
     font-size: 1.05rem;
     font-weight: 600;
-  }
-  .tag-players {
-    background: color-mix(in oklab, var(--color-lavender) 30%, #fff);
   }
   .ribbon {
     display: inline-block;
@@ -519,10 +523,11 @@
   }
   .map-no {
     position: absolute;
-    right: 0.25rem;
-    bottom: 0.1rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
     font-family: var(--font-num);
     font-size: 0.85rem;
+    line-height: 1;
     color: color-mix(in oklab, var(--color-ink) 70%, transparent);
   }
   .map-on {
@@ -545,22 +550,7 @@
   .map-next {
     opacity: 0.7;
   }
-  .map-prize {
-    background: color-mix(in oklab, var(--color-leaf) 55%, white);
-    box-shadow: 0 3px 0 var(--color-leaf-deep);
-    font-size: 1.3rem;
-  }
-  .map-again {
-    background: color-mix(in oklab, var(--color-sea) 25%, white);
-    box-shadow: 0 3px 0 color-mix(in oklab, var(--color-sea-deep) 60%, white);
-  }
-  .map-chip {
-    font-size: 1rem;
-  }
   @media (max-width: 640px) {
-    .map-chip {
-      display: none;
-    }
     .map-slot {
       width: 3rem;
       height: 3rem;
@@ -651,16 +641,6 @@
     font-family: var(--font-num);
     font-size: 1.5rem;
   }
-  .step-done {
-    position: absolute;
-    left: 50%;
-    bottom: 0.35rem;
-    width: 0.45rem;
-    height: 0.45rem;
-    translate: -50% 0;
-    border-radius: 999px;
-    background: var(--color-ones);
-  }
   .seg-btn {
     min-height: 3.25rem;
     min-width: 4.75rem;
@@ -679,12 +659,13 @@
       0 3px 0 color-mix(in oklab, var(--color-ink) 18%, #fff),
       0 6px 10px -6px color-mix(in oklab, var(--color-ink) 60%, transparent);
   }
-  .star-on {
-    color: var(--color-sun);
-    filter: drop-shadow(0 2px 0 var(--color-sun-deep));
-  }
-  .star-off {
-    color: color-mix(in oklab, var(--color-ink) 22%, transparent);
+  /* our own drawn pictures (V3 4.3): as tall as the words beside them */
+  .ico {
+    display: inline-block;
+    width: 1.2em;
+    height: 1.2em;
+    vertical-align: -0.24em;
+    flex: none;
   }
 
   /* the question as toy number tiles (the one memorable element, see GoalTiles.tsx) */
@@ -694,6 +675,35 @@
     gap: 0.5rem;
     font-family: var(--font-num);
     font-weight: 700;
+  }
+  /* a story in the goal box (🐠): three short lines */
+  .story-card {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1.28;
+    white-space: nowrap;
+  }
+  .story-card p {
+    margin: 0;
+    text-align: center;
+  }
+  /* wide windows: what happened in one row, the question under it — the gates behind stay free */
+  @media (orientation: landscape) {
+    .story-card > div {
+      display: grid;
+      grid-template-columns: auto auto;
+      column-gap: 1.1rem;
+    }
+    .story-card p:last-child {
+      grid-column: 1 / -1;
+    }
+  }
+  .story-card p span {
+    font-family: var(--font-num);
+    font-size: 1.15em;
   }
   .gt-icon {
     font-size: 2.2rem;
@@ -883,54 +893,7 @@
       opacity: 0;
     }
   }
-  .result-badges {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.4rem;
-    margin: 0.9rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .result-badges > .tag {
-    font-size: 1.15rem;
-  }
   /* the round's big one: a ribbon riding on top of the goal box */
-  /* 👫 whose turn: ● 1P blue, ▲ 2P orange (shape + colour, P9) */
-  .seat-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.15rem 0.8rem;
-    border-radius: 999px;
-    border: 2px solid var(--color-ink);
-    font-family: var(--font-display);
-    font-size: 1.1rem;
-    color: var(--color-ink);
-  }
-  .stage-hud .seat-badge {
-    position: absolute;
-    top: calc(100% + 0.4rem);
-    left: 50%;
-    translate: -50% 0;
-    white-space: nowrap;
-  }
-  .seat-1 {
-    background: color-mix(in oklab, var(--color-tens) 30%, white);
-  }
-  .seat-2 {
-    background: color-mix(in oklab, #ff9a3c 40%, white);
-  }
-  .duo-result {
-    display: grid;
-    justify-items: center;
-    gap: 0.4rem;
-    margin-top: 0.8rem;
-  }
-  .duo-key {
-    align-self: center;
-    padding: 0 0.9rem;
-  }
   .finale-ribbon.bonus-ribbon {
     background: #ffd84d;
   }
@@ -939,13 +902,16 @@
     bottom: calc(100% - 0.55rem);
     left: 50%;
     translate: -50% 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
     margin: 0;
     padding: 0.1rem 0.9rem;
     border-radius: 999px;
     background: #ff6f91;
     color: #1e3a56;
     border: 2px solid var(--color-ink);
-    font-size: 1.05rem;
+    font-size: 1.3rem;
     font-weight: 800;
     white-space: nowrap;
     animation: finale-pulse 1.4s ease-in-out infinite;
@@ -980,6 +946,67 @@
     font-weight: 700;
     opacity: 0.8;
   }
+  /* the picture help rests in the bottom-left corner, clear of the choices (V3 7.1) */
+  .help-corner {
+    position: absolute;
+    left: 1.25rem;
+    bottom: 1.25rem;
+    margin: 0;
+    padding: 0.6rem 0.9rem;
+    border-top: 0;
+    width: max-content;
+    max-width: 15rem;
+    pointer-events: none;
+  }
+  .help-corner p:not(.auto-help-title) {
+    margin-top: 0;
+    font-size: 1.1rem;
+    word-break: keep-all;
+  }
+  .help-corner .question-main {
+    font-size: 1.8rem;
+  }
+  .help-corner svg {
+    max-height: 6rem;
+  }
+  @media (orientation: portrait) {
+    .help-corner {
+      left: 0.6rem;
+      bottom: 0.9rem;
+      max-width: calc(100vw - 10.4rem);
+      padding: 0.35rem 0.6rem;
+    }
+    .help-corner .auto-help-title {
+      display: none;
+    }
+    .help-corner svg {
+      max-height: 3.6rem;
+    }
+    .help-corner p:not(.auto-help-title) {
+      font-size: 0.95rem;
+    }
+    .help-corner .question-main {
+      font-size: 1.5rem;
+    }
+    /* the seesaw's boxes stand low on a tablet: its help keeps to the very corner */
+    .stage-hud[data-stage="scale"] > :is(.feedback, .help-corner) {
+      bottom: 0.2rem;
+    }
+    .stage-hud[data-stage="scale"] > .help-corner {
+      padding-block: 0.1rem;
+    }
+    .stage-hud[data-stage="scale"] > .feedback-rest {
+      scale: 0.52;
+    }
+    /* games with an undo key: the bottom row is full, so the help rides just above it */
+    .stage-hud:has(> .hud-bottom > [data-testid="undo"]:not(.invisible)) > .help-corner {
+      bottom: 5.6rem;
+    }
+    /* pizza: the done key owns the corner */
+    .stage-hud[data-stage="pizza"] > :is(.feedback, .help-corner) {
+      bottom: 5.8rem;
+    }
+  }
   /* challenge badges: three slots per stage (hub card) and the new ones on the result card */
   .badge-row {
     display: flex;
@@ -1008,62 +1035,7 @@
   .new-badges {
     align-items: center;
   }
-  .new-badges-title {
-    font-weight: 800;
-    font-size: 1.2rem;
-  }
   /* the long game on the island: today's adventure, the snack bag, the next decoration */
-  .hub-meta {
-    position: absolute;
-    top: 5.2rem;
-    left: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.45rem;
-    pointer-events: none;
-  }
-  .hub-meta > * {
-    pointer-events: auto;
-  }
-  .meta-pill {
-    gap: 0.45rem;
-    font-size: 1.15rem;
-    min-height: 2.8rem;
-    cursor: pointer;
-  }
-  p.meta-pill {
-    cursor: default;
-  }
-  .meta-quiet {
-    font-size: 1rem;
-    min-height: 2.2rem;
-    opacity: 0.92;
-  }
-  .meta-go {
-    padding: 0.05rem 0.55rem;
-    border-radius: 999px;
-    background: #ffc93c;
-    font-size: 1rem;
-    font-weight: 700;
-  }
-  .meta-ready {
-    box-shadow: 0 0 0 3px #ffc93c;
-  }
-  .daily-dots {
-    display: inline-flex;
-    gap: 0.25rem;
-  }
-  .daily-dot {
-    width: 0.8rem;
-    height: 0.8rem;
-    border-radius: 50%;
-    border: 2px solid var(--color-ink);
-    background: transparent;
-  }
-  .daily-on {
-    background: #22a654;
-  }
   .hub-note {
     position: absolute;
     top: 30%;
@@ -1120,6 +1092,18 @@
     width: min(30rem, 100%);
     max-height: calc(100dvh - 2rem);
     overflow: auto;
+    scroll-padding-bottom: 6.5rem; /* what the keyboard goes to stops above the foot, never under it */
+  }
+  /* the way out is always whole and in reach: a band along the sheet's lower edge, the rest scrolls under it */
+  .sheet-foot {
+    position: sticky;
+    bottom: -1.5rem;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    margin: 0.9rem -1.75rem -1.5rem;
+    padding: 0.6rem 1.75rem 1.1rem;
+    background: linear-gradient(transparent, var(--color-milk) 0.5rem);
   }
   .sheet-row {
     display: flex;
@@ -1236,6 +1220,18 @@
   .parent-check-keys {
     display: flex;
     gap: 0.5rem;
+  }
+  .parent-check-keys .seg-btn {
+    flex: none;
+    min-width: 5rem;
+    padding-inline: 1.1rem;
+    border: 3px solid var(--ui-line);
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 4px 0 var(--ui-line);
+  }
+  .parent-check-keys .seg-btn[type="submit"] {
+    background: var(--color-sun);
   }
   .parent-panel .parent-h {
     margin-top: 1.1rem;
@@ -1376,7 +1372,6 @@
   .race-me {
     font-size: 1.7rem;
     z-index: 1;
-    scale: -1 1; /* the car emoji faces left: flip it toward the flag */
   }
   .race-rival {
     top: 5%;
@@ -1416,6 +1411,8 @@
   /* the hint panel owns the bottom of the screen while it is open */
   .hint-open > .hud-bottom,
   .hint-open > .hud-cross,
+  .stage-hud:has(> .feedback) > .say-bubble,
+  .stage-hud:has(> .help-corner) > .say-bubble,
   .hint-open > .say-bubble,
   .hint-open > .hud-toggles,
   .hint-open > .hud-primary {
@@ -1489,6 +1486,7 @@
     align-items: center;
     gap: 0.7rem;
     max-width: min(26rem, 70vw);
+    word-break: keep-all; /* a word is never cut in two ("빼 / 기를", V3 7.3) */
     padding: 0.7rem 1.1rem 0.7rem 0.7rem;
     border: 0;
     border-radius: 1.4rem 1.4rem 1.4rem 0.3rem;
@@ -1583,13 +1581,26 @@
       visibility: hidden; /* gone for good: no invisible text left over the play field */
     }
   }
-  .ribbon.toy-prize {
-    font-size: 1.7rem;
-    padding: 0.3rem 1.1rem;
-  }
   /* a box waiting for its flying number: no drop-in animation of its own */
   .gt-await {
     animation: none;
+  }
+  /* …and it still shows its dashed box, so the sentence never has a hole in it (V3 7.3) */
+  .goal-tiles:not(.gt-fly) > .gt-num[style*="hidden"] {
+    position: relative;
+  }
+  .goal-tiles:not(.gt-fly) > .gt-num[style*="hidden"]::after {
+    content: "?";
+    visibility: visible;
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-tile);
+    border: 3px dashed color-mix(in oklab, var(--color-ink) 45%, transparent);
+    background: color-mix(in oklab, var(--color-sun) 22%, var(--color-milk));
+    color: color-mix(in oklab, var(--color-ink) 55%, transparent);
+    font-size: 0.77em;
   }
   .goal-tiles.gt-fly {
     display: block;
@@ -1611,12 +1622,19 @@
     min-height: 5rem;
     padding: 0 2.2rem;
     font-size: 2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     gap: 0.8rem;
     animation: primary-glow 1s ease-in-out infinite;
   }
   .primary-dots {
     display: inline-flex;
     gap: 0.35rem;
+  }
+  /* no dots: no gap beside the word either, so it stays in the middle */
+  .primary-dots:empty {
+    display: none;
   }
   .primary-dots > span {
     width: 0.75rem;
@@ -1747,14 +1765,36 @@
       0 16px 24px -10px color-mix(in oklab, var(--color-ink) 50%, transparent);
   }
   /* praise: directly under the goal box, whatever its height */
-  .hud-goal > .toast {
-    top: calc(100% + 0.6rem);
-    /* wider than the goal box: centre with `translate` (the pop-in animation owns `transform`) */
-    left: 50%;
-    right: auto;
-    width: max-content;
-    translate: -50% 0;
-    font-size: 2.1rem;
+  /* the free end of the top row; it never makes the row taller, and taps pass through */
+  .hud-top > .hud-praise {
+    flex: 1;
+    min-width: 0;
+    height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    animation: none;
+  }
+  /* "undo?" stands right over the undo key, never over the play field (V3 7.3) */
+  .toast-stuck {
+    top: auto;
+    bottom: 5.9rem;
+    left: auto;
+    right: 1.25rem;
+    margin: 0;
+    font-size: 1.6rem;
+  }
+  .hud-praise > .toast {
+    position: static;
+    margin: 0;
+    max-width: 100%;
+    padding: 0.3rem 1.3rem;
+    font-size: 1.9rem;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+    word-break: keep-all;
   }
   .toast-good {
     background: var(--color-sun);
@@ -1767,6 +1807,35 @@
     left: 1.25rem;
     bottom: 1.25rem;
     pointer-events: none;
+    transform-origin: 0 100%;
+    transition: scale 0.25s ease-out;
+  }
+  /* the child can choose again: small enough to leave every choice in sight (V3 7.3) */
+  .feedback-rest {
+    scale: 0.78;
+  }
+  /* boards that reach into the corner: the card comes in at its resting size, so no digit is ever under it */
+  @media (orientation: landscape) {
+    .stage-hud:is([data-stage="bubble"], [data-stage="submarine"]) > .feedback {
+      scale: 0.78;
+    }
+  }
+  @media (orientation: portrait) {
+    .feedback {
+      left: 0.6rem;
+      bottom: 0.9rem;
+    }
+    .feedback-rest {
+      scale: 0.6;
+    }
+    /* small: the picture says it, and the goal is still there to try again */
+    .feedback-rest > .try-again {
+      display: none;
+    }
+    /* the big middle key ("도착!") stays whole beside a resting card */
+    .stage-hud:has(> .feedback) > .hud-primary {
+      z-index: 2;
+    }
   }
   .hint-panel {
     position: absolute;
@@ -1835,10 +1904,6 @@
     top: auto;
     bottom: 10.4rem;
   }
-  .stage-hud[data-stage="race"] > .hud-goal > .toast {
-    top: auto;
-    bottom: calc(100% + 0.6rem);
-  }
   .stage-hud[data-stage="race"] > .say-bubble {
     top: 5.4rem;
     bottom: auto;
@@ -1847,6 +1912,19 @@
   .stage-hud[data-stage="race"].hint-open > .hud-goal {
     top: 5.25rem;
     bottom: auto;
+  }
+  /* tall screens, race: the sign over the start gate stands beside the bubble, so the bubble keeps to the side */
+  @media (max-aspect-ratio: 1 / 1) and (min-width: 641px) {
+    .stage-hud[data-stage="race"] > .say-bubble {
+      max-width: 19.5rem;
+    }
+  }
+  /* tall screens, zombies: the yard is up top and the cards below it, so the friend speaks beside the hint key */
+  @media (max-aspect-ratio: 1 / 1) {
+    .stage-hud[data-stage="zombie"] > .say-bubble {
+      bottom: 1rem;
+      max-width: calc(100vw - 11.5rem);
+    }
   }
   @media (max-width: 640px) {
     .hide-narrow {
@@ -1862,21 +1940,6 @@
       min-height: 2.6rem;
       font-size: 1.15rem;
       padding: 0.2rem 0.75rem;
-    }
-    .hub-meta {
-      top: 7rem;
-      left: 0.6rem;
-      right: 0.6rem;
-      flex-direction: row;
-      flex-wrap: wrap;
-      gap: 0.35rem;
-    }
-    .meta-pill {
-      font-size: 1rem;
-      min-height: 2.4rem;
-    }
-    .meta-quiet {
-      display: none;
     }
     .hub-note {
       top: 16rem;
@@ -1938,19 +2001,15 @@
     .stage-hud[data-stage="race"] > .hud-toggles {
       bottom: 10.5rem;
     }
-    /* phone, zombies: the cards fill the lower half, so the friend speaks from under the goal */
-    .stage-hud[data-stage="zombie"] > .say-bubble {
-      top: 10.9rem;
-      bottom: auto;
-    }
     .race-track {
       min-width: 9rem;
     }
     .stage-hud > .hud-primary {
       bottom: 5.6rem; /* above the hint / undo keys, never on top of them */
     }
-    .hud-goal > .toast {
-      font-size: 1.7rem;
+    .hud-praise > .toast {
+      padding: 0.25rem 0.7rem;
+      font-size: 1.2rem;
     }
     .hud-toggles .toggle-key {
       min-width: 4rem;
@@ -1982,6 +2041,16 @@
       right: auto;
       left: 0.6rem;
       bottom: 5.6rem; /* above the hint / undo row, which can span the whole width */
+    }
+    /* games with a big middle key ("여기!", "냈어요!") have no undo: the skip key takes the corner beside 힌트 */
+    .stage-hud:is(
+        [data-stage="kangaroo"],
+        [data-stage="coins"],
+        [data-stage="elevator"],
+        [data-stage="castle"],
+        [data-stage="parcel"]
+      ) .tutorial-skip {
+      bottom: 1rem;
     }
     /* many progress beads (a 12-square race): smaller beads so the coin pill stays on screen */
     .dots-many {
@@ -2033,12 +2102,12 @@
  */
 @media (max-height: 540px) and (orientation: landscape) {
   html {
-    font-size: 62.5%;
+    font-size: 74%;
   }
 }
 @media (min-height: 541px) and (max-height: 680px) and (orientation: landscape) {
   html {
-    font-size: 80%;
+    font-size: 88%;
   }
 }
 
@@ -2070,8 +2139,7 @@
 /* phones held upright: hide what is shown elsewhere too, tighter spacing (short phones keep the ⚙ key clear) */
 @media (max-width: 640px) and (orientation: portrait) {
   .hub-card .badge-row,
-  .hub-card .ribbon,
-  .hub-card .stage-group {
+  .hub-card .ribbon {
     display: none;
   }
   .hub-card {
@@ -2089,6 +2157,15 @@
   .stage-hud[data-stage="cardbattle"] > .say-bubble {
     bottom: 1.25rem;
     max-width: min(26rem, calc(100% - 11rem));
+  }
+  /* a phone: smaller words, so the line stays two or three rows beside the hint key */
+  @media (max-width: 480px) {
+    .stage-hud[data-stage="cardbattle"] > .say-bubble {
+      max-width: calc(100% - 9.6rem);
+      padding: 0.5rem 0.7rem 0.5rem 0.5rem;
+      gap: 0.45rem;
+      font-size: 1.1rem;
+    }
   }
 }
 /* low landscape screens: a tall card (bomb's step ladder open) scrolls inside instead of reaching the ⚙ key */
@@ -2274,6 +2351,14 @@
     gap: 1rem;
     background: linear-gradient(#bfe6ff 0%, #e9f7ff 55%, #6fd0e3 55%, #3fb6d9 100%);
     animation: boat-trip-in 0.3s ease-out;
+  }
+  /* down to the coral village: the whole picture is under the water */
+  .boat-trip-dive {
+    background: linear-gradient(#a8ecf7 0%, #4fb6dc 45%, #2f86b8 80%, #e8d9a6 80%, #d9c48c 100%);
+  }
+  .boat-trip-dive .boat-trip-rainbow,
+  .boat-trip-dive .boat-trip-waves {
+    display: none;
   }
   .boat-trip-sky {
     position: relative;
@@ -2476,10 +2561,8 @@
   }
 }
 
-/* combos (D65): 3 · 5 · 8 right answers in a row — a badge under the goal and a soft glowing frame */
+/* combos (D65): 3 · 5 · 8 right answers in a row — a badge in the top row and a soft glowing frame */
 .combo-badge {
-  margin: 0.4rem auto 0;
-  width: fit-content;
   display: flex;
   align-items: center;
   gap: 0.25em;
@@ -2493,6 +2576,12 @@
   box-shadow: 0 5px 0 #d9577f;
   text-shadow: 0 2px 0 rgb(0 0 0 / 0.18);
   pointer-events: none;
+}
+@media (max-width: 640px) {
+  .combo-badge {
+    padding: 0.25rem 0.7rem;
+    font-size: 1.2rem;
+  }
 }
 .combo-badge.combo-2 {
   background: linear-gradient(90deg, #4a9fe0, #3ddc97, #ffd84d);
@@ -2540,24 +2629,6 @@
     opacity: 0;
   }
 }
-.result-confetti {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  border-radius: inherit;
-}
-.result-confetti > i {
-  position: absolute;
-  top: -1rem;
-  width: 0.6rem;
-  height: 0.9rem;
-  border-radius: 0.15rem;
-  opacity: 0;
-  animation-name: result-confetti;
-  animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
-  animation-fill-mode: forwards;
-}
 @keyframes result-confetti {
   0% {
     opacity: 1;
@@ -2590,4 +2661,1705 @@
   text-align: center;
   pointer-events: none;
   box-shadow: 0 6px 0 rgb(59 51 85 / 0.25);
+}
+
+/*
+ * V3 UI — 섬 화면 "두툼한 캐주얼" 스킨. Thick ink outlines, molded keys with a gloss cap and a hard base,
+ * dark resource capsules whose icon sits in a medallion that pokes out of the left end, a ribbon-banded
+ * info card, round arrow keys, and a short pop-in when the island opens (none with reduced motion).
+ * Text stays ink on light / white on dark so every pair keeps ≥ 4.5:1 (axe reads no strokes or shadows).
+ */
+@layer components {
+  .hub-overlay {
+    --ui-line: #1b3550;
+    --ui-cap: #24496d;
+    --ui-cap-deep: #142c45;
+  }
+  /* ── resource capsules (gems, trophies, next rank) ── */
+  .hub-overlay .hub-top {
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .hub-overlay .res-pill {
+    position: relative;
+    min-height: 3.1rem;
+    padding: 0.2rem 1.1rem 0.2rem 2.9rem;
+    margin-left: 0.9rem;
+    background: linear-gradient(180deg, #3a6c96 0%, var(--ui-cap) 55%, #1d3e60 100%);
+    color: #fff;
+    border: 3px solid var(--ui-line);
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.28),
+      inset 0 -4px 0 rgb(0 0 0 / 0.18),
+      0 4px 0 var(--ui-line),
+      0 10px 16px -8px rgb(10 25 40 / 0.6);
+  }
+  .hub-overlay .res-num {
+    font-family: var(--font-num);
+    font-weight: 700;
+    font-size: 1.6rem;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .hub-overlay .res-rank {
+    margin-left: 0.25rem;
+    padding: 0.05rem 0.6rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.16);
+    font-size: 1.05rem;
+  }
+  .hub-overlay .res-icon {
+    position: absolute;
+    left: -1.05rem;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    border: 3px solid var(--ui-line);
+    font-size: 1.75rem;
+    box-shadow:
+      inset 0 3px 0 rgb(255 255 255 / 0.6),
+      inset 0 -5px 0 rgb(0 0 0 / 0.14),
+      0 3px 0 var(--ui-line);
+  }
+  .hub-overlay .res-gem {
+    background: radial-gradient(circle at 35% 30%, #fff 0 12%, #ffd1e0 13% 40%, #ff8fb0 100%);
+  }
+  .hub-overlay .res-gem svg {
+    width: 2rem;
+    height: 2rem;
+  }
+  .hub-overlay .res-cup {
+    background: radial-gradient(circle at 35% 30%, #fff 0 12%, #ffe9a6 13% 40%, #ffc93c 100%);
+  }
+  /* the 1·2·3 step band and the gear sit on the same thick frame */
+  .hub-overlay .hub-top .step-picker {
+    border: 3px solid var(--ui-line);
+    box-shadow:
+      inset 0 2px 0 #fff,
+      0 4px 0 var(--ui-line),
+      0 10px 16px -8px rgb(10 25 40 / 0.5);
+  }
+  /* phones: long numbers must not push the ⚙ to a second row, under the cards (the rank is in 🎁 as well) */
+  @media (max-width: 480px) {
+    .hub-overlay .res-rank {
+      display: none;
+    }
+  }
+  .hub-overlay .hub-gear {
+    width: 3.6rem;
+    height: 3.6rem;
+    justify-content: center;
+    padding: 0;
+    margin-left: auto;
+    background: linear-gradient(180deg, #ffffff, #dfeaf2);
+    border: 3px solid var(--ui-line);
+    font-size: 1.7rem;
+    box-shadow:
+      inset 0 -4px 0 rgb(27 53 80 / 0.12),
+      0 4px 0 var(--ui-line),
+      0 10px 16px -8px rgb(10 25 40 / 0.5);
+    transition: transform 0.15s ease;
+  }
+  .hub-overlay .hub-gear:hover {
+    transform: rotate(25deg);
+  }
+
+  /* ── info card: thick tray, a ribbon band on top in the zone's colour ── */
+  .hub-overlay .hub-card {
+    width: min(30rem, calc(100vw - 2.5rem));
+    padding: 0 1.4rem 1.3rem;
+    overflow: hidden;
+    border: 3px solid var(--ui-line);
+    border-radius: 1.9rem;
+    background: linear-gradient(180deg, #ffffff 0%, #f1f7fb 100%);
+    box-shadow:
+      inset 0 -6px 0 rgb(27 53 80 / 0.08),
+      0 6px 0 var(--ui-line),
+      0 22px 34px -14px rgb(10 25 40 / 0.6);
+  }
+  .hub-overlay .card-head {
+    --head: #a9dcff;
+    margin: 0 -1.4rem 0.4rem;
+    padding: 0.9rem 1.4rem 0.75rem;
+    background:
+      radial-gradient(120% 90% at 20% 0%, rgb(255 255 255 / 0.55), transparent 60%),
+      linear-gradient(180deg, color-mix(in oklab, var(--head) 70%, #fff), var(--head));
+    border-bottom: 3px solid var(--ui-line);
+    box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.07);
+  }
+  .hub-overlay .card-head[data-group="block"] {
+    --head: #ffc29e;
+  }
+  .hub-overlay .card-head[data-group="together"] {
+    --head: #d2c6ff;
+  }
+  .hub-overlay .card-head[data-group="rainbow"] {
+    --head: #ffc4e1;
+  }
+  .hub-overlay .card-head[data-group="city"] {
+    --head: #ffe08a;
+  }
+  .hub-overlay .card-head .stage-name {
+    margin-top: 0.15rem;
+    text-shadow:
+      0 2px 0 rgb(255 255 255 / 0.85),
+      0 4px 8px rgb(27 53 80 / 0.18);
+  }
+  .hub-overlay .card-head .toy-btn {
+    min-width: 3.4rem;
+    min-height: 3.4rem;
+    border-radius: 50%;
+  }
+  .hub-overlay .hub-card .ribbon {
+    position: relative;
+    border: 2px solid var(--ui-line);
+    border-radius: 0.4rem;
+    padding: 0.05rem 0.9rem;
+    background: linear-gradient(180deg, #ffe58a, #ffc93c);
+    box-shadow: 0 3px 0 var(--ui-line);
+  }
+  .hub-overlay .hub-card .tag {
+    border: 2px solid color-mix(in oklab, var(--ui-line) 35%, transparent);
+  }
+  .hub-overlay .badge {
+    border-width: 2px;
+  }
+
+  /* ── molded keys on the island screen: ink rim, gloss cap, hard base ── */
+  .hub-overlay .toy-btn {
+    border: 3px solid var(--ui-line);
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.5) 0%, rgb(255 255 255 / 0) 48%),
+      linear-gradient(180deg, var(--key) 0%, color-mix(in oklab, var(--key) 82%, var(--key-deep)) 100%);
+    box-shadow:
+      inset 0 -5px 0 color-mix(in oklab, var(--key-deep) 70%, transparent),
+      inset 0 3px 0 rgb(255 255 255 / 0.55),
+      0 5px 0 var(--ui-line),
+      0 12px 18px -8px rgb(10 25 40 / 0.55);
+  }
+  .hub-overlay .toy-btn:active:not(:disabled),
+  .hub-overlay .toy-btn[data-pressed]:not(:disabled) {
+    box-shadow:
+      inset 0 -2px 0 color-mix(in oklab, var(--key-deep) 70%, transparent),
+      inset 0 3px 0 rgb(255 255 255 / 0.4),
+      0 1px 0 var(--ui-line),
+      0 3px 6px -4px rgb(10 25 40 / 0.5);
+  }
+  .hub-overlay .toy-btn:focus-visible {
+    outline: 4px solid var(--color-sun);
+    outline-offset: 3px;
+  }
+  /* the start key: biggest thing on the card, it breathes gently so the eye finds it */
+  .hub-overlay [data-testid="start"] {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: fit-content;
+  }
+  /* a soft halo breathes round it (the key itself stays still: taps and tests land on a steady target) */
+  .hub-overlay [data-testid="start"]::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    pointer-events: none;
+    animation: ui-halo 2.4s ease-in-out infinite;
+  }
+  /* the key row: start takes the most room, nothing ever overlaps (keys shrink, never their text) */
+  .hub-overlay .hub-card .mt-4.flex > .key-sea {
+    flex: 0 1 auto;
+  }
+  /* round arrow keys */
+  .hub-overlay .hub-arrows {
+    gap: 1rem;
+  }
+  .hub-overlay .hub-arrows > .toy-btn {
+    min-width: 4.6rem;
+    width: 4.6rem;
+    height: 4.6rem;
+    /* over the key's own side padding, which pushed the arrow off the middle on a phone */
+    padding: 0 !important;
+    border-radius: 50%;
+    font-size: 1.6rem;
+  }
+
+  /* ── the island opens: pieces pop in, top first ── */
+  .hub-overlay .hub-top > *,
+  .hub-overlay .hub-card,
+  .hub-overlay .hub-arrows {
+    animation: ui-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .hub-overlay .hub-top > :nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .hub-overlay .hub-top > :nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .hub-overlay .hub-top > :nth-child(4) {
+    animation-delay: 0.15s;
+  }
+  .hub-overlay .hub-card {
+    animation-name: ui-rise;
+    animation-delay: 0.1s;
+  }
+  .hub-overlay[data-calm] *,
+  .hub-overlay[data-calm] *::after,
+  .hub-overlay[data-calm] .hub-card {
+    animation: none !important;
+  }
+  @keyframes ui-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes ui-rise {
+    from {
+      opacity: 0;
+      transform: translateY(2.5rem) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes ui-halo {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgb(255 201 60 / 0);
+    }
+    50% {
+      box-shadow: 0 0 0 7px rgb(255 201 60 / 0.55);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hub-overlay *,
+    .hub-overlay *::after,
+    .hub-overlay .hub-card {
+      animation: none !important;
+    }
+  }
+
+  /* phones: the same skin, a size smaller */
+  @media (max-width: 640px) {
+    .hub-overlay .res-pill {
+      min-height: 2.6rem;
+      padding: 0.1rem 0.8rem 0.1rem 2.3rem;
+      margin-left: 0.7rem;
+    }
+    .hub-overlay .res-icon {
+      width: 2.8rem;
+      height: 2.8rem;
+      left: -0.8rem;
+      font-size: 1.35rem;
+    }
+    .hub-overlay .res-gem svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+    .hub-overlay .res-num {
+      font-size: 1.25rem;
+    }
+    .hub-overlay .hub-gear {
+      width: 3rem;
+      height: 3rem;
+    }
+    .hub-overlay .hub-card {
+      padding: 0 1rem 1rem;
+    }
+    .hub-overlay .card-head {
+      margin: 0 -1rem 0.3rem;
+      padding: 0.6rem 1rem 0.5rem;
+    }
+    /* below the two rows of capsules, clear of the gear key */
+    .hub-overlay .res-rank {
+      font-size: 0.9rem;
+      padding: 0 0.4rem;
+    }
+    .hub-overlay .hub-top {
+      row-gap: 0.7rem;
+    }
+    .hub-overlay .hub-arrows > .toy-btn {
+      width: 4rem;
+      height: 4rem;
+      min-width: 4rem;
+    }
+  }
+}
+
+/*
+ * V3 UI — 같은 "두툼한 캐주얼" 스킨을 모든 화면으로 (놀이 HUD·결과·설정·시작·소개). The island block above
+ * stays as it is; these rules give every other panel, key, chip and tray the same thick ink rim, gloss cap
+ * and hard base, and the panels a short pop-in. Text colours are untouched (contrast stays as audited).
+ */
+@layer components {
+  :root {
+    --ui-line: #1b3550;
+  }
+  /* ── panels: a thick tray with an ink rim and a hard base ── */
+  .card {
+    border: 3px solid var(--ui-line);
+    border-radius: 1.9rem;
+    background: linear-gradient(180deg, #ffffff 0%, #f1f7fb 100%);
+    box-shadow:
+      inset 0 -6px 0 rgb(27 53 80 / 0.08),
+      inset 0 2px 0 #fff,
+      0 6px 0 var(--ui-line),
+      0 22px 34px -14px rgb(10 25 40 / 0.6);
+  }
+  .screen-center > .card,
+  .sheet-back > .card {
+    animation: ui-rise 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .title {
+    text-shadow:
+      0 2px 0 #fff,
+      0 4px 8px rgb(27 53 80 / 0.18);
+  }
+  /* ── keys everywhere: ink rim, gloss cap, hard base (the island rules are the same) ── */
+  .toy-btn {
+    border: 3px solid var(--ui-line);
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.5) 0%, rgb(255 255 255 / 0) 48%),
+      linear-gradient(180deg, var(--key) 0%, color-mix(in oklab, var(--key) 82%, var(--key-deep)) 100%);
+    box-shadow:
+      inset 0 -5px 0 color-mix(in oklab, var(--key-deep) 70%, transparent),
+      inset 0 3px 0 rgb(255 255 255 / 0.55),
+      0 5px 0 var(--ui-line),
+      0 12px 18px -8px rgb(10 25 40 / 0.55);
+  }
+  .toy-btn:active:not(:disabled),
+  .toy-btn[data-pressed]:not(:disabled) {
+    box-shadow:
+      inset 0 -2px 0 color-mix(in oklab, var(--key-deep) 70%, transparent),
+      inset 0 3px 0 rgb(255 255 255 / 0.4),
+      0 1px 0 var(--ui-line),
+      0 3px 6px -4px rgb(10 25 40 / 0.5);
+  }
+  .toy-btn:disabled {
+    border-color: color-mix(in oklab, var(--ui-line) 45%, transparent);
+  }
+  .toy-btn:focus-visible {
+    outline: 4px solid var(--color-sun);
+    outline-offset: 3px;
+  }
+  .toy-input {
+    border: 3px solid var(--ui-line);
+    box-shadow:
+      inset 0 4px 0 rgb(27 53 80 / 0.1),
+      0 3px 0 var(--ui-line);
+  }
+  /* ── chips: light capsules on a thick rim (the play HUD's ✕, beads, gems, mission) ── */
+  .pill {
+    border: 3px solid var(--ui-line);
+    background: linear-gradient(180deg, #ffffff 0%, #eef6fb 100%);
+    box-shadow:
+      inset 0 -3px 0 rgb(27 53 80 / 0.1),
+      0 3px 0 var(--ui-line),
+      0 8px 14px -8px rgb(10 25 40 / 0.5);
+  }
+  .hud-top > * {
+    animation: ui-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .hud-top > :nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .hud-top > :nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .hud-top > :nth-child(n + 4) {
+    animation-delay: 0.15s;
+  }
+  .dot {
+    border: 2px solid var(--ui-line);
+  }
+  .dot-now {
+    box-shadow:
+      0 0 0 2px var(--ui-line),
+      0 0 0 5px var(--color-sun);
+  }
+  /* the goal box over the scene: same tray, a bit lighter so the numbers stay the star */
+  .hud-goal {
+    border: 3px solid var(--ui-line);
+    background: linear-gradient(180deg, #ffffff 0%, #eef5fa 100%);
+    box-shadow:
+      inset 0 -4px 0 rgb(27 53 80 / 0.08),
+      0 5px 0 var(--ui-line),
+      0 16px 26px -12px rgb(10 25 40 / 0.55);
+  }
+  .toast {
+    border: 3px solid var(--ui-line);
+    box-shadow:
+      inset 0 3px 0 rgb(255 255 255 / 0.6),
+      0 5px 0 var(--ui-line),
+      0 16px 24px -10px rgb(10 25 40 / 0.5);
+  }
+  .toast-good {
+    background: linear-gradient(180deg, #ffe58a 0%, var(--color-sun) 60%, #f0ad0c 100%);
+  }
+  /* ── ribbons, tags and badges: little molded labels ── */
+  .ribbon {
+    border: 2px solid var(--ui-line);
+    border-radius: 0.5rem;
+    background: linear-gradient(180deg, #ffe58a, #ffc93c);
+    box-shadow: 0 3px 0 var(--ui-line);
+  }
+  .tag {
+    border: 2px solid color-mix(in oklab, var(--ui-line) 35%, transparent);
+  }
+  .badge {
+    border-width: 2px;
+    border-color: color-mix(in oklab, var(--ui-line) 55%, transparent);
+  }
+  .badge-on {
+    border-color: var(--ui-line);
+    box-shadow: 0 3px 0 var(--ui-line);
+  }
+  /* result stars sit on a little ink outline so they read like stickers */
+  /* ── trays of choices (settings, difficulty, number step) ── */
+  .seg {
+    border: 3px solid var(--ui-line);
+    background: color-mix(in oklab, var(--ui-line) 10%, #fff);
+    box-shadow: inset 0 3px 0 rgb(27 53 80 / 0.12);
+  }
+  .seg-on {
+    background: linear-gradient(180deg, #ffffff, #fff3c4);
+    box-shadow:
+      0 0 0 2px var(--ui-line),
+      0 3px 0 2px var(--ui-line);
+  }
+  .sheet-back {
+    background: rgb(20 40 60 / 0.55);
+  }
+  /* escape's find → think → pick steps: the waiting ones in solid ink (axe 4.5:1 on the lighter goal tray) */
+  .step:not(.step-now, .step-done) {
+    color: color-mix(in oklab, var(--color-ink) 72%, var(--color-milk));
+  }
+  /* phones: the exit key's thicker base needs a little more air above the goal box */
+  @media (max-width: 640px) {
+    .hud-goal {
+      top: 5.3rem;
+    }
+  }
+  /* ── motion off: the child's setting or the system's ── */
+  :root[data-calm] .screen-center > .card,
+  :root[data-calm] .sheet-back > .card,
+  :root[data-calm] .hud-top > * {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .screen-center > .card,
+    .sheet-back > .card,
+    .hud-top > * {
+      animation: none;
+    }
+  }
+}
+
+/* V3 1.3 (art review): a place name on the stage card never breaks inside a word ("튤립 언 / 덕") */
+.hub-card {
+  word-break: keep-all;
+}
+
+/* V3 3.1 📖 괴물 도감: a big look at the picked guest, then a shelf of 60 by island and stage */
+@layer components {
+  .dex-sheet {
+    width: min(46rem, 100%);
+  }
+  .dex-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .dex-head .stage-name {
+    font-size: 2rem;
+  }
+  .dex-count {
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+  }
+  .dex-detail {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 0.6rem;
+    padding: 0.5rem 0.9rem;
+    border: 3px solid #1b3550;
+    border-radius: 1.1rem;
+    background: linear-gradient(180deg, #f3eeff 0%, #e6dcff 100%);
+  }
+  .dex-detail[data-open] {
+    background: linear-gradient(180deg, #ecfff7 0%, #cdf3e4 100%);
+  }
+  .dex-detail .dex-portrait {
+    flex: none;
+    width: 7rem;
+    height: 7rem;
+  }
+  .dex-detail-text {
+    min-width: 0;
+  }
+  /* the card's portrait follows the card (rem), not a pixel size */
+  .dex-card .dex-portrait {
+    width: 88%;
+    height: 88%;
+  }
+  .dex-name {
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    line-height: 1.15;
+  }
+  .dex-where,
+  .dex-left {
+    font-size: 1.1rem;
+  }
+  .dex-left {
+    font-weight: 800;
+    color: #5a3fb0;
+  }
+  .dex-shelf {
+    margin-top: 0.7rem;
+    max-height: min(46dvh, 22rem);
+    overflow: auto;
+    padding: 0.2rem 0.3rem 0.4rem;
+  }
+  .dex-island + .dex-island {
+    margin-top: 0.6rem;
+  }
+  .dex-island-name {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    margin-bottom: 0.3rem;
+  }
+  .dex-families {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  /* a stage's three guests sit on one little shelf board */
+  .dex-family {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 0.8rem;
+    background: #f1e7d6;
+    box-shadow: inset 0 -4px 0 #dccbb0;
+  }
+  .dex-card {
+    display: grid;
+    place-items: center;
+    width: 4.4rem;
+    height: 4.4rem;
+    border: 3px solid #1b3550;
+    border-radius: 0.7rem;
+    background: #fffdf7;
+    box-shadow: 0 3px 0 #1b3550;
+    cursor: pointer;
+  }
+  .dex-card:not([data-open]) {
+    background: #e9e4f5;
+  }
+  .dex-card[aria-pressed="true"] {
+    outline: 4px solid #ffb703;
+    outline-offset: 1px;
+  }
+  .dex-card:active {
+    translate: 0 2px;
+    box-shadow: 0 1px 0 #1b3550;
+  }
+  @media (max-width: 640px) {
+    .dex-head .stage-name {
+      font-size: 1.6rem;
+    }
+    .dex-card {
+      width: 3.4rem;
+      height: 3.4rem;
+    }
+    .dex-detail {
+      gap: 0.5rem;
+      padding: 0.4rem 0.6rem;
+    }
+    .dex-detail .dex-portrait {
+      width: 5rem;
+      height: 5rem;
+    }
+    .dex-name {
+      font-size: 1.25rem;
+    }
+    .dex-where,
+    .dex-left {
+      font-size: 0.95rem;
+    }
+  }
+}
+
+/* V3 3.2 🎒 가방: a bag with six charms on it, then a shelf of forty keyrings */
+@layer components {
+  .keyring {
+    height: 100%;
+    width: auto;
+    overflow: visible;
+  }
+  .keyring-digit {
+    font-family: var(--font-display);
+    font-size: 23px;
+  }
+  /* what this round added to the collections: side by side where there is room */
+  .bag-view {
+    position: relative;
+    margin: 0.4rem auto 0;
+    width: min(23rem, 100%);
+    aspect-ratio: 23 / 12.5;
+  }
+  .bag-view > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  /* the six hooks sit on the strap across the bag's front */
+  .bag-slots {
+    position: absolute;
+    left: 7%;
+    right: 7%;
+    top: 41%;
+    height: 46%;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .bag-slot {
+    display: grid;
+    justify-items: center;
+    align-items: start;
+    min-width: 0;
+    border-radius: 0.6rem;
+  }
+  button.bag-slot {
+    cursor: pointer;
+    transform-origin: 50% 8%;
+    animation: bag-swing 0.7s ease-out;
+  }
+  .bag-slot .keyring {
+    height: 100%;
+    max-width: 100%;
+  }
+  .bag-hook {
+    width: 0.9rem;
+    height: 0.9rem;
+    margin-top: 0.2rem;
+    border: 3px solid #1b3550;
+    border-radius: 50%;
+    background: #ffd45e;
+  }
+  @keyframes bag-swing {
+    0% {
+      rotate: 16deg;
+    }
+    35% {
+      rotate: -11deg;
+    }
+    70% {
+      rotate: 5deg;
+    }
+  }
+  .bag-say {
+    margin-top: 0.3rem;
+    text-align: center;
+    font-size: 1.25rem;
+    font-weight: 800;
+    min-height: 1.9rem;
+  }
+  .bag-shelf {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 0.4rem 0.3rem;
+    margin-top: 0.4rem;
+    max-height: min(37dvh, 21rem);
+    overflow: auto;
+    padding: 0.35rem 0.4rem 0.5rem;
+    border-radius: 0.9rem;
+    background: #f1e7d6;
+    box-shadow: inset 0 -4px 0 #dccbb0;
+  }
+  .bag-card {
+    display: grid;
+    place-items: center;
+    height: 4.7rem;
+    min-width: 0;
+    padding: 0.25rem 0.1rem;
+    border: 3px solid #1b3550;
+    border-radius: 0.7rem;
+    background: #fffdf7;
+    box-shadow: 0 3px 0 #1b3550;
+    cursor: pointer;
+  }
+  .bag-card .keyring {
+    height: 3.8rem;
+    max-width: 100%;
+  }
+  .bag-card:not([data-open]) {
+    background: #e9e4f5;
+  }
+  .bag-card[aria-pressed="true"] {
+    background: #ffeeb8;
+    outline: 4px solid #ffb703;
+    outline-offset: 1px;
+  }
+  .bag-card:active {
+    translate: 0 2px;
+    box-shadow: 0 1px 0 #1b3550;
+  }
+  :root[data-calm] button.bag-slot {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button.bag-slot {
+      animation: none;
+    }
+  }
+  @media (max-width: 640px) {
+    .bag-shelf {
+      grid-template-columns: repeat(5, 1fr);
+    }
+  }
+}
+
+/* V3 3.3 🌳 숫자 나무: a branch per skill on a puffy crown, and this week beside last week */
+@layer components {
+  .growth-icon {
+    width: 3.5rem;
+    height: 3.5rem;
+    overflow: visible;
+  }
+  .tree-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.4rem 1.2rem;
+  }
+  .tree-view {
+    position: relative;
+    width: min(25rem, 100%);
+    margin: 0 auto;
+  }
+  .tree-view > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 62dvh;
+  }
+  .tree-crown {
+    position: absolute;
+    inset: 4% 4% 17%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+  .tree-row {
+    display: flex;
+    justify-content: space-evenly;
+  }
+  .tree-row:first-child {
+    padding: 0 14%;
+  }
+  .tree-spot {
+    display: grid;
+    justify-items: center;
+    width: 6.4rem;
+    padding: 0.1rem 0 0.2rem;
+    border-radius: 1rem;
+    cursor: pointer;
+  }
+  .tree-name {
+    padding: 0 0.5rem;
+    border-radius: 0.7rem;
+    background: #fffdf7;
+    color: #1b3550;
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.45;
+    white-space: nowrap;
+  }
+  .tree-spot:hover .growth-icon,
+  .tree-spot[aria-pressed="true"] .growth-icon {
+    scale: 1.12;
+  }
+  .tree-spot[aria-pressed="true"] .tree-name {
+    background: #ffd45e;
+  }
+  /* phones: five rows share the width evenly, so the longest name stays in its own place */
+  @media (orientation: portrait) {
+    .tree-view[data-rows="5"] .tree-spot {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+      padding: 0;
+    }
+    .tree-view[data-rows="5"] .growth-icon {
+      width: 3rem;
+      height: 3rem;
+    }
+    .tree-view[data-rows="5"] .tree-name {
+      padding: 0 0.25rem;
+      font-size: 0.85rem;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+  }
+  /* a low window: a tall tree (five rows) keeps its fruit in the crown, off the trunk */
+  @media (max-height: 540px) and (orientation: landscape) {
+    .tree-view[data-rows="5"] > svg {
+      max-height: 72dvh;
+    }
+    .tree-view[data-rows="5"] .growth-icon {
+      width: 2.4rem;
+      height: 2.4rem;
+    }
+    .tree-view[data-rows="5"] .tree-name {
+      line-height: 1.2;
+    }
+    .tree-view[data-rows="5"] .tree-spot {
+      padding: 0;
+    }
+  }
+  .tree-say > span {
+    display: block;
+    font-size: 1.15rem;
+  }
+  .tree-say > span:first-child {
+    font-size: 1.4rem;
+    font-weight: 900;
+  }
+  .tree-say {
+    min-height: 5.4rem;
+    text-align: center;
+    font-size: 1.3rem;
+    font-weight: 800;
+    line-height: 1.35;
+    word-break: keep-all;
+  }
+  .tree-week {
+    margin-top: 0.4rem;
+    padding: 0.6rem 0.9rem 0.7rem;
+    border-radius: 1rem;
+    background: #e8f4ff;
+    box-shadow: inset 0 -4px 0 #cfe3f5;
+  }
+  .week-line {
+    display: grid;
+    grid-template-columns: 4.2rem 1fr 2.6rem;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .week-line b {
+    text-align: right;
+  }
+  .week-bar {
+    height: 1.1rem;
+    border-radius: 0.6rem;
+    background: #ffffff;
+    overflow: hidden;
+  }
+  .week-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #9db8d2;
+  }
+  .week-now .week-bar > span {
+    background: #ffb703;
+  }
+  .week-say {
+    margin-top: 0.3rem;
+    text-align: center;
+    font-size: 1.35rem;
+    font-weight: 900;
+  }
+  @media (max-width: 640px) {
+    .tree-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tree-spot {
+      width: 5.6rem;
+    }
+    .tree-say {
+      min-height: 5rem;
+    }
+  }
+}
+
+/* V3 3.4 🥚 the next guest's egg and 🎁 tomorrow's map */
+@layer components {
+  .egg-icon {
+    flex: none;
+    width: 2.1rem;
+    height: 2.1rem;
+  }
+  .egg-line {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.3rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .egg-shake {
+    cursor: pointer;
+  }
+  .egg-shake .egg-icon {
+    transform-origin: 50% 92%;
+    animation: egg-rock 0.7s ease-in-out infinite;
+  }
+  .egg-pop {
+    animation: egg-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  /* the island's news cards sit between the left keys and the game card, never under it */
+  .rest-card {
+    z-index: 6;
+    word-break: keep-all;
+    text-wrap: balance;
+  }
+  .rest-card .stage-name {
+    font-size: 1.6rem;
+  }
+  @media (min-width: 700px) and (orientation: landscape) {
+    .rest-card {
+      right: 6.5%;
+      width: 22rem;
+      padding-inline: 1rem;
+    }
+  }
+  @keyframes egg-rock {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    25% {
+      transform: rotate(-13deg);
+    }
+    70% {
+      transform: rotate(11deg);
+    }
+  }
+  @keyframes egg-pop {
+    from {
+      transform: scale(0.6);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+}
+
+/*
+ * D102 단순한 화면: the island keeps two counters, up to four big keys, one card with one start key. Everything is
+ * bigger and on solid white with ink text.
+ */
+@layer components {
+  .hub-dock {
+    position: absolute;
+    left: 1rem;
+    top: 5.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+  .dock-key {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.1rem;
+    width: 7.6rem;
+    min-height: 6.6rem;
+    padding: 0.4rem 0.3rem 0.5rem;
+    border: 3px solid var(--ui-line);
+    border-radius: 1.5rem;
+    background: linear-gradient(180deg, #ffffff 0%, #eef6fc 100%);
+    box-shadow:
+      inset 0 -5px 0 rgb(27 53 80 / 0.1),
+      0 5px 0 var(--ui-line),
+      0 12px 18px -8px rgb(10 25 40 / 0.55);
+    color: var(--color-ink);
+    cursor: pointer;
+    animation: ui-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .dock-key:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--ui-line);
+  }
+  .dock-key:focus-visible,
+  .treasure-tile:focus-visible {
+    outline: 4px solid var(--color-sun);
+    outline-offset: 3px;
+  }
+  .dock-icon {
+    font-size: 2.6rem;
+    line-height: 1.15;
+  }
+  .dock-label {
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    line-height: 1.1;
+    word-break: keep-all;
+    text-align: center;
+  }
+  .dock-says {
+    position: absolute;
+    top: -0.6rem;
+    right: -0.7rem;
+    min-width: 2.2rem;
+    padding: 0.05rem 0.5rem;
+    border: 3px solid var(--ui-line);
+    border-radius: 999px;
+    background: #ffd84d;
+    font-family: var(--font-num);
+    font-size: 1.15rem;
+    font-weight: 700;
+    text-align: center;
+  }
+  .hub-overlay .hub-gear {
+    margin-left: auto;
+  }
+  .card-stars {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+    margin-top: 0.8rem;
+  }
+  .card-stars .egg-line {
+    margin: 0;
+    font-size: 1.4rem;
+  }
+  .card-stars .egg-icon {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
+  .hub-overlay .card-start {
+    width: 100%;
+    margin-top: 1rem;
+    min-height: 5.4rem;
+    font-size: 2.4rem;
+  }
+  .hub-overlay .card-head .stage-name {
+    margin-top: 0;
+    word-break: keep-all;
+  }
+
+  /* ── getting ready ── */
+  /* a card taller than the window starts at its top instead of losing it */
+  .screen-center > .card {
+    margin-block: auto;
+  }
+  .intro-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    width: min(36rem, 100%);
+  }
+  .intro-card .title {
+    font-size: 2.6rem;
+    word-break: keep-all;
+  }
+  .intro-card .step-picker {
+    display: flex;
+    width: 100%;
+  }
+  .intro-card .step-key {
+    flex: 1 1 0;
+    min-height: 5rem;
+  }
+  .intro-card .step-key {
+    display: grid;
+    grid-template-columns: auto auto;
+    place-content: center;
+    align-items: center;
+    gap: 0 0.7rem;
+  }
+  .intro-card .step-num {
+    grid-row: span 2;
+    font-size: 1.9rem;
+  }
+  .intro-card .step-dots {
+    position: static;
+    justify-self: start;
+  }
+  .intro-card .step-eg {
+    font-size: 1.35rem;
+    opacity: 1;
+  }
+  .intro-card .map-row-wrap {
+    margin: 0;
+  }
+  .intro-card .map-row {
+    justify-content: space-between;
+  }
+  .intro-card .map-slot {
+    flex: 1 1 0;
+    height: 4.6rem;
+  }
+  .intro-card .map-icon {
+    font-size: 2rem;
+  }
+  .intro-card .map-caption {
+    font-size: 1.25rem;
+  }
+  .intro-card .map-next {
+    display: none;
+  }
+  .intro-card .badge-row {
+    margin: 0;
+    justify-content: center;
+  }
+  .intro-card .badge {
+    font-size: 1.15rem;
+  }
+  .intro-keys {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .intro-keys > :last-child {
+    flex: 1 1 auto;
+  }
+
+  /* ── 내 보물 ── */
+  .treasure-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+  .treasure-tiles.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .treasure-tile {
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    padding: 1rem 0.4rem;
+    border: 3px solid #1b3550;
+    border-radius: 1.5rem;
+    background: linear-gradient(180deg, #ffffff, #eaf4fb);
+    box-shadow: 0 5px 0 #1b3550;
+    cursor: pointer;
+  }
+  .treasure-tile:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #1b3550;
+  }
+  .treasure-icon {
+    font-size: 3.6rem;
+    line-height: 1.1;
+  }
+  .treasure-name {
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+  }
+  .treasure-says {
+    text-wrap: balance;
+    word-break: keep-all;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  /* ── the four big moments (V3 4.1): one fade in, then only shapes move — nothing flashes ── */
+  .ceremony {
+    position: fixed;
+    inset: 0;
+    z-index: 58;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.4rem;
+    padding: 1rem;
+    overflow: hidden;
+    outline: none;
+    pointer-events: auto;
+    text-align: center;
+    background: radial-gradient(circle at 50% 42%, #fffbe6 0 22%, var(--tone) 78%);
+    animation: ceremony-in 0.35s ease-out both;
+  }
+  .ceremony-first {
+    --tone: #ffc2d6;
+  }
+  .ceremony-course {
+    --tone: #a9e2ff;
+  }
+  .ceremony-record {
+    --tone: #ffd98a;
+  }
+  .ceremony-evolve {
+    --tone: #cdbdff;
+  }
+  .ceremony-art {
+    width: min(34rem, 94vw, 90vh);
+    overflow: visible;
+  }
+  .ceremony-title {
+    font-size: 2.8rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #1b3550;
+    animation: ceremony-pop 0.5s 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .ceremony-about {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #1b3550;
+    animation: ceremony-pop 0.5s 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .ceremony > .toy-btn {
+    margin-top: 0.6rem;
+  }
+  .ceremony-sparks {
+    position: absolute;
+    top: 42%;
+    left: 50%;
+  }
+  .ceremony-sparks > i {
+    position: absolute;
+    width: 2rem;
+    height: 2rem;
+    background: var(--c);
+    clip-path: polygon(
+      50% 0,
+      64% 34%,
+      100% 38%,
+      73% 62%,
+      81% 100%,
+      50% 79%,
+      19% 100%,
+      27% 62%,
+      0 38%,
+      36% 34%
+    );
+    opacity: 0;
+    animation: ceremony-spark 1.9s ease-out both;
+  }
+  .ceremony-art g,
+  .ceremony-art path,
+  .ceremony-art circle {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  .c-star {
+    animation: ceremony-jump 0.9s 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+  .c-lid {
+    animation: ceremony-lid 0.7s 0.25s ease-out both;
+  }
+  .ceremony-art .c-door-l {
+    transform-origin: 0 50%;
+    animation: ceremony-door 0.9s 0.4s ease-in-out both;
+  }
+  .ceremony-art .c-door-r {
+    transform-origin: 100% 50%;
+    animation: ceremony-door 0.9s 0.4s ease-in-out both;
+  }
+  .c-sun {
+    animation: ceremony-sun 1.1s 0.8s ease-out both;
+  }
+  .c-flag {
+    animation: ceremony-flag 0.9s 0.3s ease-out both;
+  }
+  .c-friend {
+    animation: ceremony-grow 1.5s 0.25s ease-in-out both;
+  }
+  .ceremony[data-still],
+  .ceremony[data-still] * {
+    animation: none;
+  }
+  .ceremony[data-still] .ceremony-sparks {
+    display: none;
+  }
+  .ceremony[data-still] .c-door,
+  .ceremony[data-still] .c-lid {
+    display: none;
+  }
+  @keyframes ceremony-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes ceremony-pop {
+    from {
+      opacity: 0;
+      scale: 0.5;
+    }
+  }
+  @keyframes ceremony-spark {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.3);
+    }
+    15%,
+    65% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1.2) rotate(140deg);
+    }
+  }
+  @keyframes ceremony-jump {
+    from {
+      transform: translateY(90px) scale(0.35);
+    }
+  }
+  @keyframes ceremony-lid {
+    to {
+      opacity: 0;
+      transform: translate(90px, 30px) rotate(60deg);
+    }
+  }
+  @keyframes ceremony-door {
+    to {
+      transform: scaleX(0.14);
+    }
+  }
+  @keyframes ceremony-sun {
+    from {
+      transform: translateY(44px);
+    }
+  }
+  @keyframes ceremony-flag {
+    from {
+      transform: translateY(66px);
+    }
+  }
+  @keyframes ceremony-grow {
+    0% {
+      transform: scale(0.6);
+    }
+    20% {
+      transform: scale(0.72, 0.5);
+    }
+    40% {
+      transform: scale(0.74, 0.86);
+    }
+    60% {
+      transform: scale(0.95, 0.68);
+    }
+    82% {
+      transform: scale(0.96, 1.08);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  .season-tile[aria-pressed="true"] {
+    background: linear-gradient(180deg, #fff3bf, #ffd84d);
+  }
+  .season-tile[aria-disabled="true"] {
+    background: #e8eef3;
+    cursor: default;
+  }
+  /* to come: only its dark shape, like the dex's guests */
+  .season-shut {
+    filter: brightness(0) opacity(0.45);
+  }
+  .orb-row {
+    display: flex;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 1rem;
+  }
+  .orb {
+    display: grid;
+    place-items: center;
+    flex: 0 1 3rem; /* one row on every screen: the orbs share the width */
+    min-width: 0;
+    aspect-ratio: 1;
+    border: 3px dashed #7d93a8;
+    border-radius: 50%;
+    font-family: var(--font-num);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #4a6076;
+  }
+  .orb-on {
+    border: 3px solid #1b3550;
+    background: radial-gradient(circle at 32% 28%, #ffffff 0 12%, #ffe27a 30%, #ffc02e 100%);
+    color: #1b3550;
+  }
+  .treasure-next {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 1.4rem;
+    font-size: 1.3rem;
+    font-weight: 700;
+  }
+  .treasure-next > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  /* ── result ── */
+  /* the 3D podium shows beside the card (wide) or above it (tall); see podium.ts */
+  .screen-center.result-back {
+    background: none;
+    place-items: safe center end;
+  }
+  @media (orientation: portrait) {
+    .screen-center.result-back {
+      place-items: end center;
+    }
+    .screen-center.result-back > .card {
+      margin-block: auto 0;
+    }
+    /* a tall phone: a compact card, so the podium keeps the upper half */
+    .result-back .result-card {
+      gap: 0.55rem;
+      padding: 0.9rem;
+    }
+    .result-back .result-stars {
+      font-size: 3.6rem;
+    }
+    .result-back .result-new {
+      font-size: 1.8rem;
+    }
+    .result-back .prizes {
+      gap: 0.5rem;
+    }
+    .result-back .prize {
+      width: 5.2rem;
+      min-height: 5.6rem;
+      padding: 0.3rem 0.2rem;
+      border-radius: 1rem;
+      font-size: 0.95rem;
+    }
+    .result-back .prize-icon {
+      height: 2.6rem;
+      font-size: 2rem;
+    }
+    .result-back .prize-icon > svg {
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+    .result-back .prize-icon > svg:not(:only-child) {
+      width: 1.9rem;
+      height: 1.9rem;
+    }
+    .result-back .result-goal {
+      font-size: 1.1rem;
+    }
+    .result-back .result-foot {
+      gap: 0.6rem;
+      width: 100%;
+    }
+    .result-back .result-got {
+      flex-basis: 100%;
+      justify-content: center;
+      margin: 0;
+    }
+    .result-back .result-foot > .key-sun {
+      flex: 1;
+    }
+  }
+  .result-card {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.8rem;
+    width: min(46rem, 100%);
+    text-align: center;
+  }
+  @media (orientation: landscape) {
+    .result-card {
+      width: min(42rem, 60vw);
+    }
+  }
+  .result-speak {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+  }
+  .result-stars {
+    display: flex;
+    gap: 0.8rem;
+    font-size: 5.4rem;
+    line-height: 1;
+  }
+  .result-stars .ico {
+    display: block;
+    width: 1em;
+    height: 1em;
+  }
+  .result-new {
+    font-family: var(--font-display);
+    font-size: 2.4rem;
+    line-height: 1.15;
+    word-break: keep-all;
+  }
+  .prizes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+  }
+  .prize {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 0.2rem;
+    width: 7.9rem;
+    min-height: 7.4rem;
+    padding: 0.5rem 0.4rem;
+    border: 3px solid #1b3550;
+    border-radius: 1.3rem;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    word-break: keep-all;
+  }
+  .egg-hatch {
+    display: flex;
+  }
+  /* three big prizes; whatever else was won stands in a row of small pictures under them (V3 7.3) */
+  .prize:nth-child(n + 4) {
+    position: relative;
+    width: 3.7rem;
+    min-height: 0;
+    padding: 0.25rem;
+    border-radius: 1rem;
+  }
+  .prize:nth-child(n + 4) .prize-icon {
+    height: 2.5rem;
+    font-size: 1.9rem;
+  }
+  .prize:nth-child(n + 4) .prize-icon > svg {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+  .prize:nth-child(n + 4) .prize-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .prize-icon {
+    display: grid;
+    grid-auto-flow: column;
+    place-items: center;
+    height: 3.6rem;
+    font-size: 2.6rem;
+    line-height: 1;
+  }
+  .prize-icon > svg {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+  .prize-icon > svg:not(:only-child) {
+    width: 2.6rem;
+    height: 2.6rem;
+    margin-inline: -0.2rem;
+  }
+  .prize-mint {
+    background: #c6f3e6;
+  }
+  .prize-sun {
+    background: #ffe9a3;
+  }
+  .prize-leaf {
+    background: #dcf5c0;
+  }
+  .prize-peach {
+    background: #ffe0c2;
+  }
+  .prize-sky {
+    background: #d5ecff;
+  }
+  .prize-pink {
+    background: #ffdbe6;
+  }
+  .result-goal {
+    font-size: 1.5rem;
+    word-break: keep-all;
+  }
+  .result-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem 1rem;
+  }
+  .result-got {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-right: 0.6rem;
+    font-size: 1.6rem;
+    font-weight: 700;
+  }
+  @media (max-width: 640px) {
+    .hub-dock {
+      top: 4.6rem;
+      left: 0.6rem;
+      gap: 0.7rem;
+    }
+    .dock-key {
+      width: 5.6rem;
+      min-height: 5rem;
+    }
+    .dock-icon {
+      font-size: 1.9rem;
+    }
+    .dock-label {
+      font-size: 1.05rem;
+    }
+    .hub-overlay .card-start {
+      margin-top: 0.6rem;
+      min-height: 4.4rem;
+      font-size: 2rem;
+    }
+    .prize {
+      width: 5.6rem;
+      min-height: 6.4rem;
+      font-size: 1rem;
+    }
+    .prizes {
+      gap: 0.5rem;
+    }
+    .intro-card .step-key {
+      padding-inline: 0.3rem;
+      column-gap: 0.35rem;
+    }
+    .intro-card .step-eg {
+      font-size: 1.05rem;
+    }
+    .treasure-tiles {
+      gap: 0.5rem;
+    }
+    .treasure-name {
+      font-size: 1.25rem;
+    }
+  }
+}
+/* low windows: the zombie game's friend keeps left of the cards, the lift game's question right of the tower */
+@media (max-height: 680px) and (orientation: landscape) {
+  .stage-hud[data-stage="zombie"] > .say-bubble {
+    max-width: 30vw;
+    bottom: 6.6rem;
+  }
+  .stage-hud[data-stage="elevator"] > .hud-goal {
+    translate: 1.6rem 0;
+  }
 }

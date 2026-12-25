@@ -3,8 +3,10 @@
  * lives in a lazy chunk (`post-advanced.ts`): until it has loaded the scene renders directly, so low tiers and
  * phones never download or compile it.
  */
+
 import { float, mix, pass, screenUV, smoothstep } from 'three/tsl';
 import { type Camera, RenderPipeline, type Scene, type WebGPURenderer } from 'three/webgpu';
+import { extraImport } from '../../infra/platform/chunk';
 import type { TierConfig } from '../quality/quality';
 
 import type { Post } from './post-types';
@@ -32,9 +34,12 @@ export function createPost(renderer: WebGPURenderer, scene: Scene, camera: Camer
   }
   let inner: Post | null = null;
   let disposed = false;
-  void import('./post-advanced').then(({ createAdvancedPost }) => {
-    if (!disposed) inner = createAdvancedPost(renderer, scene, camera, cfg);
-  });
+  extraImport(() => import('./post-advanced')).then(
+    ({ createAdvancedPost }) => {
+      if (!disposed) inner = createAdvancedPost(renderer, scene, camera, cfg);
+    },
+    (err) => console.warn('[post] no glow this time; the plain picture stays', err),
+  );
   return {
     render: () => (inner ? inner.render() : renderer.render(scene, camera)),
     dispose: () => {

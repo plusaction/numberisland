@@ -127,7 +127,10 @@ const botFor = (shift: number): BotId => (shift < 0 ? 'chick' : shift > 0 ? 'rob
 export function duelFromQuestion(q: Question, bot: BotId, rng: Rng): Duel {
   const target = q.answer;
   const [a = 1, b = 1] = q.operands;
-  const top = Math.max(9, Math.max(a, b) + 5);
+  // no card (and no sum the monster makes) grows a digit past the question: "102" turned up in grade 1 (V3 7.3)
+  const most = Math.max(a, b, target);
+  const cap = most <= 99 ? 99 : most <= 999 ? 999 : 9999;
+  const top = Math.min(cap, Math.max(9, Math.max(a, b) + 5));
   // the third card: a near miss, never one that also makes target with a or b (one clear perfect pair)
   let c = 1;
   for (let i = 0; i < 40; i++) {
@@ -139,12 +142,13 @@ export function duelFromQuestion(q: Question, bot: BotId, rng: Rng): Duel {
   // the monster's hand: around the target, sometimes spot on
   const x = rng.int(1, Math.max(1, target - 1));
   const off = rng.pick([0, 0, 1, -1, 2, -2, 3]);
-  const y = Math.max(1, target - x + off);
+  const y = Math.max(1, Math.min(cap - x, target - x + off));
   const z = rng.int(1, top);
   const botHand = rng.shuffle([x, y, z]);
   // each monster has a habit the child can learn to read
-  const liked = plays(botHand).filter((p) => botLikes(bot, p, botHand));
-  const pool = liked.length > 0 ? liked : plays(botHand);
+  const fair = plays(botHand).filter((p) => p.result <= cap);
+  const liked = fair.filter((p) => botLikes(bot, p, botHand));
+  const pool = liked.length > 0 ? liked : fair;
   // skill = how often it finds its best play; otherwise it falls back on its habit
   const play = rng.chance(BOT_SKILL[bot]) ? bestPlay(botHand, target) : rng.pick(pool);
   return { target, hand, botHand, bot: play };

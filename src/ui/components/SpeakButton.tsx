@@ -1,5 +1,6 @@
 import { ko } from '../../i18n/ko';
 import { speak, ttsSupported } from '../../infra/tts/tts';
+import { Icon } from '../icons/Icon';
 
 /** 🔊 read-aloud for every instruction (P4). Hidden when Web Speech is missing. */
 export function SpeakButton({ text, className = '' }: { text: string; className?: string }) {
@@ -11,7 +12,7 @@ export function SpeakButton({ text, className = '' }: { text: string; className?
       aria-label={ko.a11y.speak}
       onClick={() => speak(text)}
     >
-      <span aria-hidden="true">🔊</span>
+      <Icon e="🔊" />
     </button>
   );
 }
