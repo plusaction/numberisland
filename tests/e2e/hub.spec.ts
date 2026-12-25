@@ -673,7 +673,7 @@ test('[P1] 괴물 도감: 72 cards by island, met ones in colour, a silhouette t
   expect(errors).toEqual([]);
 });
 
-test('[P1] 🎒 keyrings come from badges, hang on the bag (six at most) and stay after a reload', async ({
+test('[P1] 🎒 keyrings come from trophies, hang on the bag (six at most) and stay after a reload', async ({
   page,
 }, info) => {
   test.setTimeout(180_000);
