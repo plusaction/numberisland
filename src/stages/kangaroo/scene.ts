@@ -4,7 +4,9 @@
  * when "how far" is asked). The kangaroo (a baby in its pouch) hops along; every hop leaves a dotted arc in
  * its size's colour (1 pink · 10 orange · 100 blue · 1000 lilac — each key also carries its number, P9).
  * Landing on a round number: a star pops. In front, the hop keys: forward keys (green, an arrow nose) and back
- * keys (pink, the arrow the other way). Right spot: the kangaroo jumps for joy and the baby waves; wrong spot:
+ * keys (pink, the arrow the other way). Or pull the kangaroo back like a slingshot and let go (V3.1 2.4): the
+ * further, the bigger the hop (1 → 10 → 100), the other way than the pull; before it is let go the hop's arc and
+ * its number are already there, and back in its place nothing happens. Right spot: the kangaroo jumps for joy and the baby waves; wrong spot:
  * it looks down at the number under its feet and stays.
  */
 import { ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three/webgpu';
@@ -27,6 +29,7 @@ import {
   mapDiorama,
   stageCamera,
 } from '../_shared/diorama';
+import { DRAG_NDC, handKit } from '../_shared/drag';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
@@ -55,6 +58,20 @@ const NARROW = 5.6;
 const LINE_Z = -0.6;
 const DOTS = 7;
 const HOP_TIME = 0.24;
+/** `screenPos` id of the kangaroo itself, and PULL + a hop key's id: where the hand pulls it for that hop. */
+export const ROO = 900;
+export const PULL = 10_000;
+/** How far (world units) the first hop size begins, and how much further each next one. */
+const PULL_MIN = 0.35;
+const PULL_STEP = 0.62;
+
+/** The hop a pull means: which way (against the pull) and how many sizes up; 0 = too short. Pure (unit-tested). */
+export function pullLevel(dx: number, dy: number, sizes: number): number {
+  const far = Math.hypot(dx, dy);
+  if (far < PULL_MIN) return 0;
+  const level = Math.min(sizes, 1 + Math.floor((far - PULL_MIN) / PULL_STEP));
+  return dx > 0.05 ? -level : level;
+}
 
 interface KeyView {
   id: number;
@@ -129,13 +146,21 @@ export function createKangarooScene(
     root.add(m);
     arcs.set(size, m);
   }
+  // the hop a pull means, before it is let go: its dots and a ring where it would land
+  const aimDots = new InstancedMesh(ball(0.085, 8), toyMaterial('#ffffff', { rimStrength: 0.6 }), DOTS + 2);
+  aimDots.frustumCulled = false;
+  aimDots.visible = false;
+  root.add(aimDots);
+  const aimLabel = new NumberLabel('+1', { size: 0.62, placeColors: true });
+  aimLabel.visible = false;
+  root.add(aimLabel);
   const hopLabel = new NumberLabel('+1', { size: 0.3, placeColors: true });
   hopLabel.visible = false;
   root.add(hopLabel);
 
   // ── the kangaroo and the number under its feet
-  const ROO = 1.25;
-  const roo = kangaroo(ROO);
+  const SIZE = 1.25;
+  const roo = kangaroo(SIZE);
   roo.position.set(0, 0.12, LINE_Z);
   root.add(roo);
   const joey = roo.userData.joey as Group;
@@ -154,6 +179,26 @@ export function createKangarooScene(
   root.add(panel);
   const keyViews = new Map<number, KeyView>();
   const proxies: Mesh[] = [];
+  const grip = hitCylinder(0.62, 1.7, ROO);
+  grip.userData.press = false; // no squash: the pull stretches it
+  root.add(grip);
+  const front = new Vector3(0, 0, 1);
+  const linePoint = new Vector3();
+  const hand = handKit({
+    proxies: [grip],
+    plane: () => ({ normal: front, point: root.localToWorld(linePoint.set(0, 0, LINE_Z)) }),
+    onGrab: () => audio.play('pop', { pitch: 1.3 }),
+  });
+  /** The hop the hand means now (null: too short, or that key is not there). */
+  const pulled = (p: HopPuzzle, spot: number) => {
+    const at = root.worldToLocal(tmp.copy(hand.at));
+    const dx = at.x - xOf(spot);
+    const level = pullLevel(dx, at.y - 0.9, p.sizes.length);
+    const step = Math.sign(level) * (p.sizes[p.sizes.length - Math.abs(level)] ?? 0);
+    return { dx, dy: at.y - 0.9, key: hopKeys(p).find((k) => k.step === step) ?? null };
+  };
+  let stretch = 0;
+  let aimed: number | null = null;
 
   const hitStop = new HitStop();
   const m4 = new Matrix4();
@@ -397,11 +442,39 @@ export function createKangarooScene(
       const near = Math.abs(shownX - flag.position.x) < W * 0.15;
       flagLabel.position.y += ((near ? 2.55 : 1.75) - flagLabel.position.y) * (1 - Math.exp(-dt * 10));
       if (state.phase === 'land' && !ctx.reducedMotion) joy = Math.abs(Math.sin(t * 9)) * 0.45;
-      roo.position.set(shownX, 0.12 + lift + joy, LINE_Z);
+      // pulled back like a slingshot: it leans after the hand, and the hop it would make is drawn ahead
+      const pull = hand.held !== null && hand.moved && state.phase === 'play' ? pulled(p, state.spot) : null;
+      const key = pull?.key ?? null;
+      const far = pull ? Math.min(1, Math.hypot(pull.dx, pull.dy) / 2) : 0;
+      stretch += (far - stretch) * Math.min(1, dt * 18);
+      const leanX = pull && !ctx.reducedMotion ? Math.max(-0.7, Math.min(0.7, pull.dx * 0.35)) : 0;
+      aimDots.visible = aimLabel.visible = key !== null;
+      if (key) {
+        const x0 = clampX(xOf(state.spot));
+        const x1 = clampX(xOf(Math.max(0, state.spot + key.step)));
+        const h = 0.75 + Math.log10(Math.abs(key.step)) * 0.25;
+        for (let k = 0; k < DOTS + 2; k++) {
+          const f = (k + 1) / (DOTS + 2);
+          m4.makeTranslation(x0 + (x1 - x0) * f, 0.2 + Math.sin(f * Math.PI) * h, LINE_Z + 0.15);
+          aimDots.setMatrixAt(k, m4);
+        }
+        aimDots.instanceMatrix.needsUpdate = true;
+        aimDots.material = toyMaterial(SIZE_COLOR[Math.abs(key.step)] ?? '#ffffff', { rimStrength: 0.6 });
+        aimLabel.set(`${key.step > 0 ? '+' : '-'}${Math.abs(key.step)}`);
+        // over its head, on the side it will hop to
+        aimLabel.position.set(shownX + Math.sign(key.step) * 1.2, 2.45, LINE_Z + 0.2);
+      }
+      if ((key?.step ?? null) !== aimed) {
+        aimed = key?.step ?? null;
+        if (key) audio.play('ui.tap', { pitch: 0.8 + Math.log10(Math.abs(key.step)) * 0.25 });
+      }
+      grip.position.set(shownX, 0.95, LINE_Z);
+      roo.position.set(shownX + leanX, 0.12 + lift + joy, LINE_Z);
       roo.rotation.x = state.phase === 'oops' ? 0.35 : 0;
-      roo.rotation.y = hopT < 1 ? (hopTo > hopFrom ? 0.9 : -0.9) : 0;
+      roo.rotation.z = leanX * 0.5;
+      roo.rotation.y = key ? (key.step > 0 ? 0.9 : -0.9) : hopT < 1 ? (hopTo > hopFrom ? 0.9 : -0.9) : 0;
       const ks = squashScale(rooSpring.update(vdt) * 0.12);
-      roo.scale.set(ROO * ks.x, ROO * ks.y, ROO * ks.z);
+      roo.scale.set(SIZE * ks.x * (1 + stretch * 0.12), SIZE * ks.y * (1 - stretch * 0.08), SIZE * ks.z);
       joey.position.y = 0.42 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 2.4)) * 0.04 + joy * 0.1);
       // a wrong spot: the baby shoots out of the pouch to look round for the flag, spinning (V3 7.3)
       const peek =
@@ -435,14 +508,29 @@ export function createKangarooScene(
       }
     },
     pointer(ptr: PointerInfo, state, emit) {
-      if (ptr.type !== 'down' || state.phase !== 'play') return;
+      const up = hand.pointer(ptr, state.phase === 'play');
+      const p = state.puzzle;
+      if (up && p && up.travel >= DRAG_NDC) {
+        const key = pulled(p, state.spot).key;
+        if (key) emit({ t: 'hop', id: key.id });
+      }
+      if (ptr.type !== 'down' || state.phase !== 'play' || hand.held !== null) return;
       const id = hitId(proxies, ptr.raycaster);
       if (id !== null) emit({ t: 'hop', id });
     },
+    holding: () => hand.held !== null,
     screenPos(_s, id) {
-      const k = keyViews.get(id);
-      if (!k) return null;
-      k.label.getWorldPosition(tmp);
+      const k = keyViews.get(id >= PULL ? id - PULL : id);
+      if (id === ROO) grip.getWorldPosition(tmp);
+      else if (!k || !puzzleRef) return null;
+      else if (id >= PULL) {
+        // back and a little down, as far as this hop's size needs
+        const step = hopKeys(puzzleRef).find((h) => h.id === id - PULL)?.step ?? 1;
+        const far = PULL_MIN + PULL_STEP * (Math.round(Math.log10(Math.abs(step))) + 0.5);
+        grip.getWorldPosition(tmp);
+        tmp.x -= Math.sign(step) * far * 0.8;
+        tmp.y -= far * 0.6;
+      } else k.label.getWorldPosition(tmp);
       const v = tmp.project(world.camera);
       return { x: v.x, y: v.y };
     },

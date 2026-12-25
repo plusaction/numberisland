@@ -1,5 +1,6 @@
 /** Shared diorama pieces for stage scenes: table base, camera, hit proxies, disposal. */
 import {
+  BoxGeometry,
   Color,
   CylinderGeometry,
   Group,
@@ -313,6 +314,12 @@ export function hitSphere(radius: number, id: number): Mesh {
 }
 export function hitCylinder(radius: number, height: number, id: number): Mesh {
   const m = new Mesh(new CylinderGeometry(radius, radius, height, 8), proxyMat);
+  m.layers.set(HIT_LAYER);
+  m.userData.hit = id;
+  return m;
+}
+export function hitBox(w: number, h: number, d: number, id: number): Mesh {
+  const m = new Mesh(new BoxGeometry(w, h, d), proxyMat);
   m.layers.set(HIT_LAYER);
   m.userData.hit = id;
   return m;

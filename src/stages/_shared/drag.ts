@@ -19,29 +19,25 @@ export function dropKind(travel: number, distance: number, reach: number): Drop 
   return distance <= reach ? 'drop' : 'miss';
 }
 
-export interface DragKit {
+export interface HandKit {
   /** The toy in the hand, and whether it has left its place (a press alone does not lift it). */
   readonly held: number | null;
   readonly moved: boolean;
-  /** Where the held toy is (in the plane, world space). */
+  /** Where the hand is (in the plane, world space). */
   readonly at: Vector3;
-  /** The hand is close enough to drop it now. */
-  readonly near: boolean;
-  /** Feed every pointer event; returns the toy to play when it was clicked or dropped in place. */
-  pointer(p: PointerInfo, active: boolean): { id: number; how: Drop } | null;
+  /** Feed every pointer event; returns what was let go, and whether it was only a click. */
+  pointer(p: PointerInfo, active: boolean): { id: number; travel: number } | null;
   /** Forget the hand (a new puzzle, the phase moved on). */
   cancel(): void;
 }
 
-export function dragKit(opts: {
+/** A hand that holds one toy and moves over a plane: the part every gesture shares (drag, pull, turn). */
+export function handKit(opts: {
   proxies: readonly Mesh[];
   /** The plane the hand moves in: a point on it, facing the camera or up. */
   plane: () => { normal: Vector3; point: Vector3 };
-  /** Where the toy belongs (world space), and how near counts as there. */
-  goal: (id: number) => Vector3;
-  reach: number;
-  onGrab?: (id: number) => void;
-}): DragKit {
+  onGrab?: ((id: number) => void) | undefined;
+}): HandKit {
   const plane = new Plane();
   const at = new Vector3();
   const from = { x: 0, y: 0 };
@@ -53,7 +49,6 @@ export function dragKit(opts: {
     plane.setFromNormalAndCoplanarPoint(normal, point);
     ray.ray.intersectPlane(plane, at);
   };
-  const near = () => held !== null && at.distanceTo(opts.goal(held)) <= opts.reach;
   const cancel = () => {
     held = null;
     travel = 0;
@@ -67,9 +62,6 @@ export function dragKit(opts: {
       return held !== null && travel >= DRAG_NDC;
     },
     at,
-    get near() {
-      return near();
-    },
     pointer(p, active) {
       if (!active) {
         cancel();
@@ -97,12 +89,46 @@ export function dragKit(opts: {
         follow(p.raycaster);
         return null;
       }
-      const id = held;
+      const out = { id: held, travel };
       if (travel >= DRAG_NDC) follow(p.raycaster);
-      const how = dropKind(travel, at.distanceTo(opts.goal(id)), opts.reach);
       cancel();
-      return { id, how };
+      return out;
     },
     cancel,
+  };
+}
+
+export interface DragKit extends Omit<HandKit, 'pointer'> {
+  /** The hand is close enough to drop it now. */
+  readonly near: boolean;
+  /** Feed every pointer event; returns the toy to play when it was clicked or dropped in place. */
+  pointer(p: PointerInfo, active: boolean): { id: number; how: Drop } | null;
+}
+
+export function dragKit(opts: {
+  proxies: readonly Mesh[];
+  plane: () => { normal: Vector3; point: Vector3 };
+  /** Where the toy belongs (world space), and how near counts as there. */
+  goal: (id: number) => Vector3;
+  reach: number;
+  onGrab?: (id: number) => void;
+}): DragKit {
+  const hand = handKit(opts);
+  return {
+    get held() {
+      return hand.held;
+    },
+    get moved() {
+      return hand.moved;
+    },
+    at: hand.at,
+    get near() {
+      return hand.held !== null && hand.at.distanceTo(opts.goal(hand.held)) <= opts.reach;
+    },
+    pointer(p, active) {
+      const up = hand.pointer(p, active);
+      return up && { id: up.id, how: dropKind(up.travel, hand.at.distanceTo(opts.goal(up.id)), opts.reach) };
+    },
+    cancel: hand.cancel,
   };
 }

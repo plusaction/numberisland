@@ -16,6 +16,9 @@ import {
 } from './rules';
 import { createSubmarineScene } from './scene';
 
+/** Down is deeper. */
+const ARROW = { left: -1, right: 1, up: -10, down: 10 } as const;
+
 export function submarineGoal(s: SubState): string {
   const p = s.puzzle;
   if (!p) return '';
@@ -47,7 +50,9 @@ export const submarineModule: StageModule<SubState, SubAction> = {
         : s.phase === 'play'
           ? [...KEYS.map((_, i) => KEY_ID + i), LIGHT_ID]
           : [],
-    confirm: (s, id) => ({ action: s.phase === 'pick' ? { t: 'lamp', id } : { t: 'press', id } }),
+    // the lamps are chosen with the arrows and Enter; then ↑↓ turn the 10-wheel, ←→ the 1-wheel, Enter lights
+    direct: (s, dir) => (s.phase === 'pick' ? null : { t: 'press', id: KEY_ID + KEYS.indexOf(ARROW[dir]) }),
+    confirm: (s, id) => ({ action: s.phase === 'pick' ? { t: 'lamp', id } : { t: 'press', id: LIGHT_ID } }),
   },
   praise: (s) => (s.phase === 'found' ? ko.stageHud.subFound : null),
   hud: (s) => {

@@ -68,6 +68,8 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   let held: number | null = null;
   let heldPuzzle = init.core.index;
   let finished = false;
+  /** A lever at rest: the keys have not moved it yet (`keyboard.rests`). */
+  let resting = mod.keyboard.rests === true;
   let pendingSince: number | null = null;
 
   let lastPress = { key: '', at: Number.NEGATIVE_INFINITY };
@@ -177,11 +179,17 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
         // a slime held by keyboard never carries over into the next puzzle
         held = null;
         heldPuzzle = state.core.index;
+        if (mod.keyboard.rests) {
+          resting = true;
+          scene.setCursor(null, null);
+        }
       }
       if (!rt.locked && !finished) {
         const targets = mod.keyboard.targets(state);
         const move = (d: number) => {
           if (!targets.length) return;
+          if (resting) cursor = d > 0 ? targets.length - 1 : 0; // the step below lands on the first (or last)
+          resting = false;
           cursor = (cursor + d + targets.length) % targets.length;
           scene.setCursor(targets[cursor] ?? null, held);
         };
@@ -191,13 +199,20 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
           for (const dir of ['up', 'left', 'right', 'down'] as const) {
             if (!input.pressed.has(dir)) continue;
             const a = direct(state, dir);
-            if (a !== undefined) rt.dispatch(a);
+            if (a === null) move(dir === 'left' || dir === 'up' ? -1 : 1);
+            else if (a !== undefined) rt.dispatch(a);
           }
         } else {
           if (input.pressed.has('left') || input.pressed.has('up')) move(-1);
           if (input.pressed.has('right') || input.pressed.has('down')) move(1);
         }
-        if (input.pressed.has('confirm') && targets.length) {
+        const big = input.pressed.has('primary') ? mod.hud(state).primary : undefined;
+        if (big && !big.off && mod.primaryAction) rt.dispatch(mod.primaryAction);
+        else if (
+          (input.pressed.has('confirm') || input.pressed.has('primary')) &&
+          targets.length &&
+          !resting
+        ) {
           const id = targets[Math.min(cursor, targets.length - 1)] as number;
           const r = mod.keyboard.confirm(state, id, held);
           held = r.hold ?? null;
@@ -239,7 +254,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
         // cut and reconnect the same wire
         const key = JSON.stringify(a);
         const now = performance.now();
-        if (key === lastPress.key && now - lastPress.at < DOUBLE_PRESS_MS) return;
+        if (p.type !== 'move' && key === lastPress.key && now - lastPress.at < DOUBLE_PRESS_MS) return;
         lastPress = { key, at: now };
         buzz('tap'); // V2 2.5: the hand feels the toy being pressed, like a button
         rt.dispatch(a);

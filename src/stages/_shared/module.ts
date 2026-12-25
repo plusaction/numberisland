@@ -37,11 +37,13 @@ export interface KeyboardSpec<S, A> {
   targets(state: S): number[];
   /** Confirm on a target; `held` is a first-step selection (e.g. slime to drag). */
   confirm(state: S, target: number, held: number | null): { action?: A; hold?: number | null };
+  /** The cursor rests off the targets (a lever up at its stop) until the first arrow of each puzzle. */
+  rests?: boolean;
   /**
    * Direct picks (race): ↑ ← → ↓ (arrows, WASD, pad) each choose an answer at once instead of moving a
-   * cursor. Return undefined when that direction has nothing to pick.
+   * cursor. Return undefined when that direction has nothing to pick, null to move the cursor after all.
    */
-  direct?(state: S, dir: 'up' | 'left' | 'right' | 'down'): A | undefined;
+  direct?(state: S, dir: 'up' | 'left' | 'right' | 'down'): A | null | undefined;
 }
 
 /** What the HUD needs from any stage state. */

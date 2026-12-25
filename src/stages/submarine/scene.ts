@@ -1,7 +1,7 @@
 /**
  * 🤿 잠수함 깊이 diorama (V3 5.2): a tall pole tells the depth, the submarine hangs beside it with its depth on a
- * board and a bar to the pole. In front lie the three lamps with round numbers, later the four keys −10 −1 +1 +10
- * (more = deeper). The light falls to the right: there waits the friend of that depth, or a silly fish in a hat.
+ * board and a bar to the pole. In front lie the three lamps with round numbers, later two wheels to turn: 10 and 1
+ * (to the right = deeper, once around = ten steps; a click on a side is one step — V3.1 2.6). The light falls to the right: there waits the friend of that depth, or a silly fish in a hat.
  */
 import {
   ConeGeometry,
@@ -18,12 +18,20 @@ import { bakeParts } from '../../engine/geo/merge';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { octopus, reefFish, scallop, submarine } from '../../engine/life/sea';
 import { NumberLabel } from '../../engine/numbers/number-label';
-import { placeColor } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
-import { boxPoints, disposeTree, fitCameraToPoints, hitId, hitSphere, stageCamera } from '../_shared/diorama';
+import {
+  boxPoints,
+  disposeTree,
+  fitCameraToPoints,
+  hitBox,
+  hitId,
+  hitSphere,
+  stageCamera,
+} from '../_shared/diorama';
+import { DRAG_NDC, handKit } from '../_shared/drag';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
@@ -37,6 +45,8 @@ const LOW_Y = 0.72;
 const BACK_Z = -1.6;
 const POLE_X = -2.5;
 const FRIEND_X = 2.45;
+/** One step of a wheel: ten to the round. */
+const NOTCH = Math.PI / 5;
 
 export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageScene<SubState, SubAction> {
   const root = new Group();
@@ -161,7 +171,7 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
     return { holder, pop: new Spring(0, 170, 12) };
   });
 
-  // ── the front row: three lamps, then four keys
+  // ── the front row: three lamps, then two wheels
   const front = new Group();
   root.add(front);
   const proxies: Mesh[] = [];
@@ -189,27 +199,73 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
     front.add(g);
     return { g, label, pop: new Spring(0, 200, 13) };
   });
-  const keys = KEYS.map((step, i) => {
+  // the two wheels: 10 at the left, 1 at the right (like the digits of a number). Turned right = deeper
+  const dials = [10, 1].map((unit, i) => {
     const g = new Group();
-    g.userData.press = true;
-    g.position.x = (i - (KEYS.length - 1) / 2) * 1.62;
-    const base = new Mesh(roundedBox(1.42, 0.34, 1.15, 0.16), toyMaterial(step > 0 ? '#ffb7a8' : '#a9dcf7'));
-    base.position.y = 0.17;
-    base.castShadow = true;
-    const label = new NumberLabel(`${step > 0 ? '+' : '-'}${Math.abs(step)}`, {
-      size: 0.6,
-      tint: placeColor(Math.abs(step)),
-      placeColors: false,
+    g.position.set((i - 0.5) * 3.3, 0.86, 0);
+    g.rotation.x = -0.32;
+    const wheel = new Group();
+    const rim = new Mesh(new TorusGeometry(0.72, 0.13, 12, 40), toyMaterial(look.trim, { rimStrength: 0.4 }));
+    const parts = new Group().add(rim);
+    for (let k = 0; k < 10; k++) {
+      // ten grips: one grip on = one step, once around = ten
+      const a = (k / 10) * Math.PI * 2;
+      const grip = new Mesh(ball(k ? 0.12 : 0.17, 12), toyMaterial(k ? '#fff6e0' : '#ff7a3d'));
+      grip.position.set(Math.sin(a) * 0.86, Math.cos(a) * 0.86, 0);
+      parts.add(grip);
+      if (k % 2) continue;
+      const spoke = new Mesh(roundedBox(0.09, 0.72, 0.09, 0.03), toyMaterial('#fff6e0'));
+      spoke.position.set(Math.sin(a) * 0.36, Math.cos(a) * 0.36, 0);
+      spoke.rotation.z = -a;
+      parts.add(spoke);
+    }
+    parts.traverse((o) => {
+      o.castShadow = true;
     });
-    label.centreOn(0, 0.24, 0, 0.66);
-    const proxy = hitSphere(0.78, KEY_ID + i);
-    proxy.position.y = 0.2;
-    proxies.push(proxy);
-    g.add(base, label, proxy);
+    wheel.add(bakeParts(parts));
+    const label = new NumberLabel(unit, { size: 0.62, placeColors: true });
+    label.centreOn(0, 0, 0, 0.42);
+    const stand = new Mesh(roundedBox(0.5, 0.9, 0.24, 0.08), toyMaterial(look.pole));
+    stand.position.set(0, -0.5, -0.24);
+    stand.castShadow = true;
+    // up at the left, down at the right: which way a turn (or a click on that side) takes the boat
+    const ways = [-1, 1].map((dir) => {
+      const arrow = new Mesh(new ConeGeometry(0.27, 0.46, 3), toyMaterial(dir > 0 ? '#ff8f7a' : '#6fc4f0'));
+      arrow.position.set(dir * 1.27, 0, 0);
+      if (dir > 0) arrow.rotation.z = Math.PI;
+      // half the wheel each, rim and all, out to the arrow
+      const proxy = hitBox(1.4, 2.1, 0.3, KEY_ID + KEYS.indexOf(dir * unit));
+      proxy.position.set(dir * 0.7, 0, 0.1);
+      proxies.push(proxy);
+      g.add(arrow, proxy);
+      return { arrow, proxy };
+    });
+    g.add(wheel, stand, label);
     front.add(g);
-    return { g, pop: new Spring(0, 200, 13), press: 0 };
+    // where the wheel rests (radians), what the hand has turned past the last step, and the shown angle
+    return { g, wheel, unit, ways, pop: new Spring(0, 200, 13), rest: 0, over: 0 };
   });
+  /** The wheel in the hand: the angle of the last look at it. */
+  let turned: { dial: (typeof dials)[number]; angle: number } | null = null;
+  const facing = new Vector3();
+  const hand = handKit({
+    proxies: proxies.slice(3),
+    plane: () => {
+      const d = turned?.dial ?? dials[0];
+      return {
+        normal: facing.set(0, 0, 1).transformDirection((d as (typeof dials)[number]).g.matrixWorld),
+        point: (d as (typeof dials)[number]).g.getWorldPosition(new Vector3()),
+      };
+    },
+    onGrab: () => audio.play('ui.tap'),
+  });
+  const angleOf = (d: (typeof dials)[number]) => {
+    const at = d.g.worldToLocal(hand.at.clone());
+    return Math.atan2(at.y, at.x);
+  };
 
+  /** What the hand has turned since the last step. */
+  let pending = 0;
   const hitStop = new HitStop();
   const bob = new Spring(0, 220, 10);
   let puzzleRef: SubPuzzle | null = null;
@@ -261,8 +317,11 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
         if (state.phase === 'dive') audio.play('whoosh', { pitch: 0.9 });
         else {
           audio.play('pop', { pitch: d > 0 ? 0.88 : 1.12 });
-          const k = keys[KEYS.indexOf(d)];
-          if (k) k.press = 1;
+          const w = dials.find((x) => x.unit === Math.abs(d));
+          if (w) {
+            w.rest -= Math.sign(d) * NOTCH;
+            if (turned?.dial === w) w.over += Math.sign(d) * NOTCH;
+          }
         }
         bob.impulse(Math.abs(d) >= 10 ? 5 : 2.5);
       }
@@ -320,23 +379,53 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
         l.g.visible = k > 0.05;
         l.g.scale.setScalar(Math.max(0.01, k) * size(i));
       });
-      keys.forEach((k, i) => {
-        k.pop.target = guessing ? 0 : 1;
-        const v = k.pop.update(vdt);
-        k.press = Math.max(0, k.press - vdt * 6);
-        k.g.visible = v > 0.05;
-        k.g.scale.setScalar(Math.max(0.01, v) * size(KEY_ID + i));
-        k.g.position.y = -k.press * 0.12;
+      if (state.phase !== 'play') turned = null;
+      dials.forEach((d, i) => {
+        d.pop.target = guessing ? 0 : 1;
+        const v = d.pop.update(vdt);
+        d.g.visible = v > 0.05;
+        d.g.scale.setScalar(Math.max(0.01, v));
+        if (turned?.dial !== d) d.over = 0;
+        // nobody touches it: a little rocking says that it turns
+        const rock = turned || ctx.reducedMotion || state.phase !== 'play' ? 0 : Math.sin(t * 2.2 + i) * 0.07;
+        const quickTurn = ctx.reducedMotion ? 1 : Math.min(1, dt * 18);
+        d.wheel.rotation.z += (d.rest + d.over + rock - d.wheel.rotation.z) * quickTurn;
+        for (const w of d.ways) w.arrow.scale.setScalar(size(w.proxy.userData.hit as number));
       });
     },
     pointer(ptr: PointerInfo, state, emit) {
+      const playing = state.phase === 'play';
+      const up = hand.pointer(ptr, playing);
+      if (up) {
+        // not turned: a click on that side is one step
+        if (up.travel < DRAG_NDC) emit({ t: 'press', id: up.id });
+        turned = null;
+        return;
+      }
+      if (playing && hand.held !== null) {
+        const dial = dials.find((d) => d.ways.some((w) => w.proxy.userData.hit === hand.held));
+        if (dial && ptr.type === 'down') turned = { dial, angle: Number.NaN };
+        else if (turned && hand.moved) {
+          const now = angleOf(turned.dial);
+          if (!Number.isNaN(turned.angle)) {
+            let by = now - turned.angle;
+            if (by > Math.PI) by -= Math.PI * 2;
+            if (by < -Math.PI) by += Math.PI * 2;
+            // a whole step on: the boat moves by one (the wheel's rest follows in `sync`)
+            turned.dial.over += by;
+            pending += by;
+            while (Math.abs(pending) >= NOTCH * 0.75) {
+              const dir = pending < 0 ? 1 : -1; // clockwise = deeper
+              pending += dir * NOTCH;
+              emit({ t: 'press', id: KEY_ID + KEYS.indexOf(dir * turned.dial.unit) });
+            }
+          } else pending = 0;
+          turned.angle = now;
+        }
+        return;
+      }
       if (ptr.type !== 'down') return;
-      const open =
-        state.phase === 'pick'
-          ? proxies.slice(0, 3)
-          : state.phase === 'play'
-            ? [...proxies.slice(3), lightProxy]
-            : [];
+      const open = state.phase === 'pick' ? proxies.slice(0, 3) : playing ? [lightProxy] : [];
       const id = hitId(open, ptr.raycaster);
       if (id === null) return;
       emit(state.phase === 'pick' ? { t: 'lamp', id } : { t: 'press', id });
@@ -344,11 +433,13 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
     screenPos(s, id) {
       // the lamps are gone once the boat is down, the keys come only then
       if (id < KEY_ID !== (s.phase === 'pick')) return null;
-      const g = id === LIGHT_ID ? boat : id >= KEY_ID ? keys[id - KEY_ID]?.g : lamps[id]?.g;
+      const way = dials.flatMap((d) => d.ways).find((w) => w.proxy.userData.hit === id);
+      const g = id === LIGHT_ID ? boat : (way?.proxy ?? lamps[id]?.g);
       if (!g) return null;
       const v = g.getWorldPosition(tmp).project(world.camera);
       return { x: v.x, y: v.y };
     },
+    holding: () => hand.held !== null,
     setCursor(id) {
       cursorId = id;
     },

@@ -12,7 +12,7 @@ import {
   payPlan,
   trayValue,
 } from './rules';
-import { createCoinsScene } from './scene';
+import { createCoinsScene, TRAY } from './scene';
 
 /**
  * Goal line: "💰 245 + 130 = ?" (the total), "💰 500 − 347 = ?" (the change) or "💰 245 + ? = 400" (what is
@@ -64,6 +64,7 @@ export const coinsModule: StageModule<CoinsState, CoinsAction> = {
   hudKey: (s) =>
     `${s.puzzle ? `${s.puzzle.a}${s.puzzle.op}${s.puzzle.b}` : '-'}|${s.tray.join(',')}|${s.phase}|${s.swaps > 0}`,
   finale: (s) => isFinale(s.core),
+  dragTo: TRAY,
   hintAction: { t: 'hint' },
   retryAction: { t: 'retry' },
 };

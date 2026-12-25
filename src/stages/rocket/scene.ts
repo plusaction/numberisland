@@ -1,8 +1,11 @@
 /**
  * 🚀 로켓 착륙 diorama (D76): a tower with a height scale; the landing pad is a ring sticking out of the tower
- * at the pad's height, the rocket hangs above it at its own height. Three number cards lean in front. The
- * right card brings the rocket down the scale one mark at a time ("통, 통 …") onto the ring; a wrong one stops
- * it in mid-air beside a little height sign (it may sink right through the ring), then it floats back up.
+ * at the pad's height, the rocket hangs above it at its own height. A big lever stands beside it with three
+ * numbered stops, further down = a bigger number: pull it to a stop and let go (V3.1 2.3; a click on the stop's
+ * number does it too, let go above the first stop and it only springs back). The right stop brings the rocket
+ * down the scale one mark at a time ("통, 통 …") onto the ring; a wrong one stops it in mid-air beside a little
+ * height sign (it may sink right through the ring), then it floats back up. The rocket never moves before the
+ * lever is let go: the number is worked out, not matched by eye.
  */
 
 import { ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
@@ -17,10 +20,10 @@ import {
   disposeTree,
   fitCameraToPoints,
   hitCylinder,
-  hitId,
   mapDiorama,
   stageCamera,
 } from '../_shared/diorama';
+import { DRAG_NDC, handKit } from '../_shared/drag';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
@@ -33,7 +36,15 @@ const ROCKET_X = 0.6;
 const SCALE_X = -2.3;
 const BOTTOM = 0.35;
 const TOP = 5.0;
-const CARD_Z = 2.7;
+/** `screenPos` id of the lever's handle (where the tutorial hand takes hold). */
+export const LEVER = 901;
+const LEVER_X = 3.0;
+const LEVER_Z = 0.9;
+const LEVER_TOP = 4.75;
+/** Heights of the stops, the smallest number first (the shortest pull). */
+const STOPS = [3.35, 2.1, 0.85];
+/** The handle clicks into a stop from this near. */
+const STOP_REACH = 0.62;
 const CARD_COLORS = ['#ff9fc5', '#ffd23f', '#7fe0c0'];
 
 function rocketModel(body: string, fin: string) {
@@ -60,15 +71,14 @@ function rocketModel(body: string, fin: string) {
   return { g, flame };
 }
 
-function cardModel(color: string, value: number) {
+/** A stop of the lever: a number plate at the slot's side. */
+function stopModel(color: string, value: number) {
   const g = new Group();
-  const board = new Mesh(roundedBox(1.45, 1.4, 0.14, 0.12), toyMaterial(color));
-  board.position.y = 0.75;
-  board.rotation.x = -0.35;
+  const board = new Mesh(roundedBox(1.35, 1.05, 0.16, 0.14), toyMaterial(color));
   board.castShadow = true;
   g.add(board);
   const label = new NumberLabel(value, { size: 0.6, placeColors: true });
-  label.centreOn(0, 0.75, 0, 0.4);
+  label.centreOn(0, 0, 0, 0.3);
   g.add(label);
   return { g, label };
 }
@@ -120,8 +130,50 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
   const deck = new Group();
   root.add(deck);
 
+  // the lever: a tall panel with a slot, a round red handle in it
+  const panel = new Mesh(roundedBox(0.9, LEVER_TOP + 0.75, 0.3, 0.14), toyMaterial(look.tower));
+  panel.position.set(LEVER_X, (LEVER_TOP + 0.75) / 2, LEVER_Z - 0.2);
+  panel.castShadow = true;
+  const slot = new Mesh(roundedBox(0.2, LEVER_TOP - 0.45, 0.06, 0.03), toyMaterial('#2b3a5c'));
+  slot.position.set(LEVER_X, (LEVER_TOP + 0.65) / 2, LEVER_Z - 0.04);
+  root.add(panel, slot);
+  const handle = new Group();
+  const stem = new Mesh(new CylinderGeometry(0.1, 0.1, 0.5, 12), toyMaterial('#e6e9f5'));
+  stem.rotation.x = Math.PI / 2;
+  stem.position.z = 0.2;
+  const knob = new Mesh(ball(0.42, 20), toyMaterial('#f0433f', { rimStrength: 0.5 }));
+  knob.position.z = 0.55;
+  knob.castShadow = true;
+  const grip = hitCylinder(0.62, 1.2, LEVER);
+  grip.position.z = 0.5;
+  handle.add(stem, knob, grip);
+  handle.position.set(LEVER_X, LEVER_TOP, LEVER_Z);
+  root.add(handle);
+
   const cards = new Map<number, CardView>();
-  const proxies: Mesh[] = [];
+  const proxies: Mesh[] = [grip];
+  const face = new Vector3(0, 0, 1);
+  const facePoint = new Vector3();
+  const hand = handKit({
+    proxies,
+    // straight up and down in front of the panel
+    plane: () => ({ normal: face, point: root.localToWorld(facePoint.set(LEVER_X, 0, LEVER_Z + 0.5)) }),
+    onGrab: (id) => audio.play(id === LEVER ? 'pop' : 'whoosh'),
+  });
+  /** The stop the handle is in, or null above the first one. */
+  const stopAt = (y: number): CardView | null => {
+    let best: CardView | null = null;
+    for (const c of cards.values())
+      if (
+        Math.abs(c.home.y - y) <= STOP_REACH &&
+        (!best || Math.abs(c.home.y - y) < Math.abs(best.home.y - y))
+      )
+        best = c;
+    return best;
+  };
+  const pulledTo = () =>
+    Math.max(STOPS[2] as number, Math.min(LEVER_TOP, root.worldToLocal(tmp.copy(hand.at)).y));
+  let inStop: number | null = null;
   let puzzleRef: RocketPuzzle | null = null;
   let cursorId: number | null = null;
   let glowId: number | null = null;
@@ -136,7 +188,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
   const build = (p: RocketPuzzle) => {
     for (const c of [...deck.children, ...ticks.children]) disposeTree(c);
     cards.clear();
-    proxies.length = 0;
+    proxies.length = 1; // the handle stays
     // the scale shows the part that matters: from a little under the pad up to the rocket (73 → 70 would
     // otherwise squeeze both heights into one spot at the top of a 0..73 scale)
     const drop = p.from - p.pad;
@@ -157,13 +209,12 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     fromLabel.position.set(SCALE_X - 0.65, yOf(p.from), 0.2);
     padLabel.set(p.pad);
     padLabel.position.set(SCALE_X - 0.65, yOf(p.pad), 0.2);
-    const n = p.cards.length;
-    p.cards.forEach((c, i) => {
-      const m = cardModel(CARD_COLORS[i % CARD_COLORS.length] as string, c.value);
-      const home = new Vector3((i - (n - 1) / 2) * 2.0, 0, CARD_Z);
+    const order = [...p.cards].sort((x, y) => x.value - y.value);
+    order.forEach((c, i) => {
+      const m = stopModel(CARD_COLORS[i % CARD_COLORS.length] as string, c.value);
+      const home = new Vector3(LEVER_X + 1.25, STOPS[i] as number, LEVER_Z);
       m.g.position.copy(home);
-      const proxy = hitCylinder(0.65, 1.6, c.id);
-      proxy.position.y = 0.75;
+      const proxy = hitCylinder(0.75, 1.15, c.id);
       m.g.add(proxy);
       proxies.push(proxy);
       deck.add(m.g);
@@ -186,8 +237,11 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     fitCameraToPoints(
       world,
       [
-        ...boxPoints({ x: SCALE_X - 1.1, y: 0, z: -0.6 }, { x: ROCKET_X + 1.4, y: TOP + 2.5, z: 0.6 }),
-        ...boxPoints({ x: -3.0, y: 0, z: CARD_Z - 0.4 }, { x: 3.0, y: 1.6, z: CARD_Z + 0.5 }),
+        ...boxPoints({ x: SCALE_X - 1.1, y: 0, z: -0.6 }, { x: ROCKET_X + 1.4, y: TOP + 3, z: 0.6 }),
+        ...boxPoints(
+          { x: LEVER_X - 0.6, y: 0, z: LEVER_Z },
+          { x: LEVER_X + 2.0, y: LEVER_TOP + 0.5, z: LEVER_Z + 0.6 },
+        ),
       ],
       tall ? 18 : 18,
       tall ? { top: 0.19, bottom: 0.07, side: 0.03 } : { top: 0.19, bottom: 0.07, side: 0.04 },
@@ -262,12 +316,31 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
         atLabel.position.set(ROCKET_X + 1.0, yOf(p.from - card.value) + 0.6, 0.3);
       }
 
+      // the handle: in the hand, in the stop that was let go (or the keys chose), or back up at its rest
+      const aim =
+        hand.held === LEVER && hand.moved
+          ? (stopAt(pulledTo())?.home.y ?? pulledTo())
+          : card && !(phase === 'hover' && e > 1.3)
+            ? card.home.y
+            : phase === 'play' && cursorId !== null
+              ? (cards.get(cursorId)?.home.y ?? LEVER_TOP)
+              : LEVER_TOP;
+      handle.position.y += (aim - handle.position.y) * (ctx.reducedMotion ? 1 : Math.min(1, dt * 16));
+      knob.scale.setScalar(
+        hand.held === LEVER ? 1.12 : phase === 'play' && !ctx.reducedMotion ? 1 + Math.sin(t * 3) * 0.04 : 1,
+      );
+      const now = aim < LEVER_TOP ? (stopAt(aim)?.id ?? null) : null;
+      if (now !== inStop) {
+        inStop = now;
+        if (now !== null && phase === 'play') audio.play('ui.tap'); // it clicks into the stop
+      }
+
       for (const [id, c] of cards) {
         const mine = id === state.picked;
-        const lift = cursorId === id ? 0.18 : 0;
-        c.g.position.set(c.home.x, c.home.y + lift + (mine && phase !== 'play' ? 0.25 : 0), c.home.z);
+        const on = mine || inStop === id;
         const glow = glowId === id && phase === 'play' ? 1 + Math.abs(Math.sin(t * 4)) * 0.1 : 1;
-        c.g.scale.setScalar((cursorId === id ? 1.06 : 1) * glow);
+        c.g.position.x += (c.home.x + (on ? 0.12 : 0) - c.g.position.x) * Math.min(1, dt * 12);
+        c.g.scale.setScalar((on ? 1.12 : 1) * glow);
         if (glow > 1 && Math.floor(t * 6) % 4 === 0) {
           c.label.getWorldPosition(tmp);
           world.particles.emit('sparkle', tmp, 2);
@@ -275,17 +348,18 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
       }
     },
     pointer(info: PointerInfo, state, emit) {
-      if (info.type !== 'down' || state.phase !== 'play') return;
-      const id = hitId(proxies, info.raycaster);
-      if (id !== null) {
-        audio.play('whoosh');
-        emit({ t: 'card', id });
-      }
+      const up = hand.pointer(info, state.phase === 'play');
+      if (!up) return;
+      // a stop's number is a plain button; the handle counts where it is let go (nowhere: it springs back)
+      const id = up.id !== LEVER ? up.id : up.travel >= DRAG_NDC ? stopAt(pulledTo())?.id : undefined;
+      if (id !== undefined) emit({ t: 'card', id });
     },
+    holding: () => hand.held === LEVER,
     screenPos(_s, id) {
       const c = cards.get(id);
-      if (!c) return null;
-      c.label.getWorldPosition(tmp);
+      if (id === LEVER) knob.getWorldPosition(tmp);
+      else if (c) c.label.getWorldPosition(tmp);
+      else return null;
       const v = tmp.project(world.camera);
       return { x: v.x, y: v.y };
     },

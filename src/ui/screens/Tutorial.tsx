@@ -30,11 +30,14 @@ export function Tutorial({
   readyRef.current = ready;
   useEffect(() => {
     runtime.locked = true;
-    const plan = mod.solution(runtime.state) as { id?: number; from?: number; to?: number }[];
+    const whole = mod.solution(runtime.state) as { id?: number; from?: number; to?: number }[];
+    // a gesture takes two looks a move: the first two moves tell it all
+    const plan = mod.dragFrom === undefined && mod.dragTo === undefined ? whole : whole.slice(0, 2);
     const targets: number[] = [];
     for (const a of plan) {
-      if (mod.dragFrom !== undefined) targets.push(mod.dragFrom);
       const own = mod.targetOf?.(a as never);
+      if (own === null) continue;
+      if (mod.dragFrom !== undefined) targets.push(mod.dragFrom);
       if (own !== undefined && own !== null) targets.push(own);
       else if (a.from !== undefined && a.to !== undefined) targets.push(a.from, a.to);
       else if (a.id !== undefined) targets.push(a.id);

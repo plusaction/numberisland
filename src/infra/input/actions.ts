@@ -1,6 +1,16 @@
 /** Action map (SPEC §8.1): every control is an action; keys always by `event.code`. */
 /** Keyboard and mouse only, one child (D91). */
-export type Action = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'cancel' | 'hint' | 'undo' | 'pause';
+export type Action =
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'confirm'
+  | 'primary'
+  | 'cancel'
+  | 'hint'
+  | 'undo'
+  | 'pause';
 
 export type Keymap = Record<string, Action>;
 
@@ -16,7 +26,7 @@ export const KEYMAP_SOLO: Keymap = {
   KeyD: 'right',
   Enter: 'confirm',
   NumpadEnter: 'confirm',
-  Space: 'confirm',
+  Space: 'primary', // the big button ("여기!", "계산"); where there is none it confirms like Enter
   Escape: 'cancel',
   Backspace: 'undo',
   KeyH: 'hint',

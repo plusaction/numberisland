@@ -1,10 +1,11 @@
 /**
  * 💰 동전 시장 diorama (V2 7.4): a striped market stall with a cat shopkeeper, the goods with price tags,
  * and a wooden tray on the counter holding one stack per coin kind (1000 · 100 · 10 · 1) with the running
- * total in front. Below, the coin keys: gold "+100" coins put one on the tray, pink "−100" take one off.
+ * total in front. Below lie the coins: pick one up and drop it on the tray, or pick one off a stack and drop it
+ * anywhere else to take it out (V3.1 2.5); a click does the same without the way in between.
  * When ten coins of a kind pile up the cat sweeps them away and drops one bigger coin (sparkle + "짤랑"),
  * and the other way round. Paying right: the cat wraps the goods and the till rings; wrong: the cat counts
- * the tray and slides it back. Keys have shape (coin vs. minus plate) and colour, never colour alone (P9).
+ * the tray and slides it back. Every coin carries its number, never colour alone (P9).
  */
 import { CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
 import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
@@ -21,11 +22,12 @@ import {
   boxPoints,
   disposeTree,
   fitCameraToPoints,
+  hitBox,
   hitCylinder,
-  hitId,
   mapDiorama,
   stageCamera,
 } from '../_shared/diorama';
+import { DRAG_NDC, handKit } from '../_shared/drag';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
@@ -44,7 +46,10 @@ import {
 /** Coin colours per kind (each also carries its number, so colour is never the only cue). */
 /** Coins wear a light tint of their place colour (1 green · 10 blue · 100 purple · 1000 gold, V2 art review). */
 const COIN_COLOR: Record<number, string> = { 1000: '#ffd84d', 100: '#c9a6ff', 10: '#9fc2ff', 1: '#9fe6b4' };
-const COIN_R: Record<number, number> = { 1000: 0.34, 100: 0.3, 10: 0.26, 1: 0.22 };
+const COIN_R: Record<number, number> = { 1000: 0.4, 100: 0.37, 10: 0.34, 1: 0.3 };
+
+/** `screenPos` id of the tray (where the tutorial hand drops the coin). */
+export const TRAY = 900;
 
 interface KeyView {
   id: number;
@@ -160,9 +165,9 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const board = new Mesh(roundedBox(2.7, 0.1, 1.0, 0.05), toyMaterial('#e8b07a', { finish: 'matte' }));
   board.position.y = 0.05;
   tray.add(board);
-  // the running total sits on the counter's front, below the tray, never on top of the stacks
+  // the running total is the shop's sign on the awning; the counter's front names the stack above each number
   const total = new NumberLabel(0, { size: 0.72, placeColors: true });
-  total.position.set(0, 0.5, 0.78);
+  total.position.set(0, 3.42, 0.75);
   stall.add(total);
   let stacks: StackView[] = [];
 
@@ -173,6 +178,33 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const keyViews = new Map<number, KeyView>();
   const proxies: Mesh[] = [];
 
+  // the coin in the hand
+  const carried = new Group();
+  const carriedDisc = new Mesh(new CylinderGeometry(0.42, 0.42, 0.14, 26), toyMaterial('#ffd84d'));
+  carriedDisc.rotation.x = 0.5;
+  carriedDisc.castShadow = true;
+  const carriedLabel = new NumberLabel(10, { size: 0.5, placeColors: true });
+  carriedLabel.centreOn(0, 0, 0, 0.45);
+  carried.add(carriedDisc, carriedLabel);
+  carried.visible = false;
+  root.add(carried);
+  const towards = new Vector3();
+  const trayAt = new Vector3();
+  const hand = handKit({
+    proxies,
+    // facing the camera, through the tray: the coin stays under the pointer wherever it goes
+    plane: () => ({
+      normal: world.camera.getWorldDirection(towards).negate(),
+      point: tray.getWorldPosition(trayAt),
+    }),
+    onGrab: () => audio.play('ui.tap'),
+  });
+  /** The hand is over the tray. */
+  const overTray = () => {
+    tray.getWorldPosition(trayAt);
+    return Math.abs(hand.at.x - trayAt.x) < 1.7 && Math.abs(hand.at.y - trayAt.y - 0.2) < 0.95;
+  };
+
   const hitStop = new HitStop();
   let puzzleRef: CoinPuzzle | null = null;
   let tall: boolean | null = null;
@@ -182,7 +214,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const tmp = new Vector3();
 
   const build = (p: CoinPuzzle) => {
-    for (const k of keyViews.values()) disposeTree(k.group);
+    for (const g of [...panel.children]) disposeTree(g);
     for (const s of stacks) disposeTree(s.group);
     keyViews.clear();
     stacks = [];
@@ -196,54 +228,56 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       const discs: Mesh[] = [];
       for (let k = 0; k < 9; k++) {
         const d = new Mesh(
-          new CylinderGeometry(COIN_R[coin] ?? 0.25, COIN_R[coin] ?? 0.25, 0.07, 22),
+          new CylinderGeometry(COIN_R[coin] ?? 0.25, COIN_R[coin] ?? 0.25, 0.09, 24),
           toyMaterial(COIN_COLOR[coin] ?? '#ffd84d', { rimStrength: 0.3 }),
         );
-        d.position.y = 0.04 + k * 0.075;
+        d.position.y = 0.05 + k * 0.1;
         d.castShadow = true;
         d.visible = false;
         g.add(d);
         discs.push(d);
       }
       const label = new NumberLabel(coin, { size: n > 2 ? 0.46 : 0.58, placeColors: true });
-      label.position.set(0, 0.1, 0.38);
+      label.position.set(0, -0.68, 0.56); // on the counter's front: the coins stay in sight, to be picked up
       g.add(label);
       return { coin, group: g, discs, label };
     });
-    // keys: put-in coins on the front row (nearest the child), take-out plates behind them
+    // the coins to put in lie in front; the same kind is taken out at its stack on the tray
     coinKeys(p).forEach((k, i) => {
+      const stack = k.dir < 0 ? stacks[p.coins.indexOf(k.coin)] : undefined;
+      if (stack) {
+        // the stack and its number below
+        const spot = hitBox(n > 2 ? 0.84 : 1, 1.9, 0.5, k.id);
+        spot.position.set(0, -0.1, 0.35);
+        stack.group.add(spot);
+        proxies.push(spot);
+        keyViews.set(k.id, { id: k.id, group: stack.group, label: stack.label, pulse: 0 });
+        return;
+      }
       const g = new Group();
       g.userData.press = true;
-      const put = k.dir > 0;
-      if (put) {
-        const coin = new Mesh(
-          new CylinderGeometry(0.42, 0.42, 0.16, 26),
-          toyMaterial(COIN_COLOR[k.coin] ?? '#ffd84d', { rimStrength: 0.35 }),
-        );
-        coin.position.y = 0.1;
-        coin.castShadow = true;
-        const rim = new Mesh(new CylinderGeometry(0.34, 0.34, 0.17, 26), toyMaterial('#fff4c2'));
-        rim.position.y = 0.11;
-        g.add(coin, rim);
-      } else {
-        const plate = new Mesh(roundedBox(0.8, 0.16, 0.6, 0.1), toyMaterial('#ff9fb8'));
-        plate.position.y = 0.08;
-        plate.castShadow = true;
-        g.add(plate);
-      }
-      const label = new NumberLabel(`${put ? '+' : '-'}${k.coin}`, {
-        size: k.coin >= 100 ? (put ? 0.34 : 0.3) : put ? 0.42 : 0.38,
+      const coin = new Mesh(
+        new CylinderGeometry(0.42, 0.42, 0.16, 26),
+        toyMaterial(COIN_COLOR[k.coin] ?? '#ffd84d', { rimStrength: 0.35 }),
+      );
+      coin.position.y = 0.1;
+      coin.castShadow = true;
+      const rim = new Mesh(new CylinderGeometry(0.34, 0.34, 0.17, 26), toyMaterial('#fff4c2'));
+      rim.position.y = 0.11;
+      g.add(coin, rim);
+      const label = new NumberLabel(`+${k.coin}`, {
+        size: k.coin >= 100 ? 0.34 : 0.42,
         tint: placeColor(k.coin),
         placeColors: false,
       });
-      label.centreOn(0, put ? 0.16 : 0.12, 0, 0.35);
+      label.centreOn(0, 0.16, 0, 0.35);
       g.add(label);
       const proxy = hitCylinder(0.5, 0.34, k.id); // low: a tall one hid the key behind it (+10 gave −10)
       proxy.position.y = 0.17;
       g.add(proxy);
       proxies.push(proxy);
       const col = i % n;
-      g.position.set((col - (n - 1) / 2) * 1.15, 0.05, put ? 0.75 : -0.45);
+      g.position.set((col - (n - 1) / 2) * 1.15, 0.05, 0.35);
       panel.add(g);
       keyViews.set(k.id, { id: k.id, group: g, label, pulse: 0 });
     });
@@ -275,21 +309,21 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         world,
         [
           ...boxPoints({ x: -2.7, y: 0, z: -2.3 }, { x: 2.7, y: 3.7, z: -0.8 }),
-          ...boxPoints({ x: -2, y: 0, z: 1.6 }, { x: 2, y: 0.8, z: 3.4 }),
+          ...boxPoints({ x: -2, y: 0, z: 1.6 }, { x: 2, y: 0.8, z: 3.2 }),
         ],
         38,
         { top: 0.2, bottom: 0.14, side: 0.03 },
       );
     } else {
       root.scale.setScalar(1);
-      panel.position.z = 1.35; // big keys close to the counter (the numbers of small ones touched in a low window)
+      panel.position.z = 1.35; // big coins close to the counter
       panel.scale.setScalar(1.65);
       // the whole stall below the question bar: awning, the cat's face, goods and keys (V3 4.4)
       fitCameraToPoints(
         world,
         [
           ...boxPoints({ x: -2.7, y: 0, z: -2.3 }, { x: 2.7, y: 3.6, z: -1.2 }),
-          ...boxPoints({ x: -2.2, y: 0, z: 0.2 }, { x: 2.2, y: 0.5, z: 3.25 }),
+          ...boxPoints({ x: -2.2, y: 0, z: 0.2 }, { x: 2.2, y: 0.5, z: 2.75 }),
         ],
         30,
         { top: 0.265, bottom: 0.15, side: 0.03 },
@@ -333,6 +367,18 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         });
       });
       total.set(trayValue(p, state.tray));
+      const held = hand.moved ? coinKeys(p).find((k) => k.id === hand.held) : undefined;
+      carried.visible = held !== undefined;
+      if (held) {
+        carriedDisc.material = toyMaterial(COIN_COLOR[held.coin] ?? '#ffd84d', { rimStrength: 0.35 });
+        carriedLabel.set(held.coin);
+        root.worldToLocal(carried.position.copy(hand.at));
+        // a little towards the child, clear of the counter
+        carried.position.addScaledVector(world.camera.getWorldDirection(towards), -0.9);
+        const ready = overTray() === held.dir > 0;
+        carried.scale.setScalar(ready && !ctx.reducedMotion ? 1.15 + Math.sin(t * 10) * 0.04 : 1);
+      }
+      board.scale.setScalar(held && held.dir > 0 && overTray() ? 1.05 : 1);
 
       if (prev && prev.phase === 'play' && state.phase !== 'play') {
         tray.getWorldPosition(tmp).setY(tmp.y + 1);
@@ -388,14 +434,17 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       }
     },
     pointer(ptr: PointerInfo, state, emit) {
-      if (ptr.type !== 'down' || state.phase !== 'play') return;
-      const id = hitId(proxies, ptr.raycaster);
-      if (id !== null) emit({ t: 'coin', id });
+      const up = hand.pointer(ptr, state.phase === 'play');
+      const key = up && state.puzzle ? coinKeys(state.puzzle).find((k) => k.id === up.id) : undefined;
+      // a click, a coin dropped on the tray, or one from the tray dropped beside it; else it just goes back
+      if (key && (up as { travel: number }).travel >= DRAG_NDC && overTray() !== key.dir > 0) return;
+      if (key) emit({ t: 'coin', id: key.id });
     },
     screenPos(_s, id) {
       const k = keyViews.get(id);
-      if (!k) return null;
-      k.label.getWorldPosition(tmp);
+      if (id === TRAY) tray.getWorldPosition(tmp);
+      else if (k) k.label.getWorldPosition(tmp);
+      else return null;
       const v = tmp.project(world.camera);
       return { x: v.x, y: v.y };
     },

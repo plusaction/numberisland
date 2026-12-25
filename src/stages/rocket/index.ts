@@ -10,7 +10,7 @@ import {
   rocketRules,
   solveRocket,
 } from './rules';
-import { createRocketScene } from './scene';
+import { createRocketScene, LEVER } from './scene';
 
 /** Goal line: "🚀 15 − ? = 7"; with a card flown it is a true sentence (15 − 8 = 7, or 15 − 6 = 9). */
 export function rocketGoal(s: RocketState): string {
@@ -26,8 +26,13 @@ export const rocketModule: StageModule<RocketState, RocketAction> = {
   rules: { ...rocketRules, init: (seed, level, opts) => initRocket(seed, level, opts) },
   bgm: 'race',
   createScene: createRocketScene,
+  // the lever stands at the top until a key pulls it to a stop; further down = a bigger number
   keyboard: {
-    targets: (s) => (s.phase === 'play' ? (s.puzzle?.cards.map((c) => c.id) ?? []) : []),
+    rests: true,
+    targets: (s) =>
+      s.phase === 'play' && s.puzzle
+        ? [...s.puzzle.cards].sort((x, y) => x.value - y.value).map((c) => c.id)
+        : [],
     confirm: (_s, id) => ({ action: { t: 'card', id } }),
   },
   hud: (s) => ({
@@ -49,6 +54,7 @@ export const rocketModule: StageModule<RocketState, RocketAction> = {
   hudKey: (s) =>
     `${s.puzzle ? `${s.puzzle.from}|${s.puzzle.pad}|${answerOf(s.puzzle)}` : '-'}|${s.picked ?? ''}|${s.phase}`,
   finale: (s) => isFinale(s.core),
+  dragFrom: LEVER,
   hintAction: { t: 'hint' },
   retryAction: { t: 'retry' },
 };
