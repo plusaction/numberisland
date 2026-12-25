@@ -41,6 +41,9 @@ const WEIGHT_COLORS = ['#ff9fc5', '#ffd23f', '#b9a6f2', '#7fe0c0'];
 const PIVOT = new Vector3(0, 3.1, -1.2);
 const ARM = 3.1;
 const HANG = 1.5;
+/** Two weights on one pan: how far apart, and how much wider the plate is for them. */
+const PAIR_GAP = 1.24;
+const PAIR_WIDE = 1.2;
 const SHELF_Z = 3.6;
 /** Seconds a picked weight takes to fly onto the pan. */
 const FLY = 0.5;
@@ -169,7 +172,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const plateR = panR.children[0] as Mesh; // grows wider when a third weight is to stand on it
   // the empty spot on the right pan
   const spot = new Mesh(new RingGeometry(0.34, 0.46, 28).rotateX(-Math.PI / 2), toyMaterial('#ff6fa8'));
-  spot.position.set(0.5, 0.08, 0);
+  spot.position.set(PAIR_GAP / 2, 0.08, 0);
   panR.add(spot);
   // the "=" / "≠" between them: a flat level bubble that turns green when level
   const levelDot = new Mesh(ball(0.16, 12), toyMaterial('#ffd23f'));
@@ -207,11 +210,14 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
     balloon = null;
     // left pan: a and b as weights (+), or a with a balloon lifting b (−)
     const wa = weightModel(p.a, '#7fc8ff');
-    wa.g.position.set(p.op === '+' ? -0.5 : 0, 0.06, 0);
+    // two numbers side by side: a wider plate, so they never touch
+    const apart = PAIR_GAP / 2;
+    (panL.children[0] as Mesh).scale.x = p.op === '+' ? PAIR_WIDE : 1;
+    wa.g.position.set(p.op === '+' ? -apart : 0, 0.06, 0);
     leftG.add(wa.g);
     if (p.op === '+') {
       const wb = weightModel(p.b, '#ffb27a');
-      wb.g.position.set(0.5, 0.06, 0);
+      wb.g.position.set(apart, 0.06, 0);
       leftG.add(wb.g);
     } else {
       const b = new Group();
@@ -228,7 +234,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       balloon = b;
     }
     const wc = weightModel(p.c, '#c9a6ff');
-    wc.g.position.set(-0.5, 0.06, 0);
+    wc.g.position.set(-apart, 0.06, 0);
     rightG.add(wc.g);
     const n = p.weights.length;
     p.weights.forEach((w, i) => {
@@ -278,14 +284,14 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       // the known weight, the ones put on, and (in play) the place for the next
       const slots = 1 + on.length + (state.phase === 'play' ? 1 : 0);
       const full = slots > 2;
-      const gap = full ? 0.92 : 1;
+      const gap = full ? 0.92 : PAIR_GAP;
       const slotX = (i: number) => (i - (Math.max(2, slots) - 1) / 2) * gap;
       const ease = ctx.reducedMotion ? 1 : Math.min(1, dt * 10);
       if (cWeight) {
         cWeight.g.position.x += (slotX(0) - cWeight.g.position.x) * ease;
         cWeight.label.scale.setScalar(full ? Math.min(boost, 1.25) : boost);
       }
-      const wide = plateR.scale.x + ((full ? 1.32 : 1) - plateR.scale.x) * ease;
+      const wide = plateR.scale.x + ((full ? 1.32 : PAIR_WIDE) - plateR.scale.x) * ease;
       plateR.scale.set(wide, 1, 1);
       for (const w of weights.values())
         w.up = Math.max(0, Math.min(1, w.up + (on.includes(w.id) ? dt : -dt) / FLY));

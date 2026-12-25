@@ -51,7 +51,7 @@ const slotPos = (slot: number, tall: boolean) => {
   const cols = 4;
   const row = Math.floor(slot / cols);
   const col = slot % cols;
-  return new Vector3((col - 1.5) * 2.3 + (row % 2 ? 0.55 : -0.55), 0.75, (row - 0.5) * 3.0);
+  return new Vector3((col - 1.5) * 2.3 + (row % 2 ? 0.55 : -0.55), 0.75, (row - 0.5) * 3.6);
 };
 const radiusFor = (v: number) => 0.5 + Math.min(0.55, Math.log10(v + 1) * 0.22);
 
@@ -115,7 +115,7 @@ export function createSlimeScene(world: RenderWorld, ctx: StageCtx): StageScene<
   root.add(mapDiorama(look.shape, look.ground, 7.2));
   dressSlime(env.map, root, env.life);
   const tray = new Mesh(
-    tall ? roundedBox(6.4, 0.5, 11.2, 0.4) : roundedBox(11, 0.5, 6.4, 0.4),
+    tall ? roundedBox(6.4, 0.5, 11.2, 0.4) : roundedBox(11, 0.5, 6.9, 0.4),
     toyMaterial(look.tray),
   );
   tray.position.y = 0.25;
