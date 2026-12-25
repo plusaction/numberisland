@@ -8,7 +8,7 @@ import type { Hook } from './play';
  */
 test('[S7] second visit starts offline (service worker cache)', async ({ page, context }, info) => {
   test.setTimeout(600_000);
-  await page.goto(url(info, '/'));
+  await page.goto(url(info, '/?tier=low'));
   await expect(page.getByText('모험 시작!')).toBeVisible({ timeout: 60_000 });
   // wait until the worker has cached everything and controls the page
   await page.evaluate(async () => {

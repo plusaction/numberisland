@@ -63,7 +63,11 @@ self.addEventListener('fetch', (event) => {
   const key = nav ? new URL('./', self.registration.scope).href : req;
   // the page comes from THIS version's cache (an older cache still kept would hold the old page);
   // hashed files are unique per version, so any cache may answer them
-  const look = nav ? caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: true })) : caches.match(key);
+  // ignoreVary: a module asks with an Origin header, the cache was filled without one; on a host that answers
+  // "Vary: Origin" the file would not be found again, and no game opened offline (V3.1 5.6)
+  const look = nav
+    ? caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: true, ignoreVary: true }))
+    : caches.match(key, { ignoreVary: true });
   event.respondWith(
     look.then(
       (hit) =>
