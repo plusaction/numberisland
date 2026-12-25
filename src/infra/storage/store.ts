@@ -171,7 +171,12 @@ export function memoryStore(): Store {
 }
 
 /** Debounced writer with immediate flush on pagehide / hidden tab. A failed write is kept and retried. */
-export function createSaver(store: Store, delayMs = 500, onError?: (err: unknown) => void) {
+export function createSaver(
+  store: Store,
+  delayMs = 500,
+  onError?: (err: unknown) => void,
+  onSaved?: (p: Profile) => void,
+) {
   let pending: Profile | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const schedule = (ms: number) => {
@@ -186,6 +191,7 @@ export function createSaver(store: Store, delayMs = 500, onError?: (err: unknown
     try {
       await store.putProfile(p);
       if (pending === p) pending = null;
+      onSaved?.(p);
     } catch (err) {
       onError?.(err);
       // keep `pending` (unless a newer snapshot replaced it) and retry later

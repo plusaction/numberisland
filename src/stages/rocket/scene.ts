@@ -134,7 +134,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
   const panel = new Mesh(roundedBox(0.9, LEVER_TOP + 0.75, 0.3, 0.14), toyMaterial(look.tower));
   panel.position.set(LEVER_X, (LEVER_TOP + 0.75) / 2, LEVER_Z - 0.2);
   panel.castShadow = true;
-  const slot = new Mesh(roundedBox(0.2, LEVER_TOP - 0.45, 0.06, 0.03), toyMaterial('#2b3a5c'));
+  const slot = new Mesh(roundedBox(0.2, LEVER_TOP - 0.45, 0.06, 0.03), toyMaterial('#8ea6cf'));
   slot.position.set(LEVER_X, (LEVER_TOP + 0.65) / 2, LEVER_Z - 0.04);
   root.add(panel, slot);
   const handle = new Group();
