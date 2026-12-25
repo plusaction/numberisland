@@ -7,6 +7,16 @@ import { collectErrors, startFresh, throughPlacement, url } from './helpers';
  * tier is checked separately (`pnpm shots`), real-device latency/FPS by `pnpm bench` (HUMAN).
  */
 const STAGE_PATH = '/?tier=low';
+const FIRST_ISLAND = new Set<string>([
+  'fishing',
+  'bomb',
+  'slime',
+  'escape',
+  'cardbattle',
+  'pizza',
+  'race',
+  'zombie',
+]);
 
 /** Median requestAnimationFrame interval over ~1.5 s on this machine. */
 function frameInterval(page: Page): Promise<number> {
@@ -121,15 +131,23 @@ for (const stage of [
     await expect(page.getByTestId('new-thing')).not.toBeEmpty();
     await expect(page.getByTestId('next-goal')).toBeVisible();
     await expect(page.getByTestId('next-goal')).not.toBeEmpty();
-    // the first finished round of a stage meets its first monster-dex guest (V3 3.1)
-    await expect(page.getByTestId('new-dex')).toHaveCount(1);
+    // the first finished round of a first-island stage meets its first monster-dex guest; the other islands'
+    // guests come after three rounds (V3.1 4.3)
+    const guests = FIRST_ISLAND.has(stage) ? 1 : 0;
+    await expect(page.getByTestId('new-dex')).toHaveCount(guests);
     // A5: the egg opens by itself, a next goal is named, and the day's first round promises tomorrow's map
-    await expect(page.locator('[data-testid=new-dex][data-open]')).toHaveCount(1, { timeout: 20_000 });
+    await expect(page.locator('[data-testid=new-dex][data-open]')).toHaveCount(guests, { timeout: 20_000 });
     await expect(page.getByTestId('new-gift')).toContainText('내일');
-    // each new challenge badge brings a keyring (V3 3.2; one per badge for the first twenty)
-    const badges = page.getByTestId('new-badges');
-    const fresh = (await badges.count()) > 0 ? Number(await badges.getAttribute('data-n')) : 0;
-    if (fresh > 0) await expect(page.getByTestId('new-keyrings')).toHaveAttribute('data-n', String(fresh));
+    // the first keyring comes with the eighth trophy (V3.1 4.3)
+    const trophies = await page.evaluate(
+      () =>
+        (
+          globalThis as unknown as {
+            __store: { getState(): { profile: { trophies: { total: number } } } };
+          }
+        ).__store.getState().profile.trophies.total,
+    );
+    await expect(page.getByTestId('new-keyrings')).toHaveCount(trophies >= 8 ? 1 : 0);
     // the number tree: every skill that grew a leaf, a blossom or a fruit in this round is told (V3 3.3)
     const grew = await page.evaluate(
       () =>
