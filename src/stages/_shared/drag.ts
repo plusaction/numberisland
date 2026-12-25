@@ -8,8 +8,9 @@ import type { PointerInfo } from '../../scenes/common/controller';
 import { hitId } from './diorama';
 import { setPreview } from './press-preview';
 
-/** How far (NDC, half a screen = 1) the pointer must travel before a press is a drag. */
-export const DRAG_NDC = 0.03;
+/** How far (NDC, half a screen = 1) the pointer must travel before a press is a drag: 20 px on an 800 px screen, so
+ * a small hand that trembles while it clicks still clicks. */
+export const DRAG_NDC = 0.05;
 
 export type Drop = 'click' | 'drop' | 'miss';
 

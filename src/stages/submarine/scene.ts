@@ -319,10 +319,15 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
         if (state.phase === 'dive') audio.play('whoosh', { pitch: 0.9 });
         else {
           audio.play('pop', { pitch: d > 0 ? 0.88 : 1.12 });
-          const w = dials.find((x) => x.unit === Math.abs(d));
+          // a quick turn may go several notches in one frame
+          const w = dials.reduce<(typeof dials)[number] | null>(
+            (best, x) => (d % x.unit === 0 && x.unit > (best?.unit ?? 0) ? x : best),
+            null,
+          );
           if (w) {
-            w.rest -= Math.sign(d) * NOTCH;
-            if (turned?.dial === w) w.over += Math.sign(d) * NOTCH;
+            const notches = (d / w.unit) * NOTCH;
+            w.rest -= notches;
+            if (turned?.dial === w) w.over += notches;
           }
         }
         bob.impulse(Math.abs(d) >= 10 ? 5 : 2.5);

@@ -341,7 +341,9 @@ export function createKangarooScene(
     strip.scale.x = (W + 1.2) / (WIDE + 1.2);
     panel.position.z = now ? 2.2 : 1.8;
     const four = (puzzleRef?.sizes.length ?? 2) > 3; // four keys side by side on a phone: a little smaller
-    panel.scale.setScalar(now ? (four ? 1.14 : 1.3) : 1.4); // big keys: the numbers grow on a small screen, and covered them
+    // wide screen, four keys: "+1000" lay half under the help card at the lower left (audit at the big numbers)
+    panel.position.x = !now && four ? 0.35 : 0;
+    panel.scale.setScalar(now ? (four ? 1.14 : 1.3) : four ? 1.26 : 1.4); // big keys: the numbers grow on a small screen, and covered them
     if (puzzleRef) {
       layoutLine(puzzleRef, lastSpot);
       trailRef = [];
