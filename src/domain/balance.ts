@@ -88,6 +88,8 @@ export const BALANCE = {
    * solving it (any try) adds these coins. Rounds shorter than `minPuzzles` have none.
    */
   bonus: { at: 3, coins: 2, minPuzzles: 6 },
+  /** 💣 🟢 ⚖️ share of puzzles made with a second right answer of the same size (V3.1 Phase 3). */
+  secondWayChance: 0.6,
   /** Slime: coins for making the target in the fewest merges ("깔끔!"). */
   slimeNeatBonus: 1,
   /** Fishing: coins for also catching the second pair when the pond holds one (optional). */

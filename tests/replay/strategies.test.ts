@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { NumberStep } from '../../src/domain/edu/steps';
 import { STAGE_STEP_CAP } from '../../src/domain/stage/types';
+import { askedFirst } from '../../src/stages/_shared/ways';
+import { beeModule } from '../../src/stages/bee/index';
+import { solveBee } from '../../src/stages/bee/rules';
+import { bombModule } from '../../src/stages/bomb/index';
+import { solveBomb } from '../../src/stages/bomb/rules';
 import { castleModule } from '../../src/stages/castle/index';
 import { ADD_ONE, ADD_TEN, solveCastle, TAKE_ONE, TAKE_TEN } from '../../src/stages/castle/rules';
 import { coinsModule } from '../../src/stages/coins/index';
@@ -17,6 +22,9 @@ import { parcelModule } from '../../src/stages/parcel/index';
 import { deliverPlan } from '../../src/stages/parcel/rules';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { COUNT_MAX, countable, solvePizza } from '../../src/stages/pizza/rules';
+import { scaleModule } from '../../src/stages/scale/index';
+import { solveScale, solveScaleTwo } from '../../src/stages/scale/rules';
+import { slimeModule } from '../../src/stages/slime/index';
 import { submarineModule } from '../../src/stages/submarine/index';
 import { subPlan } from '../../src/stages/submarine/rules';
 import type { Any } from './stage-noise';
@@ -27,8 +35,8 @@ import type { Any } from './stage-noise';
  * played through the real rules (no wrong tries), and on at least 15 % of puzzles the two plans press a
  * different set of keys. The strategies are described for people in `docs/STRATEGIES.md`.
  *
- * Measured and left out (V3 V2): 💣 bomb and 🟢 slime have a second right answer on only 8 % / 7 % of
- * puzzles (the rest is the same cuts or merges in another order).
+ * 🐝 bee, 💣 bomb, 🟢 slime and ⚖️ scale joined in V3.1 Phase 3: their puzzles now hold a second right answer on
+ * purpose (before: 0–13 % of puzzles).
  * 🐚 shells is left out as well: which take-away comes first is only an order.
  * 🏁 race's turbo choice was dominated and is even now: `race-turbo.test.ts` measures it (V7).
  */
@@ -226,6 +234,85 @@ const CASES: Case[] = [
   },
 ];
 
+/** Of all right sets, the asked numbers' own, or (when there is one) another. */
+const setOf = (s: Any, sets: number[][], items: { id: number; value: number }[], own: boolean): number[] => {
+  const sorted = askedFirst(sets, (id) => items.find((x) => x.id === id)?.value, s.core.asked?.question);
+  return (own ? sorted[0] : sorted[sorted.length - 1]) ?? [];
+};
+
+/** Two slimes that make the target, by the asked parts or by others; the stage's own solution when two are not enough. */
+const slimePairs = (s: Any): { from: number; to: number }[] =>
+  s.puzzle.slimes.flatMap((to: Any) =>
+    to.minus
+      ? []
+      : s.puzzle.slimes
+          .filter(
+            (from: Any) =>
+              from.id !== to.id &&
+              (from.minus || from.id > to.id) &&
+              to.value + (from.minus ? -from.value : from.value) === s.puzzle.target,
+          )
+          .map((from: Any) => ({ from: from.id, to: to.id })),
+  );
+
+CASES.push(
+  {
+    stage: 'bee',
+    mod: beeModule,
+    a: {
+      name: '한 꽃을 정하고 모자란 만큼 찾기',
+      plan: (s) => setOf(s, solveBee(s.puzzle), s.puzzle.flowers, true).map((id) => ({ t: 'tap', id })),
+    },
+    b: {
+      name: '한쪽을 줄이고 한쪽을 늘린 다른 짝 찾기(8 + 5 = 7 + 6)',
+      plan: (s) => setOf(s, solveBee(s.puzzle), s.puzzle.flowers, false).map((id) => ({ t: 'tap', id })),
+    },
+  },
+  {
+    stage: 'bomb',
+    mod: bombModule,
+    a: {
+      name: '한 선을 정하고 모자란 만큼 찾기',
+      plan: (s) => setOf(s, solveBomb(s.puzzle), s.puzzle.wires, true).map((id) => ({ t: 'cut', id })),
+    },
+    b: {
+      name: '같은 수가 되는 다른 짝 찾기(13 − 5 = 14 − 6)',
+      plan: (s) => setOf(s, solveBomb(s.puzzle), s.puzzle.wires, false).map((id) => ({ t: 'cut', id })),
+    },
+  },
+  {
+    stage: 'slime',
+    mod: slimeModule,
+    fill: true,
+    a: {
+      name: '가장 먼저 보이는 짝 합치기',
+      plan: (s) =>
+        slimePairs(s)
+          .slice(0, 1)
+          .map((m) => ({ t: 'merge', ...m })),
+    },
+    b: {
+      name: '같은 수가 되는 다른 짝 합치기',
+      plan: (s) =>
+        slimePairs(s)
+          .slice(-1)
+          .map((m) => ({ t: 'merge', ...m })),
+    },
+  },
+  {
+    stage: 'scale',
+    mod: scaleModule,
+    a: { name: '모자란 만큼 추 하나로', plan: (s) => scaleModule.solution?.(s) ?? [] },
+    b: {
+      name: '작은 추 두 개로 갈라서(7 대신 4와 3)',
+      plan: (s) => {
+        const two = solveScaleTwo(s.puzzle);
+        return (two.length > 0 ? two : solveScale(s.puzzle)).map((id) => ({ t: 'put', id }));
+      },
+    },
+  },
+);
+
 const STEPS: NumberStep[] = [1, 2, 3, 4, 5];
 const sig = (acts: Any[]) =>
   acts
@@ -249,7 +336,7 @@ function playRound(c: Case, st: Strategy, seed: string, step: NumberStep) {
         queue = st.plan(s);
         plans.push(sig(queue));
       }
-      const next = queue.shift();
+      const next = queue.shift() ?? (c.fill && c.stage === 'slime' ? c.mod.solution(s)[0] : undefined);
       if (next) actions = [next];
     } else if (c.fill && c.mod.phases[s.phase]?.input && planned === s.core.index) {
       const next = c.mod.solution(s)[0];

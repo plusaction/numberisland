@@ -217,6 +217,7 @@ export const ko = {
       finale: '🔥 마지막 큰 한 방',
       bonus: '✨ 보너스 문제 성공',
       slimeNeat: '✨ 깔끔 합체',
+      otherWay: '다른 길도 찾았어!',
       secondPair: '🎣 짝 하나 더',
     } as Record<string, string>,
   },

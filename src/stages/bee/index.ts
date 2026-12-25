@@ -1,5 +1,6 @@
 import type { StageModule } from '../_shared/module';
 import { isFinale } from '../_shared/round';
+import { askedFirst } from '../_shared/ways';
 import {
   BEE_PHASES,
   BEE_PHASES_INITIAL,
@@ -24,6 +25,18 @@ export function beeGoal(s: BeeState): string {
   return `🐝 ${slots.join(' + ')} = ${rhs}`;
 }
 
+/** The set to help towards: one that keeps the flowers already visited, else the asked numbers. */
+function bestSet(s: BeeState): number[] {
+  const p = s.puzzle;
+  if (!p) return [];
+  const sets = askedFirst(
+    solveBee(p),
+    (id) => p.flowers.find((f) => f.id === id)?.value,
+    s.core.asked?.question,
+  );
+  return sets.find((set) => s.picked.every((id) => set.includes(id))) ?? sets[0] ?? [];
+}
+
 export const beeModule: StageModule<BeeState, BeeAction> = {
   id: 'bee',
   rules: { ...beeRules, init: (seed, level, opts) => initBee(seed, level, opts) },
@@ -46,10 +59,9 @@ export const beeModule: StageModule<BeeState, BeeAction> = {
     ...(s.puzzle ? { target: s.puzzle.target, pairOp: '+' as const } : {}),
     ...(s.puzzle?.need === 3 ? { pairWay: '★ + ★ + ★' } : {}),
   }),
-  glowTarget: (s) => (s.puzzle ? (solveBee(s.puzzle)[0]?.[0] ?? null) : null),
+  glowTarget: (s) => bestSet(s).find((id) => !s.picked.includes(id)) ?? null,
   solution: (s) => {
-    if (!s.puzzle) return [];
-    const set = solveBee(s.puzzle)[0] ?? [];
+    const set = bestSet(s);
     // first let go of any flower that is not in the set, then visit the rest of it
     const drop = s.picked.filter((id) => !set.includes(id)).map((id) => ({ t: 'tap' as const, id }));
     const add = set.filter((id) => !s.picked.includes(id)).map((id) => ({ t: 'tap' as const, id }));

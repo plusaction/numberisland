@@ -27,6 +27,7 @@ import {
   takeHint,
   withRng,
 } from '../_shared/round';
+import { isOtherWay, noteWay, secondWay } from '../_shared/ways';
 
 export const BOMB_SKILLS: readonly SkillId[] = [
   'ADD_NOCARRY',
@@ -82,8 +83,11 @@ export function needed(p: BombPuzzle): number {
   return 2;
 }
 
+const valuesOf = (p: BombPuzzle, ids: readonly number[]) =>
+  ids.map((id) => p.wires.find((w) => w.id === id)?.value ?? 0);
+
 export function selectionValue(p: BombPuzzle, ids: readonly number[]): number {
-  const vals = ids.map((id) => p.wires.find((w) => w.id === id)?.value ?? 0);
+  const vals = valuesOf(p, ids);
   if (p.mode === 'DIFF2') return Math.abs((vals[0] ?? 0) - (vals[1] ?? 0));
   return vals.reduce((a, b) => a + b, 0);
 }
@@ -172,8 +176,10 @@ export function preferBomb(q: Question): boolean {
   return q.form === 'EXPR' && q.operands.length === 2;
 }
 
-/** `easy` (hub "쉽게"): only one extra wire besides the right ones. */
-/** `cap`: largest wire value (easy steps with one-digit parts keep every wire one-digit). */
+/**
+ * `easy` (hub "쉽게"): only one extra wire besides the right ones, or the second right answer.
+ * `cap`: largest wire value (easy steps with one-digit parts keep every wire one-digit).
+ */
 export function puzzleFromQuestion(q: Question, rng: Rng, easy = false, cap = 0): BombPuzzle {
   const band = bandOf(q.level);
   const deco = (i: number) => ({ color: i % 6, pattern: Math.floor(i / 2) % 3 });
@@ -200,13 +206,18 @@ export function puzzleFromQuestion(q: Question, rng: Rng, easy = false, cap = 0)
   const correct = q.operands.slice();
   // correct parts may repeat (40 + 40): keep both wires; distractors unique
   const values: number[] = correct.slice();
-  const used = new Set(correct);
+  const max = Math.min(cap || levelSpec(q.level).max, Math.max(...correct) + 20);
+  // every other bomb has a second right answer on purpose, as hard as the asked one (V3.1 3.2)
+  const twin =
+    !(easy && correct.length > 2) && rng.chance(BALANCE.secondWayChance) ? secondWay(q, rng, max) : null;
+  if (twin) values.push(...twin.map((w) => w.value));
+  const used = new Set(values);
   // distractor wires: near the real parts (±1, ±10) and misconception-flavoured values
   const cands: number[] = [];
   for (const c of correct) for (const d of [1, -1, 10, -10, 2, -2, 100]) cands.push(c + d);
   for (const ch of q.choices) if (ch.value !== q.answer) cands.push(ch.value - (correct[1] ?? 0));
-  const max = Math.min(cap || levelSpec(q.level).max, Math.max(...correct) + 20);
-  const want = easy ? correct.length + 1 : Math.max(count, correct.length + 2);
+  // easy: one wire to spare, or just the two right answers (one pair of three, two of six: as likely by luck)
+  const want = easy ? correct.length + (twin ? 2 : 1) : Math.max(twin ? 5 : count, correct.length + 2);
   const push = (v: number) => {
     if (values.length < want && Number.isInteger(v) && v > 0 && v <= max && !used.has(v)) {
       used.add(v);
@@ -286,7 +297,13 @@ export function stepBomb(state: BombState, input: InputFrame<BombAction>): BombS
         if (selectionValid(p, cut)) {
           s = {
             ...s,
-            core: finaleBonus(recordAttempt(s.core, true, given)),
+            core: finaleBonus(
+              recordAttempt(
+                noteWay(s.core, p.mode !== 'PLACE' && isOtherWay(s.core, valuesOf(p, cut))),
+                true,
+                given,
+              ),
+            ),
             phase: 'defuse',
             phaseLeft: DEFUSE_TICKS,
           };

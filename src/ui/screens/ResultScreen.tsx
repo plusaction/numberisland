@@ -265,6 +265,15 @@ function ResultCard({
           {outcome.stamped && (
             <Prize id="stamped" tone="sky" at={at(4)} icon={<Icon e="🧭" />} label={ko.daily.stamped} />
           )}
+          {result.highlights.includes('otherWay') && (
+            <Prize
+              id="other-way"
+              tone="mint"
+              at={at(4)}
+              icon={<Icon e="🔀" />}
+              label={ko.result.highlights.otherWay ?? ''}
+            />
+          )}
           {best >= 3 && (
             <Prize
               id="best-streak"

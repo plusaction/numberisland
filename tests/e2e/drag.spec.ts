@@ -1,63 +1,15 @@
 import { expect, type Page, test } from '@playwright/test';
-import { collectErrors, startFresh, throughPlacement, url } from './helpers';
+import { collectErrors, url } from './helpers';
+import { type Hook, open, ready, spot } from './play';
 
 /** V3.1 Phase 2: toys that are dragged. Dropped in place they are played, anywhere else they go home. */
-interface Hook {
-  __stage: {
-    runtime: {
-      screenPos(id: number): { x: number; y: number } | null;
-      state: { phase: string; core: { index: number; puzzleWrong: number }; hooked: number | null };
-    };
-    info(): { acceptsInput: boolean; session?: string };
-    mod?: unknown;
-  };
-  __store: { getState(): Record<string, (...a: unknown[]) => void> & { profile: Record<string, unknown> } };
-}
-
-const spot = (page: Page, id: number) =>
-  page.evaluate((t) => {
-    const p = (globalThis as unknown as Hook).__stage.runtime.screenPos(t);
-    return p ? { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight } : { x: 0, y: 0 };
-  }, id);
 const state = (page: Page) =>
   page.evaluate(() => {
-    const s = (globalThis as unknown as Hook).__stage.runtime.state;
+    const s = (globalThis as unknown as Hook).__stage.runtime.state as Hook['__stage']['runtime']['state'] & {
+      hooked: number | null;
+    };
     return { phase: s.phase, index: s.core.index, wrong: s.core.puzzleWrong, hooked: s.hooked };
   });
-const ready = (page: Page) =>
-  page.waitForFunction(
-    () => {
-      const i = (globalThis as unknown as Hook).__stage?.info();
-      return i?.acceptsInput && i.session === 'playing';
-    },
-    null,
-    { timeout: 60_000 },
-  );
-
-async function open(page: Page, id: string, island: number, path: string) {
-  await startFresh(page, path);
-  await throughPlacement(page);
-  await page.evaluate(
-    ([s, isl]) => {
-      const st = (globalThis as unknown as Hook).__store.getState();
-      const p = structuredClone(st.profile) as {
-        settings: Record<string, unknown>;
-        tutorialSeen: Record<string, boolean>;
-      };
-      p.settings.allIslands = true;
-      p.tutorialSeen[s as string] = true;
-      st.setProfile?.(p);
-      st.go?.('hub');
-      st.sail?.(isl);
-      st.select?.(s);
-      st.go?.('intro');
-    },
-    [id, island] as const,
-  );
-  await page.getByTestId('go').click();
-  await ready(page);
-}
-
 async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: number }, shot?: string) {
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();

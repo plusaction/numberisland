@@ -1,5 +1,6 @@
 import type { StageModule } from '../_shared/module';
 import { isFinale } from '../_shared/round';
+import { askedFirst } from '../_shared/ways';
 import {
   BOMB_PHASES,
   BOMB_PHASES_INITIAL,
@@ -37,7 +38,11 @@ function goal(s: BombState): string {
 function nextCuts(s: BombState): number[] | null {
   const p = s.puzzle;
   if (!p) return [];
-  const sets = solveBomb(p);
+  const sets = askedFirst(
+    solveBomb(p),
+    (id) => p.wires.find((w) => w.id === id)?.value,
+    s.core.asked?.question,
+  );
   // place-value boards: cutting a wire replaces the one already cut in its group, so any right set works
   if (p.mode === 'PLACE') return (sets[0] ?? []).filter((id) => !s.cut.includes(id));
   const fit = sets.find((set) => s.cut.every((id) => set.includes(id)));
