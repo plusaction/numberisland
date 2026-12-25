@@ -115,7 +115,7 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
       root.add(m);
       parts.push(m);
     });
-    const tag = new NumberLabel(1, { size: 0.62, placeColors: true });
+    const tag = new NumberLabel(1, { size: 0.5, placeColors: true });
     root.add(tag);
     return { parts, tag, pop: new Spring(0, 200, 14), n: 0, at: new Vector3() };
   };

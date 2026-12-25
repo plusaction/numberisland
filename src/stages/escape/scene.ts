@@ -49,9 +49,10 @@ import {
 const SPOTS: readonly [number, number][] = [
   [-3.4, -1.1],
   [3.4, -1.3],
-  [-2.6, 1.5],
-  [2.5, 1.6],
-  [0.9, 2.3],
+  // the front row stands well inside the back one: its "?" used to cover the things behind (V3.1)
+  [-1.9, 1.5],
+  [2.0, 1.6],
+  [0, 2.3],
 ];
 /** Height of the "?" over a thing: right on top of it. */
 const BADGE_Y = 1.6;

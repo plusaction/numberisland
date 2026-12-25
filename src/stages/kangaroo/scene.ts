@@ -238,7 +238,9 @@ export function createKangarooScene(
     // only as many numbers as fit side by side, the round ones first: on a phone 8, 10 and 12 ran into one
     // (and 5650, 5700, 5750 too)
     const long = String(Math.round(hi)).length;
-    const room = W * (world.camera.aspect >= 0.8 ? 0.085 : long > 3 ? 0.31 : long > 2 ? 0.24 : 0.135);
+    const wide = world.camera.aspect >= 0.8;
+    const share = long > 3 ? [0.14, 0.31] : long > 2 ? [0.115, 0.24] : [0.085, 0.135];
+    const room = W * (share[wide ? 0 : 1] as number);
     const named = [xOf(p.start)];
     const values: number[] = [];
     for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) values.push(v);
