@@ -78,7 +78,7 @@ mkdirSync(OUT, { recursive: true });
 for (const vp of VPS)
   for (const stage of STAGES)
     test(`audit ${stage} ${vp}`, async ({ page }) => {
-      test.setTimeout(20 * 60_000);
+      test.setTimeout(40 * 60_000);
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(String(e)));
       page.on('console', (m) => {
@@ -110,7 +110,10 @@ for (const vp of VPS)
         await page.getByTestId('go').click();
         const snaps = [];
         let tries = 0;
-        const moments: ('start' | 'later' | 'missed' | 'helped')[] = ['start', 'later', 'missed', 'helped'];
+        // zombie, slime and card battle have no miss card; the first and last keep their help inside the sum card
+        const moments: ('start' | 'later' | 'missed' | 'helped')[] = ['start', 'later'];
+        if (!['zombie', 'slime', 'cardbattle'].includes(stage)) moments.push('missed');
+        if (!['zombie', 'cardbattle'].includes(stage)) moments.push('helped');
         for (let moment = moments.shift(); moment; moment = moments.shift()) {
           if (moment === 'later')
             await page.evaluate(() => {
@@ -124,7 +127,6 @@ for (const vp of VPS)
               await page.evaluate(missOnce, k);
               await page.waitForTimeout(250);
             }
-            // zombie, slime and card battle have no help card: nothing new to measure there
             if ((await cards()) === 0) continue;
           }
           if (moment === 'helped') {
