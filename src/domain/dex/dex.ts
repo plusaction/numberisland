@@ -126,7 +126,10 @@ export const dexNeeds = (stage: StageId): readonly number[] =>
 /** How many of a stage's guests are open. */
 export function dexOpenFor(p: Holder, stage: StageId): number {
   const plays = p.stageStats[stage]?.plays ?? 0;
-  return Math.max(p.kept.dex[stage] ?? 0, dexNeeds(stage).filter((need) => plays >= need).length);
+  const had = p.kept.dex[stage] ?? 0;
+  const egg = p.kept.eggs?.[stage];
+  const kept = egg !== undefined && plays >= egg ? had + 1 : had;
+  return Math.max(kept, dexNeeds(stage).filter((need) => plays >= need).length);
 }
 
 export const isDexOpen = (e: DexEntry, p: Holder): boolean => e.k < dexOpenFor(p, e.stage);
@@ -141,7 +144,9 @@ export const dexNewlyOpen = (before: Holder, after: Holder): DexEntry[] =>
 /** Rounds of its stage still to finish to meet this guest (0 = already met). */
 export function dexRoundsFor(e: DexEntry, p: Holder): number {
   if (isDexOpen(e, p)) return 0;
-  return Math.max(1, (dexNeeds(e.stage)[e.k] ?? 0) - (p.stageStats[e.stage]?.plays ?? 0));
+  const need = dexNeeds(e.stage)[e.k] ?? 0;
+  const egg = e.k === (p.kept.dex[e.stage] ?? 0) ? p.kept.eggs?.[e.stage] : undefined;
+  return Math.max(1, Math.min(need, egg ?? need) - (p.stageStats[e.stage]?.plays ?? 0));
 }
 
 /** The stage's next guest in its egg (V3 3.4): rounds left until it hatches and its cracks (0–2; the last round shows 2). */

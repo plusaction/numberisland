@@ -82,7 +82,7 @@ export const BALANCE = {
   /** Card battle: at most 5 duels (first to 3 wins), +1 coin for an exact PERFECT. */
   cards: { rounds: 5, perfectBonus: 1 },
   /** The last puzzle of a round is the "big one": same maths, extra coins for solving it. */
-  finaleBonus: 3,
+  finaleBonus: 2,
   /**
    * V2 5.3: one bonus puzzle at a fixed place in every long round (the 4th — never random, announced on screen):
    * solving it (any try) adds these coins. Rounds shorter than `minPuzzles` have none.

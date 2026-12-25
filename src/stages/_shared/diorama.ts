@@ -171,7 +171,7 @@ function floorOf(floor: DioramaFloor, ground: string): Object3D[] {
     sheet.position.y = -1.5;
     sheet.receiveShadow = true;
     // a ring of big soft puffs around the play top, rising out of the cloud sheet
-    const puffs = new InstancedMesh(ball(1, 14), toyMaterial('#ffffff', { finish: 'matte' }), CLOUD_PUFFS);
+    const puffs = new InstancedMesh(ball(1, 32), toyMaterial('#ffffff', { finish: 'matte' }), CLOUD_PUFFS);
     const m = new Matrix4();
     for (let i = 0; i < CLOUD_PUFFS; i++) {
       const a = (i / CLOUD_PUFFS) * Math.PI * 2 + (i % 3) * 0.07;

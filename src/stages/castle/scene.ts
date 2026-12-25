@@ -10,6 +10,7 @@ import { CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
 import { roundedBox } from '../../engine/geo/shapes';
 import { crab } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
+import { placeColor } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
@@ -74,7 +75,7 @@ function crateModel(color: string, inside: Group | Mesh, value: number) {
   g.add(box);
   inside.position.y = 0.55;
   g.add(inside);
-  const label = new NumberLabel(value, { size: 0.6, placeColors: true });
+  const label = new NumberLabel(value, { size: 0.6, tint: placeColor(value), placeColors: false });
   label.position.set(0, 0.3, 0.62);
   g.add(label);
   return { g, label };
@@ -125,7 +126,7 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
   wall.position.z = WALL_Z;
   root.add(wall);
   // the target on a banner on the wall
-  const banner = new Mesh(roundedBox(2.2, 1.1, 0.1, 0.12), toyMaterial(look.banner));
+  const banner = new Mesh(roundedBox(2.5, 1.5, 0.1, 0.14), toyMaterial(look.banner));
   // on the wall's right half, where no bar ever stands in front of it
   banner.position.set(2.6, 1.55, WALL_Z + 0.4);
   root.add(banner);
@@ -146,10 +147,10 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
   root.add(pad);
   const valueLabel = new NumberLabel(0, { size: 0.7, placeColors: true });
   // the tower's own number on a little sign at the pad's front, below the bars
-  valueLabel.position.set(-1.6, 0.75, BUILD_Z + 0.95);
+  valueLabel.position.set(-1.6, 0.42, BUILD_Z + 1.25);
   root.add(valueLabel);
-  const stick = new Mesh(new CylinderGeometry(0.05, 0.05, 0.6, 6), toyMaterial('#e8b884'));
-  stick.position.set(-1.6, 0.3, BUILD_Z + 0.85);
+  const stick = new Mesh(new CylinderGeometry(0.05, 0.05, 0.4, 6), toyMaterial('#e8b884'));
+  stick.position.set(-1.6, 0.2, BUILD_Z + 1.15);
   root.add(stick);
 
   const bars: Group[] = [];

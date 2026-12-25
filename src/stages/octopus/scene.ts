@@ -203,7 +203,7 @@ export function createOctopusScene(
     group.add(edge, plate, label, proxy);
     group.position.set((i - (PLATES - 1) / 2) * 2.05, 0.03, 0);
     panel.add(group);
-    return { group, label, show: 0.78 };
+    return { group, label, show: 0 };
   });
 
   // ── the ink cloud: six soft lilac puffs
@@ -324,14 +324,15 @@ export function createOctopusScene(
       layout(state, p, vdt);
 
       // plates rise while there is a little sum to answer
-      // (blank and a little lower while the pair is still being chosen)
+      // (away while the pair is still being chosen: empty plates looked more like buttons than the baskets, V3.1)
       const asking = state.phase === 'part' || state.phase === 'last' || state.phase === 'ink';
       plates.forEach((pl, i) => {
         const value = state.sum?.plates[i];
         if (value !== undefined && asking) pl.label.set(value);
         const live = asking && value !== undefined;
         pl.label.visible = live;
-        pl.show += ((live ? 1 : 0.78) - pl.show) * Math.min(1, vdt * 12);
+        pl.show += ((live ? 1 : 0) - pl.show) * Math.min(1, vdt * 12);
+        pl.group.visible = pl.show > 0.04;
         const tried = value !== undefined && state.tried.includes(value);
         const glow = glowId === PLATE_ID + i ? 1 + Math.abs(Math.sin(t * 4)) * 0.1 : 1;
         pl.group.scale.setScalar(pl.show * (tried ? 0.72 : 1) * (cursorId === PLATE_ID + i ? 1.1 : 1) * glow);

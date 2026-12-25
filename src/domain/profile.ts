@@ -71,6 +71,10 @@ export interface Kept {
   dex: Partial<Record<StageId, number>>;
   keyrings: number;
   decor: number;
+  /** Trophies when the save moved to V3.1: from there one more keyring every so many, on top of the kept ones. */
+  keyringsFrom?: number;
+  /** An egg already cracking then: it still hatches after as many rounds of its game as it was promised. */
+  eggs?: Partial<Record<StageId, number>>;
 }
 export const noneKept = (): Kept => ({ dex: {}, keyrings: 0, decor: 0 });
 

@@ -8,6 +8,7 @@
  * tries again (P2, no timer).
  */
 
+import type { TermSetting } from '../../domain/curriculum/curriculum';
 import { tagMistake } from '../../domain/edu/distractors';
 import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
@@ -26,7 +27,7 @@ import {
   takeHint,
   withRng,
 } from '../_shared/round';
-import { isOtherWay, noteWay, secondWay } from '../_shared/ways';
+import { isOtherWay, noteWay, secondWay, sumFitsTerm } from '../_shared/ways';
 
 export const BEE_SKILLS: readonly SkillId[] = ['ADD_NOCARRY', 'ADD_CARRY', 'COMPOSE_10', 'THREE_TERM'];
 
@@ -91,14 +92,23 @@ export function preferBee(q: Question): boolean {
  * Flowers for a sum: its parts plus decoys of the same sizes (a one-digit part gets one-digit decoys, a
  * two-digit part two-digit ones). The second way comes first; a decoy never adds one more.
  */
-export function flowersFromQuestion(q: Question, rng: Rng): BeePuzzle {
+export function flowersFromQuestion(q: Question, rng: Rng, term: TermSetting = '2-2'): BeePuzzle {
   const parts = [...q.operands];
   const need = parts.length;
   const target = q.result;
   const count = need === 3 ? 6 : 5;
-  const values = [...parts, ...(secondWay(q, rng, 99) ?? []).map((w) => w.value)];
-  const ways = (vals: readonly number[]) =>
-    solveBee({ target, need, flowers: vals.map((value, id) => ({ id, value })) }).length;
+  const sets = (vals: readonly number[]) =>
+    solveBee({ target, need, flowers: vals.map((value, id) => ({ id, value })) });
+  const ways = (vals: readonly number[]) => sets(vals).length;
+  const values = [...parts];
+  const second = [...parts, ...(secondWay(q, rng, 99, term) ?? []).map((w) => w.value)];
+  // the new numbers may meet the asked ones in a third set: that one keeps the term's rule too
+  const fits = (set: readonly number[]) =>
+    sumFitsTerm(
+      set.map((id) => second[id] as number),
+      term,
+    );
+  if (sets(second).slice(1).every(fits)) values.push(...second.slice(parts.length));
   const wanted = ways(values);
   for (let tries = 0; values.length < count && tries < 200; tries++) {
     const like = parts[rng.int(0, parts.length - 1)] as number;
@@ -114,7 +124,7 @@ function newPuzzle(s: BeeState): BeeState {
   let core = nextStageQuestion(s.core, BEE_SKILLS, preferBee);
   const q = core.asked?.question;
   if (!q) return { ...s, core };
-  const r = withRng(core, (rng) => flowersFromQuestion(q, rng));
+  const r = withRng(core, (rng) => flowersFromQuestion(q, rng, core.term));
   core = r.core;
   return { ...s, core, puzzle: r.value, phase: 'play', phaseLeft: 0, picked: [], lastWrong: null };
 }
@@ -145,7 +155,7 @@ export function stepBee(state: BeeState, input: InputFrame<BeeAction>): BeeState
       const core = sameKindQuestion(s.core, preferBee);
       const q = core.asked?.question;
       if (q) {
-        const r = withRng(core, (rng) => flowersFromQuestion(q, rng));
+        const r = withRng(core, (rng) => flowersFromQuestion(q, rng, core.term));
         s = { ...s, core: r.core, puzzle: r.value, picked: [], lastWrong: null };
       }
     }

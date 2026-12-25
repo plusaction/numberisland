@@ -11,7 +11,17 @@ describe('[P2] 경제 시뮬', () => {
       for (let i = 1; i < snaps.length; i++) {
         const [a, b] = [snaps[i - 1], snaps[i]];
         if (!a || !b) continue;
-        for (const k of ['coins', 'decor', 'toys', 'badges', 'maps', 'rank', 'friend'] as const)
+        for (const k of [
+          'coins',
+          'decor',
+          'toys',
+          'dex',
+          'keyrings',
+          'badges',
+          'maps',
+          'rank',
+          'friend',
+        ] as const)
           expect(b[k], `${k} day ${b.day}`).toBeGreaterThanOrEqual(a[k]);
       }
     }

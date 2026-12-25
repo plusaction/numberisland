@@ -5,7 +5,7 @@
  */
 
 import { BALANCE } from '../../domain/balance';
-import { levelSpec } from '../../domain/curriculum/curriculum';
+import { levelSpec, type TermSetting } from '../../domain/curriculum/curriculum';
 import { digitAt, digitCount } from '../../domain/edu/arith';
 import { tagMistake } from '../../domain/edu/distractors';
 import { generateQuestion } from '../../domain/edu/generate';
@@ -180,7 +180,13 @@ export function preferBomb(q: Question): boolean {
  * `easy` (hub "쉽게"): only one extra wire besides the right ones, or the second right answer.
  * `cap`: largest wire value (easy steps with one-digit parts keep every wire one-digit).
  */
-export function puzzleFromQuestion(q: Question, rng: Rng, easy = false, cap = 0): BombPuzzle {
+export function puzzleFromQuestion(
+  q: Question,
+  rng: Rng,
+  easy = false,
+  cap = 0,
+  term: TermSetting = '2-2',
+): BombPuzzle {
   const band = bandOf(q.level);
   const deco = (i: number) => ({ color: i % 6, pattern: Math.floor(i / 2) % 3 });
   if (q.skill === 'PLACE_VALUE') {
@@ -209,7 +215,9 @@ export function puzzleFromQuestion(q: Question, rng: Rng, easy = false, cap = 0)
   const max = Math.min(cap || levelSpec(q.level).max, Math.max(...correct) + 20);
   // every other bomb has a second right answer on purpose, as hard as the asked one (V3.1 3.2)
   const twin =
-    !(easy && correct.length > 2) && rng.chance(BALANCE.secondWayChance) ? secondWay(q, rng, max) : null;
+    !(easy && correct.length > 2) && rng.chance(BALANCE.secondWayChance)
+      ? secondWay(q, rng, max, term)
+      : null;
   if (twin) values.push(...twin.map((w) => w.value));
   const used = new Set(values);
   // distractor wires: near the real parts (±1, ±10) and misconception-flavoured values
@@ -240,7 +248,9 @@ function newPuzzle(s: BombState): BombState {
   );
   const q = core.asked?.question;
   if (!q) return { ...s, core };
-  const r = withRng(core, (rng) => puzzleFromQuestion(q, rng, core.shift === -1, easyCap(core.easyStep)));
+  const r = withRng(core, (rng) =>
+    puzzleFromQuestion(q, rng, core.shift === -1, easyCap(core.easyStep), core.term),
+  );
   core = r.core;
   return { ...s, core, puzzle: r.value, cut: [], phase: 'play', phaseLeft: 0, lastWrong: null };
 }
@@ -275,7 +285,7 @@ export function stepBomb(state: BombState, input: InputFrame<BombAction>): BombS
       const q = core.asked?.question;
       if (q) {
         const r = withRng(core, (rng) =>
-          puzzleFromQuestion(q, rng, core.shift === -1, easyCap(core.easyStep)),
+          puzzleFromQuestion(q, rng, core.shift === -1, easyCap(core.easyStep), core.term),
         );
         s = { ...s, core: r.core, puzzle: r.value, cut: [], lastWrong: null };
       }

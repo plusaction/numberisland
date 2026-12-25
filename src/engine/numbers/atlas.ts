@@ -27,6 +27,7 @@ export const GLYPHS = [
 export type Glyph = (typeof GLYPHS)[number];
 export const CELL_W = 128;
 export const CELL_H = 160;
+export const DIGIT_STRETCH = { x: 1.05, y: 1.24 } as const;
 export const NUMBER_FONT = '"Fredoka", "Pretendard Variable", system-ui, sans-serif';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -103,8 +104,15 @@ export function drawAtlas(ctx: Ctx, ink = '#3b3355') {
     const text = g === '-' ? '−' : g;
     // 16px keeps the counters of 0/6/8/9 open (22px filled them in)
     ctx.lineWidth = 16;
-    ctx.strokeText(text, cx, cy);
-    ctx.fillText(text, cx, cy);
+    // digits fill more of their plate (V3.1 art review: the painted digit was only half its cell): taller, hardly
+    // wider, so every row of plates keeps its width. Signs keep their shape
+    const digit = /[0-9]/.test(text);
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (digit) ctx.scale(DIGIT_STRETCH.x, DIGIT_STRETCH.y);
+    ctx.strokeText(text, 0, 0);
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
   });
 }
 

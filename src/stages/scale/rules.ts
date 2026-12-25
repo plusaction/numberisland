@@ -7,7 +7,9 @@
  */
 
 import { BALANCE } from '../../domain/balance';
+import { type TermSetting, termRank } from '../../domain/curriculum/curriculum';
 import { tagMistake } from '../../domain/edu/distractors';
+import { countCarries } from '../../domain/edu/hints';
 import { isCarrySkill } from '../../domain/edu/steps';
 import { carries } from '../../domain/edu/three';
 import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
@@ -28,7 +30,7 @@ import {
   takeHint,
   withRng,
 } from '../_shared/round';
-import { noteWay } from '../_shared/ways';
+import { noteWay, sumFitsTerm } from '../_shared/ways';
 
 export const SCALE_SKILLS: readonly SkillId[] = ['ADD_NOCARRY', 'ADD_CARRY', 'SUB_NOBORROW', 'SUB_BORROW'];
 
@@ -97,7 +99,7 @@ export function preferScale(q: Question): boolean {
  * (6 + 3 = 5 + □: "one less here, one more there") and keeps the size of the left numbers (one-digit stays
  * one-digit), so the child can reason by balancing as well as by working out the total.
  */
-export function puzzleFromQuestion(q: Question, rng: Rng): ScalePuzzle {
+export function puzzleFromQuestion(q: Question, rng: Rng, term: TermSetting = '2-2'): ScalePuzzle {
   const [a = 1, b = 1] = q.operands;
   const op = q.ops[0] === '-' ? '-' : '+';
   const L = op === '+' ? a + b : a - b;
@@ -115,17 +117,22 @@ export function puzzleFromQuestion(q: Question, rng: Rng): ScalePuzzle {
   c ??= Math.max(1, L - 1);
   const d = L - c;
   const values = [d];
-  const fits = (v: number) => v > 0 && v <= Math.max(cap, d + 2) && !values.includes(v);
-  // every other shelf: the missing weight also comes in two small ones (□ = 7, or 4 and 3), the second one-digit
-  const two = d >= 3 && rng.chance(BALANCE.secondWayChance);
-  const small = rng.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).find((k) => {
+  const fits = (v: number) =>
+    v > 0 && v <= Math.max(cap, d + 2) && !values.includes(v) && !values.includes(d - v);
+  // every other shelf: the missing weight also comes in two small ones (□ = 7, or 4 and 3), the second one-digit.
+  // c + 4 + 3 is a sum of three: it keeps the term's rule and carries no more often than the question
+  const known = c;
+  const pairs = rng.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).filter((k) => {
     const rest = d - k;
-    if (rest < 1 || rest === k) return false;
-    return (
-      isCarrySkill(q.skill) || (!carries(c as number, '+', rest) && !carries((c as number) + rest, '+', k))
-    );
+    if (rest < 1 || rest === k || !sumFitsTerm([known, rest, k], term)) return false;
+    return countCarries({ operands: [known, rest, k], ops: ['+', '+'] }) <= (isCarrySkill(q.skill) ? 1 : 0);
   });
-  if (two && small !== undefined) values.push(d - small, small);
+  // well below the missing weight if possible: a near miss (□ = 7, 6 put on) is a slip, not half of a pair
+  const small = pairs.find((k) => k >= 3 && d - k >= 3) ?? pairs[0];
+  // (grade 1 has fewer such pairs — two of the three must make ten: whenever there is one, it is offered)
+  const two =
+    small !== undefined && (termRank(term) < termRank('2-1') || rng.chance(BALANCE.secondWayChance));
+  if (two) values.push(d - small, small);
   const count = two || bandOf(q.level) !== 'A' ? 4 : 3;
   for (const v of rng.shuffle([d + 1, d - 1, d + 2, d - 2, d + 10, d - 10]))
     if (values.length < count && fits(v)) values.push(v);
@@ -141,7 +148,7 @@ function newPuzzle(s: ScaleState): ScaleState {
   let core = nextStageQuestion(s.core, SCALE_SKILLS, preferScale);
   const q = core.asked?.question;
   if (!q) return { ...s, core };
-  const r = withRng(core, (rng) => puzzleFromQuestion(q, rng));
+  const r = withRng(core, (rng) => puzzleFromQuestion(q, rng, core.term));
   core = r.core;
   return { ...s, core, puzzle: r.value, phase: 'play', phaseLeft: 0, on: [], lastWrong: null };
 }
@@ -170,7 +177,7 @@ export function stepScale(state: ScaleState, input: InputFrame<ScaleAction>): Sc
       const core = sameKindQuestion(s.core, preferScale);
       const q = core.asked?.question;
       if (q) {
-        const r = withRng(core, (rng) => puzzleFromQuestion(q, rng));
+        const r = withRng(core, (rng) => puzzleFromQuestion(q, rng, core.term));
         s = { ...s, core: r.core, puzzle: r.value, on: [], lastWrong: null };
       }
     }

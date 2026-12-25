@@ -12,12 +12,18 @@ import {
 
 describe('[D64] 시소 저울', () => {
   it('exactly one weight balances, the known weight is a different split, sizes keep the step', () => {
-    let both = 0;
-    let total = 0;
-    for (const step of [1, 2, 3] as const)
+    for (const [term, step, least] of [
+      ['1-2', 1, 0.3],
+      // two-digit sums of three start in grade 2 (V3.1 curriculum review)
+      ['1-2', 2, 0],
+      ['1-2', 3, 0],
+      ['2-1', 1, 0.2],
+      ['2-1', 2, 0.3],
+      ['2-1', 3, 0.3],
+    ] as const) {
+      let both = 0;
       for (let seed = 0; seed < 60; seed++) {
-        total++;
-        const s = initScale(`s-${step}-${seed}`, 'A1', { step });
+        const s = initScale(`s-${step}-${seed}`, 'A1', { step, term });
         const p = s.puzzle;
         if (!p) throw new Error('no puzzle');
         expect(solveScale(p)).toHaveLength(1);
@@ -33,7 +39,8 @@ describe('[D64] 시소 저울', () => {
         expect(new Set(vals).size).toBe(vals.length);
         if (step === 1) for (const v of [p.c, ...vals]) expect(v).toBeLessThanOrEqual(11);
       }
-    expect(both / total).toBeGreaterThanOrEqual(0.3);
+      expect(both / 60, `${term} ${step}`).toBeGreaterThanOrEqual(least);
+    }
   });
 
   it('the sentence never says "=" for unequal sides; a wrong weight comes back off (P2)', () => {
@@ -57,7 +64,7 @@ describe('[D64] 시소 저울', () => {
   it('[V3.1 3.4] two small weights do it as well: the first stays, comes off for free, the second levels', () => {
     let s = initScale('two-0', 'A1', { step: 2 });
     for (let i = 1; solveScaleTwo(s.puzzle as never).length === 0; i++)
-      s = initScale(`two-${i}`, 'A1', { step: 2 });
+      s = initScale(`two-${i}`, 'A1', { step: 2, term: '2-1' }); // grade 1 adds three one-digit numbers only
     const [a = 0, b = 0] = solveScaleTwo(s.puzzle as never);
     const put = (id: number) => {
       s = stepScale(s, { tick: 1, actions: [{ t: 'put', id }] });

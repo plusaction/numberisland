@@ -33,9 +33,20 @@ type Holder = Pick<Profile, 'trophies' | 'kept'>;
 /** Trophies needed for the k-th keyring (0-based): the first one soon, then one every so many. */
 export const trophiesForKeyring = (k: number): number => BALANCE.keyrings.first + k * BALANCE.keyrings.every;
 
+/**
+ * The same for this child: one who had more keyrings before V3.1 than the trophies give now goes on from there,
+ * one every so many, instead of waiting weeks for the count to catch up.
+ */
+function markFor(k: number, p: Holder): number {
+  const { keyrings: had, keyringsFrom: from } = p.kept;
+  if (k < had) return 0;
+  const mark = trophiesForKeyring(k);
+  return had > 0 && from !== undefined ? Math.min(mark, from + (k - had + 1) * BALANCE.keyrings.every) : mark;
+}
+
 /** The keyrings owned: by the trophies won, or kept from before V3.1. */
 export const keyringsOpen = (p: Holder): readonly Keyring[] =>
-  KEYRINGS.filter((_, k) => k < p.kept.keyrings || p.trophies.total >= trophiesForKeyring(k));
+  KEYRINGS.filter((_, k) => p.trophies.total >= markFor(k, p));
 
 /** The ones that opened between two states of a profile. */
 export const keyringsNewlyOpen = (before: Holder, after: Holder): readonly Keyring[] => {
@@ -47,7 +58,13 @@ export const keyringsNewlyOpen = (before: Holder, after: Holder): readonly Keyri
 export const trophiesToKeyring = (id: string, p: Holder): number =>
   keyringsOpen(p).some((r) => r.id === id)
     ? 0
-    : Math.max(0, trophiesForKeyring(KEYRINGS.findIndex((r) => r.id === id)) - p.trophies.total);
+    : Math.max(
+        0,
+        markFor(
+          KEYRINGS.findIndex((r) => r.id === id),
+          p,
+        ) - p.trophies.total,
+      );
 
 /** What really hangs on the bag: owned, known, no doubles, at most six (a saved file may hold anything). */
 export function keyringsWorn(on: readonly string[], p: Holder): readonly Keyring[] {

@@ -1,9 +1,11 @@
 /**
  * Two tabs of the game on one device (V3.1 5.1): each keeps the profile in memory, so the tab opened first would
  * write its old one over what was won in the other. Every save is told to the other tabs, and a tab that comes
- * back to the front looks at the saved profile again: whichever is newer is taken over before anything is changed.
+ * back to the front looks at the saved profile again and takes it over. When both have won something at the same
+ * time, the write itself merges the two (`putProfile` with its base): nothing either tab has earned is lost (P2).
  * BroadcastChannel stays inside this browser (P1).
  */
+import { mergeProfiles, same } from '../../domain/merge';
 import type { Profile } from '../../domain/profile';
 import type { createSaver, Store } from './store';
 
@@ -19,10 +21,13 @@ export function keepTabsTogether(opts: {
   const look = async () => {
     const id = opts.current()?.id;
     if (!id) return;
+    // something of our own waits to be written: writing it merges in what the other tab has saved
+    if (opts.saver.pending) return opts.saver.flush();
     const saved = await opts.db.getProfile(id);
-    // something of our own waits to be written: it goes out in a moment and the other tab takes it over
-    if (!saved || opts.saver.pending || opts.current()?.id !== id) return;
-    if (JSON.stringify(saved) !== JSON.stringify(opts.current())) opts.adopt(saved);
+    if (opts.saver.pending) return opts.saver.flush();
+    if (!saved || opts.current()?.id !== id) return;
+    opts.saver.saw(saved);
+    if (!same(saved, opts.current())) opts.adopt(saved);
   };
   if (channel)
     channel.onmessage = (e: MessageEvent<{ id: string }>) => {
@@ -33,8 +38,12 @@ export function keepTabsTogether(opts: {
   };
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onShow);
   return {
-    /** Our profile is on the disk now. */
-    saved: (p: Profile) => channel?.postMessage({ id: p.id }),
+    /** Our profile is on the disk now, maybe with another tab's finds in it: those are ours too from here on. */
+    saved(sent: Profile, onDisk: Profile) {
+      const now = opts.current();
+      if (now?.id === onDisk.id && !same(sent, onDisk)) opts.adopt(mergeProfiles(sent, now, onDisk));
+      channel?.postMessage({ id: onDisk.id });
+    },
     look,
     dispose() {
       channel?.close();

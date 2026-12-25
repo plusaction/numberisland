@@ -65,9 +65,10 @@ export const TARGETS: Record<
   7 | 30 | 60,
   Partial<Record<keyof DaySnapshot | 'collected', [number, number]>>
 > = {
-  // SPEC §12.1, for 15 minutes a day (V3.1 4.1: dex and keyrings are measured too, and the ranges are the
-  // spec's own; the dex range is a little wider, because every game of the first island has a friend at once)
-  7: { decor: [5, 8], coinsPerDay: [120, 190], dex: [8, 13], keyrings: [3, 5], friend: [1, 2] },
+  // SPEC §12.1, for 15 minutes a day (V3.1 4.1: dex and keyrings are measured too). Gems a day are the spec's own
+  // 120–180, over several children (`weekGems`: one child's week swings by ± 10). The dex range is wider than the
+  // spec's 8–10, because every game of the first island has a friend at once
+  7: { decor: [5, 8], coinsPerDay: [120, 180], dex: [8, 13], keyrings: [3, 5], friend: [1, 2] },
   // a month: about 60 % of the friends
   30: { dex: [36, 50], keyrings: [12, 28], decor: [11, 16], rank: [8, 11], collected: [0.5, 0.85] },
   // two months: still something ahead
@@ -186,6 +187,13 @@ export function collected(d: DaySnapshot): number {
   return parts.reduce((a, b) => a + b, 0) / parts.length;
 }
 
+/** Gems a day in the first week, over several simulated children. */
+export const weekGems = (accuracy: number): number => {
+  const seeds = ['sim', 'b', 'c', 'd', 'e', 'f'];
+  const day = (seed: string) => simulate(7, accuracy, seed).reduce((n, d) => n + d.coinsPerDay, 0) / 7;
+  return seeds.reduce((n, seed) => n + day(seed), 0) / seeds.length;
+};
+
 export interface Check {
   accuracy: number;
   day: 7 | 30 | 60;
@@ -202,9 +210,9 @@ export function checkTargets(runs: Record<number, DaySnapshot[]>): Check[] {
       const d = snaps[day - 1];
       if (!d) continue;
       const t = TARGETS[day];
-      const avg7 = day === 7 ? snaps.slice(0, 7).reduce((n, x) => n + x.coinsPerDay, 0) / 7 : d.coinsPerDay;
+      const gems = day === 7 ? weekGems(Number(acc)) : d.coinsPerDay;
       for (const [k, range] of Object.entries(t) as [keyof DaySnapshot | 'collected', [number, number]][]) {
-        const value = k === 'collected' ? collected(d) : k === 'coinsPerDay' ? avg7 : (d[k] as number);
+        const value = k === 'collected' ? collected(d) : k === 'coinsPerDay' ? gems : (d[k] as number);
         out.push({
           accuracy: Number(acc),
           day,

@@ -115,7 +115,13 @@ export const ProfileSchema = v.object({
     }),
   ),
   festivals: v.object({ 1: festival, 2: festival, 3: festival, 4: festival }),
-  kept: v.object({ dex: v.record(stageId, kept3), keyrings: nonNeg, decor: nonNeg }),
+  kept: v.object({
+    dex: v.record(stageId, kept3),
+    keyrings: nonNeg,
+    decor: nonNeg,
+    keyringsFrom: v.optional(nonNeg),
+    eggs: v.optional(v.record(stageId, nonNeg)),
+  }),
   version: v.literal(PROFILE_VERSION),
 });
 
@@ -197,17 +203,22 @@ function keptFromOldMarks(p: Raw): Raw {
   const old = BALANCE.beforeV17;
   const num = (x: unknown) => (typeof x === 'number' && x > 0 ? x : 0);
   const dex: Record<string, number> = {};
+  const eggs: Record<string, number> = {};
   const stats = (p.stageStats as Record<string, Raw | undefined> | undefined) ?? {};
   for (const s of STAGE_IDS) {
     const plays = num(stats[s]?.plays);
     const open = old.dexPlays.filter((n) => plays >= n).length;
     if (open > 0) dex[s] = open;
+    // the next egg was already cracking: its promise stands
+    const next = old.dexPlays[open];
+    if (open > 0 && next !== undefined) eggs[s] = next;
   }
   const badges = Array.isArray(p.badges) ? p.badges.length : 0;
   const one = old.keyringsOneEach;
   const keyrings = Math.min(KEYRINGS.length, badges <= one ? badges : one + Math.floor((badges - one) / 2));
   const coins = num((p.economy as Raw | undefined)?.coins);
-  return { dex, keyrings, decor: old.decorAt.filter((n) => coins >= n).length };
+  const keyringsFrom = num((p.trophies as Raw | undefined)?.total);
+  return { dex, eggs, keyrings, keyringsFrom, decor: old.decorAt.filter((n) => coins >= n).length };
 }
 
 /** Add a record entry for every stage that has none (keeps every existing entry as it is). */

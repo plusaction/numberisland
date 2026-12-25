@@ -15,9 +15,10 @@ import {
 } from 'three/webgpu';
 import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
 import { bakeParts } from '../../engine/geo/merge';
-import { ball, roundedBox } from '../../engine/geo/shapes';
+import { ball, roundedBox, softTriangle } from '../../engine/geo/shapes';
 import { octopus, reefFish, scallop, submarine } from '../../engine/life/sea';
 import { NumberLabel } from '../../engine/numbers/number-label';
+import { placeColor } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
@@ -223,14 +224,14 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
       o.castShadow = true;
     });
     wheel.add(bakeParts(parts));
-    const label = new NumberLabel(unit, { size: 0.62, placeColors: true });
+    const label = new NumberLabel(unit, { size: 0.62, tint: placeColor(unit), placeColors: false });
     label.centreOn(0, 0, 0, 0.42);
     const stand = new Mesh(roundedBox(0.5, 0.9, 0.24, 0.08), toyMaterial(look.pole));
     stand.position.set(0, -0.5, -0.24);
     stand.castShadow = true;
     // up at the left, down at the right: which way a turn (or a click on that side) takes the boat
     const ways = [-1, 1].map((dir) => {
-      const arrow = new Mesh(new ConeGeometry(0.27, 0.46, 3), toyMaterial(dir > 0 ? '#ff8f7a' : '#6fc4f0'));
+      const arrow = new Mesh(softTriangle(0.3, 0.16), toyMaterial(dir > 0 ? '#ff8f7a' : '#6fc4f0'));
       arrow.position.set(dir * 1.27, 0, 0);
       if (dir > 0) arrow.rotation.z = Math.PI;
       // half the wheel each, rim and all, out to the arrow
@@ -304,6 +305,7 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
       fitView();
       if (p !== puzzleRef) {
         puzzleRef = p;
+        hand.cancel(); // solved by key while the mouse still held it: letting go now must not count
         marks.forEach((m, i) => {
           m.set((p.floor / 2) * i);
         });

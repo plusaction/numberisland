@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { dexOpen } from '../../src/domain/dex/dex';
-import { keyringsOpen } from '../../src/domain/keyrings';
+import { BALANCE } from '../../src/domain/balance';
+import { DEX_PER_STAGE, dexOpen, dexOpenFor, eggOf } from '../../src/domain/dex/dex';
+import { KEYRINGS, keyringsOpen, trophiesToKeyring } from '../../src/domain/keyrings';
 import { decorOpen } from '../../src/domain/meta';
 import { parseProfile } from '../../src/infra/storage/schema';
 
@@ -48,5 +49,25 @@ describe('[V3.1 4.4] v2.0·v3.0에서 만든 저장', () => {
           stars: st.stars,
           plays: st.plays,
         });
+    });
+  for (const s of saves)
+    it(`v${s.version}, ${s.day}일째: 다음 키링과 알이 멀어지지 않음`, () => {
+      const { profile: p } = parseProfile(structuredClone(s.profile));
+      const next = KEYRINGS[keyringsOpen(p).length];
+      if (next) expect(trophiesToKeyring(next.id, p)).toBeLessThanOrEqual(BALANCE.keyrings.every);
+      for (const [stage, st] of Object.entries(p.stageStats)) {
+        const id = stage as keyof typeof p.stageStats;
+        const old = BALANCE.beforeV17.dexPlays.find((n) => n > st.plays);
+        const egg = eggOf(p, id);
+        if (!egg || !old || st.plays === 0) continue;
+        expect(egg.left, `${stage} after ${st.plays}`).toBeLessThanOrEqual(old - st.plays);
+        // and when those rounds are played, it really hatches: one guest, never more than there are
+        const then = {
+          ...p,
+          stageStats: { ...p.stageStats, [stage]: { ...st, plays: st.plays + egg.left } },
+        };
+        expect(dexOpenFor(then, id)).toBeGreaterThan(dexOpenFor(p, id));
+        expect(dexOpenFor(then, id)).toBeLessThanOrEqual(DEX_PER_STAGE);
+      }
     });
 });

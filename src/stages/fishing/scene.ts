@@ -321,16 +321,12 @@ export function createFishingScene(
     const p = state.puzzle;
     const f = p?.fish.find((x) => x.id === id);
     if (!p || !f) return out.set(0, 0, 0);
-    // fish share a ring per lane, evenly spaced, same speed and direction ⇒ they never overlap
-    const ringIdx = f.lane % 2;
-    const onRing = p.fish.filter((x) => x.lane % 2 === ringIdx);
-    const k = onRing.findIndex((x) => x.id === id);
-    const ring = ringIdx === 0 ? 2.0 : 3.7;
-    const dir = ringIdx === 0 ? 1 : -1;
-    const a =
-      (k / Math.max(1, onRing.length)) * Math.PI * 2 +
-      (ctx.reducedMotion ? 0 : time * 0.18 * dir) +
-      ringIdx * 0.4;
+    // one slow round dance (V3.1): every fish has its own share of the circle, neighbours take turns near and far,
+    // so no fish and no number ever comes in front of another one
+    const k = p.fish.indexOf(f);
+    const ring = k % 2 ? 2.0 : 3.7;
+    const drift = ctx.reducedMotion ? 0 : time * 0.18 + Math.sin(time * 0.6 + f.phase * 9) * 0.07;
+    const a = (k / p.fish.length) * Math.PI * 2 + drift + 0.4;
     const z = Math.sin(a) * ring * 0.78;
     const side = Math.cos(a) * Math.min(ring, reach(z));
     return out.set(side, 0.3 + Math.sin(time * 2 + f.phase) * 0.04, z);

@@ -43,6 +43,31 @@ export const disc = (radius: number, height: number, segments = 48) =>
     `disc|${radius}|${height}|${segments}`,
     () => new CylinderGeometry(radius, radius * 1.04, height, segments),
   );
+/** A triangle pointing up (+y) with soft corners and edges: the way-arrows of keys and wheels (no sharp points). */
+export const softTriangle = (size: number, depth: number) =>
+  cached(`tri|${size}|${depth}`, () => {
+    const r = size * 0.28;
+    const at = [0, 1, 2].map((i) => {
+      const a = Math.PI / 2 + (i * Math.PI * 2) / 3;
+      return [Math.cos(a) * (size - r), Math.sin(a) * (size - r)] as const;
+    });
+    const s = new Shape();
+    // three round corners, joined by the straight sides
+    at.forEach(([x, y], i) => {
+      const a = Math.PI / 2 + (i * Math.PI * 2) / 3;
+      s.absarc(x, y, r, a - Math.PI / 3, a + Math.PI / 3, false);
+    });
+    const bevel = Math.min(depth * 0.35, r * 0.5);
+    const g = new ExtrudeGeometry(s, {
+      depth: depth - bevel * 2,
+      bevelEnabled: true,
+      bevelSize: bevel,
+      bevelThickness: bevel,
+      bevelSegments: 4,
+      curveSegments: 8,
+    });
+    return g.translate(0, 0, -(depth - bevel * 2) / 2);
+  });
 export const ring = (radius: number, tube: number) =>
   cached(`ring|${radius}|${tube}`, () => new TorusGeometry(radius, tube, 12, 48));
 

@@ -18,7 +18,7 @@ export async function bootApp(): Promise<App> {
   const db = await openStore();
   store.getState().setStorageWarning(!db.persistent);
   // short debounce: a child may close the tab right after an action (pagehide flushes are not guaranteed)
-  const saver = createSaver(db, 200, undefined, (p) => tabs.saved(p));
+  const saver = createSaver(db, 200, undefined, (sent, onDisk) => tabs.saved(sent, onDisk));
   let adopting = false;
   const tabs = keepTabsTogether({
     db,
@@ -31,6 +31,7 @@ export async function bootApp(): Promise<App> {
     },
   });
   const profiles = await db.listProfiles();
+  for (const p of profiles) saver.saw(p);
   const lastId = await db.getMeta<string>('lastProfile');
   const found = profiles.find((p) => p.id === lastId) ?? profiles[0];
   const profile = found && fitProfileToTerm(found);

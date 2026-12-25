@@ -198,7 +198,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const carriedDisc = new Mesh(new CylinderGeometry(0.42, 0.42, 0.14, 26), toyMaterial('#ffd84d'));
   carriedDisc.rotation.x = 0.5;
   carriedDisc.castShadow = true;
-  const carriedLabel = new NumberLabel(10, { size: 0.5, placeColors: true });
+  const carriedLabel = new NumberLabel(10, { size: 0.5, tint: placeColor(10), placeColors: false });
   carriedLabel.centreOn(0, 0, 0, 0.45);
   carried.add(carriedDisc, carriedLabel);
   carried.visible = false;
@@ -256,7 +256,11 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
         g.add(d);
         discs.push(d);
       }
-      const label = new NumberLabel(coin, { size: n > 2 ? 0.46 : 0.58, placeColors: true });
+      const label = new NumberLabel(coin, {
+        size: n > 2 ? 0.46 : 0.58,
+        tint: placeColor(coin),
+        placeColors: false,
+      });
       label.position.set(tagAt, -0.68, 0.56); // on the counter's front: the coins stay in sight, to be picked up
       g.add(label);
       return { coin, group: g, discs, label };
@@ -363,6 +367,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       const p = state.puzzle;
       if (p !== puzzleRef) {
         puzzleRef = p;
+        hand.cancel(); // solved by key while the mouse still held it: letting go now must not count
         if (p) build(p);
       }
       if (!p) return;
@@ -395,6 +400,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       carried.visible = held !== undefined;
       if (held) {
         carriedDisc.material = toyMaterial(COIN_COLOR[held.coin] ?? '#ffd84d', { rimStrength: 0.35 });
+        carriedLabel.setTint(placeColor(held.coin));
         carriedLabel.set(held.coin);
         root.worldToLocal(carried.position.copy(hand.at));
         // a little towards the child, clear of the counter

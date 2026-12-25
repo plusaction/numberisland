@@ -11,7 +11,7 @@
  */
 import { ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three/webgpu';
 import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
-import { ball, roundedBox } from '../../engine/geo/shapes';
+import { ball, roundedBox, softTriangle } from '../../engine/geo/shapes';
 import { kangaroo } from '../../engine/life/kangaroo';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { placeColor } from '../../engine/palette';
@@ -151,10 +151,10 @@ export function createKangarooScene(
   aimDots.frustumCulled = false;
   aimDots.visible = false;
   root.add(aimDots);
-  const aimLabel = new NumberLabel('+1', { size: 0.62, placeColors: true });
+  const aimLabel = new NumberLabel('+1', { size: 0.62, placeColors: false });
   aimLabel.visible = false;
   root.add(aimLabel);
-  const hopLabel = new NumberLabel('+1', { size: 0.3, placeColors: true });
+  const hopLabel = new NumberLabel('+1', { size: 0.3, placeColors: false });
   hopLabel.visible = false;
   root.add(hopLabel);
 
@@ -302,8 +302,8 @@ export function createKangarooScene(
       const body = new Mesh(roundedBox(0.9, 0.2, 0.62, 0.1), toyMaterial(color));
       body.position.y = 0.1;
       body.castShadow = true;
-      const nose = new Mesh(new ConeGeometry(0.14, 0.22, 3), toyMaterial(color));
-      nose.rotation.set(0, 0, fwd ? -Math.PI / 2 : Math.PI / 2);
+      const nose = new Mesh(softTriangle(0.17, 0.16), toyMaterial(color));
+      nose.rotation.set(-Math.PI / 2, 0, fwd ? -Math.PI / 2 : Math.PI / 2);
       nose.position.set(fwd ? 0.55 : -0.55, 0.12, 0);
       g.add(body, nose);
       const label = new NumberLabel(`${fwd ? '+' : '-'}${Math.abs(k.step)}`, {
@@ -380,6 +380,7 @@ export function createKangarooScene(
       const p = state.puzzle;
       if (p !== puzzleRef) {
         puzzleRef = p;
+        hand.cancel(); // solved by key while the mouse still held it: letting go now must not count
         if (p) build(p, state);
       }
       if (!p) return;
@@ -407,6 +408,7 @@ export function createKangarooScene(
         const id = hopKeys(p).find((k) => k.step === state.spot - prev.spot)?.id;
         const kv = id !== undefined ? keyViews.get(id) : undefined;
         if (kv) kv.pulse = 1;
+        hopLabel.setTint(placeColor(size)); // the colour of its key
         hopLabel.set(`${state.spot > prev.spot ? '+' : '-'}${size}`);
         hopLabel.visible = true;
         hopLabel.position.set((clampX(hopFrom) + clampX(hopTo)) / 2, 1.25 + hopH * 0.5, LINE_Z); // over the tick numbers
@@ -463,6 +465,7 @@ export function createKangarooScene(
         }
         aimDots.instanceMatrix.needsUpdate = true;
         aimDots.material = toyMaterial(SIZE_COLOR[Math.abs(key.step)] ?? '#ffffff', { rimStrength: 0.6 });
+        aimLabel.setTint(placeColor(key.step));
         aimLabel.set(`${key.step > 0 ? '+' : '-'}${Math.abs(key.step)}`);
         // over its head, on the side it will hop to
         aimLabel.position.set(shownX + Math.sign(key.step) * 1.2, 2.45, LINE_Z + 0.2);

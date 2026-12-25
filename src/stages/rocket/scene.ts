@@ -102,7 +102,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
   dressRocket(env.map, root, env.life);
 
   // the tower and its height scale
-  const tower = new Mesh(roundedBox(0.95, TOP + 0.4, 0.95, 0.14), toyMaterial(look.tower));
+  const tower = new Mesh(roundedBox(0.95, TOP + 0.4, 0.95, 0.34), toyMaterial(look.tower));
   tower.position.set(TOWER_X, (TOP + 0.4) / 2, 0);
   tower.castShadow = true;
   const ruler = new Mesh(roundedBox(0.16, TOP - BOTTOM + 0.3, 0.16, 0.05), toyMaterial('#fffaf0'));
@@ -263,6 +263,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
       const p = state.puzzle;
       if (p !== puzzleRef) {
         puzzleRef = p;
+        hand.cancel(); // solved by key while the mouse still held it: letting go now must not count
         if (p) build(p);
         lastMark = -1;
       }

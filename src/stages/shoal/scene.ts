@@ -119,7 +119,7 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
     root.add(tag);
     return { parts, tag, pop: new Spring(0, 200, 14), n: 0, at: new Vector3() };
   };
-  const red = school('#ff6b63', '#fff6e6');
+  const red = school('#ff6b63', '#ffd98a');
   const blue = school('#4f9dff', '#4f9dff');
   const dim = [new Vector3(1, 1, 1), new Vector3(0.72, 0.62, 1.12)];
 
@@ -326,7 +326,7 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
         m.instanceMatrix.needsUpdate = true;
       });
 
-      // the number of each shoal floats over it while the story is told
+      // the number of each shoal stands before it while the story is told
       const still = trip === 0 && !state.found; // later the sentence has them, and the gates carry numbers
       const tags = [
         { q: red, x: leaving ? 0 : -apart, on: enter > 0.8 },
@@ -337,7 +337,8 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
         const k = q.pop.update(vdt);
         q.tag.visible = k > 0.05;
         q.tag.scale.setScalar(Math.max(0.01, k));
-        q.tag.position.set(x, leaving && q === red ? 1.62 : 1.42, leaving && q === red ? 0.35 : 0.9);
+        // in front of its fish, on the open sand: over them it leaned on a gate's post and read as the gate's (V3.1)
+        q.tag.position.set(x, 0.42, few ? 3.45 : 3.3);
       }
 
       const open = state.phase === 'pick' || state.phase === 'last';
