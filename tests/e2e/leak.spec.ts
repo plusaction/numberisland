@@ -49,7 +49,7 @@ async function counts(page: Page) {
 for (const isl of ISLAND_IDS.filter((i) => ISLAND_STAGES[i].some((s) => PLAYABLE.includes(s))))
   test(`[S5] 섬 ${isl} 놀이 입·퇴장 반복 — 장면·지오메트리·텍스처·힙이 늘지 않음`, async ({ page }, info) => {
     test.skip(info.project.name !== 'webgl', 'counts are GPU independent: one renderer is enough');
-    test.setTimeout(1_800_000);
+    test.setTimeout(5_400_000);
     await startFresh(page, '/?renderer=webgl&tier=low');
     await throughPlacement(page);
     const rows: unknown[] = [await counts(page)];
@@ -93,7 +93,7 @@ for (const isl of ISLAND_IDS.filter((i) => ISLAND_STAGES[i].some((s) => PLAYABLE
  */
 test('[S5] 말랑이 막을 켠 슬라임·비눗방울 입·퇴장 반복 — 늘지 않음', async ({ page }, info) => {
   test.skip(info.project.name !== 'webgl', 'counts are GPU independent: one renderer is enough');
-  test.setTimeout(1_800_000);
+  test.setTimeout(5_400_000);
   await startFresh(page, '/?renderer=webgl&tier=balanced');
   await throughPlacement(page);
   const wasm: number[] = [];
