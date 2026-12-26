@@ -97,6 +97,8 @@ export interface PlayThings {
   after(dt: number): void;
   /** How many toys are reacting (tests, debug). */
   readonly busy: number;
+  /** How many times a toy has answered so far (tests: a slow machine can miss a short hop). */
+  readonly touched: number;
 }
 
 export function playThings(opts: PlayThingsOptions): PlayThings {
@@ -105,6 +107,7 @@ export function playThings(opts: PlayThingsOptions): PlayThings {
   const pokes: Poke[] = [];
   const turns = new WeakMap<Object3D, number>();
   let last: Object3D | null = null;
+  let touched = 0;
 
   const start = (toy: Toy) => {
     if (pokes.some((p) => p.o === toy.o)) return; // still hopping: let it land first
@@ -125,12 +128,16 @@ export function playThings(opts: PlayThingsOptions): PlayThings {
       on: false,
     });
     last = toy.o;
+    touched++;
     opts.onPoke(toy.o, toy.at.center, toy.at.radius);
   };
 
   return {
     get busy() {
       return pokes.length;
+    },
+    get touched() {
+      return touched;
     },
     poke(x, y) {
       ray.setFromCamera(ndc.set(x, y), opts.camera);

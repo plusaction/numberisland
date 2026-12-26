@@ -204,7 +204,7 @@ export function cloudFloorMaterial(): MeshStandardNodeMaterial {
     const body = mix(
       vec3(0.33, 0.62, 0.96),
       vec3(0.95, 0.97, 1),
-      banks.mul(0.85).add(far.mul(0.25)).clamp(0, 1),
+      banks.mul(0.6).add(far.mul(0.3)).clamp(0, 1),
     );
     m.colorNode = body;
     m.emissiveNode = body.mul(0.1);
