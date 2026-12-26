@@ -79,6 +79,10 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       world.particles.emit('sparkle', { x: at.x, y: at.y + r * 0.8, z: at.z }, 10);
       smileAll(o);
     },
+    onEmpty(at) {
+      audio.play('ui.tap', { pitch: 1.3 });
+      world.particles.emit('sparkle', { x: at.x, y: at.y + 0.15, z: at.z }, 5);
+    },
   });
   const show = streakShow({
     root: world.scene,

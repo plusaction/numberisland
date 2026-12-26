@@ -56,7 +56,7 @@ const inOut = (t: number, from: number, to: number) => ease((t - from) / 0.45) *
 
 export const COUNTS: Record<IslandId, readonly [number, number, number]> = {
   1: [8, 13, 20],
-  2: [90, 120, 150],
+  2: [216, 216, 216], // a whole bow every time: half a rainbow is no prize
   3: [4, 6, 9],
   4: [8, 13, 20],
 };
@@ -205,7 +205,7 @@ export function streakShow(o: {
     start(level) {
       if (!group) build();
       const full = COUNTS[o.island][level - 1] as number;
-      n = o.low && o.island !== 3 ? Math.ceil(full * 0.6) : full;
+      n = o.low && o.island !== 3 && o.island !== 2 ? Math.ceil(full * 0.6) : full;
       t = 0;
       if (group) group.visible = true;
       place();

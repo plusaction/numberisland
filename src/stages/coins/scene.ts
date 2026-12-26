@@ -184,6 +184,8 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const total = new NumberLabel(0, { size: 0.72, placeColors: true });
   total.position.set(0, 3.42, 0.75);
   stall.add(total);
+  let signFor: CoinPuzzle | null = null;
+  let signFrom = 0;
   let stacks: StackView[] = [];
   let wide = 1; // the tray grows for the four coins of a four-digit number
 
@@ -396,7 +398,15 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
           d.visible = k < n;
         });
       });
-      total.set(trayValue(p, state.tray));
+      // the sign wakes with the first coin: until then it only said the price tag's (and the sum's) number again (v3.2)
+      if (signFor !== p) {
+        signFor = p;
+        signFrom = trayValue(p, state.tray);
+        total.visible = false;
+      }
+      const inTray = trayValue(p, state.tray);
+      if (inTray !== signFrom || state.phase !== 'play') total.visible = true;
+      total.set(inTray);
       const held = hand.moved ? coinKeys(p).find((k) => k.id === hand.held) : undefined;
       carried.visible = held !== undefined;
       if (held) {

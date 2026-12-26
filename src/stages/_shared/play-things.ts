@@ -82,6 +82,8 @@ export interface PlayThingsOptions {
   calm: boolean;
   /** Something was touched: the owner plays the pop, the sparkles and the laugh. */
   onPoke(o: Object3D, at: Vector3, radius: number): void;
+  /** Nothing there: a small answer all the same, on the ground under the finger. */
+  onEmpty(at: Vector3): void;
 }
 
 export interface PlayThings {
@@ -143,6 +145,11 @@ export function playThings(opts: PlayThingsOptions): PlayThings {
         }
       }
       if (best) start(best);
+      else {
+        const { origin, direction } = ray.ray;
+        const d = direction.y < -0.05 ? Math.min(30, -origin.y / direction.y) : 14;
+        opts.onEmpty(v.copy(origin).addScaledVector(direction, d));
+      }
       return best !== null;
     },
     next() {
