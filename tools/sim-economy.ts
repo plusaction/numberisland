@@ -11,8 +11,10 @@
 
 import { BADGE_KINDS } from '../src/domain/badges';
 import { BALANCE } from '../src/domain/balance';
+import { DEX, dexOpen } from '../src/domain/dex/dex';
 import { stageStep } from '../src/domain/edu/steps';
 import { islandOpen } from '../src/domain/islands';
+import { KEYRINGS, keyringsOpen } from '../src/domain/keyrings';
 import { MAP_COUNT } from '../src/domain/maps';
 import { decorOpen, feedFriend, friendStage, snacksLeft } from '../src/domain/meta';
 import { defaultProfile, type Profile } from '../src/domain/profile';
@@ -37,6 +39,8 @@ export interface DaySnapshot {
   coins: number;
   coinsPerDay: number;
   decor: number;
+  dex: number;
+  keyrings: number;
   friend: 0 | 1 | 2;
   toys: number;
   badges: number;
@@ -48,6 +52,8 @@ export interface DaySnapshot {
 /** Totals the collection can reach. */
 export const TOTALS = {
   decor: BALANCE.decorAt.length,
+  dex: DEX.length,
+  keyrings: KEYRINGS.length,
   toys: TOY_IDS.length,
   badges: PLAYABLE.length * BADGE_KINDS.length,
   maps: PLAYABLE.length * MAP_COUNT,
@@ -59,13 +65,14 @@ export const TARGETS: Record<
   7 | 30 | 60,
   Partial<Record<keyof DaySnapshot | 'collected', [number, number]>>
 > = {
-  // the first week: something new every day (decorations, toys, badges, maps), far from everything.
-  // Gems are never spent, so their daily number only sets the pace against the decoration marks (D81).
-  7: { decor: [6, 14], coinsPerDay: [150, 450], collected: [0.3, 0.7], friend: [1, 2] },
-  // a month: most of it, but not all — the last decorations and ranks are still ahead
-  30: { collected: [0.7, 0.95], decor: [14, 19], rank: [8, 11] },
-  // two months: nearly everything (the very last marks are for the long-time player)
-  60: { collected: [0.85, 1] },
+  // SPEC §12.1, for 15 minutes a day (V3.1 4.1: dex and keyrings are measured too). Gems a day are the spec's own
+  // 120–180, over several children (`weekGems`: one child's week swings by ± 10). The dex range is wider than the
+  // spec's 8–10, because every game of the first island has a friend at once
+  7: { decor: [5, 8], coinsPerDay: [120, 180], dex: [8, 13], keyrings: [3, 5], friend: [1, 2] },
+  // a month: about 60 % of the friends
+  30: { dex: [36, 50], keyrings: [12, 28], decor: [11, 16], rank: [8, 11], collected: [0.5, 0.85] },
+  // two months: still something ahead
+  60: { dex: [50, 71], keyrings: [24, 39], decor: [15, 19], collected: [0.7, 0.97] },
 };
 
 const MOD: Record<string, Any> = Object.fromEntries((MODULES as readonly Any[]).map((m) => [m.id, m]));
@@ -152,7 +159,9 @@ export function simulate(
       rounds,
       coins: p.economy.coins,
       coinsPerDay: p.economy.coins - coinsStart,
-      decor: decorOpen(p.economy.coins),
+      decor: decorOpen(p),
+      dex: dexOpen(p).length,
+      keyrings: keyringsOpen(p).length,
       friend: friendStage(p.friendFed),
       toys: p.toys.length,
       badges: p.badges.length,
@@ -164,10 +173,12 @@ export function simulate(
   return out;
 }
 
-/** Share of everything collectable that is reached (decor, toys, badges, maps, rank — equal weight). */
+/** Share of everything collectable that is reached (decor, dex, keyrings, toys, badges, maps, rank — equal weight). */
 export function collected(d: DaySnapshot): number {
   const parts = [
     d.decor / TOTALS.decor,
+    d.dex / TOTALS.dex,
+    d.keyrings / TOTALS.keyrings,
     d.toys / TOTALS.toys,
     d.badges / TOTALS.badges,
     (d.maps - PLAYABLE.length) / (TOTALS.maps - PLAYABLE.length),
@@ -175,6 +186,13 @@ export function collected(d: DaySnapshot): number {
   ];
   return parts.reduce((a, b) => a + b, 0) / parts.length;
 }
+
+/** Gems a day in the first week, over several simulated children. */
+export const weekGems = (accuracy: number): number => {
+  const seeds = ['sim', 'b', 'c', 'd', 'e', 'f'];
+  const day = (seed: string) => simulate(7, accuracy, seed).reduce((n, d) => n + d.coinsPerDay, 0) / 7;
+  return seeds.reduce((n, seed) => n + day(seed), 0) / seeds.length;
+};
 
 export interface Check {
   accuracy: number;
@@ -192,9 +210,9 @@ export function checkTargets(runs: Record<number, DaySnapshot[]>): Check[] {
       const d = snaps[day - 1];
       if (!d) continue;
       const t = TARGETS[day];
-      const avg7 = day === 7 ? snaps.slice(0, 7).reduce((n, x) => n + x.coinsPerDay, 0) / 7 : d.coinsPerDay;
+      const gems = day === 7 ? weekGems(Number(acc)) : d.coinsPerDay;
       for (const [k, range] of Object.entries(t) as [keyof DaySnapshot | 'collected', [number, number]][]) {
-        const value = k === 'collected' ? collected(d) : k === 'coinsPerDay' ? avg7 : (d[k] as number);
+        const value = k === 'collected' ? collected(d) : k === 'coinsPerDay' ? gems : (d[k] as number);
         out.push({
           accuracy: Number(acc),
           day,
@@ -217,11 +235,11 @@ if (isMain) {
   } else {
     for (const [acc, snaps] of Object.entries(runs)) {
       process.stdout.write(
-        `\n정답률 ${Number(acc) * 100}%\n일\t판\t보석\t오늘\t장식\t친구\t장난감\t배지\t지도\t랭크\t모음\n`,
+        `\n정답률 ${Number(acc) * 100}%\n일\t판\t보석\t오늘\t장식\t도감\t키링\t친구\t장난감\t배지\t지도\t랭크\t모음\n`,
       );
       for (const d of snaps.filter((x) => [1, 3, 7, 14, 30, 45, 60].includes(x.day)))
         process.stdout.write(
-          `${d.day}\t${d.rounds}\t${d.coins}\t${d.coinsPerDay}\t${d.decor}/${TOTALS.decor}\t${d.friend}\t${d.toys}/${TOTALS.toys}\t${d.badges}/${TOTALS.badges}\t${d.maps}/${TOTALS.maps}\t${d.rank}\t${(collected(d) * 100).toFixed(0)}%\n`,
+          `${d.day}\t${d.rounds}\t${d.coins}\t${d.coinsPerDay}\t${d.decor}/${TOTALS.decor}\t${d.dex}/${TOTALS.dex}\t${d.keyrings}/${TOTALS.keyrings}\t${d.friend}\t${d.toys}/${TOTALS.toys}\t${d.badges}/${TOTALS.badges}\t${d.maps}/${TOTALS.maps}\t${d.rank}\t${(collected(d) * 100).toFixed(0)}%\n`,
         );
     }
   }

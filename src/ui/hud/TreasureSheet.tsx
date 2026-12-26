@@ -54,18 +54,13 @@ export function TreasureSheet({
   const fest = nextFestival(profile, island);
   const rank = rankFor(profile.trophies.total);
   const nextNeed = BALANCE.ranks[rank + 1];
-  const decorNext = nextDecorAt(profile.economy.coins);
-  const decorId = DECOR[decorOpen(profile.economy.coins)];
+  const decorNext = nextDecorAt(profile);
+  const decorId = DECOR[decorOpen(profile)];
   const gift = profile.gift && giftStands(profile) ? mapName(profile.gift) : '';
   const tiles: [TreasureId, string, string, string][] = [
     ['tree', '🌳', ko.tree.open, treeSays],
-    ['dex', '📖', ko.dex.open, fmt(ko.dex.count, { n: dexOpen(profile.stageStats).length, all: DEX.length })],
-    [
-      'bag',
-      '🎒',
-      ko.bag.open,
-      fmt(ko.bag.count, { n: keyringsOpen(profile.badges.length).length, all: KEYRINGS.length }),
-    ],
+    ['dex', '📖', ko.dex.open, fmt(ko.dex.count, { n: dexOpen(profile).length, all: DEX.length })],
+    ['bag', '🎒', ko.bag.open, fmt(ko.bag.count, { n: keyringsOpen(profile).length, all: KEYRINGS.length })],
     [
       'festival',
       '🎆',

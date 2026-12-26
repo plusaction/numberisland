@@ -1,12 +1,14 @@
 /**
  * 괴물 도감 (V3 3.1, P1·F2): every stage has three guests, 24 stages × 3 = 72. A stage's guests open one by
  * one as rounds of that stage are finished (BALANCE.dex.plays): a fixed order, no chance draw, and because
- * finished rounds only ever grow, a guest never closes again (P2, expectation ethics).
+ * finished rounds only ever grow, a guest never closes again (P2, expectation ethics). Guests met under the
+ * quicker marks before V3.1 are remembered in `profile.kept`.
  * The shapes were picked once from every body × top × side × low combination so that the closest two
  * silhouettes still differ by ≥ 12% (`tools/silhouette-diff.ts` measures it again, F2).
  */
 import { BALANCE } from '../balance';
-import { STAGE_IDS, type StageId } from '../stage/types';
+import type { Profile } from '../profile';
+import { islandOf, STAGE_IDS, type StageId } from '../stage/types';
 import type { Body, Look, Low, Side, Top } from './shapes';
 
 const SHAPES: readonly (readonly [Body, Top, Side, Low])[] = [
@@ -88,7 +90,7 @@ const SHAPES: readonly (readonly [Body, Top, Side, Low])[] = [
 /** Eye counts cycle so that neighbours on the shelf rarely share a face. */
 const EYES: readonly (1 | 2 | 3)[] = [2, 1, 2, 3, 2];
 
-export const DEX_PER_STAGE = BALANCE.dex.plays.length;
+export const DEX_PER_STAGE = 3;
 
 export interface DexEntry {
   /** `stage.k`, e.g. `pizza.0`. */
@@ -102,7 +104,7 @@ export interface DexEntry {
 }
 
 export const DEX: readonly DexEntry[] = STAGE_IDS.flatMap((stage, s) =>
-  BALANCE.dex.plays.map((_, k): DexEntry => {
+  Array.from({ length: DEX_PER_STAGE }, (_, k): DexEntry => {
     const index = s * DEX_PER_STAGE + k;
     const [body, top, side, low] = SHAPES[index % SHAPES.length] as readonly [Body, Top, Side, Low];
     return {
@@ -115,42 +117,42 @@ export const DEX: readonly DexEntry[] = STAGE_IDS.flatMap((stage, s) =>
   }),
 );
 
-type Plays = Readonly<Record<StageId, { plays: number }>>;
+type Holder = Pick<Profile, 'stageStats' | 'kept'>;
 
-/** How many of a stage's guests are open after `plays` finished rounds of it. */
-export function dexOpenFor(plays: number): number {
-  return BALANCE.dex.plays.filter((need) => plays >= need).length;
+/** The finished rounds each of a stage's guests waits for. */
+export const dexNeeds = (stage: StageId): readonly number[] =>
+  BALANCE.dex.plays[islandOf(stage) === 1 ? 'first' : 'later'];
+
+/** How many of a stage's guests are open. */
+export function dexOpenFor(p: Holder, stage: StageId): number {
+  const plays = p.stageStats[stage]?.plays ?? 0;
+  const had = p.kept.dex[stage] ?? 0;
+  const egg = p.kept.eggs?.[stage];
+  const kept = egg !== undefined && plays >= egg ? had + 1 : had;
+  return Math.max(kept, dexNeeds(stage).filter((need) => plays >= need).length);
 }
 
-export function isDexOpen(e: DexEntry, stats: Plays): boolean {
-  return e.k < dexOpenFor(stats[e.stage]?.plays ?? 0);
-}
+export const isDexOpen = (e: DexEntry, p: Holder): boolean => e.k < dexOpenFor(p, e.stage);
 
 /** Every open guest, in shelf order. */
-export function dexOpen(stats: Plays): DexEntry[] {
-  return DEX.filter((e) => isDexOpen(e, stats));
-}
+export const dexOpen = (p: Holder): DexEntry[] => DEX.filter((e) => isDexOpen(e, p));
 
-/** The guests a round opened: the stage's finished rounds went from `before` to `after`. */
-export function dexNewlyOpen(stage: StageId, before: number, after: number): DexEntry[] {
-  const from = dexOpenFor(before);
-  const to = dexOpenFor(after);
-  return DEX.filter((e) => e.stage === stage && e.k >= from && e.k < to);
-}
-
-/** Rounds of this stage still to finish for its next guest (null = all three are open). */
-export function dexRoundsToNext(plays: number): number | null {
-  const need = BALANCE.dex.plays.find((n) => plays < n);
-  return need === undefined ? null : need - plays;
-}
-
-/** The next guest's egg (V3 3.4): rounds left until it hatches and its cracks (0–2; the last round shows 2). */
-export function eggOf(plays: number): { left: number; cracks: 0 | 1 | 2 } | null {
-  const left = dexRoundsToNext(plays);
-  return left === null ? null : { left, cracks: left <= 1 ? 2 : left === 2 ? 1 : 0 };
-}
+/** The guests that opened between two states of a profile. */
+export const dexNewlyOpen = (before: Holder, after: Holder): DexEntry[] =>
+  DEX.filter((e) => isDexOpen(e, after) && !isDexOpen(e, before));
 
 /** Rounds of its stage still to finish to meet this guest (0 = already met). */
-export function dexRoundsFor(e: DexEntry, plays: number): number {
-  return Math.max(0, (BALANCE.dex.plays[e.k] ?? 0) - plays);
+export function dexRoundsFor(e: DexEntry, p: Holder): number {
+  if (isDexOpen(e, p)) return 0;
+  const need = dexNeeds(e.stage)[e.k] ?? 0;
+  const egg = e.k === (p.kept.dex[e.stage] ?? 0) ? p.kept.eggs?.[e.stage] : undefined;
+  return Math.max(1, Math.min(need, egg ?? need) - (p.stageStats[e.stage]?.plays ?? 0));
+}
+
+/** The stage's next guest in its egg (V3 3.4): rounds left until it hatches and its cracks (0–2; the last round shows 2). */
+export function eggOf(p: Holder, stage: StageId): { left: number; cracks: 0 | 1 | 2 } | null {
+  const next = DEX.find((e) => e.stage === stage && !isDexOpen(e, p));
+  if (!next) return null;
+  const left = dexRoundsFor(next, p);
+  return { left, cracks: left <= 1 ? 2 : left === 2 ? 1 : 0 };
 }

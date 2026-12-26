@@ -1,7 +1,7 @@
 /**
  * 🎒 내 가방 (V3 3.2): the child's bag with six hooks, over a shelf of all forty keyrings. Pressing an owned one
  * hangs it on the bag, pressing it again puts it back on the shelf; it is never lost (P2). The ones still to come
- * are silhouettes that say how many more badges open them — a fixed path, no luck, nothing that runs out.
+ * are silhouettes that say how many more trophies open them — a fixed path, no luck, nothing that runs out.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -9,12 +9,12 @@ import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
 import { BALANCE } from '../../domain/balance';
 import {
-  badgesToKeyring,
   KEYRINGS,
   type Keyring,
   keyringsOpen,
   keyringsWorn,
   toggleKeyring,
+  trophiesToKeyring,
 } from '../../domain/keyrings';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
@@ -39,14 +39,13 @@ export function BagSheet({ store, onClose }: { store: GameStore; onClose(): void
   }, []);
   useSheetKeys(sheet, onClose);
   if (!profile) return null;
-  const badges = profile.badges.length;
-  const owned = keyringsOpen(badges);
-  const worn = keyringsWorn(profile.keyringsOn, badges);
+  const owned = keyringsOpen(profile);
+  const worn = keyringsWorn(profile.keyringsOn, profile);
   const press = (r: Keyring) => {
-    const { on, did } = toggleKeyring(profile.keyringsOn, r.id, badges);
+    const { on, did } = toggleKeyring(profile.keyringsOn, r.id, profile);
     if (did === 'on' || did === 'off') store.getState().setProfile({ ...profile, keyringsOn: on });
     audio.play(did === 'on' ? 'star' : 'ui.tap');
-    setSaid(did === 'locked' ? fmt(ko.bag.left, { n: badgesToKeyring(r.id, badges) }) : ko.bag[did]);
+    setSaid(did === 'locked' ? fmt(ko.bag.left, { n: trophiesToKeyring(r.id, profile) }) : ko.bag[did]);
   };
   return (
     <div

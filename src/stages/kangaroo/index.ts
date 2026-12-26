@@ -11,7 +11,9 @@ import {
   type KangarooState,
   kangarooRules,
 } from './rules';
-import { createKangarooScene } from './scene';
+import { createKangarooScene, PULL, ROO } from './scene';
+
+const ARROW = { left: -1, right: 1, up: 10, down: -10 } as const;
 
 /**
  * Goal line: "🦘 347 + 25 = ?" or "🦘 347 + ? = 372". After "여기!" it tells the truth about where the
@@ -35,7 +37,17 @@ export const kangarooModule: StageModule<KangarooState, KangarooAction> = {
   createScene: createKangarooScene,
   keyboard: {
     targets: (s) => (s.phase === 'play' && s.puzzle ? hopKeys(s.puzzle).map((k) => k.id) : []),
-    confirm: (_s, id) => ({ action: { t: 'hop', id } }),
+    // tens and ones: each arrow is a hop (←→ 1, ↑↓ 10) and Enter says "here"; with 100 and 1000 on the keys the
+    // arrows choose a key and Enter hops
+    direct: (s, dir) => {
+      if (s.phase !== 'play' || !s.puzzle) return undefined;
+      if (s.puzzle.sizes.length > 2) return null;
+      const id = hopKeys(s.puzzle).find((k) => k.step === ARROW[dir])?.id;
+      return id === undefined ? undefined : { t: 'hop', id };
+    },
+    confirm: (s, id) => ({
+      action: s.puzzle && s.puzzle.sizes.length > 2 ? { t: 'hop', id } : { t: 'stop' },
+    }),
   },
   praise: (s) => (s.phase === 'land' ? ko.stageHud.hopRight : null),
   hud: (s) => ({
@@ -57,6 +69,8 @@ export const kangarooModule: StageModule<KangarooState, KangarooAction> = {
   hudKey: (s) =>
     `${s.puzzle ? `${s.puzzle.start}${s.puzzle.op}${s.puzzle.amount}` : '-'}|${s.spot}|${s.phase}`,
   finale: (s) => isFinale(s.core),
+  dragFrom: ROO,
+  targetOf: (a) => (a.t === 'hop' ? PULL + a.id : null),
   hintAction: { t: 'hint' },
   retryAction: { t: 'retry' },
 };

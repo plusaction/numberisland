@@ -1,5 +1,6 @@
 /** Shared diorama pieces for stage scenes: table base, camera, hit proxies, disposal. */
 import {
+  BoxGeometry,
   Color,
   CylinderGeometry,
   Group,
@@ -170,7 +171,7 @@ function floorOf(floor: DioramaFloor, ground: string): Object3D[] {
     sheet.position.y = -1.5;
     sheet.receiveShadow = true;
     // a ring of big soft puffs around the play top, rising out of the cloud sheet
-    const puffs = new InstancedMesh(ball(1, 14), toyMaterial('#ffffff', { finish: 'matte' }), CLOUD_PUFFS);
+    const puffs = new InstancedMesh(ball(1, 32), toyMaterial('#ffffff', { finish: 'matte' }), CLOUD_PUFFS);
     const m = new Matrix4();
     for (let i = 0; i < CLOUD_PUFFS; i++) {
       const a = (i / CLOUD_PUFFS) * Math.PI * 2 + (i % 3) * 0.07;
@@ -313,6 +314,12 @@ export function hitSphere(radius: number, id: number): Mesh {
 }
 export function hitCylinder(radius: number, height: number, id: number): Mesh {
   const m = new Mesh(new CylinderGeometry(radius, radius, height, 8), proxyMat);
+  m.layers.set(HIT_LAYER);
+  m.userData.hit = id;
+  return m;
+}
+export function hitBox(w: number, h: number, d: number, id: number): Mesh {
+  const m = new Mesh(new BoxGeometry(w, h, d), proxyMat);
   m.layers.set(HIT_LAYER);
   m.userData.hit = id;
   return m;

@@ -9,7 +9,7 @@ import { type DayCount, noGrowth } from './growth';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 16;
+export const PROFILE_VERSION = 17;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -66,6 +66,18 @@ export interface MapGift {
   map: number;
 }
 
+/** How many of each ordered collection are open at least. */
+export interface Kept {
+  dex: Partial<Record<StageId, number>>;
+  keyrings: number;
+  decor: number;
+  /** Trophies when the save moved to V3.1: from there one more keyring every so many, on top of the kept ones. */
+  keyringsFrom?: number;
+  /** An egg already cracking then: it still hatches after as many rounds of its game as it was promised. */
+  eggs?: Partial<Record<StageId, number>>;
+}
+export const noneKept = (): Kept => ({ dex: {}, keyrings: 0, decor: 0 });
+
 export interface Profile {
   id: string;
   nickname: string;
@@ -115,6 +127,8 @@ export interface Profile {
   gift: MapGift | null;
   /** Number festivals held and the season worn, per island (V3 3.5). */
   festivals: Festivals;
+  /** What the quicker marks before V3.1 had already opened: it stays open, whatever the marks say now (P2). */
+  kept: Kept;
   version: number;
 }
 
@@ -173,6 +187,7 @@ export function defaultProfile(id: string, nickname: string, now: string): Profi
     rightDays: [],
     gift: null,
     festivals: noFestivals(),
+    kept: noneKept(),
     version: PROFILE_VERSION,
   };
 }

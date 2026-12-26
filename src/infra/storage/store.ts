@@ -3,6 +3,7 @@
  * Writes are debounced (500 ms) and flushed on pagehide/visibilitychange (SPEC §8.3).
  */
 import { type IDBPDatabase, openDB } from 'idb';
+import { mergeProfiles } from '../../domain/merge';
 import { MAX_PROFILES, type Profile } from '../../domain/profile';
 import { parseProfile } from './schema';
 
@@ -19,7 +20,11 @@ export interface Store {
   readonly persistent: boolean;
   listProfiles(): Promise<Profile[]>;
   getProfile(id: string): Promise<Profile | null>;
-  putProfile(p: Profile): Promise<void>;
+  /**
+   * Write a profile; the promise gives what is on the disk now. With `base` (what this tab last knew to be there)
+   * a save another tab has made in between is merged in, in the same transaction, never written over (V3.1 5.1).
+   */
+  putProfile(p: Profile, base?: Profile): Promise<Profile>;
   deleteProfile(id: string): Promise<void>;
   getMeta<T>(key: string): Promise<T | undefined>;
   setMeta<T>(key: string, value: T): Promise<void>;
@@ -47,6 +52,15 @@ export async function openStore(): Promise<Store> {
   } catch (err) {
     console.warn('[storage] IndexedDB unavailable, using memory', err);
     return memoryStore();
+  }
+}
+
+/** A saved record as a profile; null when this version cannot read it. */
+function readable(raw: unknown): Profile | null {
+  try {
+    return parseProfile(raw).profile;
+  } catch {
+    return null;
   }
 }
 
@@ -80,28 +94,22 @@ function idbStore(db: IDBPDatabase): Store {
       const raw = (await db.get('profiles', id)) as unknown;
       return raw ? parseProfile(raw).profile : null;
     },
-    async putProfile(p) {
-      // one transaction: check + write (two quick creates cannot exceed the limit)
+    async putProfile(p, base) {
+      // one transaction: check + merge + write (two quick creates cannot exceed the limit)
       const tx = db.transaction('profiles', 'readwrite');
-      const exists = (await tx.store.getKey(p.id)) !== undefined;
-      if (!exists) {
+      const there = (await tx.store.get(p.id)) as unknown;
+      if (there === undefined) {
         // unreadable records (newer app version, corrupt) do not take a slot from the child
         const all = (await tx.store.getAll()) as unknown[];
-        const readable = all.filter((r) => {
-          try {
-            parseProfile(r);
-            return true;
-          } catch {
-            return false;
-          }
-        }).length;
-        if (readable >= MAX_PROFILES) {
+        if (all.filter(readable).length >= MAX_PROFILES) {
           tx.abort();
           throw new Error('max profiles');
         }
       }
-      await tx.store.put(structuredClone(p));
+      const out = there !== undefined && base ? mergeProfiles(base, p, readable(there) ?? base) : p;
+      await tx.store.put(structuredClone(out));
       await tx.done;
+      return out;
     },
     async deleteProfile(id) {
       await db.delete('profiles', id);
@@ -147,9 +155,12 @@ export function memoryStore(): Store {
       const p = profiles.get(id);
       return p ? structuredClone(p) : null;
     },
-    async putProfile(p) {
+    async putProfile(p, base) {
       if (!profiles.has(p.id) && profiles.size >= MAX_PROFILES) throw new Error('max profiles');
-      profiles.set(p.id, structuredClone(p));
+      const there = profiles.get(p.id);
+      const out = there && base ? mergeProfiles(base, p, there) : p;
+      profiles.set(p.id, structuredClone(out));
+      return out;
     },
     async deleteProfile(id) {
       profiles.delete(id);
@@ -170,26 +181,48 @@ export function memoryStore(): Store {
   };
 }
 
-/** Debounced writer with immediate flush on pagehide / hidden tab. A failed write is kept and retried. */
-export function createSaver(store: Store, delayMs = 500, onError?: (err: unknown) => void) {
+/**
+ * Debounced writer with immediate flush on pagehide / hidden tab. A failed write is kept and retried.
+ * It remembers what it last saw on the disk, so a save made by another tab is merged, not lost; `onSaved` hears
+ * what was sent and what the disk holds now (they differ when something was merged in).
+ */
+export function createSaver(
+  store: Store,
+  delayMs = 500,
+  onError?: (err: unknown) => void,
+  onSaved?: (sent: Profile, onDisk: Profile) => void,
+) {
   let pending: Profile | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /** Per profile: what this tab last knew to be on the disk. */
+  const known = new Map<string, Profile>();
+  let writing: Promise<void> | null = null;
   const schedule = (ms: number) => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => void flush(), ms);
   };
-  const flush = async () => {
+  /** One write at a time: a second one needs to know what the first has left on the disk. */
+  const flush = async (): Promise<void> => {
     if (timer) clearTimeout(timer);
     timer = null;
-    const p = pending;
-    if (!p) return;
+    while (writing) await writing;
+    if (!pending) return;
+    writing = write(pending);
+    await writing;
+  };
+  const write = async (p: Profile) => {
     try {
-      await store.putProfile(p);
+      const onDisk = await store.putProfile(p, known.get(p.id));
+      known.set(p.id, onDisk);
       if (pending === p) pending = null;
+      else if (pending && pending.id === p.id) pending = mergeProfiles(p, pending, onDisk);
+      onSaved?.(p, onDisk);
     } catch (err) {
       onError?.(err);
       // keep `pending` (unless a newer snapshot replaced it) and retry later
       schedule(Math.max(delayMs * 4, 2000));
+    } finally {
+      writing = null;
     }
   };
   const onHide = () => {
@@ -202,10 +235,16 @@ export function createSaver(store: Store, delayMs = 500, onError?: (err: unknown
   }
   return {
     save(p: Profile) {
+      // another child's profile is still waiting: it goes out first
+      if (pending && pending.id !== p.id) void flush();
       pending = p;
       schedule(delayMs);
     },
     flush,
+    /** This tab has read (or taken over) what is on the disk. */
+    saw(p: Profile) {
+      known.set(p.id, p);
+    },
     get pending() {
       return pending;
     },

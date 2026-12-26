@@ -300,6 +300,9 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         // landed: the number it jumped to rises over its head (it used to sit on the answer, V3 7.3)
         else if (i === frogOn && landed && !(L.rows > 2 && i < L.perRow))
           v.label.centreOn(pa.x, PAD_Y + 1.2 * fit + v.y + v.pulse * 0.25, pa.z, 0.5);
+        // …in the back row of three the sum card is right above: there it slips out in front (V3.1 1.4)
+        else if (i === frogOn && landed)
+          v.label.centreOn(pa.x, PAD_Y + 0.1 + v.y + v.pulse * 0.25, pa.z + 0.5 * fit, 0.5);
         else v.label.centreOn(pa.x, PAD_Y + 0.05 + v.y + v.pulse * 0.25, pa.z, 0.4);
         v.label.scale.setScalar(Math.max(0.9, fit) * (1 + v.pulse * 0.35));
       });
@@ -412,6 +415,15 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
           tmp.set(fx, fy + 0.4, fz);
           world.particles.emit('confetti', tmp, 2);
         }
+      } else if (state.phase === 'done') {
+        // the round is over: the frog stays on the answer, its number in sight (it used to jump back onto the
+        // first pad and sit on that one's number, V3.1 1.4)
+        padAt(padIndex(p.target), L, pa);
+        fx = pa.x;
+        fz = pa.z;
+        under = padIndex(p.target);
+        landed = true;
+        swimRing.visible = false;
       } else {
         lastHop = -1;
         landed = false;

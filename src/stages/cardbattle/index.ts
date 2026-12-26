@@ -69,6 +69,8 @@ export const cardModule: StageModule<CardState, CardAction> = {
   createScene: createCardScene,
   keyboard: {
     targets: () => Array.from({ length: HAND }, (_, i) => i),
+    // ←→ choose a card, ↑ is + and ↓ is −
+    direct: (_s, dir) => (dir === 'up' ? { t: 'op', op: '+' } : dir === 'down' ? { t: 'op', op: '-' } : null),
     confirm: (_s, id) => ({ action: { t: 'card', id } }),
   },
   hud: (s) => {

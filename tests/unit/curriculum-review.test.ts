@@ -8,6 +8,8 @@ import { carries, threeTermQuestion } from '../../src/domain/edu/three';
 import type { Question } from '../../src/domain/edu/types';
 import { createRng } from '../../src/domain/rng/rng';
 import { STAGE_STEP_CAP, type StageId } from '../../src/domain/stage/types';
+import { otherPair } from '../../src/stages/_shared/ways';
+import { solveBee } from '../../src/stages/bee/rules';
 import { type Any, MODULES } from '../replay/stage-noise';
 
 /** Left-to-right value of "27 + 3" / "9 − 2 − 1". */
@@ -270,5 +272,73 @@ describe('[E1] 진도 밖의 계산이 몰래 들어오지 않는다', () => {
       });
       expect(odd / Math.max(1, all), `step ${step}`).toBeLessThan(0.03); // 20 = 13 + □ has no other way
     }
+  });
+});
+
+describe('[V3.1] 두 번째 답도 같은 교과 규칙을 지킨다', () => {
+  const sum = (xs: readonly number[]) => ({
+    operands: [...xs],
+    ops: ['+', '+'] as ('+' | '-')[],
+    result: xs.reduce((a, b) => a + b, 0),
+  });
+  it('tens stay tens, no more carries than asked, no 103 − 66', () => {
+    const rng = createRng('pairs');
+    let found = 0;
+    for (const [a, b, op] of [
+      [900, 500, '-'],
+      [6600, 600, '-'],
+      [100, 2900, '+'],
+      [340, 270, '+'],
+      [124, 36, '-'],
+      [111, 79, '-'],
+      [38, 24, '+'],
+      [8, 5, '+'],
+    ] as const)
+      for (let i = 0; i < 200; i++) {
+        const p = otherPair(a, b, op, rng, [a, b], 9999);
+        if (!p) continue;
+        found++;
+        const text = `${a}${op}${b} → ${p}`;
+        if (a % 10 === 0 && b % 10 === 0) expect([p[0] % 10, p[1] % 10], text).toEqual([0, 0]);
+        expect(countCarries({ operands: p, ops: [op] }), text).toBeLessThanOrEqual(
+          countCarries({ operands: [a, b], ops: [op] }),
+        );
+        if (op === '-') expect(borrowsAcrossZero(p[0], p[1]), text).toBe(false);
+      }
+    expect(found).toBeGreaterThan(1000);
+  });
+  it('🐝 grade 1: every set of three flowers past nine has a pair that makes ten', () => {
+    let more = 0;
+    play(mod('bee'), '1-2', 1, 40, (q, s) => {
+      if (q.operands.length !== 3) return;
+      const sets = solveBee(s.puzzle);
+      if (sets.length > 1) more++;
+      for (const set of sets) {
+        const v = set.map((id) => s.puzzle.flowers.find((f: Any) => f.id === id).value as number);
+        expect(gradeOneThree(sum(v)), `${q.operands} → ${v}`).toBe(true);
+        expect(Math.max(...v)).toBeLessThan(10);
+      }
+    });
+    expect(more).toBeGreaterThan(5);
+  });
+  it('⚖️ grade 1: two small weights next to the known one keep the same rule; never two carries', () => {
+    let pairs = 0;
+    for (const [term, step] of REAL.slice(0, 4))
+      play(mod('scale'), term, step, 20, (q, s) => {
+        const { c, weights } = s.puzzle;
+        const d = q.result - c;
+        weights.forEach((x: Any, i: number) => {
+          for (const y of weights.slice(i + 1)) {
+            if (x.value + y.value !== d) continue;
+            pairs++;
+            const v = [c, x.value, y.value] as number[];
+            expect(countCarries(sum(v)), `${v}`).toBeLessThanOrEqual(1);
+            if (term !== '1-2') continue;
+            expect(gradeOneThree(sum(v)), `${q.operands} → ${v}`).toBe(true);
+            expect(Math.max(...v)).toBeLessThan(10);
+          }
+        });
+      });
+    expect(pairs).toBeGreaterThan(20);
   });
 });

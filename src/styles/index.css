@@ -2004,8 +2004,12 @@
     .race-track {
       min-width: 9rem;
     }
+    /* above the hint / undo keys, on their side: in the middle it lay over the help card's corner (V3.1 1.3) */
     .stage-hud > .hud-primary {
-      bottom: 5.6rem; /* above the hint / undo keys, never on top of them */
+      left: auto;
+      right: 0.6rem;
+      bottom: 5.6rem;
+      translate: none;
     }
     .hud-praise > .toast {
       padding: 0.25rem 0.7rem;
@@ -2024,6 +2028,7 @@
     /* pizza: "다 됐어요!" takes the free bottom-left corner (the friend's bubble is above it) */
     .stage-hud[data-stage="pizza"] > .hud-primary {
       left: 0.6rem;
+      right: auto;
       bottom: 1rem;
       translate: none;
       min-height: 4.2rem;

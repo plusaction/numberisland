@@ -33,6 +33,16 @@ function sample(rng: Rng, [lo, hi]: Range, multipleOf = 1): number {
   return rng.int(min, max) * multipleOf;
 }
 
+/**
+ * Hundreds or tens: chosen once per question, the other only when the first cannot give one. Choosing anew at
+ * every try let the hundreds win nearly always, as they fit more often (V3.1 6.2: 82 % were 300 + 400).
+ */
+function unitsOf(rng: Rng, spec: ArithSpec): [number | undefined, number | undefined] {
+  const { multipleOf: big, multipleOfAlt: small } = spec;
+  if (!small) return [big, big];
+  return rng.chance(0.5) ? [small, big] : [big, small];
+}
+
 type CarryWant = boolean | null;
 
 /** `ArithSpec.oneJump`: hundreds or tens alone, and no carry that runs on into the next place. */
@@ -46,8 +56,9 @@ function isOneJump(a: number, b: number, op: Op): boolean {
 }
 
 function genAdd(rng: Rng, spec: ArithSpec, carry: CarryWant): [number, number] | null {
+  const units = unitsOf(rng, spec);
   for (let i = 0; i < 400; i++) {
-    const m = spec.multipleOfAlt && rng.chance(0.5) ? spec.multipleOfAlt : spec.multipleOf;
+    const m = i < 200 ? units[0] : units[1];
     const a = sample(rng, spec.a, m);
     const b = sample(rng, spec.b, m);
     const r = a + b;
@@ -60,8 +71,9 @@ function genAdd(rng: Rng, spec: ArithSpec, carry: CarryWant): [number, number] |
 }
 
 function genSub(rng: Rng, spec: ArithSpec, borrow: CarryWant): [number, number] | null {
+  const units = unitsOf(rng, spec);
   for (let i = 0; i < 400; i++) {
-    const m = spec.multipleOfAlt && rng.chance(0.5) ? spec.multipleOfAlt : spec.multipleOf;
+    const m = i < 200 ? units[0] : units[1];
     const a = sample(rng, spec.a, m);
     const b = sample(rng, spec.b, m);
     if (b > a) continue;

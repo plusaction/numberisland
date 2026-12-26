@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { collectErrors, nonBlank, startFresh, throughPlacement, url } from './helpers';
+import { open } from './play';
 import { decodePng } from './png';
 
 test('[S3] engine demo boots on the expected backend and renders', async ({ page }, info) => {
@@ -27,6 +28,27 @@ test('[S3] engine demo boots on the expected backend and renders', async ({ page
     (e) => !/WebGPU is experimental|Device Lost|Instance reference|popErrorScope|\[render\] lost/.test(e),
   );
   expect(fatal).toEqual([]);
+});
+
+/**
+ * [V3.1 5.7] Honest WebGPU: this computer has no graphics card, so the app itself chooses WebGL2 and the tests of
+ * the "webgpu" project show the app as such a computer runs it, not WebGPU. This one asks for WebGPU by name; when
+ * the software adapter cannot hold it, it is reported as skipped with the reason, never as passed.
+ */
+test('[S3] real WebGPU draws a stage', async ({ page }, info) => {
+  test.skip(info.project.name !== 'webgpu', 'WebGPU only');
+  test.setTimeout(300_000);
+  const errors = await collectErrors(page);
+  await open(page, 'rocket', 2, '/?renderer=webgpu&tier=low');
+  await page.waitForTimeout(3000);
+  const backend = await page.evaluate(
+    () => (globalThis as unknown as { __world: { backend: string } }).__world.backend,
+  );
+  info.annotations.push({ type: 'backend', description: backend });
+  test.skip(backend !== 'webgpu', `not checked on WebGPU: this machine fell back to ${backend}`);
+  expect(await nonBlank(page)).toBe(true);
+  expect(errors.filter((e) => /WGSL|pipeline|validation/i.test(e))).toEqual([]);
+  await page.screenshot({ path: info.outputPath('webgpu.png') });
 });
 
 test('[S3] recovers after a simulated device/context loss', async ({ page }, info) => {

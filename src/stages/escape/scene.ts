@@ -49,10 +49,13 @@ import {
 const SPOTS: readonly [number, number][] = [
   [-3.4, -1.1],
   [3.4, -1.3],
-  [-2.6, 1.5],
-  [2.5, 1.6],
-  [0.9, 2.3],
+  // the front row stands well inside the back one: its "?" used to cover the things behind (V3.1)
+  [-1.9, 1.5],
+  [2.0, 1.6],
+  [0, 2.3],
 ];
+/** Height of the "?" over a thing: right on top of it. */
+const BADGE_Y = 1.6;
 const WALL_Z = -2.6;
 const DOOR_W = 2.5;
 const DOOR_H = 3.3;
@@ -354,7 +357,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
     const mesh = new Mesh(roundedBox(0.7, 0.6, 0.2, 0.1), keyMat);
     mesh.position.set(x, -0.02, 0.22);
     mesh.castShadow = true;
-    const label = new NumberLabel('?', { size: 0.42, tint: '#9a93b0' });
+    const label = new NumberLabel('?', { size: 0.5, tint: '#9a93b0' });
     label.position.set(x, -0.02, 0.5);
     lock.add(mesh, label);
     const proxy = hitSphere(0.36, KEY(i));
@@ -429,7 +432,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
       g.rotation.y = -x * 0.12;
       // "tap me": a bouncing ? badge until it is opened
       const badge = new NumberLabel('?', { size: 0.55, tint: PALETTE.berry });
-      badge.position.set(0, 1.85, 0);
+      badge.position.set(0, BADGE_Y, 0);
       g.add(badge);
       const proxy = hitCylinder(0.85, 2.2, th.id);
       proxy.position.y = 0.9;
@@ -449,7 +452,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
     if (th.clue !== null) {
       // the number itself flies up into the sentence (HUD); the thing keeps a little gold star
       const star = new NumberLabel('★', { size: 0.42, tint: '#f2b632' });
-      star.position.set(0, 1.85, 0); // exactly where its "?" was: that spot is clear of the neighbours' badges
+      star.position.set(0, BADGE_Y, 0); // exactly where its "?" was: that spot is clear of the neighbours' badges
       v.group.add(star);
       v.star = star;
       audio.play('coin');
@@ -503,16 +506,16 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         shake.add(0.3 * ctx.shakeIntensity);
         world.particles.emit('dust', tmp.set(0, 1.9, WALL_Z + 0.6), 18);
       }
-      // lock keys: "?" until every clue is found, then the three numbers pop in; tried ones dim
+      // lock keys: blank until every clue is found (the ? belong to the things to tap, V3.1), then the three numbers pop in; tried ones dim
       keys.forEach((k, i) => {
         const value = room?.options[i];
-        const want = ready && value !== undefined ? String(value) : '?';
+        const want = ready && value !== undefined ? String(value) : '';
         if (k.shown !== want) {
-          if (k.shown && want !== '?') {
+          if (ready && want) {
             k.spring.impulse(7);
             audio.play('pop', { delay: i * 0.08, pitch: 1 + i * 0.15 });
           }
-          k.label.set(want);
+          if (want) k.label.set(want);
           k.shown = want;
         }
         const tried = value !== undefined && state.tried.includes(value);
@@ -522,7 +525,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         const s = (1 + k.spring.update(vdt) * 0.06) * (tried ? 0.86 : 1) * glowing * hover;
         k.mesh.scale.setScalar(s);
         k.label.scale.setScalar(s);
-        k.label.visible = state.phase !== 'open'; // the door turns with it: its numbers would show from behind
+        k.label.visible = k.shown !== '' && state.phase !== 'open'; // the door turns with it: its numbers would show from behind
       });
       if (quackT >= 0) {
         quackT += dt;
@@ -540,6 +543,10 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
       const opening = state.phase === 'open' ? 1 - state.phaseLeft / OPEN_TICKS : 0;
       doorT += ((opening > 0.12 ? 1 : 0) - doorT) * (1 - Math.exp(-vdt * 5));
       hinge.rotation.y = -doorT * 1.75;
+      // unlocked: the lock lets go and is gone before the camera walks by (it filled the screen, V3.1 1.4)
+      const lockLeft = ease(Math.max(0, 1 - doorT / 0.5));
+      lock.visible = lockLeft > 0.02;
+      lock.scale.setScalar(1.15 * Math.max(0.02, lockLeft));
       // lamps switch on one after another as the door swings (nearest pair first), with a soft click each
       lamps.forEach((l, i) => {
         const on = doorT > 0.25 + Math.floor(i / 2) * 0.3;
@@ -586,7 +593,8 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
         // walking out: the "?" of things left closed would fly right past the eyes (V3 7.3)
         if (state.phase === 'open') v.badge.visible = false;
         if (v.badge.visible)
-          v.badge.position.y = 1.85 + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 3 + id * 1.3)) * 0.18);
+          v.badge.position.y =
+            BADGE_Y + (ctx.reducedMotion ? 0 : Math.abs(Math.sin(t * 3 + id * 1.3)) * 0.18);
         if (glowId === id) {
           v.group.scale.multiplyScalar(1 + Math.abs(Math.sin(t * 4)) * 0.12);
           if (Math.floor(t * 6) % 3 === 0)
@@ -598,7 +606,8 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
       let push = 0;
       let walk = 0;
       if (!ctx.reducedMotion) {
-        if (state.phase === 'enter') push = 1 - ease(Math.min(1, (1 - state.phaseLeft / ENTER_TICKS) * 1.15));
+        if (state.phase === 'enter')
+          push = 0.45 * (1 - ease(Math.min(1, (1 - state.phaseLeft / ENTER_TICKS) * 1.15)));
         if (state.phase === 'open' && !room?.boss) {
           // up to the doorway, then step through it and walk down the passage after the guide star
           const k = Math.max(0, (1 - state.phaseLeft / OPEN_TICKS - 0.35) / 0.65);
@@ -633,7 +642,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
       for (const id of closed) {
         const v = things.get(id);
         if (!v) continue;
-        const pts = [0.8, 1.4, 1.85].map((y) => {
+        const pts = [0.8, 1.4, BADGE_Y].map((y) => {
           const q = pickV.copy(v.group.position).setY(y).project(world.camera);
           return { x: q.x, y: q.y };
         });

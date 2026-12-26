@@ -1,7 +1,8 @@
 /**
  * ⚖️ 시소 저울 diorama (D64): a toy balance on a post. The left pan carries the left side (6 + 3: two
  * weights; 9 − 4: a weight with a balloon pulling −4 up), the right pan carries one weight and an empty
- * spot. The beam leans to the heavier side and swings on a spring. A picked weight flies onto the spot;
+ * spot. The beam leans to the heavier side and swings on a spring. A picked weight flies onto the spot (a light
+ * one stays when a second one can finish the job: the pan makes room and shows a new spot);
  * the right one swings the beam flat with a "같다!" sparkle, a wrong one tips it and the weight hops back.
  */
 
@@ -40,6 +41,9 @@ const WEIGHT_COLORS = ['#ff9fc5', '#ffd23f', '#b9a6f2', '#7fe0c0'];
 const PIVOT = new Vector3(0, 3.1, -1.2);
 const ARM = 3.1;
 const HANG = 1.5;
+/** Two weights on one pan: how far apart, and how much wider the plate is for them. */
+const PAIR_GAP = 1.24;
+const PAIR_WIDE = 1.2;
 const SHELF_Z = 3.6;
 /** Seconds a picked weight takes to fly onto the pan. */
 const FLY = 0.5;
@@ -88,6 +92,10 @@ interface WeightView {
   label: NumberLabel;
   proxy: Mesh;
   home: Vector3;
+  /** 0 on the shelf … 1 on the pan. */
+  up: number;
+  /** Its place on the pan now (slides over when another weight comes). */
+  x: number;
 }
 
 export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<ScaleState, ScaleAction> {
@@ -104,33 +112,27 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
     root.traverse((o) => {
       if (o instanceof NumberLabel) o.scale.setScalar(boost);
     });
-    // the weights still on the shelf stand apart: their numbers can grow more on a phone
-    for (const w of weights.values()) {
-      const s = boost > 1.3 ? 1.5 : boost;
-      w.label.scale.setScalar(s);
-      // a bigger plate hangs lower, so the weight's top and knob stay in sight
-      w.label.position.y = 0.08 - Math.max(0, s - 1) * 0.75;
-    }
   };
   const fitView = () => {
-    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
+    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}|${weights.size}`;
     if (key === fitKey) return;
     fitKey = key;
     const tall = world.camera.aspect < 0.8;
     // tall phones: a shorter beam, so the pans (and their numbers) can be drawn bigger
     arm = tall ? 2.2 : ARM;
     // the shelf weights spread wider on a phone, so their big numbers never touch
-    shelfGap = tall ? 2.0 : 1.6;
     const n = weights.size;
+    shelfGap = !tall ? 1.6 : n > 3 ? 1.7 : 2.0;
     let i = 0;
     for (const w of weights.values()) w.home.x = (i++ - (n - 1) / 2) * shelfGap;
     beam.scale.x = arm / ARM;
+    const shelfEnd = Math.max(2.3, ((n - 1) / 2) * shelfGap + 0.5);
     fitCameraToPoints(
       world,
       [
         // the beam, the pans and the pivot post (back), the weight shelf (front)
         ...boxPoints({ x: -(arm + 1.1), y: 0.6, z: -2.3 }, { x: arm + 1.1, y: 4.5, z: -0.1 }),
-        ...boxPoints({ x: -2.3, y: 0, z: 3.0 }, { x: 2.3, y: 1.5, z: 4.2 }),
+        ...boxPoints({ x: -shelfEnd, y: 0, z: 3.0 }, { x: shelfEnd, y: 1.5, z: 4.2 }),
       ],
       // a little steeper and tighter (D71): the scale fills the screen and the weights on the pans show
       tall ? 40 : 36,
@@ -167,9 +169,10 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const panL = panModel('#fff6e0');
   const panR = panModel('#fff6e0');
   root.add(panL, panR);
+  const plateR = panR.children[0] as Mesh; // grows wider when a third weight is to stand on it
   // the empty spot on the right pan
   const spot = new Mesh(new RingGeometry(0.34, 0.46, 28).rotateX(-Math.PI / 2), toyMaterial('#ff6fa8'));
-  spot.position.set(0.5, 0.08, 0);
+  spot.position.set(PAIR_GAP / 2, 0.08, 0);
   panR.add(spot);
   // the "=" / "≠" between them: a flat level bubble that turns green when level
   const levelDot = new Mesh(ball(0.16, 12), toyMaterial('#ffd23f'));
@@ -190,8 +193,8 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
   let t = 0;
   let angle = 0;
   let angVel = 0;
-  let wasPlaced: number | null = null;
-  let flyT = 0;
+  let wasOn = 0;
+  let cWeight: ReturnType<typeof weightModel> | null = null;
   /** One-shot moments of this pick: landed on the pan, hopped back off. */
   let landedFx = false;
   let backFx = false;
@@ -207,11 +210,14 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
     balloon = null;
     // left pan: a and b as weights (+), or a with a balloon lifting b (−)
     const wa = weightModel(p.a, '#7fc8ff');
-    wa.g.position.set(p.op === '+' ? -0.5 : 0, 0.06, 0);
+    // two numbers side by side: a wider plate, so they never touch
+    const apart = PAIR_GAP / 2;
+    (panL.children[0] as Mesh).scale.x = p.op === '+' ? PAIR_WIDE : 1;
+    wa.g.position.set(p.op === '+' ? -apart : 0, 0.06, 0);
     leftG.add(wa.g);
     if (p.op === '+') {
       const wb = weightModel(p.b, '#ffb27a');
-      wb.g.position.set(0.5, 0.06, 0);
+      wb.g.position.set(apart, 0.06, 0);
       leftG.add(wb.g);
     } else {
       const b = new Group();
@@ -228,7 +234,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       balloon = b;
     }
     const wc = weightModel(p.c, '#c9a6ff');
-    wc.g.position.set(-0.5, 0.06, 0);
+    wc.g.position.set(-apart, 0.06, 0);
     rightG.add(wc.g);
     const n = p.weights.length;
     p.weights.forEach((w, i) => {
@@ -240,9 +246,10 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       m.g.add(proxy);
       proxies.push(proxy);
       shelf.add(m.g);
-      weights.set(w.id, { id: w.id, value: w.value, g: m.g, label: m.label, proxy, home });
+      weights.set(w.id, { id: w.id, value: w.value, g: m.g, label: m.label, proxy, home, up: 0, x: 0.5 });
     });
-    wasPlaced = null;
+    wasOn = 0;
+    cWeight = wc;
   };
 
   const juice = juiceKit(ctx, world.camera, { squash: [leftG, rightG] });
@@ -265,21 +272,33 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
       const L = leftValue(p);
       const total = state.phase === 'level' ? LEVEL_TICKS : TIP_TICKS;
       const e = state.phase === 'play' ? 0 : (total - state.phaseLeft) / 60;
-      // the picked weight: flies to the spot, sits there; on a wrong one it hops back after a while
-      const placed = state.placed;
-      if (placed !== wasPlaced) {
-        if (placed !== null) {
-          flyT = 0;
-          landedFx = false;
-          backFx = false;
-          audio.play('whoosh');
-        }
-        wasPlaced = placed;
-      }
+      // a picked weight flies to its place and stays; after a wrong one the last pick hops back
       const back = state.phase === 'tip' && e > 1.7;
-      const onPan = placed !== null && !back && flyT >= FLY;
-      flyT += dt;
-      const R = onPan ? rightValue(p, placed) : p.c;
+      const on = back ? state.on.slice(0, -1) : state.on;
+      if (state.on.length > wasOn) {
+        landedFx = false;
+        backFx = false;
+        audio.play('whoosh');
+      } else if (state.on.length < wasOn && state.phase === 'play' && !backFx) audio.play('pop');
+      wasOn = state.on.length;
+      // the known weight, the ones put on, and (in play) the place for the next
+      const slots = 1 + on.length + (state.phase === 'play' ? 1 : 0);
+      const full = slots > 2;
+      const gap = full ? 0.92 : PAIR_GAP;
+      const slotX = (i: number) => (i - (Math.max(2, slots) - 1) / 2) * gap;
+      const ease = ctx.reducedMotion ? 1 : Math.min(1, dt * 10);
+      if (cWeight) {
+        cWeight.g.position.x += (slotX(0) - cWeight.g.position.x) * ease;
+        cWeight.label.scale.setScalar(full ? Math.min(boost, 1.25) : boost);
+      }
+      const wide = plateR.scale.x + ((full ? 1.32 : PAIR_WIDE) - plateR.scale.x) * ease;
+      plateR.scale.set(wide, 1, 1);
+      for (const w of weights.values())
+        w.up = Math.max(0, Math.min(1, w.up + (on.includes(w.id) ? dt : -dt) / FLY));
+      const landed = on.filter((id) => weights.get(id)?.up === 1);
+      const last = on[on.length - 1];
+      const onPan = last !== undefined && landed.includes(last);
+      const R = rightValue(p, landed);
       const diff = R - L;
       const lean = Math.max(-0.3, Math.min(0.3, (diff / Math.max(4, L)) * 0.9));
       const want = state.phase === 'level' && onPan ? 0 : -lean;
@@ -309,7 +328,7 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
           panL.getWorldPosition(tmp);
           world.particles.emit('confetti', tmp.setY(tmp.y + 0.8), 40);
           world.particles.emit('sparkle', PIVOT, 30);
-        } else {
+        } else if (state.phase === 'tip') {
           // a funny miss: the beam bonks down hard and the weight boings off, tumbling home
           audio.play('wrong.boing', { delay: 0.2 });
           audio.play('slide', { delay: 0.45, pitch: Math.sign(-lean) > 0 ? 1.2 : 0.8 });
@@ -321,34 +340,30 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
         audio.play('pop');
       }
 
+      panR.updateMatrixWorld();
       for (const [id, w] of weights) {
-        const mine = id === placed;
-        if (mine && !back) {
-          // fly from the shelf to the spot on the right pan (an arc)
-          panR.updateMatrixWorld();
-          tmp.set(0.5, 0.06, 0).applyMatrix4(panR.matrixWorld);
-          const f = Math.min(1, flyT / FLY);
-          w.g.position.lerpVectors(w.home, tmp, f);
-          w.g.position.y += Math.sin(Math.PI * f) * 1.6;
-        } else if (mine && back) {
-          const f = Math.min(1, (e - 1.7) / 0.5);
-          panR.updateMatrixWorld();
-          tmp.set(0.5, 0.06, 0).applyMatrix4(panR.matrixWorld);
-          w.g.position.lerpVectors(tmp, w.home, f);
-          w.g.position.y += Math.sin(Math.PI * f) * 1.2;
-          w.g.rotation.z = ctx.reducedMotion || f >= 1 ? 0 : f * Math.PI * 2;
-        } else {
-          const lift = cursorId === id ? 0.18 + Math.sin(t * 6) * 0.05 : 0;
-          w.g.position.set(w.home.x, w.home.y + lift, w.home.z);
-        }
-        const glow = glowId === id && placed === null ? 1 + Math.abs(Math.sin(t * 4)) * 0.12 : 1;
+        const i = on.indexOf(id);
+        if (i >= 0) w.x = w.up === 0 ? slotX(i + 1) : w.x + (slotX(i + 1) - w.x) * ease;
+        const lift = cursorId === id && w.up === 0 ? 0.18 + Math.sin(t * 6) * 0.05 : 0;
+        // an arc from the shelf to its place on the right pan, and the same way back
+        tmp.set(w.x, 0.06, 0).applyMatrix4(panR.matrixWorld);
+        w.g.position.lerpVectors(w.home, tmp, w.up);
+        w.g.position.y += lift + Math.sin(Math.PI * w.up) * 1.5;
+        // on the shelf a bigger number hangs lower (the weight's knob stays in sight); on the pan all are in line
+        const size = full && w.up > 0 ? Math.min(boost, 1.25) : boost;
+        w.label.scale.setScalar(size);
+        w.label.position.y = 0.08 - Math.max(0, size - 1) * 0.75 * (1 - w.up);
+        const tumbling = back && id === state.on[state.on.length - 1] && w.up > 0;
+        w.g.rotation.z = tumbling && !ctx.reducedMotion ? (1 - w.up) * Math.PI * 2 : 0;
+        const glow = glowId === id && w.up === 0 ? 1 + Math.abs(Math.sin(t * 4)) * 0.12 : 1;
         w.g.scale.setScalar((cursorId === id ? 1.08 : 1) * glow);
         if (glow > 1 && Math.floor(t * 6) % 4 === 0) {
           w.label.getWorldPosition(tmp);
           world.particles.emit('sparkle', tmp, 2);
         }
       }
-      spot.visible = !onPan;
+      spot.visible = state.phase === 'play' || !onPan;
+      spot.position.x = slotX(state.phase === 'play' ? on.length + 1 : Math.max(1, on.length));
       spot.scale.setScalar(ctx.reducedMotion ? 1 : 1 + Math.sin(t * 3) * 0.08);
     },
     pointer(p: PointerInfo, state, emit) {

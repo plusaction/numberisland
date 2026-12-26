@@ -245,8 +245,8 @@ test('[S2] 🎒 가방 sheet: no serious axe violations, Tab stays inside, Esc g
         __store: { getState(): { profile: Record<string, unknown>; setProfile(p: unknown): void } };
       }
     ).__store.getState();
-    const badges = ['noHint', 'perfect', 'special'].map((k) => `frog.${k}`);
-    st.setProfile({ ...st.profile, badges, keyringsOn: ['shape.0', 'num.0'] });
+    const trophies = { ...(st.profile.trophies as object), total: 200 };
+    st.setProfile({ ...st.profile, trophies, keyringsOn: ['shape.0', 'num.0'] });
   });
   await openTreasure(page);
   await page.getByTestId('open-bag').click();

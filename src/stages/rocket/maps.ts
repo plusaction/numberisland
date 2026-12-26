@@ -24,8 +24,8 @@ export interface RocketLook {
 }
 
 export const ROCKET_LOOKS: readonly RocketLook[] = [
-  { shape: 'round', ground: '#c8eaa0', tower: '#cfd8ec', pad: '#ff6f91', body: '#ffffff', fin: '#ff6f91' },
-  { shape: 'blob', ground: '#d8d2ec', tower: '#e6e9f5', pad: '#ffd23f', body: '#ffffff', fin: '#7fc8ff' },
+  { shape: 'round', ground: '#c8eaa0', tower: '#a9d8f5', pad: '#ff6f91', body: '#ffffff', fin: '#ff6f91' },
+  { shape: 'blob', ground: '#d8d2ec', tower: '#c9b8f5', pad: '#ffd23f', body: '#ffffff', fin: '#7fc8ff' },
   { shape: 'flower', ground: '#ffd6ec', tower: '#fff6e0', pad: '#7fe0c0', body: '#fff6e0', fin: '#ff9fc5' },
   { shape: 'round', ground: '#e4f1ff', tower: '#ffffff', pad: '#ff9a6b', body: '#ffffff', fin: '#b9a6f2' },
   { shape: 'hex', ground: '#cfc6f2', tower: '#e6e9f5', pad: '#7fe0c0', body: '#fff6e0', fin: '#ffd23f' },

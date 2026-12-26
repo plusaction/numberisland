@@ -152,7 +152,7 @@ stateDiagram-v2
 
 | 단계 | 입력 | 연출 | 다음 | 설명 |
 |---|---|---|---|---|
-| play | 예 | — | level, tip | put the weight that makes both pans the same |
+| play | 예 | — | level, tip | put the weight (or two small ones) that makes both pans the same |
 | level | — | 예 | play, done | right weight: the beam swings flat, "같다!" |
 | tip | — | 예 | play | wrong weight: the beam leans, the weight hops back |
 | done | — | — | — | round over |

@@ -169,17 +169,19 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       (final) => {
         send('round.done');
         const result = { ...mod.rules.summary(final), map: mapIdx };
-        // gems banked when the page was hidden are already saved: add only the rest (V2 1.3)
-        const outcome = applyRoundResult(
-          store.getState().profile ?? profile,
-          unbanked(result, bankedRef.current),
-          new Date().toISOString(),
-          PLAYABLE,
-          new Date().getTimezoneOffset(),
-        );
-        // the child may have pressed "나가기" in the last 400 ms: then stay on the island
         window.setTimeout(() => {
-          if (store.getState().screen === 'stage') store.getState().finishRound(result, outcome);
+          // the child may have pressed "나가기" in the last 400 ms: then stay on the island
+          if (store.getState().screen !== 'stage') return;
+          // counted on the profile as it is now: another tab's save may just have come in (V3.1 5.1).
+          // Gems banked when the page was hidden are already saved: add only the rest (V2 1.3)
+          const outcome = applyRoundResult(
+            store.getState().profile ?? profile,
+            unbanked(result, bankedRef.current),
+            new Date().toISOString(),
+            PLAYABLE,
+            new Date().getTimezoneOffset(),
+          );
+          store.getState().finishRound(result, outcome);
         }, 400);
       },
     );
@@ -649,7 +651,11 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       <div className="hud-bottom">
         {mod.undoAction && (
           <Button
-            onClick={() => rtRef.current?.dispatch(mod.undoAction)}
+            onClick={(e) => {
+              rtRef.current?.dispatch(mod.undoAction);
+              // clicked with the mouse: Enter and Space belong to the game again, not to this button
+              if (e.detail > 0) e.currentTarget.blur();
+            }}
             disabled={!hud.canUndo}
             // only there while there is something to take back (its place stays, so nothing jumps)
             className={hud.canUndo ? '' : 'invisible'}

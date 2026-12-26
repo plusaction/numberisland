@@ -10,7 +10,7 @@ import { ConeGeometry, CylinderGeometry, Group, Mesh, Vector3 } from 'three/webg
 import { HitStop, Spring, squashScale } from '../../engine/fx/juice';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { duck } from '../../engine/life/critters';
-import { NumberLabel } from '../../engine/numbers/number-label';
+import { badgeWidth, NumberLabel } from '../../engine/numbers/number-label';
 import { placeColor } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
@@ -21,6 +21,7 @@ import {
   boxPoints,
   disposeTree,
   fitCameraToPoints,
+  hitBox,
   hitCylinder,
   hitId,
   mapDiorama,
@@ -225,11 +226,17 @@ export function createElevatorScene(
     proxies.length = 1; // the bell stays
     const ks = keys(p);
     const cols = p.places.length;
+    // a key is as wide as its number: "+1000" and "+100" never touch
+    const wides = p.places.map((v) => Math.max(1.08, badgeWidth(String(v).length + 1, 0.49) + 0.08));
+    const all = wides.reduce((a, b) => a + b, 0);
     ks.forEach((k, i) => {
       const g = new Group();
       g.userData.press = true;
       const up = k.step > 0;
-      const base = new Mesh(roundedBox(0.95, 0.24, 0.8, 0.12), toyMaterial(up ? UP : DOWN));
+      const col = i % cols;
+      const wide = wides[col] ?? 1.08;
+      const left = wides.slice(0, col).reduce((a, b) => a + b, 0) - all / 2;
+      const base = new Mesh(roundedBox(wide - 0.13, 0.24, 0.8, 0.12), toyMaterial(up ? UP : DOWN));
       base.position.y = 0.12;
       base.castShadow = true;
       g.add(base);
@@ -241,18 +248,17 @@ export function createElevatorScene(
       });
       label.centreOn(0, 0.16, 0, 0.45);
       g.add(label);
-      const proxy = hitCylinder(0.5, 0.34, k.id); // low: a tall one hid the key behind it (+10 gave −10)
+      const proxy = hitBox(wide, 0.34, 0.98, k.id); // low: a tall one hid the key behind it (+10 gave −10)
       proxy.position.y = 0.17;
       g.add(proxy);
       proxies.push(proxy);
       const row = up ? 0 : 1;
-      const col = i % cols;
-      g.position.set((col - (cols - 1) / 2) * 1.08, 0.3, (row - 0.5) * 1.0);
+      g.position.set(left + wide / 2, 0.3, (row - 0.5) * 1.0);
       panel.add(g);
       keyViews.set(k.id, { id: k.id, group: g, label, pulse: 0 });
     });
-    desk.scale.set(cols * 1.08 + 0.4, 1, 2.3);
-    bell.position.set((cols * 1.08) / 2 + 0.85, 0.05, 0);
+    desk.scale.set(all + 0.4, 1, 2.3);
+    bell.position.set(all / 2 + 0.85, 0.05, 0);
     shown = p.start;
     display.set(p.start);
     flag.visible = !p.asksFloor;

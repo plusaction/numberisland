@@ -629,7 +629,7 @@ test('[P1] 괴물 도감: 72 cards by island, met ones in colour, a silhouette t
   const errors = await collectErrors(page);
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
-  // a child who has finished 3 rounds of the bomb game and 1 of fishing: bomb.0, bomb.1, fishing.0 are met
+  // a child who has finished 5 rounds of the bomb game and 1 of fishing: bomb.0, bomb.1, fishing.0 are met
   await page.evaluate(() => {
     const st = (
       globalThis as unknown as {
@@ -646,7 +646,7 @@ test('[P1] 괴물 도감: 72 cards by island, met ones in colour, a silhouette t
       ...p,
       stageStats: {
         ...p.stageStats,
-        bomb: { ...p.stageStats.bomb, plays: 3 },
+        bomb: { ...p.stageStats.bomb, plays: 5 },
         fishing: { ...p.stageStats.fishing, plays: 1 },
       },
     });
@@ -660,9 +660,9 @@ test('[P1] 괴물 도감: 72 cards by island, met ones in colour, a silhouette t
   await expect(dex.locator('[data-testid=dex-card][data-open]')).toHaveCount(3);
   for (const id of ['bomb.0', 'bomb.1', 'fishing.0'])
     await expect(dex.locator(`[data-id="${id}"]`)).toHaveAttribute('data-open', 'true');
-  // the third bomb guest: met after 6 rounds → 3 more
+  // the third bomb guest: met after 16 rounds → 11 more
   await dex.locator('[data-id="bomb.2"]').click();
-  await expect(page.getByTestId('dex-detail')).toContainText('3판 더 하면 만나요');
+  await expect(page.getByTestId('dex-detail')).toContainText('11판 더 하면 만나요');
   await expect(page.getByTestId('dex-detail')).toContainText('폭탄 해체반');
   // a met guest says hello by name
   await dex.locator('[data-id="fishing.0"]').click();
@@ -673,7 +673,7 @@ test('[P1] 괴물 도감: 72 cards by island, met ones in colour, a silhouette t
   expect(errors).toEqual([]);
 });
 
-test('[P1] 🎒 keyrings come from badges, hang on the bag (six at most) and stay after a reload', async ({
+test('[P1] 🎒 keyrings come from trophies, hang on the bag (six at most) and stay after a reload', async ({
   page,
 }, info) => {
   test.setTimeout(180_000);
@@ -689,10 +689,8 @@ test('[P1] 🎒 keyrings come from badges, hang on the bag (six at most) and sta
         __store: { getState(): { profile: Record<string, unknown>; setProfile(p: unknown): void } };
       }
     ).__store.getState();
-    const badges = ['frog', 'scale', 'fruit'].flatMap((s) =>
-      ['noHint', 'perfect', 'special'].map((k) => `${s}.${k}`),
-    );
-    st.setProfile({ ...st.profile, badges });
+    // the first at 8 trophies, then one every 50: nine at 408
+    st.setProfile({ ...st.profile, trophies: { ...(st.profile.trophies as object), total: 408 } });
   });
   await expect(page.getByTestId('open-bag')).toContainText('9/40');
   await page.getByTestId('open-bag').click();
@@ -703,11 +701,11 @@ test('[P1] 🎒 keyrings come from badges, hang on the bag (six at most) and sta
   await expect(bag.locator('[data-testid=bag-card][data-open]')).toHaveCount(9);
   for (const id of ['shape.0', 'fruit.0', 'num.0', 'gem.0', 'shape.1', 'fruit.1']) await card(id).click();
   await expect(bag).toHaveAttribute('data-worn', '6');
-  // a seventh does not fit; one still to come says how many badges are left; neither changes the bag
+  // a seventh does not fit; one still to come says how many trophies are left; neither changes the bag
   await card('num.1').click();
   await expect(say).toHaveText('가방이 꽉 찼어요');
   await card('gem.2').click();
-  await expect(say).toContainText('배지 3개 더');
+  await expect(say).toContainText('트로피 150개 더');
   await expect(bag).toHaveAttribute('data-worn', '6');
   // off from the bag itself, then another one on with the keyboard
   await bag.locator('[data-testid=bag-slot][data-id="num.0"]').click();
@@ -1020,26 +1018,31 @@ test('[A3] a big moment is skipped by any key, a click or its button, and the ke
   await startFresh(page, url(info, '/?tier=low'));
   await throughPlacement(page);
   const moment = page.getByTestId('ceremony');
+  // this machine draws five frames a second: hold the moment's own end back, so only the skip can close it here
+  await page.evaluate(() => {
+    const real = window.setTimeout;
+    window.setTimeout = ((f: () => void, ms?: number) => real(f, ms === 2800 ? 20_000 : ms)) as never;
+  });
   await showCeremony(page, 'record');
   await expect(moment).toContainText('신기록');
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(1000);
   await page.keyboard.press('Enter');
-  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  await expect(moment).toHaveCount(0, { timeout: 5000 });
   // Enter ended the moment only: the card is there, "again" is ready but was not pressed
   await expect(page.getByTestId('result')).toBeVisible();
   await expect(page.getByTestId('again')).toBeFocused();
   await page.getByTestId('to-hub').click();
   await showCeremony(page, 'course');
   await expect(moment).toContainText('새 코스');
-  await page.waitForTimeout(450);
-  await page.getByTestId('ceremony-skip').click();
-  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  await page.waitForTimeout(1000);
+  await page.getByTestId('ceremony-skip').click({ force: true });
+  await expect(moment).toHaveCount(0, { timeout: 5000 });
   await page.getByTestId('to-hub').click();
   await showCeremony(page, 'evolve');
   await expect(moment).toContainText('친구가 자랐어요');
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(1000);
   await page.keyboard.press('ArrowRight');
-  await expect(moment).toHaveCount(0, { timeout: 1500 });
+  await expect(moment).toHaveCount(0, { timeout: 5000 });
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'fishing');
   // reduced motion: the same moment, standing still
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1047,7 +1050,7 @@ test('[A3] a big moment is skipped by any key, a click or its button, and the ke
   await expect(moment).toHaveAttribute('data-still', 'true');
   await expect(moment).toContainText('첫 성공');
   expect(await moment.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
-  await expect(page.getByTestId('result')).toBeVisible({ timeout: 8000 });
+  await expect(page.getByTestId('result')).toBeVisible({ timeout: 30_000 });
   expect(errors.filter((e) => !/Device Lost|Instance|popErrorScope|\[render\]|experimental/.test(e))).toEqual(
     [],
   );

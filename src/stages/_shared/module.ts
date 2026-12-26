@@ -21,6 +21,8 @@ export interface StageScene<S, A> {
   sync(state: S, prev: S | null, dt: number): void;
   /** Pointer → actions (stages with drag keep their own gesture state). */
   pointer(p: PointerInfo, state: S, emit: (a: A) => void): void;
+  /** The hand holds something of its own (a lever, the kangaroo) that is no target: the magnet keeps off. */
+  holding?(): boolean;
   /** Screen position (NDC) of a keyboard/tutorial target. */
   screenPos(state: S, targetId: number): { x: number; y: number } | null;
   /** Keyboard cursor highlight (null = none). */
@@ -35,11 +37,13 @@ export interface KeyboardSpec<S, A> {
   targets(state: S): number[];
   /** Confirm on a target; `held` is a first-step selection (e.g. slime to drag). */
   confirm(state: S, target: number, held: number | null): { action?: A; hold?: number | null };
+  /** The cursor rests off the targets (a lever up at its stop) until the first arrow of each puzzle. */
+  rests?: boolean;
   /**
    * Direct picks (race): ↑ ← → ↓ (arrows, WASD, pad) each choose an answer at once instead of moving a
-   * cursor. Return undefined when that direction has nothing to pick.
+   * cursor. Return undefined when that direction has nothing to pick, null to move the cursor after all.
    */
-  direct?(state: S, dir: 'up' | 'left' | 'right' | 'down'): A | undefined;
+  direct?(state: S, dir: 'up' | 'left' | 'right' | 'down'): A | null | undefined;
 }
 
 /** What the HUD needs from any stage state. */
@@ -102,6 +106,10 @@ export interface StageModule<S extends { phase: string; core: RoundCore }, A> {
   solution(state: S): A[];
   /** The target an action presses, for the tutorial hand — needed when actions carry no `id` (택배 digits). */
   targetOf?(action: A): number | null;
+  /** The `screenPos` id a target is dragged to, so the tutorial hand shows the drag (V3.1 2.1). */
+  dragTo?: number;
+  /** …and where it takes hold, when that is not the target itself (a lever). */
+  dragFrom?: number;
   hintAction: A;
   /** Dispatched when the child closes hint step 4: same kind of puzzle, new numbers. */
   retryAction: A;

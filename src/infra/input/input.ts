@@ -46,7 +46,8 @@ export class InputManager {
     const onButton = e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter');
     if (!inField && !onButton && PREVENT_DEFAULT.has(e.code) && action) e.preventDefault();
     if (!this.enabled || !action || inField) return;
-    if (!e.repeat) this.press(action);
+    // the focused button presses itself
+    if (!e.repeat) this.press(onButton && action === 'primary' ? 'confirm' : action);
     this.held.add(action);
   };
 

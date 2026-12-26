@@ -1,6 +1,6 @@
 /**
  * V2 3.1 — one rule for every 3D number: on screen, a digit is never shorter than a child can read at arm's
- * length (phone 28 px, bigger screens 24 px). Each frame, a label that would come out smaller grows (its
+ * length (phone 28 px, bigger screens 24 px, and on a computer's wide screen 5% of its height). Each frame, a label that would come out smaller grows (its
  * inner `fit` group, up to MAX_BOOST, eased so nothing pops); one that is big enough is left at its size.
  * And it is always one straight line across the screen, however the toy under it turns (V3 7.1).
  */
@@ -9,6 +9,14 @@ import { NumberLabel } from './number-label';
 
 export const MIN_GLYPH_PX = { phone: 28, other: 24 } as const;
 export const MAX_BOOST = 1.8;
+/** A computer screen is looked at from further away and is bigger: there the bar follows its height (V3.1 1.1). */
+export const WIDE_SHARE = 0.05;
+
+/** The shortest digit (CSS px) this screen may show. Pure (unit-tested). */
+export function minGlyphPx(viewW: number, viewH: number): number {
+  if (Math.min(viewW, viewH) < 600) return MIN_GLYPH_PX.phone;
+  return viewW > viewH ? Math.max(MIN_GLYPH_PX.other, viewH * WIDE_SHARE) : MIN_GLYPH_PX.other;
+}
 
 const v = new Vector3();
 const ws = new Vector3();
@@ -54,7 +62,7 @@ export function keepReadable(
   viewH: number,
   dt: number,
 ) {
-  const minPx = Math.min(viewW, viewH) < 600 ? MIN_GLYPH_PX.phone : MIN_GLYPH_PX.other;
+  const minPx = minGlyphPx(viewW, viewH);
   const k = Math.min(1, dt * 10);
   const tanHalf = Math.tan((camera.fov * Math.PI) / 180 / 2) / (camera.zoom || 1);
   camera.updateMatrixWorld();
@@ -67,7 +75,7 @@ export function keepReadable(
     screenTurn(o, camera, o.fit.quaternion);
     const glyphPx = (o.size * ws.y * viewH) / (2 * depth * tanHalf);
     // aim a little above the bar: the eased grow and pixel rounding must still land on or over it
-    const want = readableBoost(glyphPx, minPx * 1.05);
+    const want = readableBoost(glyphPx, minPx * 1.03);
     const cur = o.fit.scale.x;
     const next = Math.abs(want - cur) < 0.01 ? want : cur + (want - cur) * k;
     o.fit.scale.setScalar(next);

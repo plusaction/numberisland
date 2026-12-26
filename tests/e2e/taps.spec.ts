@@ -66,8 +66,32 @@ async function changed(page: Page, was: string): Promise<boolean> {
   return false;
 }
 
-/** Takes input now, or within a few seconds (a banner, a tutorial that started a beat late). */
+/** What can be tapped now, and where it stands. */
+function layoutNow(page: Page) {
+  return page.evaluate(() => {
+    const st = (globalThis as unknown as { __stage: StageHook }).__stage;
+    return JSON.stringify(st.targets().map((t) => [t, st.runtime.screenPos(t)]));
+  });
+}
+
+/**
+ * Takes input now, or within a few seconds (a banner, a tutorial that started a beat late), and the targets stand
+ * where they will stay: a tap that was right brings a new puzzle, and its frame may move them (the train by 19 px).
+ * Things that never stand still (fish) go on after a moment.
+ */
 async function ready(page: Page) {
+  if (!(await takesInput(page))) return false;
+  let was = await layoutNow(page);
+  for (let k = 0; k < 6; k++) {
+    await page.waitForTimeout(300);
+    const now = await layoutNow(page);
+    if (now === was) break;
+    was = now;
+  }
+  return takesInput(page);
+}
+
+async function takesInput(page: Page) {
   return page
     .waitForFunction(
       () => (globalThis as unknown as { __stage: StageHook }).__stage.info().acceptsInput,
@@ -139,6 +163,8 @@ for (const id of STAGES) {
     let kept = false; // a tap the stage cannot take back (escape: a found clue stays found)
     for (const tid of ids) {
       if (!(await ready(page))) break;
+      // a right tap moved on to another step (the fruit shop packs a crate first): this one is not asked for now
+      if (!(await targets()).includes(tid)) continue;
       const at = await spot(page, tid);
       if (!at || at.x < 0 || at.y < 0 || at.x > 390 || at.y > 844) continue;
       const before = await signature(page);
@@ -212,6 +238,8 @@ for (const id of STAGES) {
     const missed: string[] = [];
     for (const tid of ids) {
       if (!(await ready(page))) break;
+      // a right tap moved on to another step (the fruit shop packs a crate first): this one is not asked for now
+      if (!(await targets()).includes(tid)) continue;
       const spots = (await Promise.all(ids.map(async (o) => ({ o, at: await spot(page, o) })))).filter(
         (x): x is { o: number; at: { x: number; y: number } } => !!x.at,
       );

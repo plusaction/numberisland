@@ -5,7 +5,7 @@
  */
 
 import { BALANCE } from '../../domain/balance';
-import { levelSpec, termRank } from '../../domain/curriculum/curriculum';
+import { levelSpec, type TermSetting, termRank } from '../../domain/curriculum/curriculum';
 import type { Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
@@ -24,6 +24,7 @@ import {
   takeHint,
   withRng,
 } from '../_shared/round';
+import { noteWay, secondWay } from '../_shared/ways';
 
 export const SLIME_SKILLS: readonly SkillId[] = [
   'ADD_NOCARRY',
@@ -40,6 +41,8 @@ export interface Slime {
   minus: boolean;
   /** Layout slot on the tray (view only). */
   slot: number;
+  /** After a merge: the first slimes (ids) that are in this one. */
+  from?: number[];
 }
 
 export interface SlimePuzzle {
@@ -149,7 +152,13 @@ export function preferSlime(q: Question): boolean {
  * `easy` (hub "쉽게"): no extra split and only one spare slime. `split` false (grade 1): never cut a part in two —
  * 30 + 2 − 6 is a sum of three two-digit numbers, a year too early (V3 7.3).
  */
-export function puzzleFromQuestion(q: Question, rng: Rng, easy = false, split = true): SlimePuzzle {
+export function puzzleFromQuestion(
+  q: Question,
+  rng: Rng,
+  easy = false,
+  split = true,
+  term: TermSetting = '2-2',
+): SlimePuzzle {
   const band = bandOf(q.level);
   const target = q.answer;
   const parts: { value: number; minus: boolean }[] = [];
@@ -176,9 +185,17 @@ export function puzzleFromQuestion(q: Question, rng: Rng, easy = false, split = 
       parts.splice(0, 1, { value: cut, minus: false }, { value: first.value - cut, minus: false });
     }
   }
-  const total = easy ? parts.length + 1 : band === 'A' ? 5 : band === 'B' ? 6 : 7;
-  const values: { value: number; minus: boolean }[] = parts.slice();
+  // every other tray has a second way on purpose, as hard as the asked one (V3.1 3.3)
   const ceiling = levelSpec(q.level).max;
+  const twin =
+    !(easy && parts.length > 2) && rng.chance(BALANCE.secondWayChance)
+      ? secondWay(q, rng, ceiling, term)
+      : null;
+  const total = easy ? parts.length + (twin ? 2 : 1) : band === 'A' ? 5 : band === 'B' ? 6 : 7;
+  const values: { value: number; minus: boolean }[] = [
+    ...parts,
+    ...(twin?.every((w) => w.minus || w.value !== target) ? twin : []),
+  ];
   const near = (v: number) => Math.min(ceiling, Math.max(1, v + rng.pick([1, -1, 2, 10, -10])));
   let guard = 0;
   while (values.length < total && guard++ < 50) {
@@ -229,10 +246,10 @@ function newPuzzle(s: SlimeState): SlimeState {
   const q = core.asked?.question;
   if (!q) return { ...s, core };
   const r = withRng(core, (rng) => {
-    let p = puzzleFromQuestion(q, rng, core.shift === -1, splits(core));
+    let p = puzzleFromQuestion(q, rng, core.shift === -1, splits(core), core.term);
     // defensive: regenerate distractors until BFS proves solvable (generation is constructive, this never loops long)
     for (let i = 0; i < 10 && solveSlime(p.target, p.slimes) === null; i++)
-      p = puzzleFromQuestion(q, rng, core.shift === -1, splits(core));
+      p = puzzleFromQuestion(q, rng, core.shift === -1, splits(core), core.term);
     return p;
   });
   core = r.core;
@@ -274,6 +291,8 @@ export function initSlime(
   });
 }
 
+const firstOnes = (x: Slime) => x.from ?? [x.id];
+
 export function stepSlime(state: SlimeState, input: InputFrame<SlimeAction>): SlimeState {
   if (state.phase === 'done') return state;
   let s: SlimeState = { ...state, core: { ...state.core, tick: state.core.tick + 1 } };
@@ -286,7 +305,9 @@ export function stepSlime(state: SlimeState, input: InputFrame<SlimeAction>): Sl
       const core = sameKindQuestion(s.core, preferSlime);
       const q = core.asked?.question;
       if (q) {
-        const r = withRng(core, (rng) => puzzleFromQuestion(q, rng, core.shift === -1, splits(core)));
+        const r = withRng(core, (rng) =>
+          puzzleFromQuestion(q, rng, core.shift === -1, splits(core), core.term),
+        );
         s = {
           ...s,
           core: r.core,
@@ -326,7 +347,7 @@ export function stepSlime(state: SlimeState, input: InputFrame<SlimeAction>): Sl
       }
       const slimes = s.slimes
         .filter((x) => x.id !== from.id)
-        .map((x) => (x.id === to.id ? { ...x, value } : x));
+        .map((x) => (x.id === to.id ? { ...x, value, from: [...firstOnes(to), ...firstOnes(from)] } : x));
       s = {
         ...s,
         undo: [...s.undo, s.slimes],
@@ -337,7 +358,10 @@ export function stepSlime(state: SlimeState, input: InputFrame<SlimeAction>): Sl
       if (value === puzzle.target) {
         // the fewest merges possible, first go: a tidy bonus (extra only — a longer way costs nothing)
         const neat = s.par > 0 && s.moves <= s.par;
-        let core = finaleBonus(recordAttempt(s.core, true, value));
+        const ids = [...firstOnes(to), ...firstOnes(from)];
+        // the asked numbers are the first slimes of the tray
+        const other = ids.some((id) => id > puzzle.solutionSteps);
+        let core = finaleBonus(recordAttempt(noteWay(s.core, other), true, value));
         if (neat) core = { ...core, coins: core.coins + BALANCE.slimeNeatBonus };
         s = {
           ...s,

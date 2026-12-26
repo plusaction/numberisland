@@ -5,6 +5,7 @@ import { defaultProfile, fitProfileToTerm, type Profile } from '../domain/profil
 import { audio } from '../infra/audio/audio';
 import { setHaptics } from '../infra/platform/haptics';
 import { createSaver, openStore, type Store } from '../infra/storage/store';
+import { keepTabsTogether } from '../infra/storage/tabs';
 
 export interface App {
   store: GameStore;
@@ -17,8 +18,20 @@ export async function bootApp(): Promise<App> {
   const db = await openStore();
   store.getState().setStorageWarning(!db.persistent);
   // short debounce: a child may close the tab right after an action (pagehide flushes are not guaranteed)
-  const saver = createSaver(db, 200);
+  const saver = createSaver(db, 200, undefined, (sent, onDisk) => tabs.saved(sent, onDisk));
+  let adopting = false;
+  const tabs = keepTabsTogether({
+    db,
+    saver,
+    current: () => store.getState().profile,
+    adopt: (p) => {
+      adopting = true; // what the other tab has saved need not be saved again
+      store.getState().setProfile(p);
+      adopting = false;
+    },
+  });
   const profiles = await db.listProfiles();
+  for (const p of profiles) saver.saw(p);
   const lastId = await db.getMeta<string>('lastProfile');
   const found = profiles.find((p) => p.id === lastId) ?? profiles[0];
   const profile = found && fitProfileToTerm(found);
@@ -31,7 +44,7 @@ export async function bootApp(): Promise<App> {
   store.subscribe(
     (s) => s.profile,
     (p) => {
-      if (p) saver.save(p);
+      if (p && !adopting) saver.save(p);
     },
   );
   store.subscribe(
