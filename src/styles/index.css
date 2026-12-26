@@ -1856,6 +1856,17 @@
   .tutorial > * {
     pointer-events: auto;
   }
+  /* wide screens: "watch!" stands under the skip key, never over the place the hand points at */
+  @media (orientation: landscape) {
+    .tutorial > .toast {
+      top: 5.8rem;
+      left: auto;
+      right: 1.25rem;
+      margin: 0;
+      font-size: 1.9rem;
+      padding: 0.3rem 1.2rem;
+    }
+  }
   .ghost-hand {
     position: absolute;
     font-size: 4rem;

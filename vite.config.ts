@@ -21,7 +21,7 @@ function offlineCache(): Plugin {
       const files = Object.keys(bundle)
         .filter((f) => !f.endsWith('.map') && !f.endsWith('.woff') && f !== 'sw.js')
         .sort();
-      const precache = ['./', ...files.map((f) => `./${f}`)];
+      const precache = ['./', './boot.js', ...files.map((f) => `./${f}`)];
       // version = the files' contents, not just their names (index.html keeps its name across deploys)
       const h = createHash('sha256').update(precache.join('|'));
       for (const f of files) {
