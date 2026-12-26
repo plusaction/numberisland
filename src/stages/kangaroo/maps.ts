@@ -149,7 +149,7 @@ export function dressKangaroo(map: number, root: Group, life: Life) {
       fall(life, {
         count: 18,
         min: [-6, 0.2, -4],
-        max: [6, 5, 2],
+        max: [6, 5, -1.6], // behind the number line: a petal turned its 8 into a 9
         kind: 'petal',
         colors: ['#ffc4dd', '#ffe1ef', '#fff1c2'],
       });

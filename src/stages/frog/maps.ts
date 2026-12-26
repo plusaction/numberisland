@@ -231,7 +231,7 @@ export function dressFrog(map: number, root: Group, life: Life): Object3D[] {
       fall(life, {
         count: 20,
         min: [-8, 1, -6],
-        max: [8, 7, 3],
+        max: [8, 7, -2.5],
         kind: 'petal',
         colors: ['#ffc4e1', '#fff2a8'],
         speed: 0.4,

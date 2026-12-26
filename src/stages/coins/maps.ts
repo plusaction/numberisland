@@ -32,7 +32,7 @@ export const COINS_LOOKS: readonly CoinsLook[] = [
 
 export const COINS_MOODS: readonly Mood[] = [
   { sky: { top: '#ffc8e0', bottom: '#fff4e8' } },
-  { sky: { top: '#ffd6a8', bottom: '#fff6e6' }, sun: '#ffe8c8', sunI: 2.8 },
+  { sky: { top: '#8fc8f8', bottom: '#fff4e0' }, sun: '#fff0d8', sunI: 2.8 },
   { sky: { top: '#9fd8ff', bottom: '#fff1d6' } },
   { sky: { top: '#a8e6b8', bottom: '#fffbe0' }, sunI: 3 },
   { sky: { top: '#7f86d8', bottom: '#d6c8f6' }, sun: '#dfe6ff', sunI: 1.8, hemi: 0.55 },

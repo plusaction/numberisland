@@ -10,7 +10,9 @@ export type Action =
   | 'cancel'
   | 'hint'
   | 'undo'
-  | 'pause';
+  | 'pause'
+  /** Touch the next toy in the scenery (v3.2): what a mouse does by pressing it. */
+  | 'toy';
 
 export type Keymap = Record<string, Action>;
 
@@ -31,6 +33,7 @@ export const KEYMAP_SOLO: Keymap = {
   Backspace: 'undo',
   KeyH: 'hint',
   KeyP: 'pause',
+  KeyB: 'toy',
 };
 
 /** Codes whose browser default (scroll, back, zoom) must be prevented while playing. */
