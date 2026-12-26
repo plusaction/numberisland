@@ -19,6 +19,7 @@ import {
   normalLocal,
   normalView,
   normalViewGeometry,
+  normalWorld,
   positionLocal,
   positionViewDirection,
   positionWorld,
@@ -164,6 +165,49 @@ export function toyVertexMaterial(look: string): MeshStandardNodeMaterial {
     low.userData.shared = true;
     low.userData.isLow = true;
     m.userData.lowMaterial = low;
+    return m;
+  });
+}
+
+/**
+ * Puffy cloud (v3.2): sunlit white on top, a soft blue-lilac belly, a bright woolly rim and a surface pushed out
+ * by the shared noise so the heaps are not billiard balls. The instance colour tints it.
+ */
+export function cloudMaterial(): MeshStandardNodeMaterial {
+  return shared('cloud-heap', () => {
+    const m = new MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
+    m.userData.lowColor = 0xffffff;
+    const p = positionLocal;
+    const n = texture(noiseTexture(), vec2(p.x.add(p.y.mul(0.6)), p.z.sub(p.y.mul(0.5))).mul(0.32)).b;
+    m.positionNode = p.add(normalLocal.mul(n.sub(0.5).mul(0.3)));
+    const up = smoothstep(-0.55, 0.75, normalWorld.y);
+    const deep = smoothstep(-1.9, 0.1, positionWorld.y);
+    m.colorNode = mix(vec3(0.6, 0.7, 0.96), vec3(1, 1, 1), up.mul(0.62).add(deep.mul(0.38)));
+    m.emissiveNode = vec3(1, 0.97, 0.94)
+      .mul(rim(2.2).mul(0.2))
+      .add(vec3(0.06, 0.08, 0.13));
+    return m;
+  });
+}
+
+/** The cloud floor (v3.2): slow banks of white over clear sky blue, thicker far out so the horizon is soft. */
+export function cloudFloorMaterial(): MeshStandardNodeMaterial {
+  return shared('cloud-floor', () => {
+    const m = new MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
+    m.userData.lowColor = 0xc4e0ff;
+    const xz = vec2(positionLocal.x, positionLocal.z);
+    const drift = time.mul(0.0022);
+    const a = texture(noiseTexture(), xz.mul(0.021).add(vec2(drift, drift.mul(0.6)))).b;
+    const b = texture(noiseTexture(), xz.mul(0.052).sub(vec2(drift.mul(0.7), drift))).g;
+    const banks = smoothstep(0.36, 0.7, a.mul(0.66).add(b.mul(0.34)));
+    const far = smoothstep(14, 46, xz.length());
+    const body = mix(
+      vec3(0.33, 0.62, 0.96),
+      vec3(0.95, 0.97, 1),
+      banks.mul(0.85).add(far.mul(0.25)).clamp(0, 1),
+    );
+    m.colorNode = body;
+    m.emissiveNode = body.mul(0.1);
     return m;
   });
 }
@@ -514,7 +558,15 @@ export function waterMaterial(
       rippleA.r.add(rippleB.g).sub(1).mul(0.45),
       float(0),
       rippleA.g.add(rippleB.r).sub(1).mul(0.45),
-    ).mul(shore);
+      // the open sea keeps its ripples past the wave mesh and calms down slowly with distance: cut off at the mesh's
+      // edge they drew a ring round the island and left the far sea a flat dark slab (v3.2)
+    ).mul(
+      opaque
+        ? smoothstep(radius * 4.6, radius * 0.6, r)
+            .mul(0.85)
+            .add(0.06)
+        : shore,
+    );
     const n = vec3(nx.mul(swell), ny, nz.mul(swell)).add(chop).normalize();
     m.normalNode = transformNormalToView(n);
     const facing = normalView.dot(positionViewDirection).abs().clamp(0, 1);
@@ -523,17 +575,16 @@ export function waterMaterial(
     const scrollA = xz.mul(0.35).add(vec2(waterTime.mul(0.02), waterTime.mul(0.013)));
     const scrollB = xz.mul(0.5).sub(vec2(waterTime.mul(0.017), waterTime.mul(0.021)));
     const ripple = texture(noiseTexture(), scrollA).g;
-    // a foam rim where a pond meets its bank; the open sea's far ring (r beyond `radius`) has no bank, and
-    // foam there turned the whole horizon white (V3)
-    const edge = smoothstep(radius * 0.93, radius * 0.99, r.add(ripple.mul(0.12))).mul(
-      opaque ? float(1).sub(smoothstep(radius * 0.97, radius * 1.0, r)) : float(1),
-    );
+    // a foam rim where a pond meets its bank; the open sea has no bank (foam there drew a white ring, v3.2)
+    const edge = opaque ? float(0) : smoothstep(radius * 0.93, radius * 0.99, r.add(ripple.mul(0.12)));
     const foam = crest.add(edge).clamp(0, 1);
     // pond: deep in the middle; open sea: shallow turquoise around the island, deep blue further out
     const body = opaque
       ? mix(color(new Color(shallow)), color(new Color(deep)), smoothstep(radius * 0.36, radius * 0.75, r))
       : mix(color(new Color(deep)), color(new Color(shallow)), smoothstep(radius * 0.45, radius * 1.05, r));
-    m.colorNode = mix(body, vec3(1, 1, 1), foam.mul(0.85));
+    // open sea: the far water takes on the sky's blue, so the horizon melts into it instead of a dark band (v3.2)
+    const haze = opaque ? smoothstep(radius * 1.2, radius * 5.4, r).mul(0.62) : float(0);
+    m.colorNode = mix(mix(body, waterSkyTop, haze), vec3(1, 1, 1), foam.mul(0.85));
     // far out (the open-sea ring) the grazing mirror of a pale sky used to pile up into a white band at the
     // horizon: there the surface turns a little matte and keeps more of its own deep blue (V3)
     const farOut = smoothstep(radius * 1.15, radius * 3.2, r);

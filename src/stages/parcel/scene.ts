@@ -107,6 +107,7 @@ export function createParcelScene(world: RenderWorld, ctx: StageCtx): StageScene
       tier: world.tier,
       seed: `parcel:${env.map}`,
       still: ctx.reducedMotion,
+      life: env.life,
       avoid: PARCEL_WATER[env.map] ?? [],
     }),
   );

@@ -105,6 +105,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       tier: world.tier,
       seed: `coins:${env.map}`,
       still: ctx.reducedMotion,
+      life: env.life,
     }),
   );
   dressCoins(env.map, root, env.life);

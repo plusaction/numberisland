@@ -76,8 +76,8 @@ export function lightNet(
   const b = texture(noiseTexture(), xz.yx.mul(0.105).sub(vec2(flow.mul(0.01), flow.mul(0.014)))).a;
   const far = xz.length();
   const how = mix(
-    smoothstep(top.r, top.r - 1.3, far).mul(0.3),
-    smoothstep(bed.to, bed.from + 0.8, far).mul(0.13),
+    smoothstep(top.r, top.r - 1.3, far).mul(0.44),
+    smoothstep(bed.to, bed.from + 0.8, far).mul(0.22),
     smoothstep(top.r, top.r + 0.3, far),
   );
   m.colorNode = vec3(1, 0.98, 0.86).mul(smoothstep(0.4, 0.95, a.min(b)).mul(how));
@@ -88,13 +88,17 @@ export function lightNet(
   return net;
 }
 
-/** Shafts of light behind the village: five soft planes, one draw. */
-export function lightShafts(): Mesh {
+/**
+ * Shafts of light behind the place, one draw. A stage looks down at the sand, so it sees only the foot of tall far
+ * shafts: `near` ones stand just behind the play top, reach down to the bed and sway with the flow (v3.2).
+ */
+export function lightShafts(near?: { flow: Flow }): Mesh {
   const geos: BufferGeometry[] = [];
-  [-13, -6.5, 0.5, 7, 14].forEach((x, i) => {
-    const g = new PlaneGeometry(2.6 + (i % 3) * 1.1, 26);
-    g.rotateZ(-0.24 + i * 0.03);
-    g.translate(x, 9, -19 - (i % 2) * 4);
+  const xs = near ? [-12.5, -8.6, -4, 1.2, 5.8, 10.4, 14.5] : [-13, -6.5, 0.5, 7, 14];
+  xs.forEach((x, i) => {
+    const g = new PlaneGeometry((near ? 1.5 : 2.6) + (i % 3) * (near ? 0.75 : 1.1), near ? 13 : 26);
+    g.rotateZ(near ? -0.42 + i * 0.02 : -0.24 + i * 0.03);
+    g.translate(x, near ? 4.6 : 9, near ? -9.2 - (i % 3) * 2.1 : -19 - (i % 2) * 4);
     // the shading pass reads a see-through surface's normal over what is behind it: give it the bed's (straight
     // up), or it takes each shaft for a wall and darkens it
     const nor = g.getAttribute('normal');
@@ -108,7 +112,14 @@ export function lightShafts(): Mesh {
   m.fog = false;
   const u = uv();
   const across = float(1).sub(u.x.sub(0.5).abs().mul(2)).clamp(0, 1);
-  m.colorNode = vec3(0.75, 0.95, 1).mul(across.mul(across).mul(u.y.mul(u.y)).mul(0.42));
+  const soft = across.mul(across);
+  if (near) {
+    const breathe = sin(near.flow.mul(0.55).add(positionLocal.x.mul(0.9)))
+      .mul(0.22)
+      .add(0.78);
+    const down = smoothstep(0, 0.34, u.y).mul(u.y.mul(0.55).add(0.45));
+    m.colorNode = vec3(0.85, 0.98, 0.94).mul(soft.mul(down).mul(breathe).mul(0.5));
+  } else m.colorNode = vec3(0.75, 0.95, 1).mul(soft.mul(u.y.mul(u.y)).mul(0.42));
   return new Mesh(geo, m);
 }
 

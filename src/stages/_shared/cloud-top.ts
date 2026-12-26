@@ -7,8 +7,10 @@ import { Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, SRGBColor
 import { createRng } from '../../domain/rng/rng';
 import { createMeadow, type Keepout } from '../../engine/geo/meadow';
 import { disc, roundedBox } from '../../engine/geo/shapes';
+import { bob, type Life } from '../../engine/life/life';
 import type { Tier } from '../../engine/quality/quality';
 import { sandMaterial, toyMaterial } from '../../engine/tsl/materials';
+import { airBalloon, cloudSea, skyGarden } from './cloud-sea';
 import { type GroundShape, groundTone } from './diorama';
 
 const RIM_COUNTS: Record<Tier, number> = { low: 90, balanced: 220, high: 380, ultra: 480 };
@@ -64,14 +66,34 @@ function rimDots(shape: GroundShape, radius: number): InstancedMesh {
   return dots;
 }
 
+/** What floats far out behind the play top: striped balloons and little gardens, bobbing slowly. */
+function farSky(tier: Tier, life: Life): Group {
+  const g = new Group();
+  const put = (o: Group, x: number, y: number, z: number, s: number, amp: number, speed: number) => {
+    o.position.set(x, y, z);
+    o.scale.setScalar(s);
+    o.name = 'far-toy';
+    g.add(o);
+    bob(life, [o], amp, speed);
+  };
+  put(airBalloon('#ff8fa3', '#fff3dc'), -11.5, 0.6, -10.5, 1.15, 0.28, 0.5);
+  put(skyGarden('a', '#7fd08a'), 13.2, 0.7, -10, 1.1, 0.16, 0.42);
+  if (tier !== 'low') {
+    put(airBalloon('#7fc4f5', '#ffe08a'), 9, 2.6, -19, 1.2, 0.3, 0.44);
+    put(skyGarden('b', '#ffa9cb'), -16.5, 1.8, -17, 1.25, 0.18, 0.38);
+  }
+  return g;
+}
+
 export function cloudTop(
   shape: GroundShape,
   color: string,
   radius: number,
-  o: { tier: Tier; seed: string; still: boolean; avoid?: readonly Keepout[] },
+  o: { tier: Tier; seed: string; still: boolean; life: Life; avoid?: readonly Keepout[] },
 ): Group {
   const g = new Group();
   g.name = 'cloud-top';
+  g.add(cloudSea(o.tier), farSky(o.tier, o.life));
   const tone = groundTone(color, 'cloud');
   const r = radius * 0.72;
   const mat = sandMaterial(shift(tone, 0.05));
