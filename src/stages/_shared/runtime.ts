@@ -70,8 +70,6 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   let pendingAt: number | null = null;
   let consumedAt: number | null = null;
   const scene: StageScene<S, A> = mod.createScene(world, ctx);
-  // the low tier's own materials from the first frame on: swapped in later, the scenery changed under the child's eyes
-  world.applyMaterialTier();
   const toys = playThings({
     root: world.scene,
     camera: world.camera,
