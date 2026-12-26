@@ -15,7 +15,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three/webgpu';
-import type { IslandId } from '../../domain/stage/types';
+import { type IslandId, islandOf, type StageId } from '../../domain/stage/types';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { releaseTree } from '../../engine/geo/release';
 import { ball } from '../../engine/geo/shapes';
@@ -35,7 +35,13 @@ export function showLevel(before: number, now: number): 0 | 1 | 2 | 3 {
 }
 
 const CANDY = ['#ff8fa3', '#ffd166', '#7fd3f0', '#8ee6a8', '#c7b3ff', '#ffa94d'] as const;
-const RAINBOW = ['#ff6f91', '#ffb03a', '#ffe05a', '#6fdc8a', '#5ab8f5', '#b08cf5'] as const;
+/** Softer than the numbers' own colours: the bow is behind them, not beside them. */
+const RAINBOW = ['#ff9fb4', '#ffc986', '#ffeb9c', '#a6e8b6', '#9ad4f8', '#cdb8fa'] as const;
+const FISH = ['#ff9ec0', '#ffd76a', '#8fd8ff', '#b9a5ff', '#ffb27a'] as const;
+
+/** Which show: an island's own, or pearls of air where the puzzle itself counts fish. */
+export type ShowKind = IslandId | 'pearls';
+export const showKind = (stage: StageId): ShowKind => (stage === 'shoal' ? 'pearls' : islandOf(stage));
 
 /** One body's place on the screen (NDC), its size as a share of the screen's height, and its turn. */
 export interface Spot {
@@ -54,15 +60,16 @@ const frac = (n: number) => n - Math.floor(n);
 /** Comes up small, stays, and leaves small again: no pop, no flash. */
 const inOut = (t: number, from: number, to: number) => ease((t - from) / 0.45) * (1 - ease((t - to) / 0.5));
 
-export const COUNTS: Record<IslandId, readonly [number, number, number]> = {
+export const COUNTS: Record<ShowKind, readonly [number, number, number]> = {
   1: [8, 13, 20],
   2: [216, 216, 216], // a whole bow every time: half a rainbow is no prize
   3: [4, 6, 9],
   4: [8, 13, 20],
+  pearls: [10, 16, 24],
 };
 
 /** Where body `i` of `n` is, `t` seconds in (pure: the same every time). */
-export function spotAt(island: IslandId, i: number, n: number, t: number, out: Spot): Spot {
+export function spotAt(island: ShowKind, i: number, n: number, t: number, out: Spot): Spot {
   const h = frac(i * 0.618 + 0.13);
   if (island === 2) {
     const bands = RAINBOW.length;
@@ -92,7 +99,8 @@ export function spotAt(island: IslandId, i: number, n: number, t: number, out: S
   const late = (i / n) * 1.5;
   const u = (t - late) / (SHOW_S - 1.5);
   out.x = side * (0.5 + 0.46 * h) + Math.sin(t * 1.3 + i * 2) * 0.015;
-  out.y = -0.35 + u * 1.75;
+  // quick in, lingering beside the sum, quick out: at one speed they were off the screen before a child looked
+  out.y = -0.5 + (u + Math.sin(u * Math.PI * 2) * 0.13) * 1.95;
   out.size = (island === 3 ? 0.21 : 0.1) * (0.85 + frac(i * 0.37) * 0.35);
   out.yaw = i * 1.1 + t * 0.3;
   out.roll = Math.sin(t * 1.5 + i) * 0.1;
@@ -112,13 +120,13 @@ function partyBalloon(): Group {
   return g;
 }
 
-function bodies(island: IslandId): { model: Group; tall: number; paint: readonly string[] | null } {
+function bodies(island: ShowKind): { model: Group; tall: number; paint: readonly string[] | null } {
   if (island === 1) return { model: partyBalloon(), tall: 1, paint: CANDY };
   if (island === 3) return { model: airBalloon('#ff8fa3', '#fff3dc'), tall: 3.6, paint: null };
-  if (island === 4) return { model: reefFish(1, '#ffa24d', '#fff6e6'), tall: 0.52, paint: null };
+  if (island === 4) return { model: reefFish(1, '#d6d6d6', '#ffffff'), tall: 0.52, paint: FISH };
   const bead = new Group();
   bead.add(new Mesh(ball(0.5, 12), toyMaterial('#ffffff', { finish: 'satin' })));
-  return { model: bead, tall: 1, paint: RAINBOW };
+  return { model: bead, tall: 1, paint: island === 'pearls' ? FISH : RAINBOW };
 }
 
 const m4 = new Matrix4();
@@ -141,7 +149,7 @@ export interface StreakShow {
 export function streakShow(o: {
   root: Object3D;
   camera: PerspectiveCamera;
-  island: IslandId;
+  island: ShowKind;
   low: boolean;
   calm: boolean;
 }): StreakShow {
@@ -159,7 +167,7 @@ export function streakShow(o: {
     group.name = 'streak-show';
     markStatic(b.model);
     b.model.updateMatrixWorld(true);
-    mergeStatic(b.model, { colors: b.paint === null });
+    mergeStatic(b.model, { colors: b.paint === null || b.paint === FISH });
     const c = new Color();
     b.model.traverse((part) => {
       if (!(part instanceof Mesh)) return;

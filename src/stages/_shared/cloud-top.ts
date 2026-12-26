@@ -76,10 +76,10 @@ function farSky(tier: Tier, life: Life): Group {
     g.add(o);
     bob(life, [o], amp, speed);
   };
-  put(airBalloon('#ff8fa3', '#fff3dc'), -11.5, 0.6, -10.5, 1.15, 0.28, 0.5);
+  put(airBalloon('#ff8fa3', '#fff3dc'), -10.6, -0.9, -7.5, 1.05, 0.24, 0.5);
   put(skyGarden('a', '#7fd08a'), 13.2, 0.7, -10, 1.1, 0.16, 0.42);
   if (tier !== 'low') {
-    put(airBalloon('#7fc4f5', '#ffe08a'), 9, 2.6, -19, 1.2, 0.3, 0.44);
+    put(airBalloon('#7fc4f5', '#ffe08a'), 7.6, -0.6, -14, 1.1, 0.26, 0.44);
     put(skyGarden('b', '#ffa9cb'), -16.5, 1.8, -17, 1.25, 0.18, 0.38);
   }
   return g;

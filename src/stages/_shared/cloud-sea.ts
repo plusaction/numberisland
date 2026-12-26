@@ -66,7 +66,7 @@ export function cloudSea(tier: Tier): Group {
   floor.receiveShadow = true;
   const n = HEAPS[tier];
   const near = Math.round(n * 0.55);
-  const heaps = new InstancedMesh(heapGeometry(tier === 'low' ? 10 : 18), cloudMaterial(), n);
+  const heaps = new InstancedMesh(heapGeometry(tier === 'low' ? 14 : 18), cloudMaterial(), n);
   const rng = createRng('cloud-sea');
   for (let i = 0; i < n; i++) {
     const close = i < near;
@@ -132,7 +132,7 @@ export function airBalloon(a: string, b: string): Group {
   return g;
 }
 
-/** A small floating garden: a green top on a tapering rock, a tree or two and a tiny house. */
+/** A small floating garden: a green top on a round rock, a tree or two and a tiny house. */
 export function skyGarden(seed: string, crown: string): Group {
   const rng = createRng(`sky-garden:${seed}`);
   const g = new Group();
@@ -140,9 +140,10 @@ export function skyGarden(seed: string, crown: string): Group {
   g.add(top);
   const soil = new Mesh(disc(1.44, 0.3, 28), toyMaterial('#e8b98a', { finish: 'matte' }));
   soil.position.y = -0.28;
-  const rock = new Mesh(new ConeGeometry(1.3, 1.7, 9), toyMaterial('#c9a6d8', { finish: 'matte' }));
-  rock.rotation.x = Math.PI;
-  rock.position.y = -1.2;
+  // a round belly, no spike (nothing in a toy box is sharp)
+  const rock = new Mesh(ball(1.3, 22), toyMaterial('#c9a6d8', { finish: 'matte' }));
+  rock.scale.y = 0.78;
+  rock.position.y = -0.5;
   g.add(soil, rock);
   for (let i = 0; i < 2; i++) {
     const s = 0.8 + rng.float() * 0.5;

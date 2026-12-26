@@ -3,7 +3,7 @@
  * syncs the 3D scene every frame and notifies the HUD when anything it shows changes.
  */
 import { type Object3D, Raycaster, Vector2 } from 'three/webgpu';
-import { type InputFrame, islandOf } from '../../domain/stage/types';
+import type { InputFrame } from '../../domain/stage/types';
 import { pruneShadowCasters } from '../../engine/geo/budget';
 import { smileAll } from '../../engine/life/eyes';
 import { keepReadable } from '../../engine/numbers/keep-readable';
@@ -16,7 +16,7 @@ import type { StageCtx, StageModule, StageScene } from './module';
 import { type PlayThings, playThings } from './play-things';
 import { setPreview } from './press-preview';
 import type { RoundCore } from './round';
-import { type StreakShow, showLevel, streakShow } from './streak-show';
+import { type StreakShow, showKind, showLevel, streakShow } from './streak-show';
 
 /** Parts smaller than this (world radius) cast no shadow on a stage (V3 1.4). */
 const STAGE_SHADOW_MIN_R = 0.2;
@@ -70,6 +70,8 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   let pendingAt: number | null = null;
   let consumedAt: number | null = null;
   const scene: StageScene<S, A> = mod.createScene(world, ctx);
+  // the low tier's own materials from the first frame on: swapped in later, the scenery changed under the child's eyes
+  world.applyMaterialTier();
   const toys = playThings({
     root: world.scene,
     camera: world.camera,
@@ -87,7 +89,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   const show = streakShow({
     root: world.scene,
     camera: world.camera,
-    island: islandOf(mod.id),
+    island: showKind(mod.id),
     low: world.tier === 'low',
     calm: ctx.reducedMotion,
   });

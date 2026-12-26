@@ -4,12 +4,13 @@ import {
   COUNTS,
   SHOW_S,
   type Spot,
+  showKind,
   showLevel,
   spotAt,
   streakShow,
 } from '../../src/stages/_shared/streak-show';
 
-const ISLANDS = [1, 2, 3, 4] as const;
+const ISLANDS = [1, 2, 3, 4, 'pearls'] as const;
 const blank = (): Spot => ({ x: 0, y: 0, size: 0, yaw: 0, roll: 0 });
 
 it('[v3.2] comes at 3, 5 and 8 in a row, only when just reached, never for a miss', () => {
@@ -35,6 +36,11 @@ it('[v3.2] nothing is drawn by chance, nothing jumps, and a longer row never sho
       }
     }
   }
+});
+
+it('[v3.2] where the puzzle counts fish, no other fish swim by', () => {
+  expect(showKind('shoal')).toBe('pearls');
+  expect(showKind('octopus')).toBe(4);
 });
 
 it('[v3.2] one show is at most a few draws and hides itself at the end', () => {

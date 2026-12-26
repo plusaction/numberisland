@@ -186,6 +186,12 @@ export function cloudMaterial(): MeshStandardNodeMaterial {
     m.emissiveNode = vec3(1, 0.97, 0.94)
       .mul(rim(2.2).mul(0.2))
       .add(vec3(0.06, 0.08, 0.13));
+    // the low tier keeps the lilac belly: plain white heaps looked like stones
+    const low = new MeshLambertNodeMaterial();
+    low.colorNode = mix(vec3(0.74, 0.8, 1), vec3(1, 1, 1), up);
+    low.emissiveNode = vec3(0.12, 0.14, 0.18);
+    low.userData = { shared: true, isLow: true };
+    m.userData.lowMaterial = low;
     return m;
   });
 }
@@ -208,6 +214,16 @@ export function cloudFloorMaterial(): MeshStandardNodeMaterial {
     );
     m.colorNode = body;
     m.emissiveNode = body.mul(0.1);
+    // the same banks on the low tier, one texture read and standing still
+    const low = new MeshBasicNodeMaterial();
+    const still = smoothstep(0.42, 0.66, texture(noiseTexture(), xz.mul(0.021)).b);
+    low.colorNode = mix(
+      vec3(0.42, 0.68, 0.96),
+      vec3(0.93, 0.96, 1),
+      still.mul(0.6).add(far.mul(0.3)).clamp(0, 1),
+    );
+    low.userData = { shared: true, isLow: true };
+    m.userData.lowMaterial = low;
     return m;
   });
 }
@@ -562,7 +578,7 @@ export function waterMaterial(
       // edge they drew a ring round the island and left the far sea a flat dark slab (v3.2)
     ).mul(
       opaque
-        ? smoothstep(radius * 4.6, radius * 0.6, r)
+        ? smoothstep(radius * 2.4, radius * 0.6, r)
             .mul(0.85)
             .add(0.06)
         : shore,

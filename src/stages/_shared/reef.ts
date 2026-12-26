@@ -135,7 +135,12 @@ export function reefStage(
     const a = Math.PI * f + (rng.float() - 0.5) * 0.06;
     let r = 3;
     while (on(Math.cos(a) * (r + 0.4), Math.sin(a) * (r + 0.4)) && r < 9) r += 0.1;
-    put(k % 2 ? scallop(hue(k)) : starfish(hue(k + 1)), Math.cos(a) * r, 0.05, Math.sin(a) * r);
+    put(
+      k % 2 ? scallop(hue(k)) : starfish(k % 4 ? '#ffb04d' : '#ff8fa3'),
+      Math.cos(a) * r,
+      0.05,
+      Math.sin(a) * r,
+    );
   });
   mergeStatic(markStatic(statics), { colors: true });
 
