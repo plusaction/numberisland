@@ -31,13 +31,13 @@ import {
   PLAYABLE,
   STAGE_GROUP,
   STAGE_IDS,
-  type StageId,
 } from '../../domain/stage/types';
 import { giftDue, giftStands, openGift } from '../../domain/tomorrow';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
 import { retryImport } from '../../infra/platform/chunk';
 import type { Store } from '../../infra/storage/store';
+import type { PlaceId } from '../../scenes/island/hero';
 import { createIsland, type IslandController, type IslandMeta } from '../../scenes/island/island';
 import { landReady, loadLand } from '../../scenes/island/lands';
 import { Button } from '../components/Button';
@@ -45,7 +45,7 @@ import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
 import { Stars } from '../components/Stars';
 import { EggIcon } from '../dex/EggIcon';
-import { AskCard, DockKey } from '../hud/HubParts';
+import { AskCard, DockKey, PlaceCard, WalkHint } from '../hud/HubParts';
 import type { TreasureId } from '../hud/TreasureSheet';
 import { Icon } from '../icons/Icon';
 import { mapName } from '../mapName';
@@ -90,6 +90,9 @@ const BoatTrip = lazy(() => loadTrip().then((m) => ({ default: m.BoatTrip })));
 let restSince = performance.now();
 /** The day the daily-play reminder was last shown (once a day, per visit). */
 let dayShown = '';
+
+/** The friend has walked in this visit: the picture of the keys is not needed any more. */
+let everWalked = false;
 
 /** The next island along, and whether its "the boat is ready" card was seen. */
 const NEXT_ISLAND = {
@@ -140,12 +143,15 @@ export function HubScreen({
     (s) => s.lowRuns >= BALANCE.adapt.easierAfterRounds && (s.profile?.settings.numberStep ?? 1) > 1,
   );
   const island = islandOf(selected);
-  const ORDER = ISLAND_STAGES[island];
   /** The boat is crossing to this island (the crossing picture is on screen). */
   const [trip, setTrip] = useState<IslandId | null>(null);
   const tripRef = useRef(false);
   tripRef.current = trip !== null;
   const islandRef = useRef<IslandController | null>(null);
+  /** What the friend stands beside (or walks to): its card is up. Null while the child is out for a walk (v4.0). */
+  const [place, setPlace] = useState<PlaceId | null>(selected);
+  /** The keys-and-mouse picture stays until the friend has taken its first steps on this visit. */
+  const [walked, setWalked] = useState(everWalked);
   /** One digit (0–3) per branch of the number tree. */
   const growth = profile
     ? growthSkills(profile.settings.term, profile.grown)
@@ -188,7 +194,7 @@ export function HubScreen({
     return restDue(performance.now(), restSince, p?.settings.restMinutes ?? 0) ? 'eyes' : false;
   });
   const sheetRef = useRef(false);
-  sheetRef.current =
+  const sheet =
     settingsOpen ||
     dexShown ||
     bagShown ||
@@ -199,6 +205,7 @@ export function HubScreen({
     whereTo ||
     quiet ||
     trip !== null;
+  sheetRef.current = sheet;
   /** A short cheer line over the island (fed, grew, new decoration). */
   const [note, setNote] = useState<{ key: number; text: string } | null>(null);
   const noteTimer = useRef(0);
@@ -250,6 +257,15 @@ export function HubScreen({
     void loadLand(to); // while the boat sails
     setTrip(to);
   };
+  /** The number tree, straight from the island. */
+  const openTree = () => {
+    if (sheetRef.current) return;
+    audio.play('ui.tap');
+    treeFromIsland.current = true;
+    setTreeShown(true);
+  };
+  const treeRef = useRef(openTree);
+  treeRef.current = openTree;
   const boatRef = useRef(boat);
   boatRef.current = boat;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the scene is rebuilt when the island changes
@@ -262,8 +278,12 @@ export function HubScreen({
         selected: store.getState().selected,
         growth: [...growth].map(Number),
         reducedMotion,
-        onSelect: (s) => {
-          if (!sheetRef.current) store.getState().select(s);
+        busy: () => sheetRef.current,
+        onPlace: (id) => {
+          setPlace(id);
+          everWalked = true;
+          setWalked(true);
+          if (id && id !== 'tree' && id !== 'boat') store.getState().select(id);
         },
         onEnter: (s) => {
           if (sheetRef.current) return;
@@ -272,15 +292,13 @@ export function HubScreen({
         },
         onFriend: () => feedRef.current(),
         onBoat: () => boatRef.current(),
-        onTree: () => {
-          if (sheetRef.current) return;
-          audio.play('ui.tap');
-          treeFromIsland.current = true;
-          setTreeShown(true);
-        },
+        onTree: () => treeRef.current(),
         island: here,
       });
       islandRef.current = island;
+      // test hook: where the friend is (e2e walks it with the real keys)
+      (globalThis as { __hub?: unknown }).__hub = island.hero;
+      setPlace(store.getState().selected);
       const now = store.getState().profile;
       if (now) island.setMeta(islandMeta(now, here));
       api.setController(island);
@@ -302,18 +320,6 @@ export function HubScreen({
   }, [api, store, reducedMotion, island]);
 
   useEffect(() => islandRef.current?.setGrowth([...growth].map(Number)), [growth]);
-  useEffect(() => {
-    if (!api) return;
-    return api.input.onAction((a) => {
-      const st = store.getState();
-      if (st.screen !== 'hub' || sheetRef.current) return;
-      const order = ISLAND_STAGES[islandOf(st.selected)];
-      const i = order.indexOf(st.selected);
-      // the order runs anticlockwise round the island, which is right-to-left on screen: ◀ / ← takes the next one
-      if (a === 'left') st.select(order[(i + 1) % order.length] as StageId);
-      if (a === 'right') st.select(order[(i - 1 + order.length) % order.length] as StageId);
-    });
-  }, [api, store]);
   useEffect(() => islandRef.current?.select(selected), [selected]);
   // the island has its own tune (stages and the result screen switch to theirs)
   useEffect(() => {
@@ -374,11 +380,6 @@ export function HubScreen({
   const stat = profile.stageStats[selected];
   const playable = PLAYABLE.includes(selected);
   const rank = rankFor(profile.trophies.total);
-  const step = (d: 1 | -1) => {
-    const i = ORDER.indexOf(selected);
-    // ▶ picks the portal on the right of the screen (ORDER goes right-to-left as seen from outside)
-    store.getState().select(ORDER[(i - d + ORDER.length) % ORDER.length] as StageId);
-  };
   const name = ko.stages[selected].name;
   const tz = new Date().getTimezoneOffset();
   const today = dayKey(new Date().toISOString(), tz);
@@ -727,48 +728,54 @@ export function HubScreen({
         </Suspense>
       )}
 
-      <section className="hub-card card" aria-live="polite" data-testid="info-card" data-stage={selected}>
-        <div className="card-head flex items-start justify-between gap-3" data-group={STAGE_GROUP[selected]}>
-          <div>
-            <h2 className="stage-name">{name}</h2>
-          </div>
-          <SpeakButton text={name} />
-        </div>
-        <div className="card-stars">
-          <Stars n={stat.stars} />
-          {egg && (
-            <span className="egg-line" data-testid="egg" data-left={egg.left}>
-              <EggIcon cracks={egg.cracks} />
-              {fmt(ko.dex.eggShort, { n: egg.left })}
-            </span>
-          )}
-        </div>
-        {playable ? (
-          <Button
-            tone="primary"
-            big
-            autoFocus
-            className="card-start"
-            data-testid="start"
-            onClick={() => store.getState().go('intro')}
+      {(place === 'tree' || place === 'boat') && (
+        <PlaceCard
+          id={place}
+          title={place === 'tree' ? ko.tree.title : ko.islands.other}
+          go={place === 'tree' ? ko.tree.look : ko.islands.go}
+          onGo={place === 'tree' ? openTree : () => boat()}
+        />
+      )}
+      {place && place !== 'tree' && place !== 'boat' && (
+        <section className="hub-card card" aria-live="polite" data-testid="info-card" data-stage={selected}>
+          <div
+            className="card-head flex items-start justify-between gap-3"
+            data-group={STAGE_GROUP[selected]}
           >
-            {ko.hub.start}
-          </Button>
-        ) : (
-          <p className="mt-4 text-2xl font-bold" data-testid="soon">
-            {ko.hub.soon}
-          </p>
-        )}
-      </section>
+            <div>
+              <h2 className="stage-name">{name}</h2>
+            </div>
+            <SpeakButton text={name} />
+          </div>
+          <div className="card-stars">
+            <Stars n={stat.stars} />
+            {egg && (
+              <span className="egg-line" data-testid="egg" data-left={egg.left}>
+                <EggIcon cracks={egg.cracks} />
+                {fmt(ko.dex.eggShort, { n: egg.left })}
+              </span>
+            )}
+          </div>
+          {playable ? (
+            <Button
+              tone="primary"
+              big
+              autoFocus
+              className="card-start"
+              data-testid="start"
+              onClick={() => store.getState().go('intro')}
+            >
+              {ko.hub.start}
+            </Button>
+          ) : (
+            <p className="mt-4 text-2xl font-bold" data-testid="soon">
+              {ko.hub.soon}
+            </p>
+          )}
+        </section>
+      )}
 
-      <div className="hub-arrows">
-        <Button aria-label={ko.hub.prev} onClick={() => step(-1)}>
-          ◀
-        </Button>
-        <Button aria-label={ko.hub.next} onClick={() => step(1)}>
-          ▶
-        </Button>
-      </div>
+      {!walked && !sheet && <WalkHint />}
       <nav className="sr-only" aria-label={ko.hub.regions}>
         {ISLAND_STAGES[island].map((s) => (
           <button key={s} type="button" onClick={() => store.getState().select(s)}>

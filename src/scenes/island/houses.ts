@@ -4,7 +4,7 @@ import { markStatic } from '../../engine/geo/merge';
 import { ball, roundedBox } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial, woodMaterial } from '../../engine/tsl/materials';
-import type { Obstacle } from './wander';
+import type { Obstacle } from './paths';
 
 /** [angle°, colour, size] */
 const HOUSES: readonly (readonly [number, string, number])[] = [

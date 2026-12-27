@@ -453,18 +453,50 @@
     bottom: 1.25rem;
     width: min(28rem, calc(100vw - 2.5rem));
   }
-  /* centred at the bottom; on mid-size screens it shifts left so it never slides under the info card */
-  .hub-arrows {
+  /* how to walk: four keys in a cross and two words, gone after the first steps (v4.0) */
+  .walk-hint {
     position: absolute;
-    left: min(50%, calc(100% - 38rem));
-    bottom: 1.25rem;
+    left: min(42%, calc(100% - 40rem));
+    bottom: 1.4rem;
     translate: -50% 0;
     display: flex;
-    gap: 0.75rem;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.7rem 1.2rem 0.8rem;
+    border-radius: var(--radius-panel);
+    background: color-mix(in oklab, var(--color-milk) 94%, transparent);
+    box-shadow: 0 10px 24px -14px color-mix(in oklab, var(--color-ink) 60%, transparent);
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    pointer-events: none;
   }
-  .hub-arrows > .toy-btn {
-    min-width: 7rem;
-    font-size: 1.8rem;
+  .walk-keys {
+    display: grid;
+    grid-template: repeat(2, 2.1rem) / repeat(3, 2.1rem);
+    gap: 0.25rem;
+  }
+  .walk-keys kbd {
+    display: grid;
+    place-items: center;
+    border-radius: 0.5rem;
+    background: #fff;
+    border: 2px solid var(--color-ink);
+    border-bottom-width: 4px;
+    font: inherit;
+    font-size: 1.2rem;
+    line-height: 1;
+  }
+  .walk-keys kbd:first-child {
+    grid-column: 2;
+  }
+  .walk-keys kbd:nth-child(2) {
+    grid-area: 2 / 1;
+  }
+  .walk-keys kbd:nth-child(3) {
+    grid-area: 2 / 2;
+  }
+  .walk-keys kbd:nth-child(4) {
+    grid-area: 2 / 3;
   }
   .stage-name {
     font-family: var(--font-display);
@@ -1971,12 +2003,11 @@
       right: 0.6rem;
       left: 0.6rem;
       width: auto;
-      bottom: 5.6rem; /* arrows sit below the card, never under it */
+      bottom: 0.9rem;
       padding: 1rem 1.1rem;
     }
-    .hub-arrows {
-      left: 50%;
-      bottom: 0.9rem;
+    .walk-hint {
+      display: none; /* a phone has no arrow keys: a press on the ground walks */
     }
     .stage-name {
       font-size: 2rem;
@@ -2896,24 +2927,11 @@
   .hub-overlay .hub-card .mt-4.flex > .key-sea {
     flex: 0 1 auto;
   }
-  /* round arrow keys */
-  .hub-overlay .hub-arrows {
-    gap: 1rem;
-  }
-  .hub-overlay .hub-arrows > .toy-btn {
-    min-width: 4.6rem;
-    width: 4.6rem;
-    height: 4.6rem;
-    /* over the key's own side padding, which pushed the arrow off the middle on a phone */
-    padding: 0 !important;
-    border-radius: 50%;
-    font-size: 1.6rem;
-  }
 
   /* ── the island opens: pieces pop in, top first ── */
   .hub-overlay .hub-top > *,
   .hub-overlay .hub-card,
-  .hub-overlay .hub-arrows {
+  .hub-overlay .walk-hint {
     animation: ui-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
   .hub-overlay .hub-top > :nth-child(2) {
@@ -3009,11 +3027,6 @@
     }
     .hub-overlay .hub-top {
       row-gap: 0.7rem;
-    }
-    .hub-overlay .hub-arrows > .toy-btn {
-      width: 4rem;
-      height: 4rem;
-      min-width: 4rem;
     }
   }
 }

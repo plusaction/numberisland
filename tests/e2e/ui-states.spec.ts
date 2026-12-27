@@ -415,12 +415,7 @@ test('[F7] 단추는 가리키면·누르면 모양이 바뀌고, 키보드가 �
       await page.screenshot({ path: `${OUT}/state-${screen}-focus.png` });
     }
   };
-  await probe('hub', [
-    '[data-testid=open-settings]',
-    '[data-testid=daily]',
-    '.hub-arrows button',
-    '[data-testid=start]',
-  ]);
+  await probe('hub', ['[data-testid=open-settings]', '[data-testid=daily]', '[data-testid=start]']);
   await page.getByTestId('open-treasure').click();
   await probe('treasure', ['[data-testid=treasure-close]', '[data-testid=open-dex]']);
   await page.getByTestId('open-tree').click();

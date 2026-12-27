@@ -108,6 +108,8 @@ export const ko = {
     coral: '산호 마을',
   },
   /** The two islands and the boat between them (D64). */
+  /** Walking the friend round the island (v4.0). */
+  walk: { hint: '걸어 봐!' },
   islands: {
     names: ['숫자섬', '무지개 섬', '구름 도시', '산호 마을'],
     icons: ['🏝️', '🌈', '🏙️', '🪸'],
@@ -682,6 +684,7 @@ export const ko = {
   tree: {
     title: '숫자 나무',
     open: '나무',
+    look: '보러 가기',
     hint: '맞힌 만큼 나무가 자라요',
     right: '{n}번 맞혔어요',
     left: '{n}번 더 맞히면 {what}',

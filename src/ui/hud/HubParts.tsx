@@ -1,5 +1,6 @@
 /** Small pieces of the island screen: a big key on the left edge, and a card that asks one thing. */
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import { ko } from '../../i18n/ko';
 import { Button } from '../components/Button';
 import { Icon } from '../icons/Icon';
 
@@ -66,6 +67,32 @@ export function AskCard({
           </Button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The card of the tree or the boat the friend stands beside: a name and one key. */
+export function PlaceCard({ id, title, go, onGo }: { id: string; title: string; go: string; onGo(): void }) {
+  return (
+    <section className="hub-card card" aria-live="polite" data-testid="place-card" data-place={id}>
+      <h2 className="stage-name">{title}</h2>
+      <Button tone="primary" big autoFocus className="card-start" data-testid="place-go" onClick={onGo}>
+        {go}
+      </Button>
+    </section>
+  );
+}
+
+/** How to walk, in pictures: the arrow keys and a mouse. Gone after the first steps. */
+export function WalkHint() {
+  return (
+    <div className="walk-hint" data-testid="walk-hint" role="img" aria-label={ko.walk.hint}>
+      <span className="walk-keys" aria-hidden="true">
+        {['↑', '←', '↓', '→'].map((k) => (
+          <kbd key={k}>{k}</kbd>
+        ))}
+      </span>
+      <b aria-hidden="true">{ko.walk.hint}</b>
     </div>
   );
 }

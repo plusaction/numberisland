@@ -1,0 +1,140 @@
+/** Walking round the islands (v4.0) with the real keys and the real mouse, on the real islands with everything on them. */
+import { expect, type Page, test } from '@playwright/test';
+import { collectErrors, startFresh, throughPlacement, url } from './helpers';
+
+type Hub = {
+  __hub(): { x: number; z: number; place: string | null; walking: boolean; cutOff: string[] };
+  __store: {
+    getState(): {
+      profile: {
+        settings: { allIslands: boolean };
+        economy: { coins: number };
+      } & Record<string, unknown>;
+      setProfile(p: unknown): void;
+      sail(i: number): void;
+      select(s: string): void;
+    };
+  };
+};
+const hero = (page: Page) => page.evaluate(() => (globalThis as unknown as Hub).__hub());
+/** Every decoration out, every island open. */
+const rich = (page: Page) =>
+  page.evaluate(() => {
+    const st = (globalThis as unknown as Hub).__store.getState();
+    const p = structuredClone(st.profile);
+    p.settings.allIslands = true;
+    p.economy.coins = 999_999;
+    p.island2Seen = p.island3Seen = p.island4Seen = true;
+    st.setProfile(p);
+  });
+
+test('[G7] every game, the tree and the boat can be walked to on all four islands', async ({
+  page,
+}, info) => {
+  test.setTimeout(240_000);
+  const errors = await collectErrors(page);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  await rich(page);
+  for (const [island, first] of [
+    [1, 'fishing'],
+    [2, 'frog'],
+    [3, 'elevator'],
+    [4, 'octopus'],
+  ] as const) {
+    if (island > 1)
+      await page.evaluate((i) => (globalThis as unknown as Hub).__store.getState().sail(i), island);
+    await page.evaluate((s) => (globalThis as unknown as Hub).__store.getState().select(s), first);
+    await expect.poll(async () => (await hero(page))?.place, { timeout: 60_000 }).toBe(first);
+    expect((await hero(page)).cutOff, `island ${island}`).toEqual([]);
+  }
+  expect(errors.filter((e) => !/Device Lost|Instance|popErrorScope|\[render\]|experimental/.test(e))).toEqual(
+    [],
+  );
+});
+
+test('[G7] (원칙 P9) the keys walk the friend away and into a game; the card comes and goes', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  const card = page.getByTestId('info-card');
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId('walk-hint')).toBeVisible();
+  const from = await hero(page);
+  const first = await card.getAttribute('data-stage');
+  const stage = () =>
+    page.evaluate(
+      () => document.querySelector('[data-testid=info-card]')?.getAttribute('data-stage') ?? null,
+    );
+  // down to the beach…
+  await page.keyboard.down('ArrowDown');
+  await expect.poll(async () => Math.hypot((await hero(page)).x, (await hero(page)).z)).toBeGreaterThan(6.6);
+  await page.keyboard.up('ArrowDown');
+  // …and along it: this game's card goes, the next one's comes
+  await page.keyboard.down('KeyD');
+  await expect
+    .poll(async () => ![null, first].includes(await stage()), { timeout: 60_000, intervals: [100] })
+    .toBe(true);
+  await page.keyboard.up('KeyD');
+  const now = await hero(page);
+  expect(Math.hypot(now.x - from.x, now.z - from.z)).toBeGreaterThan(0.5);
+  await expect(page.getByTestId('walk-hint')).toHaveCount(0);
+  // Enter goes in: the card's key has the focus
+  await expect.poll(async () => (await hero(page)).walking).toBe(false);
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('intro')).toBeVisible();
+});
+
+test('[G7] the mouse alone: a press on the ground, on a game, and a second press goes in', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  const canvas = page.locator('canvas').first();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('no canvas');
+  const at = async (x: number, y: number, z: number) =>
+    page.evaluate(
+      ([x, y, z]) => {
+        const cam = (globalThis as unknown as { __world: { camera: { position: { clone(): never } } } })
+          .__world.camera;
+        const v = cam.position.clone() as {
+          set(x: number, y: number, z: number): { project(c: unknown): { x: number; y: number } };
+        };
+        const p = v.set(x as number, y as number, z as number).project(cam);
+        return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
+      },
+      [x, y, z],
+    );
+  const press = async (x: number, y: number, z: number) => {
+    const p = await at(x, y, z);
+    await page.mouse.click(box.x + p.x * box.width, box.y + p.y * box.height);
+  };
+  await page.waitForTimeout(1500);
+  const a = await hero(page);
+  // a step along the beach
+  const r = 6.5;
+  const angle = Math.atan2(a.z, a.x) + 0.25;
+  await press(Math.cos(angle) * r, 0.25, Math.sin(angle) * r);
+  await expect
+    .poll(
+      async () =>
+        (await hero(page)).walking ||
+        Math.hypot((await hero(page)).x - a.x, (await hero(page)).z - a.z) > 0.4,
+    )
+    .toBe(true);
+  await expect.poll(async () => (await hero(page)).walking, { timeout: 30_000 }).toBe(false);
+  // the slime's place (315° round the island)
+  const s = (315 * Math.PI) / 180;
+  await page.waitForTimeout(1500);
+  await press(Math.cos(s) * 4.7, 0.8, Math.sin(s) * 4.7);
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'slime');
+  await expect.poll(async () => (await hero(page)).walking, { timeout: 30_000 }).toBe(false);
+  await page.waitForTimeout(1500);
+  await press(Math.cos(s) * 4.7, 0.8, Math.sin(s) * 4.7);
+  await expect(page.getByTestId('intro')).toBeVisible();
+});

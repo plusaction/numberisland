@@ -22,7 +22,7 @@ import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
-import type { Obstacle } from './wander';
+import type { Obstacle } from './paths';
 
 export interface SeasonLook {
   ground: string;
@@ -232,7 +232,7 @@ export function createSeasonDress(o: {
       p.rotation.y = Math.atan2(x, z);
       group.add(p);
       taken.push({ x, z, r });
-      if (r > 0.3) obstacles.push({ x, z, r, interesting: true });
+      if (r > 0.3) obstacles.push({ x, z, r });
       n++;
     }
   };

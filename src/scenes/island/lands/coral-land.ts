@@ -31,7 +31,7 @@ import {
   WEED_GREENS,
 } from '../../../engine/life/underwater';
 import { sandMaterial, toyMaterial } from '../../../engine/tsl/materials';
-import type { Obstacle } from '../wander';
+import type { Obstacle } from '../paths';
 import type { LandOptions, LandScene } from './land';
 
 const PATH_R = 4.7;
