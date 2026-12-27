@@ -94,7 +94,8 @@ export function createFishingScene(
   const root = new Group();
   root.name = 'stage-fishing';
   world.scene.add(root);
-  stageCamera(world, 11.5, 10, 38);
+  // looks a little over the pond, so the far fish keep their numbers below the sum (v4.0)
+  stageCamera(world, 11.5, 10, 38, 1.1);
   // the map (D62): ground shape and colours, water, sky, dressing and life — play stays identical
   const env = startStageMap(world, root, ctx, FISHING_MOODS);
   const look = FISHING_LOOKS[env.map] as (typeof FISHING_LOOKS)[number];

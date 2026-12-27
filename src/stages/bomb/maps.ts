@@ -134,13 +134,15 @@ export function dressBomb(map: number, root: Group, life: Life) {
         ['#7ee08a', 3.1, -0.2],
       ];
       for (const [c, x, y] of tools) {
+        const tool = new Group();
+        tool.position.set(x, y, 0.2);
         const handle = new Mesh(capsule(0.13, 0.7), toyMaterial(c));
-        handle.position.set(x, y, 0.2);
         handle.rotation.z = 0.3;
         const head = new Mesh(roundedBox(0.6, 0.25, 0.2, 0.06), metalMaterial('#cfd6e4'));
-        head.position.set(x + 0.2, y + 0.55, 0.2);
+        head.position.set(0.2, 0.55, 0);
         head.rotation.z = 0.3;
-        board.add(handle, head);
+        tool.add(handle, head);
+        board.add(tool);
       }
       add(board, 0, 2.4, -4.3);
       critters(life, {

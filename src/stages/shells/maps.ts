@@ -88,7 +88,10 @@ export function dressShells(map: number, root: Group, life: Life) {
       const clam = scallop(n ? '#ffe0a8' : '#cfe8ff', n ? '#ffc26b' : '#9fcbf5');
       clam.scale.setScalar(0.75);
       clam.rotation.set(-1.8, s * 0.4, 0);
-      add(clam, s * 4.4, 0.42, -1.65);
+      // stands beside the batch, so pressing it makes it hop
+      const toy = bakeParts(new Group().add(clam));
+      toy.position.set(s * 4.4, 0.42, -1.65);
+      root.add(toy);
     } else if (map === 1) {
       const g = new Group();
       if (n) {

@@ -1555,6 +1555,14 @@
     color: #fff;
     text-shadow: 0 5px 0 rgb(30 58 86 / 0.6);
     animation: cut-title 1.5s ease forwards;
+    text-align: center;
+  }
+  .room-cut-title small {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: clamp(1.15rem, 3.4vw, 1.6rem);
+    word-break: keep-all;
+    text-shadow: 0 2px 0 rgb(30 58 86 / 0.7);
   }
   @keyframes iris-open {
     0%,

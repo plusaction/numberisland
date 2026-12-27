@@ -6,7 +6,7 @@
 import { uniform } from 'three/tsl';
 import { Group, InstancedMesh, Matrix4, Mesh, type Object3D, Vector3 } from 'three/webgpu';
 import { createRng } from '../../domain/rng/rng';
-import { markStatic, mergeStatic } from '../../engine/geo/merge';
+import { bakeParts, markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, blob } from '../../engine/geo/shapes';
 import { branchCoral, reefFish } from '../../engine/life/sea';
 import {
@@ -95,7 +95,7 @@ export function reefStage(
 
   const statics = new Group();
   root.add(statics);
-  const put = (g: Object3D, x: number, y: number, z: number) => {
+  const put = (g: Object3D, x: number, y: number, z: number, into: Group = statics) => {
     g.position.set(x, y, z);
     g.rotation.y = rng.float() * 6;
     g.traverse((m) => {
@@ -104,7 +104,7 @@ export function reefStage(
         m.receiveShadow = true;
       }
     });
-    statics.add(g);
+    into.add(g);
   };
   const hue = (k: number) => look.corals[k % look.corals.length] as string;
   // small corals along the top's back edge, where its shape ends
@@ -135,11 +135,13 @@ export function reefStage(
     const a = Math.PI * f + (rng.float() - 0.5) * 0.06;
     let r = 3;
     while (on(Math.cos(a) * (r + 0.4), Math.sin(a) * (r + 0.4)) && r < 9) r += 0.1;
+    // each its own thing, not part of the batch: a child can press them (v4.0)
     put(
-      k % 2 ? scallop(hue(k)) : starfish(k % 4 ? '#ffb04d' : '#ff8fa3'),
+      bakeParts(k % 2 ? scallop(hue(k)) : starfish(k % 4 ? '#ffb04d' : '#ff8fa3')),
       Math.cos(a) * r,
       0.05,
       Math.sin(a) * r,
+      root,
     );
   });
   mergeStatic(markStatic(statics), { colors: true });

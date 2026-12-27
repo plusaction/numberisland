@@ -574,7 +574,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
           </AnimatePresence>
         </div>
       </header>
-      {mapInfo && bannerRun !== runId && (
+      {mapInfo && bannerRun !== runId && !hud.cut && (
         // the map's title card: removed once it has faded (an invisible card must never catch taps)
         <p
           className="map-banner"
@@ -648,7 +648,15 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
           />
         </div>
       )}
-      {hud.cut && <RoomCut cut={hud.cut} />}
+      {hud.cut && (
+        // a round that opens with its own big title carries the map's name under it: one card, not two (v4.0)
+        <RoomCut
+          key={hud.cut.key}
+          cut={hud.cut}
+          map={bannerRun !== runId ? mapInfo : null}
+          onDone={() => setBannerRun(runId)}
+        />
+      )}
 
       <div className="hud-bottom">
         {mod.undoAction && (
