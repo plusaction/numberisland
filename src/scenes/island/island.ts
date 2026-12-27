@@ -3,15 +3,10 @@
  * Selection by tap/click (big hit proxies), arrow keys, or gamepad; camera dollies to the selection.
  */
 
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { reflector } from 'three/tsl';
 import {
-  type BufferGeometry,
-  type Camera,
   Color,
   CylinderGeometry,
-  ExtrudeGeometry,
-  Float32BufferAttribute,
   Group,
   InstancedMesh,
   Matrix4,
@@ -21,7 +16,6 @@ import {
   Plane,
   Quaternion,
   Raycaster,
-  Shape,
   Vector2,
   Vector3,
 } from 'three/webgpu';
@@ -32,33 +26,27 @@ import { ISLAND_STAGES, type IslandId, STAGE_GROUP, type StageId } from '../../d
 import { ContactShadows } from '../../engine/fx/contact-shadows';
 import { Spring } from '../../engine/fx/juice';
 import { SightFade } from '../../engine/fx/occlusion';
-import { MIRROR_LAYER, mirrorBig, pruneShadowCasters } from '../../engine/geo/budget';
+import { mirrorBig, pruneShadowCasters } from '../../engine/geo/budget';
 import { createMeadow } from '../../engine/geo/meadow';
-import { bakeParts, markStatic, mergeStatic } from '../../engine/geo/merge';
+import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { releaseTree } from '../../engine/geo/release';
-import { ball, blob, capsule, disc, ring, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
+import { ball, blob, disc, ring } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
-import {
-  grassMaterial,
-  grassVertexMaterial,
-  lawnMaterial,
-  sandMaterial,
-  toyMaterial,
-  waterMaterial,
-  woodMaterial,
-} from '../../engine/tsl/materials';
-import { WAVES_SEA } from '../../engine/water/waves';
+import { grassMaterial, lawnMaterial, sandMaterial, toyMaterial } from '../../engine/tsl/materials';
 import { type Grade, OPEN_SKY_GRADE, type RenderWorld, SKIES, UNDERWATER_GRADE } from '../../engine/world';
 import type { ActionSnapshot } from '../../infra/input/input';
 import { retryImport } from '../../infra/platform/chunk';
 import type { PointerInfo, SceneController } from '../common/controller';
 import { DECOR_SIZE, DECOR_SPOT, decorModel } from './decor';
 import { createFriend } from './friend';
-import { CROWN_BALLS, createGrowthTree } from './growth-tree';
+import { createGrowthTree } from './growth-tree';
+import { toyHouses } from './houses';
 import { landOf } from './lands';
 import type { Decor } from './lands/land';
 import { portalModel } from './portal-models';
+import { openSea, sailBoat } from './sea';
 import type { Fireworks, SeasonDress } from './season';
+import { numberTree } from './tree';
 import { initWander, type Obstacle, stepWander, type WanderWorld } from './wander';
 
 const ZONE_COLOR = {
@@ -193,98 +181,6 @@ function orbitLerp(from: Vector3, to: Vector3, k: number) {
   from.set(Math.cos(a) * r, from.y + (to.y - from.y) * k, Math.sin(a) * r);
 }
 
-/** The sea round an island: the near swell (with a mirror on high tiers) and the flat far ring. */
-function openSea(world: RenderWorld, mirror: ReturnType<typeof reflector> | undefined): Mesh[] {
-  const sea = new Mesh(waterPlane(22, 96), waterMaterial('#0b5f86', '#2fb4cc', 22, WAVES_SEA, true, mirror));
-  if (mirror) {
-    // the mirror only sees the island's big shapes (V3 1.4): at 0.4 resolution under the swell small props do
-    // not show, and each one cost a draw in the mirror pass. Its camera is a clone of the main one made on the
-    // first frame; it is put on the mirror layer, and the lights join that layer so it is still lit.
-    const base = mirror.reflector as unknown as {
-      getVirtualCamera(c: Camera): Camera;
-      updateBefore(frame: unknown): unknown;
-    };
-    const getCam = base.getVirtualCamera.bind(base);
-    base.getVirtualCamera = (c) => {
-      const v = getCam(c);
-      v.layers.set(MIRROR_LAYER);
-      return v;
-    };
-    // the sun's shadow map is drawn once per camera per frame: the mirror's camera would draw it all again.
-    // It reuses the map the main view draws (the mirror is blurry and wavy; nobody sees a frame's lag).
-    const renderMirror = base.updateBefore.bind(base);
-    base.updateBefore = (frame) => {
-      const sh = world.sun.shadow;
-      const auto = sh.autoUpdate;
-      sh.autoUpdate = false;
-      try {
-        return renderMirror(frame);
-      } finally {
-        sh.autoUpdate = auto;
-      }
-    };
-    world.sun.layers.enable(MIRROR_LAYER);
-    world.hemi.layers.enable(MIRROR_LAYER);
-    // the mirror plane is the target's XY plane: lay it flat on the water
-    mirror.target.rotateX(-Math.PI / 2);
-    sea.add(mirror.target);
-  }
-  sea.position.y = -0.55;
-  sea.receiveShadow = true;
-  sea.userData.noMirror = true; // the mirror is the water: it never shows the water itself
-  // far sea to the horizon: same material (flat beyond the wave radius), 1/40 of the vertices
-  const farSea = new Mesh(waterRing(22, 140), sea.material);
-  farSea.position.y = sea.position.y;
-  farSea.userData.noMirror = true;
-  return [sea, farSea];
-}
-
-/** The toy sailing boat between the islands (D64), its flag in the island's colour. */
-function sailBoat(islandId: IslandId): Group {
-  const boat = new Group();
-  const hull = new Mesh(capsule(0.42, 1.3), toyMaterial('#ff8a5c', { finish: 'satin' }));
-  hull.rotation.z = Math.PI / 2;
-  hull.scale.set(0.75, 1, 1.25);
-  const deck = new Mesh(roundedBox(1.5, 0.12, 0.62, 0.05), woodMaterial('#e8b07a'));
-  deck.position.y = 0.28;
-  const mast = new Mesh(new CylinderGeometry(0.04, 0.05, 1.5, 8), woodMaterial('#a0643c'));
-  mast.position.y = 1.0;
-  // a real triangle sail whose straight edge hangs on the mast (it used to float beside it)
-  const sailShape = new Shape();
-  sailShape.moveTo(0.05, 0.42);
-  sailShape.lineTo(0.05, 1.62);
-  sailShape.quadraticCurveTo(0.42, 0.95, 0.78, 0.46);
-  sailShape.lineTo(0.05, 0.42);
-  const sailGeo = new ExtrudeGeometry(sailShape, {
-    depth: 0.03,
-    bevelEnabled: true,
-    bevelThickness: 0.012,
-    bevelSize: 0.012,
-    bevelSegments: 2,
-    curveSegments: 10,
-  });
-  sailGeo.translate(0, 0, -0.015);
-  const sail = new Mesh(sailGeo, toyMaterial(PALETTE.white, { finish: 'satin' }));
-  const flag = new Mesh(
-    roundedBox(0.3, 0.18, 0.02, 0.01),
-    toyMaterial(islandId === 1 ? '#ff7fa8' : islandId === 2 ? '#4fc3ff' : '#ffd84d', { finish: 'satin' }),
-  );
-  flag.position.set(0.17, 1.66, 0);
-  for (const m of [hull, deck, mast, sail, flag]) {
-    m.castShadow = true;
-    boat.add(m);
-  }
-  // a rainbow stripe on the hull: this boat goes to the rainbow island
-  ['#ff5f7e', '#ffd23f', '#4fc3ff'].forEach((c, i) => {
-    const band = new Mesh(roundedBox(1.62, 0.05, 0.9, 0.02), toyMaterial(c, { finish: 'satin' }));
-    band.position.y = 0.05 - i * 0.07;
-    boat.add(band);
-  });
-  // hull, sail, flag and stripes share one satin look; deck and mast are wood: 8 draws → 3 (V3 1.6)
-  bakeParts(boat);
-  return boat;
-}
-
 export function createIsland(world: RenderWorld, opts: IslandOptions): IslandController {
   const islandId: IslandId = opts.island ?? 1;
   /** The rainbow island's own rainbow (the first island earns its rainbow as a decoration). */
@@ -369,78 +265,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   }
 
   // growth tree (centre): trunk + crown; what each skill grew hangs on it (SPEC §12.2)
-  const tree = new Group();
-  {
-    // a gently tapered, slightly leaning trunk with root flares and two branches up into the crown (D66)
-    const tg = new CylinderGeometry(0.2, 0.34, 1.7, 20, 8);
-    const tp = tg.getAttribute('position');
-    for (let i = 0; i < tp.count; i++) {
-      const k = (tp.getY(i) + 0.85) / 1.7; // 0 at the foot → 1 at the top
-      tp.setX(i, tp.getX(i) + Math.sin(k * Math.PI * 0.9) * 0.07);
-      tp.setZ(i, tp.getZ(i) - k * k * 0.05);
-    }
-    tg.computeVertexNormals();
-    const bark = land?.trunk ? toyMaterial(land.trunk, { finish: 'satin' }) : woodMaterial('#8a5a3c');
-    const trunk = new Mesh(tg, bark);
-    trunk.position.y = 1.0;
-    trunk.castShadow = true;
-    tree.add(markStatic(trunk));
-    for (let i = 0; i < 4; i++) {
-      const a = i * 1.7 + 0.4;
-      const flare = new Mesh(new CylinderGeometry(0.04, 0.13, 0.55, 10), bark);
-      flare.position.set(Math.cos(a) * 0.3, 0.3, Math.sin(a) * 0.3);
-      flare.rotation.set(Math.sin(a) * 1.05, 0, -Math.cos(a) * 1.05);
-      flare.castShadow = true;
-      tree.add(markStatic(flare));
-    }
-    for (const [a, tilt, len] of [
-      [0.6, 0.75, 0.8],
-      [3.6, 0.65, 0.7],
-    ] as const) {
-      const br = new Mesh(new CylinderGeometry(0.06, 0.11, len, 10), bark);
-      br.position.set(Math.cos(a) * len * 0.3, 1.65 + len * 0.35, Math.sin(a) * len * 0.3);
-      br.rotation.set(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt);
-      br.castShadow = true;
-      tree.add(markStatic(br));
-    }
-  }
-  let leavesMesh: Mesh | null = null;
-  // the crown: a cluster of soft leaf balls in three close shades, not one lump (D66)
-  const crown = new Group();
-  crown.position.y = 2.25;
-  {
-    const treeRng = createRng(islandId === 1 ? 'island-tree' : `island-${islandId}-tree`);
-    const shade = (dl: number) => `#${new Color(look.crown).offsetHSL(0, 0, dl).getHexString()}`;
-    // all leaf balls are one vertex-coloured mesh: one draw (and one shadow, one mirror draw) instead of seven
-    // (V3 1.4)
-    const parts: BufferGeometry[] = [];
-    const c = new Color();
-    CROWN_BALLS.forEach(([x, y, z, r, dl], i) => {
-      // the first ball keeps the island's own random stream, so the rest of the island stays where it was
-      const src = i === 0 ? blob(r, rng, 0.15) : blob(r, treeRng, 0.16, 3);
-      const geo = (src.index ? src.toNonIndexed() : src.clone()) as BufferGeometry;
-      src.dispose();
-      for (const name of Object.keys(geo.attributes))
-        if (name !== 'position' && name !== 'normal') geo.deleteAttribute(name);
-      geo.translate(x, y, z);
-      c.set(shade(dl));
-      const n = geo.getAttribute('position').count;
-      const col = new Float32Array(n * 3);
-      for (let k = 0; k < n; k++) col.set([c.r, c.g, c.b], k * 3);
-      geo.setAttribute('color', new Float32BufferAttribute(col, 3));
-      parts.push(geo);
-    });
-    const leaves = mergeGeometries(parts, false);
-    for (const g of parts) g.dispose();
-    if (leaves) {
-      const m = new Mesh(leaves, grassVertexMaterial());
-      m.castShadow = true;
-      m.receiveShadow = true;
-      crown.add(m);
-      leavesMesh = m;
-    }
-  }
-  tree.add(crown);
+  const { tree, crown, leaves: leavesMesh } = numberTree(look.crown, islandId, rng, land?.trunk);
   // a leaf, a blossom or a fruit per skill, breathing with the crown (one draw call)
   const growth = createGrowthTree();
   growth.set(opts.growth);
@@ -462,81 +287,10 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     }
   }
 
-  // buildings (M7/M8 content later): museum, shop, board, home, parent door
-  const buildings: [number, string, number][] = [
-    [20, PALETTE.lavender, 0.9],
-    [-25, PALETTE.peach, 0.75],
-    [170, PALETTE.sky, 0.7],
-    [255, PALETTE.mint, 0.8],
-  ];
   // everything the friend has to walk round (its little brain gets this list — see wander.ts)
   const obstacles: Obstacle[] = [{ x: 0, z: 0, r: 1.15, interesting: true }];
   for (const p of portals.values()) obstacles.push({ x: p.pos.x, z: p.pos.z, r: 0.88, interesting: true });
-  for (const [deg, color, size] of look.houses ? buildings : []) {
-    const a = (deg * Math.PI) / 180;
-    obstacles.push({ x: Math.cos(a) * 2.6, z: Math.sin(a) * 2.6, r: size * 0.72 });
-    const house = new Mesh(roundedBox(size, size * 0.9, size), toyMaterial(color, { finish: 'satin' }));
-    house.position.set(Math.cos(a) * 2.6, 0.25 + size * 0.45, Math.sin(a) * 2.6);
-    house.castShadow = true;
-    house.receiveShadow = true;
-    const roof = new Mesh(new CylinderGeometry(0, size * 0.8, size * 0.6, 4), toyMaterial(PALETTE.berry));
-    roof.position.set(house.position.x, house.position.y + size * 0.75, house.position.z);
-    roof.rotation.y = Math.PI / 4;
-    roof.castShadow = true;
-    // a toy house, not a box: a door with a knob, two windows, a chimney and a doorstep, all facing the
-    // centre of the island (where the paths meet)
-    const front = new Group();
-    front.position.copy(house.position);
-    front.lookAt(0, house.position.y, 0);
-    const half = size / 2;
-    const add = (
-      geo: ConstructorParameters<typeof Mesh>[0],
-      mat: ConstructorParameters<typeof Mesh>[1],
-      x: number,
-      y: number,
-      z: number,
-    ) => {
-      const m = new Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.castShadow = true;
-      front.add(markStatic(m));
-      return m;
-    };
-    const wood = woodMaterial('#9a6a48');
-    add(roundedBox(size * 0.3, size * 0.48, 0.05, 0.03), wood, 0, -size * 0.2, half + 0.02);
-    add(ball(0.025, 8), toyMaterial(PALETTE.sun), size * 0.09, -size * 0.2, half + 0.06);
-    for (const x of [-size * 0.3, size * 0.3]) {
-      add(
-        roundedBox(size * 0.2, size * 0.2, 0.04, 0.02),
-        toyMaterial('#bfe9ff', { rimStrength: 0.6 }),
-        x,
-        size * 0.12,
-        half + 0.02,
-      );
-      add(
-        roundedBox(size * 0.24, 0.025, 0.06, 0.01),
-        toyMaterial(PALETTE.white),
-        x,
-        size * 0.12 - size * 0.11,
-        half + 0.04,
-      );
-    }
-    add(
-      roundedBox(size * 0.42, 0.06, 0.18, 0.02),
-      toyMaterial('#d8cfc4', { finish: 'matte' }),
-      0,
-      -half + 0.03,
-      half + 0.1,
-    );
-    add(
-      roundedBox(size * 0.14, size * 0.38, size * 0.14, 0.03),
-      toyMaterial('#c8553d'),
-      -size * 0.22,
-      size * 0.85,
-      -size * 0.12,
-    );
-    root.add(markStatic(house), markStatic(roof), front);
-  }
+  if (look.houses) obstacles.push(...toyHouses(root));
   const portalAngles = ISLAND_STAGES[islandId].map((id) => (ANGLES[id] * Math.PI) / 180);
   // bushes: one shared lumpy geometry, instanced with seeded scale/rotation/tint (1 draw call)
   const bushGeo = blob(0.42, rng, 0.2);
@@ -742,7 +496,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   let season: SeasonId | null = null;
   let dress: SeasonDress | null = null;
   let gone = false;
-  const ownCrown = (leavesMesh as Mesh | null)?.geometry.getAttribute('color')?.array.slice() ?? null;
+  const ownCrown = leavesMesh?.geometry.getAttribute('color')?.array.slice() ?? null;
   const ownBush = bushes.instanceColor?.array.slice() ?? null;
   const ownBlade = meadow.tufts.instanceColor?.array.slice() ?? null;
   const undress = () => {
@@ -761,7 +515,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     delete grass.userData.fullMaterial;
     grass.material = lawnMaterial(l?.ground ?? look.grass);
     const c = new Color();
-    const crownGeo = (leavesMesh as Mesh | null)?.geometry;
+    const crownGeo = leavesMesh?.geometry;
     const cc = crownGeo?.getAttribute('color');
     if (crownGeo && cc && ownCrown) {
       const up = crownGeo.getAttribute('normal');

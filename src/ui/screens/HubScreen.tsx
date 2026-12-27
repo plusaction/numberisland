@@ -1,6 +1,6 @@
 /** Hub overlay (SPEC §10): info card, stage arrows, next-reward bar, coins/trophies, random adventure. */
 
-import { type ButtonHTMLAttributes, lazy, type Ref, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { useWorld } from '../../app/WorldHost';
 import type { GameStore } from '../../application/stores/game';
@@ -45,6 +45,7 @@ import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
 import { Stars } from '../components/Stars';
 import { EggIcon } from '../dex/EggIcon';
+import { AskCard, DockKey } from '../hud/HubParts';
 import type { TreasureId } from '../hud/TreasureSheet';
 import { Icon } from '../icons/Icon';
 import { mapName } from '../mapName';
@@ -494,112 +495,91 @@ export function HubScreen({
       )}
       {!rest && easier && (
         // V2 R2: a few hard rounds in a row → a friendly offer, never a forced drop
-        <div className="rest-card card" role="status" data-testid="step-down">
-          <p className="stage-name">{ko.easier.title}</p>
-          <p className="mt-1 text-xl">
-            {fmt(ko.easier.body, { a: profile.settings.numberStep, b: profile.settings.numberStep - 1 })}
-          </p>
-          <div className="mt-3 flex justify-center gap-3">
-            <Button
-              tone="primary"
-              data-testid="step-down-yes"
-              onClick={() => store.getState().answerEasier(true)}
-            >
-              {ko.easier.yes}
-            </Button>
-            <Button data-testid="step-down-no" onClick={() => store.getState().answerEasier(false)}>
-              {ko.easier.no}
-            </Button>
-          </div>
-        </div>
+        <AskCard
+          id="step-down"
+          title={ko.easier.title}
+          body={fmt(ko.easier.body, {
+            a: profile.settings.numberStep,
+            b: profile.settings.numberStep - 1,
+          })}
+          yes={[ko.easier.yes, 'step-down-yes', () => store.getState().answerEasier(true)]}
+          no={[ko.easier.no, 'step-down-no', () => store.getState().answerEasier(false)]}
+        />
       )}
       {rest && (
-        <div className="rest-card card" role="status" data-testid="rest" data-kind={rest}>
-          <p className="stage-name">{rest === 'day' ? ko.rest.dayTitle : ko.rest.title}</p>
-          <p className="mt-1 text-xl">{rest === 'day' ? ko.rest.dayBody : ko.rest.body}</p>
+        <AskCard
+          id="rest"
+          data-kind={rest}
+          title={rest === 'day' ? ko.rest.dayTitle : ko.rest.title}
+          body={rest === 'day' ? ko.rest.dayBody : ko.rest.body}
+          yes={[
+            rest === 'day' ? ko.rest.dayOk : ko.rest.ok,
+            'rest-ok',
+            () => {
+              restSince = performance.now();
+              setRest(false);
+            },
+          ]}
+        >
           {rest === 'day' && gift && (
             <p className="mt-1 text-xl font-bold" data-testid="rest-tomorrow">
               <Icon e="🎁" /> {fmt(ko.tomorrow.promise, { name: gift })}
             </p>
           )}
-          <Button
-            tone="primary"
-            className="mt-3"
-            data-testid="rest-ok"
-            onClick={() => {
-              restSince = performance.now();
-              setRest(false);
-            }}
-          >
-            {rest === 'day' ? ko.rest.dayOk : ko.rest.ok}
-          </Button>
-        </div>
+        </AskCard>
       )}
       {boatTo && (
-        <div className="rest-card card" role="status" data-testid="boat-ready" data-to={boatTo.to}>
-          <p className="stage-name">
-            <Icon e="⛵" /> {ko.islands.ready}
-          </p>
-          <p className="mt-1 text-xl">{ko.islands.readyBody[boatTo.to]}</p>
-          <div className="mt-3 flex justify-center gap-3">
-            <Button
-              tone="primary"
-              data-testid="boat-go"
-              onClick={() => {
-                store.getState().setProfile({ ...profile, [boatTo.seen]: true });
-                void loadLand(boatTo.to);
-                setTrip(boatTo.to);
-              }}
-            >
-              {ko.islands.go}
-            </Button>
-            <Button onClick={() => store.getState().setProfile({ ...profile, [boatTo.seen]: true })}>
-              {ko.islands.later}
-            </Button>
-          </div>
-        </div>
+        <AskCard
+          id="boat-ready"
+          data-to={boatTo.to}
+          icon="⛵"
+          title={ko.islands.ready}
+          body={ko.islands.readyBody[boatTo.to]}
+          yes={[
+            ko.islands.go,
+            'boat-go',
+            () => {
+              store.getState().setProfile({ ...profile, [boatTo.seen]: true });
+              void loadLand(boatTo.to);
+              setTrip(boatTo.to);
+            },
+          ]}
+          no={[
+            ko.islands.later,
+            'boat-later',
+            () => store.getState().setProfile({ ...profile, [boatTo.seen]: true }),
+          ]}
+        />
       )}
       {fest && (
-        <div className="rest-card card" role="status" data-testid="festival-ready">
-          <p className="stage-name">
-            <Icon e="🎆" /> {ko.festival.names[fest]}
-          </p>
-          <p className="mt-1 text-xl">{ko.festival.ready}</p>
-          <div className="mt-3 flex justify-center gap-3">
-            <Button tone="primary" data-testid="festival-start" onClick={openFestival}>
-              {ko.festival.start}
-            </Button>
-            <Button onClick={() => setFestLater(true)}>{ko.islands.later}</Button>
-          </div>
-        </div>
+        <AskCard
+          id="festival-ready"
+          icon="🎆"
+          title={ko.festival.names[fest]}
+          body={ko.festival.ready}
+          yes={[ko.festival.start, 'festival-start', openFestival]}
+          no={[ko.islands.later, 'festival-later', () => setFestLater(true)]}
+        />
       )}
       {present && calm && !boatTo && !fest && (
-        <div className="rest-card card" role="status" data-testid="gift-open">
-          <p className="stage-name">
-            <Icon e="🎁" /> {ko.tomorrow.title}
-          </p>
-          <p className="mt-1 text-xl">
-            {fmt(ko.tomorrow.body, { stage: ko.stages[present.stage].name, name: mapName(present) })}
-          </p>
-          <div className="mt-3 flex justify-center gap-3">
-            <Button
-              tone="primary"
-              data-testid="gift-go"
-              onClick={() => {
-                const to = islandOf(present.stage);
-                if (to !== island) store.getState().sail(to);
-                store.getState().select(present.stage);
-                store.getState().pickMap(present.stage, present.map);
-                setPresent(null);
-              }}
-            >
-              {ko.tomorrow.go}
-            </Button>
-            <Button data-testid="gift-later" onClick={() => setPresent(null)}>
-              {ko.tomorrow.later}
-            </Button>
-          </div>
-        </div>
+        <AskCard
+          id="gift-open"
+          icon="🎁"
+          title={ko.tomorrow.title}
+          body={fmt(ko.tomorrow.body, { stage: ko.stages[present.stage].name, name: mapName(present) })}
+          yes={[
+            ko.tomorrow.go,
+            'gift-go',
+            () => {
+              const to = islandOf(present.stage);
+              if (to !== island) store.getState().sail(to);
+              store.getState().select(present.stage);
+              store.getState().pickMap(present.stage, present.map);
+              setPresent(null);
+            },
+          ]}
+          no={[ko.tomorrow.later, 'gift-later', () => setPresent(null)]}
+        />
       )}
       {trip && (
         <Suspense fallback={null}>
@@ -797,29 +777,5 @@ export function HubScreen({
         ))}
       </nav>
     </div>
-  );
-}
-
-/** One big key at the island's left edge: a picture, a word or two, and a small count when there is one. */
-function DockKey({
-  icon,
-  label,
-  says = '',
-  ...rest
-}: {
-  icon: string;
-  label: string;
-  says?: string;
-  ref?: Ref<HTMLButtonElement>;
-} & ButtonHTMLAttributes<HTMLButtonElement> &
-  Record<`data-${string}`, unknown>) {
-  return (
-    <button type="button" className="dock-key" {...rest}>
-      <span className="dock-icon" aria-hidden="true">
-        <Icon e={icon} />
-      </span>
-      <span className="dock-label">{label}</span>
-      {says && <span className="dock-says">{says}</span>}
-    </button>
   );
 }
