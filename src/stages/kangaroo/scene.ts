@@ -104,6 +104,7 @@ export function createKangarooScene(
       tier: world.tier,
       seed: `kangaroo:${env.map}`,
       still: ctx.reducedMotion,
+      life: env.life,
     }),
   );
   dressKangaroo(env.map, root, env.life);

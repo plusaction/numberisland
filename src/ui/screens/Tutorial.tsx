@@ -33,15 +33,20 @@ export function Tutorial({
     const whole = mod.solution(runtime.state) as { id?: number; from?: number; to?: number }[];
     // a gesture takes two looks a move: the first two moves tell it all
     const plan = mod.dragFrom === undefined && mod.dragTo === undefined ? whole : whole.slice(0, 2);
-    const targets: number[] = [];
+    // `drag`: the hand comes here still pressing, so a pull or a carry looks like one (v3.2)
+    const targets: { id: number; drag: boolean }[] = [];
+    const press = (id: number) => targets.push({ id, drag: false });
+    const carry = (from: number, to: number) =>
+      targets.push({ id: from, drag: false }, { id: to, drag: true });
     for (const a of plan) {
       const own = mod.targetOf?.(a as never);
       if (own === null) continue;
-      if (mod.dragFrom !== undefined) targets.push(mod.dragFrom);
-      if (own !== undefined && own !== null) targets.push(own);
-      else if (a.from !== undefined && a.to !== undefined) targets.push(a.from, a.to);
-      else if (a.id !== undefined) targets.push(a.id);
-      if (mod.dragTo !== undefined) targets.push(mod.dragTo);
+      const id = own ?? a.id;
+      if (mod.dragFrom !== undefined && id !== undefined) carry(mod.dragFrom, id);
+      else if (mod.dragTo !== undefined && id !== undefined) carry(id, mod.dragTo);
+      else if (own !== undefined) press(own);
+      else if (a.from !== undefined && a.to !== undefined) carry(a.from, a.to);
+      else if (id !== undefined) press(id);
     }
     let i = 0;
     let loops = 0;
@@ -54,10 +59,11 @@ export function Tutorial({
     const timer = window.setInterval(() => {
       // still showing the sky while the scene gets ready: hold the demo (no hand, no step counted)
       if (!readyRef.current()) return;
-      const id = targets[i % targets.length] as number;
-      const p = runtime.screenPos(id);
-      if (p) setPos({ x: (p.x + 1) / 2, y: (1 - p.y) / 2, press: false });
-      pending.push(window.setTimeout(() => setPos((q) => (q ? { ...q, press: true } : q)), 700));
+      const at = targets[i % targets.length] as (typeof targets)[number];
+      const p = runtime.screenPos(at.id);
+      if (p) setPos({ x: (p.x + 1) / 2, y: (1 - p.y) / 2, press: at.drag });
+      // a carried thing is let go at the end of its way; anything else is pressed on arrival
+      pending.push(window.setTimeout(() => setPos((q) => (q ? { ...q, press: !at.drag } : q)), 700));
       i++;
       if (i % targets.length === 0) loops++;
       if (loops >= 2) {

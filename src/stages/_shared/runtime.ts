@@ -5,14 +5,18 @@
 import { type Object3D, Raycaster, Vector2 } from 'three/webgpu';
 import type { InputFrame } from '../../domain/stage/types';
 import { pruneShadowCasters } from '../../engine/geo/budget';
+import { smileAll } from '../../engine/life/eyes';
 import { keepReadable } from '../../engine/numbers/keep-readable';
 import type { RenderWorld } from '../../engine/world';
+import { audio } from '../../infra/audio/audio';
 import type { ActionSnapshot } from '../../infra/input/input';
 import { buzz } from '../../infra/platform/haptics';
 import type { PointerInfo, SceneController } from '../../scenes/common/controller';
 import type { StageCtx, StageModule, StageScene } from './module';
+import { type PlayThings, playThings } from './play-things';
 import { setPreview } from './press-preview';
 import type { RoundCore } from './round';
+import { type StreakShow, showKind, showLevel, streakShow } from './streak-show';
 
 /** Parts smaller than this (world radius) cast no shadow on a stage (V3 1.4). */
 const STAGE_SHADOW_MIN_R = 0.2;
@@ -37,6 +41,8 @@ export interface StageRuntime<S, A> extends SceneController {
   readonly latencyMs: number[];
   /** V2 2.2 / 0.4: ms from pointerdown to the frame where the pressed toy first squashes. */
   readonly pressMs: number[];
+  /** v3.2: the scenery's own reactions (tests and debug look at them; the rules never do). */
+  readonly fun: { toys: PlayThings; show: StreakShow };
 }
 
 /** How far (CSS px) beside a target a tap still counts as that target (V2 2.1). */
@@ -64,6 +70,27 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   let pendingAt: number | null = null;
   let consumedAt: number | null = null;
   const scene: StageScene<S, A> = mod.createScene(world, ctx);
+  const toys = playThings({
+    root: world.scene,
+    camera: world.camera,
+    calm: ctx.reducedMotion,
+    onPoke(o, at, r) {
+      audio.play('pop', { pitch: 1.5 - Math.min(0.7, r * 0.35) });
+      world.particles.emit('sparkle', { x: at.x, y: at.y + r * 0.8, z: at.z }, 10);
+      smileAll(o);
+    },
+    onEmpty(at) {
+      audio.play('ui.tap', { pitch: 1.3 });
+      world.particles.emit('sparkle', { x: at.x, y: at.y + 0.15, z: at.z }, 5);
+    },
+  });
+  const show = streakShow({
+    root: world.scene,
+    camera: world.camera,
+    island: showKind(mod.id),
+    low: world.tier === 'low',
+    calm: ctx.reducedMotion,
+  });
   let cursor = 0;
   let held: number | null = null;
   let heldPuzzle = init.core.index;
@@ -161,6 +188,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     latencyTicks: latency,
     latencyMs,
     pressMs,
+    fun: { toys, show },
     locked: false,
     paused: false,
     dispatch(a) {
@@ -219,6 +247,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
           if (r.action) rt.dispatch(r.action);
           scene.setCursor(id, held);
         }
+        if (input.pressed.has('toy')) toys.next();
         if (input.pressed.has('hint')) rt.dispatch(mod.hintAction);
         if (input.pressed.has('undo') && mod.undoAction) rt.dispatch(mod.undoAction);
       }
@@ -268,10 +297,12 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
         magnetRay.layers.enable(1); // hit proxies live on layer 1
         magnetRay.setFromCamera(magnetNdc.set(near.x, near.y), world.camera);
         scene.pointer({ ...p, raycaster: magnetRay, x: near.x, y: near.y }, state, emit);
-      }
+      } else if (p.type === 'down') toys.poke(p.x, p.y); // nothing to answer here: the scenery plays along
     },
     dispose() {
       setPreview(null);
+      toys.before();
+      show.dispose();
       scene.dispose();
       subs.clear();
     },
@@ -281,8 +312,12 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   let pruneAge = 1;
   rt.update = (dt, input) => {
     origUpdate(dt, input);
+    toys.before();
     if (pulse) pulse.obj.scale.divideScalar(pulse.k);
     scene.sync(state, prev, dt);
+    const level = prev ? showLevel(prev.core.streak, state.core.streak) : 0;
+    if (level) show.start(level);
+    show.update(dt);
     if (pulse) {
       // the first frame after the press shows the deepest squash at once
       if (pulse.t < 0) {
@@ -296,6 +331,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       pulse.obj.scale.multiplyScalar(pulse.k);
       if (u >= 1) pulse = null;
     }
+    toys.after(dt);
     // every number stays readable on this screen size (V2 3.1)
     const el = world.renderer.domElement;
     keepReadable(world.scene, world.camera, el.clientWidth, el.clientHeight, dt);

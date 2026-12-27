@@ -152,7 +152,7 @@ export function dressFruit(map: number, root: Group, life: Life) {
       fall(life, {
         count: 20,
         min: [-8, 1, -7],
-        max: [8, 7, 2],
+        max: [8, 7, -2.5],
         kind: 'petal',
         colors: ['#ffc4e1', '#ffffff'],
         speed: 0.4,

@@ -25,6 +25,35 @@ import { type GroundShape, mapDiorama } from './diorama';
 import type { StageCtx } from './module';
 import { type StageMapEnv, startStageMap } from './stagemap';
 
+function starfish(hex: string): Group {
+  const g = new Group();
+  const m = toyMaterial(hex, { finish: 'satin' });
+  for (let i = 0; i < 5; i++) {
+    const arm = new Mesh(ball(0.2, 14), m);
+    const a = (i / 5) * Math.PI * 2;
+    arm.scale.set(1.5, 0.42, 0.72);
+    arm.position.set(Math.cos(a) * 0.24, 0, Math.sin(a) * 0.24);
+    arm.rotation.y = -a;
+    const dot = new Mesh(ball(0.045, 8), toyMaterial('#fff6e6', { finish: 'satin' }));
+    dot.position.set(Math.cos(a) * 0.3, 0.075, Math.sin(a) * 0.3);
+    g.add(arm, dot);
+  }
+  return g;
+}
+
+function scallop(hex: string): Group {
+  const g = new Group();
+  for (let i = 0; i < 5; i++) {
+    const rib = new Mesh(ball(0.2, 12), toyMaterial(i % 2 ? '#fff2e0' : hex, { finish: 'satin' }));
+    const a = -0.9 + i * 0.45;
+    rib.scale.set(0.5, 0.45, 1.5);
+    rib.position.set(Math.sin(a) * 0.2, 0.03, Math.cos(a) * 0.2);
+    rib.rotation.y = a;
+    g.add(rib);
+  }
+  return g;
+}
+
 export interface ReefLook {
   shape: GroundShape;
   ground: string;
@@ -101,6 +130,18 @@ export function reefStage(
     const [x, z] = [Math.cos(a) * r * 1.15, Math.sin(a) * r];
     put(k % 2 ? tubeCoral(hue(k + 1)) : branchCoral(1.3 + rng.float() * 0.9, hue(k), k), x, -1.15, z);
   }
+  // starfish and scallops on the sand's front corners, clear of the middle where the answers stand (v3.2)
+  [0.1, 0.2, 0.3, 0.7, 0.8, 0.9].forEach((f, k) => {
+    const a = Math.PI * f + (rng.float() - 0.5) * 0.06;
+    let r = 3;
+    while (on(Math.cos(a) * (r + 0.4), Math.sin(a) * (r + 0.4)) && r < 9) r += 0.1;
+    put(
+      k % 2 ? scallop(hue(k)) : starfish(k % 4 ? '#ffb04d' : '#ff8fa3'),
+      Math.cos(a) * r,
+      0.05,
+      Math.sin(a) * r,
+    );
+  });
   mergeStatic(markStatic(statics), { colors: true });
 
   const weeds: Weed[] = [];
@@ -137,7 +178,7 @@ export function reefStage(
     root.add(
       lightNet(flow, { r: look.shape === 'flower' ? 4.6 : 6.2, y: 0.012 }, { from: 7.6, to: 24, y: -1.12 }),
     );
-  const shafts = lightShafts();
+  const shafts = lightShafts({ flow });
   root.add(shafts);
   const bubbles = risingBubbles(
     [

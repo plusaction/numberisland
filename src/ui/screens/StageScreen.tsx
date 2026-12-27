@@ -185,6 +185,8 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         }, 400);
       },
     );
+    // the low tier's own materials from the first frame on: swapped in later, the scenery changed before the child's eyes
+    api.world.applyMaterialTier();
     rtRef.current = rt as StageRuntime<unknown, unknown>;
     // kept for the next round of this game while the app is open
     const remember = () => {

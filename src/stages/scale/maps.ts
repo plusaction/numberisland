@@ -220,7 +220,7 @@ export function dressScale(map: number, root: Group, life: Life) {
       fall(life, {
         count: 40,
         min: [-8, 0, -7],
-        max: [8, 8, 3],
+        max: [8, 8, -2.5],
         kind: 'petal',
         colors: ['#ff8fb8', '#ffd23f', '#7fc8ff'],
         speed: 0.5,

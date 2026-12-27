@@ -58,6 +58,8 @@ interface Basket {
   tens: InstancedMesh;
   label: NumberLabel;
   lift: Spring;
+  calm: number;
+  home: Vector3;
   shown: number;
 }
 
@@ -141,7 +143,17 @@ export function createOctopusScene(
     const shell = new Group();
     shell.add(body, inside, rim);
     group.add(bakeParts(shell), ring, ones, tens, label, proxy);
-    return { group, ring, ones, tens, label, lift: new Spring(0, 200, 16), shown: -1 };
+    return {
+      group,
+      ring,
+      ones,
+      tens,
+      label,
+      lift: new Spring(0, 200, 16),
+      calm: 0,
+      home: label.position.clone(),
+      shown: -1,
+    };
   });
   /** That many pearls: ten-sticks lie at the back, ones in rows of five in front. */
   const fill = (b: Basket, n: number) => {
@@ -264,7 +276,13 @@ export function createOctopusScene(
       b.group.position.set(x, TOP + lift * 0.28 + arc, k === j && joining > 0 && !merged ? 0.02 : 0);
       b.ring.visible = up;
       const glow = glowId === k ? 1 + Math.abs(Math.sin(t * 4)) * 0.1 : 1;
-      b.group.scale.setScalar((cursorId === k ? 1.09 : 1) * glow);
+      const big = (cursorId === k ? 1.09 : 1) * glow;
+      b.group.scale.setScalar(big);
+      // the basket bounces and swells, its number only glides up with it: a number that shakes is hard to read (v3.2)
+      b.calm += ((up ? 1 : 0) - b.calm) * Math.min(1, dt * 12);
+      b.label.scale.setScalar(1 / big);
+      b.label.position.copy(b.home).divideScalar(big);
+      b.label.position.y += ((b.calm - lift) * 0.28) / big;
     });
     // the signs stand between the baskets; once two are one, only the last sign is left
     const [first, second] = signs as [NumberLabel, NumberLabel];

@@ -97,6 +97,7 @@ export function createElevatorScene(
       tier: world.tier,
       seed: `elevator:${env.map}`,
       still: ctx.reducedMotion,
+      life: env.life,
     }),
   );
   dressElevator(env.map, root, env.life);

@@ -4,8 +4,6 @@ import {
   Color,
   CylinderGeometry,
   Group,
-  InstancedMesh,
-  Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
   type Object3D,
@@ -14,7 +12,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { releaseTree } from '../../engine/geo/release';
-import { ball, disc, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
+import { disc, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
 import { playland } from '../../engine/scenery/playland';
 import {
@@ -138,13 +136,9 @@ const BEACH = '#ffe0ef';
 /** 'reef': the coral village's games stand on the sea bed (V3 5.2); `reefStage` adds what lives round it. */
 export type DioramaFloor = 'table' | 'sea' | 'cloud' | 'reef';
 
-const CLOUD_PUFFS = 26;
-/** The cloud sea is a clear sky blue and its puffs are tinted white, so it reads as sky and not as grey floor. */
-const CLOUD_SHEET = '#a9d4ff';
 /** The sea bed: the coral village's own (a blue-green sand). */
 const REEF_BED = '#a8d3cc';
 const REEF_RIM = '#f6dfae';
-const PUFF_TINTS = ['#ffffff', '#ffeaf4', '#e6f3ff', '#fff6e2'] as const;
 
 const tint = new Color();
 const hsl = { h: 0, s: 0, l: 0 };
@@ -167,23 +161,7 @@ function floorOf(floor: DioramaFloor, ground: string): Object3D[] {
     return [table, playland(ground)];
   }
   if (floor === 'cloud') {
-    const sheet = new Mesh(disc(34, 0.3, 64), toyMaterial(CLOUD_SHEET, { finish: 'matte' }));
-    sheet.position.y = -1.5;
-    sheet.receiveShadow = true;
-    // a ring of big soft puffs around the play top, rising out of the cloud sheet
-    const puffs = new InstancedMesh(ball(1, 32), toyMaterial('#ffffff', { finish: 'matte' }), CLOUD_PUFFS);
-    const m = new Matrix4();
-    for (let i = 0; i < CLOUD_PUFFS; i++) {
-      const a = (i / CLOUD_PUFFS) * Math.PI * 2 + (i % 3) * 0.07;
-      const r = 9.5 + (i % 4) * 1.6;
-      const s = 1.3 + ((i * 7) % 5) * 0.25;
-      m.makeScale(s * 1.4, s * 0.7, s);
-      m.setPosition(Math.cos(a) * r, -1.4 + (i % 2) * 0.25, Math.sin(a) * r);
-      puffs.setMatrixAt(i, m);
-      puffs.setColorAt(i, tint.set(PUFF_TINTS[i % PUFF_TINTS.length] as string));
-    }
-    puffs.receiveShadow = true;
-    return [sheet, puffs];
+    return []; // the cloud city's sky comes with `cloudTop` (cloud-sea.ts)
   }
   if (floor === 'reef') {
     const bed = new Mesh(disc(60, 0.3, 48), sandMaterial(REEF_BED));
@@ -192,7 +170,7 @@ function floorOf(floor: DioramaFloor, ground: string): Object3D[] {
     return [bed];
   }
   // the hub's sea (no live mirror here: one less full render per frame), flat to the horizon beyond r 22
-  const mat = waterMaterial('#0b5f86', '#2fb4cc', 22, WAVES_SEA, true, undefined, 8.6);
+  const mat = waterMaterial('#1a86b4', '#3cc4d6', 22, WAVES_SEA, true, undefined, 8.6);
   const sea = new Mesh(waterPlane(22, 64), mat);
   sea.position.y = -0.8;
   sea.receiveShadow = true;
@@ -230,7 +208,7 @@ export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: Dio
   rim.position.y = -0.95;
   rim.castShadow = true;
   g.add(rim);
-  g.add(...floorOf(floor, color));
+  for (const o of floorOf(floor, color)) g.add(o); // (an empty `add()` complains)
   return g;
 }
 
@@ -294,7 +272,7 @@ export function mapDiorama(
   rim.castShadow = true;
   g.add(rim);
   if (floor === 'sea') g.add(foamAround(top(radius + FOAM_OUT, 0.05, foamMat())));
-  g.add(...floorOf(floor, color));
+  for (const o of floorOf(floor, color)) g.add(o); // (an empty `add()` complains)
   return g;
 }
 
