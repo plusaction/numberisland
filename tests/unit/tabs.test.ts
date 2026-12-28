@@ -3,6 +3,7 @@ import { openDB } from 'idb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mergeProfiles } from '../../src/domain/merge';
 import { defaultProfile, PROFILE_VERSION, type Profile } from '../../src/domain/profile';
+import { createRng } from '../../src/domain/rng/rng';
 import { parseProfile } from '../../src/infra/storage/schema';
 import { createSaver, openStore } from '../../src/infra/storage/store';
 import { keepTabsTogether } from '../../src/infra/storage/tabs';
@@ -135,6 +136,43 @@ describe('[V3.1 5.1] 두 탭', () => {
     expect(parseProfile(structuredClone(both)).repaired).toEqual([]);
   });
 
+  it('whatever the other tab holds, and whatever it is thought to have started from: nothing earned gets less', () => {
+    const rng = createRng('merge-never-less');
+    const p0 = defaultProfile('any', '별', '2026-12-28T00:00:00.000Z');
+    const some = (all: string[]) => all.filter(() => rng.float() < 0.5);
+    const any = (): Profile => ({
+      ...p0,
+      economy: { coins: rng.int(0, 300), snacks: rng.int(0, 9) },
+      trophies: { total: rng.int(0, 30) },
+      friendFed: rng.int(0, 9),
+      badges: some(['fishing.0', 'bomb.1', 'race.2']),
+      toys: some(['bear', 'duck']),
+      stamps: some(['2026-12-01', '2026-12-02']),
+      maps: { ...p0.maps, fishing: rng.int(1, 5), bomb: rng.int(1, 5) },
+      favors: { ...p0.favors, 1: { done: rng.int(0, 5), from: 0 } },
+      stageStats: {
+        ...p0.stageStats,
+        fishing: { ...p0.stageStats.fishing, plays: rng.int(0, 9), stars: rng.int(0, 3) as 0 | 1 | 2 | 3 },
+      },
+    });
+    for (let i = 0; i < 400; i++) {
+      const [base, mine, theirs] = [any(), any(), any()];
+      if (i % 4 === 0) Object.assign(mine, base); // nothing won here since
+      const out = mergeProfiles(base, mine, theirs);
+      const counts = (p: Profile) => [
+        ...[p.economy.coins, p.economy.snacks, p.trophies.total, p.friendFed, p.favors[1].done],
+        ...[p.maps.fishing ?? 1, p.maps.bomb ?? 1, p.stageStats.fishing.plays, p.stageStats.fishing.stars],
+      ];
+      counts(mine).forEach((n, k) => {
+        expect(counts(out)[k], `${i}/${k}`).toBeGreaterThanOrEqual(n);
+      });
+      for (const k of ['badges', 'toys', 'stamps'] as const)
+        expect(out[k]).toEqual(
+          expect.arrayContaining([...mine[k], ...theirs[k].filter((x) => !base[k].includes(x as never))]),
+        );
+    }
+  });
+
   it('what one tab wins is taken over by the other, and nothing is written back over it', async () => {
     const p = defaultProfile('two', '별', '2026-12-25T00:00:00.000Z');
     const a = await tab(p);
@@ -229,6 +267,39 @@ describe('[P4] a tab of the older version is still open on the day of an update 
     await oldTabWrites(gems(120));
     await a.look();
     expect(a.gems).toBe(195);
+  });
+
+  it('… nor stars, badges, toys and rounds, when it has won more gems than the tab it slept through', async () => {
+    const p = await start('day-asleep-2');
+    const fishing = p.stageStats.fishing;
+    const star = { ...fishing, stars: 3 as const, plays: 5 };
+    const rich: Profile = {
+      ...p,
+      economy: { ...p.economy, coins: 150 },
+      trophies: { ...p.trophies, total: 10 },
+      stageStats: { ...p.stageStats, fishing: star },
+      badges: ['fishing.0', 'fishing.1'],
+      toys: ['duck'],
+      friendFed: 4,
+    };
+    await oldTabWrites(rich);
+    for (const play of [false, true]) {
+      const a = await tab(await disk(p.id));
+      if (play) a.earn(30);
+      await a.saver.flush();
+      if (!play) await (await openStore()).putProfile(a.profile, a.profile); // seen, nothing won yet
+      await oldTabWrites({ ...p, economy: { ...p.economy, coins: play ? 170 : 160 } });
+      await a.look();
+      for (const now of [a.profile, await disk(p.id)]) {
+        expect(now.economy.coins).toBe(play ? 200 : 160);
+        expect(now.trophies.total).toBe(10);
+        expect(now.stageStats.fishing).toEqual(star);
+        expect(now.badges).toEqual(expect.arrayContaining(rich.badges));
+        expect(now.toys).toEqual(['duck']);
+        expect(now.friendFed).toBe(4);
+      }
+      await (await openStore()).putProfile(a.profile, a.profile);
+    }
   });
 
   it('a removed child stays removed, and a newer save is never written over', async () => {

@@ -18,16 +18,16 @@ export function same(a: unknown, b: unknown): boolean {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => same(a[k], b[k]));
 }
 
-/** One rule for one field; only asked when both sides changed it. */
+/** One rule for one field. What was earned never gets less, even when their tab knows less than `base` (P2). */
 type Rule = (base: unknown, mine: unknown, theirs: unknown) => unknown;
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
 const list = <T>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
 
-const add: Rule = (b, m, t) => Math.max(0, num(m) + num(t) - num(b));
+const add: Rule = (b, m, t) => num(m) + Math.max(0, num(t) - num(b));
 const best: Rule = (_b, m, t) => Math.max(num(m), num(t));
 const either: Rule = (_b, m, t) => Boolean(m || t);
 /** Mine first: used where it cannot be put together (a setting, the level the child is at). */
-const mineWins: Rule = (_b, m) => m;
+const mineWins: Rule = (b, m, t) => (same(m, b) ? t : m);
 const later: Rule = (_b, m, t) => (String(m ?? '') > String(t ?? '') ? m : t);
 /** Everything in their list, then what only this tab has found. */
 const union: Rule = (_b, m, t) => {
@@ -48,9 +48,7 @@ const each =
     }
     return out;
   };
-/** Only one side changed it: that side. Both: the rule. */
-const field = (rule: Rule, b: unknown, m: unknown, t: unknown) =>
-  same(m, b) ? t : same(t, b) ? m : rule(b, m, t);
+const field = (rule: Rule, b: unknown, m: unknown, t: unknown) => (same(t, b) ? m : rule(b, m, t));
 
 const history: Rule = (b, m, t) => {
   const known = new Set(list<AnswerLog>(b).map((x) => JSON.stringify(x)));
@@ -110,6 +108,5 @@ const RULES: Partial<Record<keyof Profile, Rule>> = {
 
 export function mergeProfiles(base: Profile, mine: Profile, theirs: Profile): Profile {
   if (same(mine, theirs) || same(theirs, base)) return mine;
-  if (same(mine, base)) return theirs;
   return each(RULES as Record<string, Rule>)(base, mine, theirs) as Profile;
 }

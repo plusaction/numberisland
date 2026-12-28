@@ -92,9 +92,7 @@ function settle(
   if (!older(raw)) return { ...read, old: kept?.old ?? null };
   const mine = kept && readable(kept.profile);
   if (!mine) return { ...read, old: read.profile };
-  const old = readable(kept.old);
-  // a tab asleep since even earlier has less than was there before: nothing of that is taken off (P2)
-  const base = old && old.economy.coins <= read.profile.economy.coins ? old : read.profile;
+  const base = readable(kept.old) ?? read.profile;
   return { profile: mergeProfiles(base, mine, read.profile), repaired: [], old: read.profile };
 }
 
