@@ -92,22 +92,26 @@ export function Favor({
     let id = 0;
     let n = 0;
     let card: DOMRect | null = null;
+    let asked = false;
     const dock = document.querySelector('.hub-dock')?.getBoundingClientRect().right ?? 0;
     const follow = () => {
       id = requestAnimationFrame(follow);
       const el = bubble.current;
       const at = find.current();
       if (!el) return;
-      el.style.visibility = at ? 'visible' : 'hidden';
-      if (!at) return;
+      // never over the card of the place the child stands at, and out of the way while a card asks something
+      if (n++ % 12 === 0) {
+        card = document.querySelector('.hub-card')?.getBoundingClientRect() ?? null;
+        asked = document.querySelector('.rest-card') !== null;
+      }
+      el.style.visibility = at && !asked ? 'visible' : 'hidden';
+      if (!at || asked) return;
       const w = window.innerWidth;
       const h = window.innerHeight;
       const half = el.offsetWidth / 2 + 8;
       const x = ((at.behind ? -at.x : at.x) * 0.5 + 0.5) * w;
       const y = (0.5 - at.y * 0.5) * h;
       const cx = Math.min(w - half, Math.max(dock + 6 + half, x));
-      // never over the card of the place the child stands at
-      if (n++ % 12 === 0) card = document.querySelector('.hub-card')?.getBoundingClientRect() ?? null;
       const foot = card && cx + half > card.left ? card.top - 16 : h - 24;
       const cy = Math.max(el.offsetHeight + 84, Math.min(foot, y));
       el.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px) translate(-50%, -100%)`;

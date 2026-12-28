@@ -28,6 +28,14 @@ const played = (page: Page, done: number, rounds: number) =>
     [done, rounds],
   );
 
+/** Every game played once opens the next boat: its card asks first, and the bubble keeps out of its way. */
+const answerBoat = async (page: Page) => {
+  await expect(page.getByTestId('boat-ready')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('favor-bubble')).toBeHidden();
+  await page.getByTestId('boat-later').click();
+  await expect(page.getByTestId('favor-bubble')).toBeVisible();
+};
+
 test('[G7] a favour: the bubble calls the friend over, its door opens, the thanks bring a new thing', async ({
   page,
 }, info) => {
@@ -48,6 +56,7 @@ test('[G7] a favour: the bubble calls the friend over, its door opens, the thank
   await expect(page.getByTestId('start')).toBeVisible({ timeout: 30_000 });
   // the round is done: a present, and nothing given twice
   await played(page, 0, 1);
+  await answerBoat(page);
   await expect(bubble).toHaveAttribute('data-ready', 'true');
   const before = await page.evaluate(() => (globalThis as unknown as Hook).__hub().things.length);
   await bubble.click();
@@ -69,6 +78,7 @@ test('[G7] the fifth favour is a feast, and then nobody asks any more', async ({
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
   await played(page, 4, 9);
+  await answerBoat(page);
   const bubble = page.getByTestId('favor-bubble');
   await expect(bubble).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
   await bubble.click();

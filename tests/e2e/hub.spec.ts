@@ -565,7 +565,7 @@ test('[V2 6.1-6.4] grown-up menu: a 3-second hold opens it, report + notebook wo
   await openGrownUp(page);
   await expect(page.getByTestId('parent-report')).toContainText('푼 문제 3개');
   await expect(page.getByTestId('parent-week').locator('rect')).toHaveCount(14);
-  await expect(page.getByTestId('parent-report')).toContainText('1 차이');
+  await expect(page.getByTestId('parent-report')).toContainText('하나 더 세거나 덜 셈');
   const nb = page.getByTestId('parent-notebook');
   await expect(nb).toHaveAttribute('data-left', '2');
   await page.getByTestId('note-go').click();
