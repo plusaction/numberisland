@@ -13,7 +13,7 @@ import type { ActionSnapshot } from '../../src/infra/input/input';
 import type { Friend } from '../../src/scenes/island/friend';
 import { createHero, type Hero, type Place, type PlaceId } from '../../src/scenes/island/hero';
 import { landOf, loadLand } from '../../src/scenes/island/lands';
-import { type Obstacle, planPath, shutIn } from '../../src/scenes/island/paths';
+import { type Ground, type Obstacle, planPath, type Spot, shutIn } from '../../src/scenes/island/paths';
 import { askerRoom, DECOR_SIZE, DECOR_SPOT, FAVOR_SPOT, thingRoom } from '../../src/scenes/island/spots';
 import { besideFrom, besideSpot } from '../../src/scenes/island/walk';
 
@@ -87,6 +87,18 @@ function furnish(i: IslandId, ground: readonly Obstacle[], decor: number, k: num
   };
 }
 
+/** How far the friend walks from one spot to another (99 = no way). */
+function wayOf(g: Ground, from: Spot, to: Spot): number {
+  let way = 0;
+  let last = from;
+  const path = planPath(g, from.x, from.z, to.x, to.z);
+  for (const p of path) {
+    way += Math.hypot(p.x - last.x, p.z - last.z);
+    last = p;
+  }
+  return path.length ? way : 99;
+}
+
 function walker(i: IslandId, all: Obstacle[], ask: Obstacle | null): Hero {
   const places = new Map<PlaceId, Place>(
     DOORS[i].map((d) => [`p${d}` as PlaceId, { ...at(d, 4.7), r: 0.82, reach: 2.3 }]),
@@ -121,8 +133,10 @@ describe('[G7] 부탁 물건이 생겨도 갇히지 않음', () => {
             const land = furnish(i, ground, decor, k);
             const h = walker(i, land.all, land.ask);
             h.goTo('favor');
-            run(h, 6);
+            run(h, 8);
             expect(h.place, `${i}/${k}/${decor}`).toBe('favor');
+            const ask = land.ask as Obstacle;
+            expect(Math.hypot(h.state.x - ask.x, h.state.z - ask.z), 'really there').toBeLessThan(1.5);
             // shuffle about beside it with the keys: any spot with the card up will do
             for (let n = 0; n < 12; n++) {
               const before = { ...h.state };
@@ -154,6 +168,24 @@ describe('[G7] 부탁 물건이 생겨도 갇히지 않음', () => {
     },
   );
 
+  it('no friend with a favour is a walk right round the island away, from any door', async () => {
+    for (const i of ISLAND_IDS) {
+      const ground = await bare(i);
+      for (let k = 0; k < 5; k++)
+        for (const decor of [0, 5, 10]) {
+          const { all, ask } = furnish(i, ground, decor, k);
+          if (!ask) continue;
+          const g = { obstacles: all, edge: EDGE, body: 0.36 };
+          for (const a of DOORS[i]) {
+            const from = besideSpot(g, { ...at(a, 4.7), r: 0.82 });
+            const to = besideFrom(g, { x: ask.x, z: ask.z, r: 0.4 }, from);
+            const more = wayOf(g, from, to) - Math.hypot(ask.x - from.x, ask.z - from.z);
+            expect(more, `${FAVORS[i][k]?.id}/${decor} from ${a}`).toBeLessThan(10.5);
+          }
+        }
+    }
+  });
+
   it('presses all over a full island always end at the door asked for', async () => {
     for (const i of ISLAND_IDS) {
       const land = furnish(i, await bare(i), 10, 5);
@@ -178,13 +210,7 @@ describe('[G7] 부탁 물건이 생겨도 갇히지 않음', () => {
           if (a === b) continue;
           const from = besideSpot(g, { ...at(a, 4.7), r: 0.82 });
           const to = besideFrom(g, { ...at(b, 4.7), r: 0.82 }, from);
-          let way = 0;
-          let last = from;
-          for (const p of planPath(g, from.x, from.z, to.x, to.z)) {
-            way += Math.hypot(p.x - last.x, p.z - last.z);
-            last = p;
-          }
-          expect(way, `${i}: ${a} → ${b}`).toBeLessThan(21);
+          expect(wayOf(g, from, to), `${i}: ${a} → ${b}`).toBeLessThan(21);
         }
     }
   });

@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
+import { openDB } from 'idb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mergeProfiles } from '../../src/domain/merge';
-import { defaultProfile, type Profile } from '../../src/domain/profile';
+import { defaultProfile, PROFILE_VERSION, type Profile } from '../../src/domain/profile';
 import { parseProfile } from '../../src/infra/storage/schema';
 import { createSaver, openStore } from '../../src/infra/storage/store';
 import { keepTabsTogether } from '../../src/infra/storage/tabs';
@@ -154,5 +155,72 @@ describe('[V3.1 5.1] 두 탭', () => {
     expect(a.gems).toBe(p.economy.coins + 7);
     await a.saver.flush();
     expect((await (await openStore()).getProfile('wait'))?.economy.coins).toBe(p.economy.coins + 7);
+  });
+});
+
+describe('[P4] a tab of the older version is still open on the day of an update (D147)', () => {
+  /** What v3.2 does: it cannot read the newer save and puts its own over it. */
+  const oldTabWrites = async (p: Profile, version = 17) => {
+    const raw = await openDB('numberisland', 1);
+    const { favors: _, ...rest } = structuredClone(p);
+    await raw.put('profiles', { ...rest, version });
+    raw.close();
+  };
+  const start = async (id: string) => {
+    const p = defaultProfile(id, '별', '2026-12-28T00:00:00.000Z');
+    p.economy.coins = 100;
+    await oldTabWrites(p);
+    return p;
+  };
+  const won = (p: Profile): Profile => ({
+    ...p,
+    economy: { ...p.economy, coins: p.economy.coins + 80 },
+    favors: { ...p.favors, 1: { done: 2, from: 0 } },
+  });
+
+  it('the new tab is open: what both have won is there, in the tab and on the disk, however often', async () => {
+    const p = await start('day-open');
+    const a = await tab(await disk(p.id));
+    a.change(won);
+    await a.saver.flush();
+    for (const [coins, all] of [
+      [110, 190],
+      [125, 205],
+      [125, 205],
+    ] as const) {
+      await oldTabWrites({ ...p, economy: { ...p.economy, coins } });
+      await a.look();
+      expect(a.gems).toBe(all);
+      expect(a.profile.favors[1].done).toBe(2);
+      if (coins === 110) a.earn(0);
+      await a.saver.flush();
+      expect((await disk(p.id)).economy.coins).toBe(all);
+    }
+    a.earn(5);
+    await a.saver.flush();
+    expect((await disk(p.id)).economy.coins).toBe(210);
+  });
+
+  it('the new tab is closed: the next start puts both together', async () => {
+    const p = await start('day-closed');
+    const a = await tab(await disk(p.id));
+    a.change(won);
+    await a.saver.flush();
+    await oldTabWrites({ ...p, economy: { ...p.economy, coins: 110 } });
+    const db = await openStore();
+    const [again] = await db.listProfiles();
+    expect(again?.economy.coins).toBe(190);
+    expect(again?.favors[1].done).toBe(2);
+  });
+
+  it('a removed child stays removed, and a newer save is never written over', async () => {
+    const p = await start('day-gone');
+    const db = await openStore();
+    await db.putProfile(await disk(p.id));
+    await db.deleteProfile(p.id);
+    expect(await db.getProfile(p.id)).toBeNull();
+    await db.putProfile(p);
+    await oldTabWrites(p, PROFILE_VERSION + 1);
+    await expect(db.putProfile(p, p)).rejects.toThrow('newer');
   });
 });

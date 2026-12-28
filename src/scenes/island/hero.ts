@@ -148,6 +148,7 @@ export function createHero(o: HeroOptions): Hero {
   let came: PlaceId | null = null;
   const send = (to: Spot, face: Spot | null, id: PlaceId | null, again = false) => {
     sent = { to, face, id, again };
+    admiring = 0; // a press ends the look at the new thing
     const ok = !hop && walkTo(s, ground, to, face);
     goal = ok || hop ? id : null;
     came = goal;
@@ -267,7 +268,7 @@ export function createHero(o: HeroOptions): Hero {
       const pace = brisk;
       const floor = r < o.lawn.r ? o.lawn.y : o.lawn.sand;
       y += (floor - y) * (1 - Math.exp(-dt * 14));
-      g.position.set(s.x, y + (hop ? Math.sin(hop.t * Math.PI) * HOP.high : 0), s.z);
+      g.position.set(s.x, y + (hop ? Math.sin(hop.t * Math.PI) * HOP.high * (o.calm ? 0.2 : 1) : 0), s.z);
       g.rotation.y = s.heading;
       // leaning into the turn, as a runner does
       const spin = dt > 0 ? wrap(s.heading - facing) / dt : 0;
