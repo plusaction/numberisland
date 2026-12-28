@@ -50,11 +50,11 @@ const each =
   };
 const field = (rule: Rule, b: unknown, m: unknown, t: unknown) => (same(t, b) ? m : rule(b, m, t));
 
-const history: Rule = (b, m, t) => {
-  const known = new Set(list<AnswerLog>(b).map((x) => JSON.stringify(x)));
-  const fresh = list<AnswerLog>(m).filter((x) => !known.has(JSON.stringify(x)));
-  return [...list<AnswerLog>(t), ...fresh].sort((x, y) => x.at.localeCompare(y.at)).slice(-HISTORY_LIMIT);
-};
+/** Every answer either side knows, once. */
+const history: Rule = (_b, m, t) =>
+  [...new Map([...list<AnswerLog>(t), ...list<AnswerLog>(m)].map((x) => [JSON.stringify(x), x])).values()]
+    .sort((x, y) => x.at.localeCompare(y.at))
+    .slice(-HISTORY_LIMIT);
 const days: Rule = (b, m, t) => {
   const count = (v: unknown) => new Map(list<{ d: string; n: number }>(v).map((x) => [x.d, x.n]));
   const [bd, md, td] = [count(b), count(m), count(t)];

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mergeProfiles } from '../../src/domain/merge';
-import { defaultProfile, PROFILE_VERSION, type Profile } from '../../src/domain/profile';
+import { type AnswerLog, defaultProfile, PROFILE_VERSION, type Profile } from '../../src/domain/profile';
 import { createRng } from '../../src/domain/rng/rng';
 import { parseProfile } from '../../src/infra/storage/schema';
 import { createSaver, openStore } from '../../src/infra/storage/store';
@@ -210,6 +210,18 @@ describe('[P4] a tab of the older version is still open on the day of an update 
     await oldTabWrites(p);
     return p;
   };
+  const answer = (n: number): AnswerLog => ({
+    qid: `A2:ADD_CARRY|EXPR|5,${n + 5}|+|||||`,
+    skill: 'ADD_CARRY',
+    level: 'A2',
+    correct: true,
+    hints: 0,
+    ms: 2000,
+    given: n + 10,
+    answer: n + 10,
+    at: `2026-12-28T00:0${n}:00.000Z`,
+    stage: 'fishing',
+  });
   const won = (p: Profile): Profile => ({
     ...p,
     economy: { ...p.economy, coins: p.economy.coins + 80 },
@@ -281,6 +293,7 @@ describe('[P4] a tab of the older version is still open on the day of an update 
       badges: ['fishing.0', 'fishing.1'],
       toys: ['duck'],
       friendFed: 4,
+      history: [answer(1), answer(2), answer(3)],
     };
     await oldTabWrites(rich);
     for (const play of [false, true]) {
@@ -288,7 +301,11 @@ describe('[P4] a tab of the older version is still open on the day of an update 
       if (play) a.earn(30);
       await a.saver.flush();
       if (!play) await (await openStore()).putProfile(a.profile, a.profile); // seen, nothing won yet
-      await oldTabWrites({ ...p, economy: { ...p.economy, coins: play ? 170 : 160 } });
+      await oldTabWrites({
+        ...p,
+        economy: { ...p.economy, coins: play ? 170 : 160 },
+        history: [answer(4)],
+      });
       await a.look();
       for (const now of [a.profile, await disk(p.id)]) {
         expect(now.economy.coins).toBe(play ? 200 : 160);
@@ -297,6 +314,7 @@ describe('[P4] a tab of the older version is still open on the day of an update 
         expect(now.badges).toEqual(expect.arrayContaining(rich.badges));
         expect(now.toys).toEqual(['duck']);
         expect(now.friendFed).toBe(4);
+        expect(now.history).toEqual([1, 2, 3, 4].map(answer));
       }
       await (await openStore()).putProfile(a.profile, a.profile);
     }
