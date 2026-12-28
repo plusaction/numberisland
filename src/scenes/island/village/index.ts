@@ -197,11 +197,11 @@ export function createVillage(o: VillageOptions): Village {
     const size = new Vector3();
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      const tall = 0.85 + Math.abs(Math.sin(i * 1.1)) * 0.4;
-      garland.setMatrixAt(
-        i,
-        m.compose(at.set(Math.cos(a) * 6.5, 0.25, Math.sin(a) * 6.5), new Quaternion(), size.set(1, tall, 1)),
-      );
+      at.set(Math.cos(a) * 6.5, 0.25, Math.sin(a) * 6.5);
+      // no lamp where a friend stands: from outside the island it sat right on its face
+      const taken = guests.some(({ guest: { group: g } }) => at.distanceTo(g.position) < 1.3);
+      const tall = taken ? 0 : 0.85 + Math.abs(Math.sin(i * 1.1)) * 0.4;
+      garland.setMatrixAt(i, m.compose(at, new Quaternion(), size.set(taken ? 0 : 1, tall, taken ? 0 : 1)));
       garland.setColorAt(i, c.set(colors[i % colors.length] as string));
     }
     garland.name = 'garland';

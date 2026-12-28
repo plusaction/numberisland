@@ -3,7 +3,7 @@
  * Nothing is asked and nothing is scored; the child looks, or goes on.
  */
 import { type TermSetting, termRank } from '../curriculum/curriculum';
-import { hasBorrow, hasCarry, placeOf, stopAtTen } from './arith';
+import { placeOf, stopAtTen } from './arith';
 import { parseQid } from './report';
 import type { Op } from './types';
 
@@ -43,7 +43,8 @@ function waysOf(operands: number[], ops: Op[], term: TermSetting | undefined): A
     // 27 + 19 = 27 + 20 − 1 (2-1 여러 가지 방법, and only where the ones cross ten); always there: tens first
     // and then ones, 27 + 15 = 27 + 10 + 5
     const up = 10 * unit - last;
-    const crosses = op === '+' ? hasCarry(a, b) : hasBorrow(a, b);
+    const mine = Math.floor(a / unit) % 10;
+    const crosses = op === '+' ? mine + last / unit >= 10 : mine < last / unit;
     const taught = !term || termRank(term) >= termRank('2-1');
     if (taught && crosses && up <= 2 * unit && (op === '+' || a >= b + up))
       out.push({ ...base, kind: 'round', start: a, jumps: [sign * (b + up), -sign * up] });

@@ -48,7 +48,7 @@ export const HOME_TICKS = 155;
 /** Lost and back again (~2.2 s). */
 export const LOST_TICKS = 130;
 
-/** The stories of a round: every kind twice. */
+/** The stories of a round: every kind twice. The two turns for the child's own slip (4th, 7th) are one − and one +. */
 export const PLAN: readonly StoryKind[] = [
   'join',
   'leave',
@@ -56,8 +56,8 @@ export const PLAN: readonly StoryKind[] = [
   'more',
   'join',
   'leave',
-  'more',
   'whole',
+  'more',
 ];
 
 export interface ShoalPuzzle {

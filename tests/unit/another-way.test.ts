@@ -58,6 +58,9 @@ describe('[v4.0] 이렇게도 풀 수 있어', () => {
     expect(kindsAt([57, 18], '+', '1-2')).not.toContain('round');
     expect(kindsAt([57, 18], '+', '2-1')).toContain('round');
     expect(kindsAt([48, 18], '-', '2-1')).not.toContain('round');
+    // only where the ones themselves cross ten: 71 + 38 and 118 − 38 do so in the tens alone
+    expect(kindsAt([71, 38], '+', '2-1')).not.toContain('round');
+    expect(kindsAt([118, 38], '-', '2-1')).not.toContain('round');
   });
 
   it('shows the sum in the order it was asked', () => {

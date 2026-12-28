@@ -51,7 +51,7 @@ export function invites({ a, b, op }: Sum, tag: MisconceptionTag): boolean {
       // columns out of line, or a two-digit answer written backwards (37 → 73)
       return (big >= 10 && digitCount(big) > digitCount(small)) || turnsRound(op === '+' ? a + b : a - b);
     case 'OFF_BY_TEN':
-      return big >= 10 && (over || small >= 10);
+      return big >= 10; // 47 − 4 answered 53 or 33 too
     case 'OFF_BY_ONE':
       return small >= 2;
   }

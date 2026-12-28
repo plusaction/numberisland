@@ -6,6 +6,8 @@ import type { MisconceptionTag, Question } from '../../src/domain/edu/types';
 import { aimsAt, invites, type Weakness, weakSpot, workedOut } from '../../src/domain/edu/weakness';
 import type { AnswerLog } from '../../src/domain/profile';
 import { initRound, nextStageQuestion, recordAttempt, weakTurn } from '../../src/stages/_shared/round';
+import { shoalModule } from '../../src/stages/shoal/index';
+import { initShoal, stepShoal } from '../../src/stages/shoal/rules';
 
 const log = (a: number, op: '+' | '-', b: number, tag?: MisconceptionTag): AnswerLog => ({
   qid: `A3:ADD_CARRY|EXPR|${a},${b}|${op}||`,
@@ -133,5 +135,37 @@ describe('[v4.0] 자주 하는 실수', () => {
     expect(weakTurn({ ...core, index: 3, missRun: 1 })).toBeNull();
     // not the first one, and not the last of eight (its bonus is no place for the hard one)
     for (const index of [0, 1, 2, 4, 7]) expect(weakTurn({ ...core, index })).toBeNull();
+  });
+
+  it('물고기 떼: the slip comes back in its story for + as well as for −', () => {
+    for (const weak of [
+      { tag: 'CARRY_FORGOTTEN', op: '+' },
+      { tag: 'BORROW_REVERSED', op: '-' },
+    ] as const satisfies readonly Weakness[]) {
+      let turns = 0;
+      let hits = 0;
+      for (let seed = 0; seed < 10; seed++) {
+        let s = initShoal(`w${seed}`, 'A3', { step: 3, term: '2-1', weak });
+        let at = -1;
+        for (let i = 0; i < 20_000 && s.phase !== 'done'; i++) {
+          const q = s.core.asked?.question;
+          if (q && s.core.index !== at) {
+            at = s.core.index;
+            if (at === 3 || at === 6) {
+              turns++;
+              if (aimsAt(q, weak)) hits++;
+            }
+          }
+          s = stepShoal(s, { tick: 0, actions: shoalModule.solution(s) });
+        }
+      }
+      expect(turns).toBe(20);
+      expect(hits, weak.tag).toBeGreaterThanOrEqual(9);
+    }
+  });
+
+  it('a slip by ten in 47 − 4 is healed by sums like it', () => {
+    expect(invites({ a: 47, b: 4, op: '-' }, 'OFF_BY_TEN')).toBe(true);
+    expect(invites({ a: 4, b: 3, op: '+' }, 'OFF_BY_TEN')).toBe(false);
   });
 });

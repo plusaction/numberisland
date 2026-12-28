@@ -53,14 +53,17 @@ export function WayStrip({ way }: { way: AnotherWay }) {
           const b = x(stops[i + 1] ?? 0);
           const mid = (a + b) / 2;
           // a short step back after a long jump arcs lower, so the two do not cross their numbers
-          const top = Math.abs(b - a) < 70 && way.kind === 'round' ? 38 : 14;
+          const back = Math.abs(b - a) < 70 && way.kind === 'round';
+          // a short jump on arcs lower too, its number above it: inside it stood on the arrow
+          const small = !back && Math.abs(b - a) < 64;
+          const top = back ? 38 : small ? 33 : 14;
           const s = Math.sign(b - a) * 5;
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: the jumps never change order
             <g key={i} className="way-jump" data-place={placeOf(j)}>
               <path d={`M ${a} ${LINE - 4} Q ${mid} ${2 * top - LINE} ${b} ${LINE - 6}`} />
               <path d={`M ${b - s - 3} ${LINE - 15} L ${b} ${LINE - 6} L ${b - s * 2.4} ${LINE - 8}`} />
-              <text x={top > 20 ? Math.max(a, b) + 16 : mid} y={top > 20 ? 34 : top + 22}>
+              <text x={back ? Math.max(a, b) + 16 : mid} y={back ? 34 : small ? 24 : top + 22}>
                 {minus(j)}
                 {Math.abs(j)}
               </text>
