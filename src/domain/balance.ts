@@ -96,6 +96,11 @@ export const BALANCE = {
   bonus: { at: 3, coins: 2, minPuzzles: 6 },
   /** 💣 🟢 ⚖️ share of puzzles made with a second right answer of the same size (V3.1 Phase 3). */
   secondWayChance: 0.6,
+  /**
+   * The slip of the last `window` answers (v4.0): it counts from `slips` times on, until `healed` sums that could
+   * have brought it up went right. A round asks for it at every `every`-th puzzle — never twice running.
+   */
+  weakness: { window: 60, slips: 3, healed: 4, every: 3 },
   /** Slime: coins for making the target in the fewest merges ("깔끔!"). */
   slimeNeatBonus: 1,
   /** Fishing: coins for also catching the second pair when the pond holds one (optional). */

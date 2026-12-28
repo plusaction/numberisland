@@ -11,6 +11,7 @@ import { BALANCE } from '../../domain/balance';
 import { comboHit } from '../../domain/combo';
 import { stageStep } from '../../domain/edu/steps';
 import type { MisconceptionTag } from '../../domain/edu/types';
+import { weakSpot } from '../../domain/edu/weakness';
 import { next } from '../../domain/fsm';
 import { addPlayTime } from '../../domain/profile';
 import {
@@ -160,6 +161,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       day: today(),
       adaptive: profile.adaptive,
       recent: askedBefore.get(`${profile.id}:${mod.id}`) ?? [],
+      weak: weakSpot(profile.history),
     });
     const rt = createStageRuntime(
       mod,

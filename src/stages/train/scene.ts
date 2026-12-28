@@ -28,7 +28,7 @@ import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { dressTrain, TRAIN_LOOKS, TRAIN_MOODS } from './maps';
-import { CLUNK_TICKS, GO_TICKS, type TrainAction, type TrainPuzzle, type TrainState } from './rules';
+import { CLUNK_TICKS, carText, GO_TICKS, type TrainAction, type TrainPuzzle, type TrainState } from './rules';
 
 const CAR_COLORS = ['#ff9fc5', '#ffd23f', '#7fe0c0', '#7fc8ff', '#b9a6f2'];
 const SIDING_COLORS = ['#ffb27a', '#9fd8ff', '#c9a6ff'];
@@ -57,7 +57,7 @@ function wheels(g: Group, half: number) {
 }
 
 /** One car: a chassis on wheels and a coloured box with its number on the side. No value: the empty place for it. */
-function carModel(color: string, value: number | null) {
+function carModel(color: string, value: number | string | null) {
   const g = new Group();
   if (value === null) {
     // only a place on the rails: a flatbed here had a car with wheels standing on wheels (V3.1 2.2)
@@ -78,7 +78,12 @@ function carModel(color: string, value: number | null) {
   body.position.y = 0.95;
   body.castShadow = true;
   g.add(body);
-  const label = new NumberLabel(value, { size: 0.66, placeColors: true });
+  const sum = typeof value === 'string';
+  // "27+15" is wider than the car's side: smaller, and it still stands clear of the next car
+  const label = new NumberLabel(value, {
+    size: !sum ? 0.66 : value.length > 4 ? 0.38 : 0.45,
+    placeColors: true,
+  });
   // well in front of the box: the camera looks down, and a sprite's depth is its centre's (the roof's
   // front edge would cut the top of the badge)
   label.centreOn(0, 0.95, 0, 1.1);
@@ -134,6 +139,8 @@ interface SidingCar {
   value: number;
   g: Group;
   label: NumberLabel;
+  /** Length of its sum when it is loaded in two parts, else 0. */
+  parts: number;
   home: Vector3;
 }
 
@@ -279,13 +286,20 @@ export function createTrainYard(
       cars.push(m);
     });
     p.choices.forEach((c, i) => {
-      const m = carModel(SIDING_COLORS[i % SIDING_COLORS.length] as string, c.value);
+      const m = carModel(SIDING_COLORS[i % SIDING_COLORS.length] as string, c.parts ? carText(c) : c.value);
       const proxy = hitCylinder(1.0, 1.6, c.id);
       proxy.position.y = 0.8;
       m.g.add(proxy);
       proxies.push(proxy);
       siding.add(m.g);
-      sidingCars.set(c.id, { id: c.id, value: c.value, g: m.g, label: m.label, home: new Vector3() });
+      sidingCars.set(c.id, {
+        id: c.id,
+        value: c.value,
+        g: m.g,
+        label: m.label,
+        parts: c.parts ? carText(c).length : 0,
+        home: new Vector3(),
+      });
     });
     layout(p);
     applyBoost();
@@ -293,7 +307,13 @@ export function createTrainYard(
 
   const applyBoost = () => {
     for (const c of cars) c.label.scale.setScalar(boost);
-    for (const c of sidingCars.values()) c.label.scale.setScalar(boost * 1.1);
+    // a car in two parts ("50+13") keeps within its own car, however big the plain numbers grow on a phone
+    for (const c of sidingCars.values())
+      c.label.scale.setScalar(
+        c.parts
+          ? Math.min(boost * 1.1, c.parts > 4 ? 0.94 : 1.3)
+          : Math.min(boost * 1.1, sidingCars.size > 3 ? 1.32 : 9),
+      );
   };
 
   return {

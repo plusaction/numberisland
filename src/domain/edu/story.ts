@@ -106,4 +106,14 @@ export function sentencesFor(q: Pick<Question, 'operands' | 'ops'>, rng: Rng): S
   return rng.shuffle([right, other, near]);
 }
 
+/**
+ * A second right sentence (v4.0): 8 came and 5 more came is 8 + 5, and 5 + 8 tells it too. It takes the place
+ * of the misread number; only for + stories (13 − 5 cannot be turned round) with two different numbers.
+ */
+export function withTurned(q: Pick<Question, 'operands' | 'ops'>, sentences: Sentence[]): Sentence[] {
+  const [a = 0, b = 0] = q.operands;
+  if (q.ops[0] !== '+' || a === b) return sentences;
+  return sentences.map((s) => (s.op === '+' && !(s.a === a && s.b === b) ? { a: b, op: '+', b: a } : s));
+}
+
 export const sentenceValue = (s: Sentence): number => (s.op === '+' ? s.a + s.b : s.a - s.b);

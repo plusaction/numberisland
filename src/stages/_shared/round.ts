@@ -35,6 +35,7 @@ import {
   stepShift,
 } from '../../domain/edu/steps';
 import type { LevelId, Question, SkillId } from '../../domain/edu/types';
+import { aimsAt, type Weakness } from '../../domain/edu/weakness';
 import { createRng, type Rng, type RngState } from '../../domain/rng/rng';
 import { coinsForAnswer, starsFor } from '../../domain/scoring/medals';
 import {
@@ -64,6 +65,8 @@ export interface RoundOptions {
   step?: NumberStep;
   /** Questions of the last rounds of this game, not to be asked again right away (V3 7.3). */
   recent?: readonly string[];
+  /** The slip the child makes most these days (v4.0): now and then a sum that could bring it up. */
+  weak?: Weakness | null;
 }
 
 export interface RoundCore {
@@ -76,6 +79,7 @@ export interface RoundCore {
   easyStep: number;
   /** Number step for this round (0 = adaptive-level path). */
   step: NumberStep | 0;
+  weak: Weakness | null;
   day: number;
   puzzles: number;
   index: number;
@@ -117,6 +121,7 @@ export function initRound(
     term: opts.term ?? DEFAULT_SETTINGS.term,
     easyStep: !opts.step && opts.shift === -1 ? (opts.easyStep ?? 0) : 0,
     step: opts.step ?? 0,
+    weak: opts.weak ?? null,
     day: opts.day ?? 0,
     puzzles: opts.puzzles ?? BALANCE.round.puzzles,
     index: 0,
@@ -212,7 +217,7 @@ export function stageLevel(
  * first so review and practice still follow the child. Falls back to the other half, then to any shape-fit.
  */
 export function stepQuestion(
-  core: Pick<RoundCore, 'streak' | 'stage'> & Partial<Pick<RoundCore, 'missRun' | 'term'>>,
+  core: Pick<RoundCore, 'streak' | 'stage'> & Partial<Pick<RoundCore, 'missRun' | 'term' | 'weak' | 'index'>>,
   step: NumberStep,
   rng: Rng,
   avoid: readonly string[],
@@ -229,6 +234,21 @@ export function stepQuestion(
   if ((core.missRun ?? 0) >= BALANCE.adapt.gentleAfterMisses) {
     const soft = gentleQuestion(src.easy, step, rng, avoid, usable, ok);
     if (soft) return soft;
+  }
+  const weak = weakTurn(core);
+  if (weak) {
+    const aimed = [...src.easy, ...src.carry].filter((x) => usable.includes(x.skill));
+    for (let i = 0; i < 60 && aimed.length; i++) {
+      const c = rng.pick(aimed);
+      const q = generateQuestion({
+        level: c.level,
+        skill: c.skill,
+        rng,
+        avoid,
+        forceSkill: c.force ?? false,
+      });
+      if (q.skill === c.skill && ok(q) && aimsAt(q, weak) && !avoid.includes(q.key)) return q;
+    }
   }
   const carryOn = core.streak >= CARRY_AFTER_STREAK && rng.chance(0.5);
   const tiers = carryOn ? [src.carry, src.easy] : [src.easy, src.carry];
@@ -253,6 +273,15 @@ export function stepQuestion(
   }
   throw new Error(`no step-${step} question for ${core.stage}`);
 }
+
+/**
+ * The slip to ask for now (v4.0): at every third puzzle, so never twice running, and never right after a miss.
+ * The question still comes from the step's own sources, so the term and the size of the numbers stay.
+ */
+export const weakTurn = (core: Partial<Pick<RoundCore, 'weak' | 'index' | 'missRun'>>): Weakness | null =>
+  core.weak && (core.missRun ?? 0) === 0 && (core.index ?? 0) % BALANCE.weakness.every === 1
+    ? core.weak
+    : null;
 
 /**
  * 7.5: a grade-2 step's sources without the levels above the grown-up's term (no term → all of them).

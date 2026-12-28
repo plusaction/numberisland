@@ -29,7 +29,15 @@ import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { dressRocket, ROCKET_LOOKS, ROCKET_MOODS } from './maps';
-import { HOVER_TICKS, LAND_TICKS, type RocketAction, type RocketPuzzle, type RocketState } from './rules';
+import {
+  HOVER_TICKS,
+  LAND_TICKS,
+  PART_TICKS,
+  playable,
+  type RocketAction,
+  type RocketPuzzle,
+  type RocketState,
+} from './rules';
 
 const TOWER_X = -1.2;
 const ROCKET_X = 0.6;
@@ -43,9 +51,12 @@ const LEVER_Z = 0.9;
 const LEVER_TOP = 4.75;
 /** Heights of the stops, the smallest number first (the shortest pull). */
 const STOPS = [3.35, 2.1, 0.85];
+/** …and with a second way on the lever, four of them (their plates a little smaller). */
+const STOPS_FOUR = [3.85, 2.78, 1.71, 0.64];
 /** The handle clicks into a stop from this near. */
 const STOP_REACH = 0.62;
-const CARD_COLORS = ['#ff9fc5', '#ffd23f', '#7fe0c0'];
+const REACH_FOUR = 0.46;
+const CARD_COLORS = ['#ff9fc5', '#ffd23f', '#7fe0c0', '#b9a6f2'];
 
 function rocketModel(body: string, fin: string) {
   const g = new Group();
@@ -165,14 +176,15 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     let best: CardView | null = null;
     for (const c of cards.values())
       if (
-        Math.abs(c.home.y - y) <= STOP_REACH &&
+        c.g.visible &&
+        Math.abs(c.home.y - y) <= (cards.size > 3 ? REACH_FOUR : STOP_REACH) &&
         (!best || Math.abs(c.home.y - y) < Math.abs(best.home.y - y))
       )
         best = c;
     return best;
   };
   const pulledTo = () =>
-    Math.max(STOPS[2] as number, Math.min(LEVER_TOP, root.worldToLocal(tmp.copy(hand.at)).y));
+    Math.max(cards.size > 3 ? 0.64 : 0.85, Math.min(LEVER_TOP, root.worldToLocal(tmp.copy(hand.at)).y));
   let inStop: number | null = null;
   let puzzleRef: RocketPuzzle | null = null;
   let cursorId: number | null = null;
@@ -180,6 +192,8 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
   let t = 0;
   let lastPhase = 'play';
   let lastMark = -1;
+  /** It has come to rest: the cheer plays once (it used to play on every frame, v4.0). */
+  let rested = false;
   let boost = 1;
   let fitKey = '';
   const tmp = new Vector3();
@@ -212,9 +226,9 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     const order = [...p.cards].sort((x, y) => x.value - y.value);
     order.forEach((c, i) => {
       const m = stopModel(CARD_COLORS[i % CARD_COLORS.length] as string, c.value);
-      const home = new Vector3(LEVER_X + 1.25, STOPS[i] as number, LEVER_Z);
+      const home = new Vector3(LEVER_X + 1.25, (order.length > 3 ? STOPS_FOUR : STOPS)[i] as number, LEVER_Z);
       m.g.position.copy(home);
-      const proxy = hitCylinder(0.75, 1.15, c.id);
+      const proxy = hitCylinder(0.75, order.length > 3 ? 1.05 : 1.15, c.id);
       m.g.add(proxy);
       proxies.push(proxy);
       deck.add(m.g);
@@ -225,7 +239,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
 
   const applyBoost = () => {
     for (const l of [fromLabel, padLabel, atLabel]) l.scale.setScalar(boost);
-    for (const c of cards.values()) c.label.scale.setScalar(boost * 1.1);
+    for (const c of cards.values()) c.label.scale.setScalar(boost * (cards.size > 3 ? 0.95 : 1.1));
   };
   const fitView = () => {
     const tall = world.camera.aspect < 0.8;
@@ -269,40 +283,48 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
       }
       if (!p) return;
       const phase = state.phase;
-      const total = phase === 'land' ? LAND_TICKS : HOVER_TICKS;
-      const e = phase === 'land' || phase === 'hover' ? (total - state.phaseLeft) / 60 : 0;
+      const total = phase === 'land' ? LAND_TICKS : phase === 'part' ? PART_TICKS : HOVER_TICKS;
+      const e =
+        phase === 'land' || phase === 'part' || phase === 'hover' ? (total - state.phaseLeft) / 60 : 0;
       const card = state.picked === null ? undefined : cards.get(state.picked);
       if (phase !== lastPhase) {
         if (phase === 'hover') audio.play('wrong.boing', { delay: 1.0 });
         // its own engine sound as it sets off down the scale (V2 R6)
-        if (phase === 'land' || phase === 'hover') audio.play('rocket.thrust');
+        if (phase === 'land' || phase === 'part' || phase === 'hover') audio.play('rocket.thrust');
         lastPhase = phase;
+        rested = false;
       }
       // the rocket's height in numbers: sink mark by mark (a "통" per mark), then rest or float back
-      let h = p.from;
+      let h = state.at;
       let burning = false;
       if (card) {
-        const goal = p.from - card.value;
-        const marks = Math.abs(p.from - goal);
+        const goal = state.at - card.value;
+        const marks = Math.abs(state.at - goal);
         const dur = Math.min(1.5, 0.1 * marks + 0.3);
         const f = Math.min(1, e / dur);
         const steps = marks <= 20 && !ctx.reducedMotion ? Math.floor(f * marks + 1e-6) : f * marks;
-        h = p.from - steps;
+        h = state.at - steps;
         burning = f < 1;
         const mark = Math.floor(steps);
         if (marks <= 20 && mark !== lastMark && f < 1 && mark > 0) {
           audio.play('pop', { pitch: 0.8 + (1 - mark / Math.max(1, marks)) * 0.6 });
         }
         lastMark = mark;
-        if (phase === 'land' && f >= 1 && lastMark !== 9999) {
-          lastMark = 9999;
+        if (phase === 'part' && f >= 1 && !rested) {
+          // half a way: a small sparkle, no fanfare yet
+          rested = true;
+          audio.play('correct');
+          world.particles.emit('sparkle', tmp.set(ROCKET_X, yOf(goal) + 0.6, 0), 12);
+        }
+        if (phase === 'land' && f >= 1 && !rested) {
+          rested = true;
           audio.play('rocket.land');
           audio.play('tada', { delay: 0.3 });
           tmp.set(ROCKET_X, yOf(goal) + 0.6, 0);
           celebrate(world, tmp, state.core.streak, false);
           world.particles.emit('dust', tmp.setY(yOf(goal)), 20);
         }
-        if (phase === 'hover' && e > 1.3) h = goal + Math.min(1, (e - 1.3) / 0.7) * (p.from - goal);
+        if (phase === 'hover' && e > 1.3) h = goal + Math.min(1, (e - 1.3) / 0.7) * (state.at - goal);
       }
       const y = yOf(h);
       const hoverBob = ctx.reducedMotion || burning ? 0 : Math.sin(t * 2) * 0.05;
@@ -315,10 +337,12 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
           : Math.sin(e * 16) * 0.38 * lostFor * Math.max(0, 1.6 - e * 0.55);
       rocket.flame.visible = burning || phase === 'play';
       rocket.flame.scale.set(1, (burning ? 1.2 : 0.5) + Math.sin(t * 30) * 0.15, 1);
-      atLabel.visible = phase === 'hover' && !!card;
-      if (card) {
-        atLabel.set(p.from - card.value);
-        atLabel.position.set(ROCKET_X + 1.0, yOf(p.from - card.value) + 0.6, 0.3);
+      // the height it hangs at, wrong or half-way (there it stays in sight for the second stop)
+      const hang = card ? state.at - card.value : state.at;
+      atLabel.visible = (!!card && phase !== 'land') || (state.used.length > 0 && phase === 'play');
+      if (atLabel.visible) {
+        atLabel.set(hang);
+        atLabel.position.set(ROCKET_X + 1.0, yOf(hang) + 0.6, 0.3);
       }
 
       // the handle: in the hand, in the stop that was let go (or the keys chose), or back up at its rest
@@ -340,12 +364,15 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
         if (now !== null && phase === 'play') audio.play('ui.tap'); // it clicks into the stop
       }
 
+      const shown = new Set(playable(state).map((c) => c.id));
+      const plate = cards.size > 3 ? 0.82 : 1;
       for (const [id, c] of cards) {
+        c.g.visible = shown.has(id) || id === state.picked;
         const mine = id === state.picked;
         const on = mine || inStop === id;
         const glow = glowId === id && phase === 'play' ? 1 + Math.abs(Math.sin(t * 4)) * 0.1 : 1;
         c.g.position.x += (c.home.x + (on ? 0.12 : 0) - c.g.position.x) * Math.min(1, dt * 12);
-        c.g.scale.setScalar((on ? 1.12 : 1) * glow);
+        c.g.scale.setScalar((on ? 1.12 : 1) * glow * plate);
         if (glow > 1 && Math.floor(t * 6) % 4 === 0) {
           c.label.getWorldPosition(tmp);
           world.particles.emit('sparkle', tmp, 2);

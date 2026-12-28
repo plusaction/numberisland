@@ -18,6 +18,7 @@ import {
 } from '../../domain/edu/report';
 import { maxStepForTerm } from '../../domain/edu/steps';
 import { MISCONCEPTIONS, type MisconceptionTag } from '../../domain/edu/types';
+import { weakSpot } from '../../domain/edu/weakness';
 import { fitProfileToTerm, type Settings } from '../../domain/profile';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
@@ -69,9 +70,19 @@ function Report({ store }: { store: GameStore }) {
         {s.empty}
       </p>
     );
+  const lately = weakSpot(history ?? []);
   const isTag = (t: string): t is MisconceptionTag => (MISCONCEPTIONS as readonly string[]).includes(t);
   return (
     <div className="parent-report" data-testid="parent-report">
+      {lately && (
+        <p className="parent-lately" data-testid="parent-lately" data-tag={lately.tag}>
+          <b>
+            {s.lately}: {s.slipNames[lately.tag]}
+          </b>
+          <br />
+          {ko.parentTips[lately.tag]}
+        </p>
+      )}
       <p>{fmt(s.total, { n: r.total, pct: pct(r.correct / r.total) })}</p>
       <p className="parent-sub">{s.week}</p>
       <WeekBars days={r.days} />

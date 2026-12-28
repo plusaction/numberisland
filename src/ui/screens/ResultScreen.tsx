@@ -8,6 +8,7 @@ import type { GameStore } from '../../application/stores/game';
 import type { BadgeKind } from '../../domain/badges';
 import { bestStreak } from '../../domain/combo';
 import { DEX, eggOf } from '../../domain/dex/dex';
+import { anotherWay } from '../../domain/edu/another-way';
 import { favorJustReady, favorNow } from '../../domain/favors';
 import { KEYRINGS } from '../../domain/keyrings';
 import { islandOf } from '../../domain/stage/types';
@@ -28,6 +29,7 @@ import { goalText } from '../goalText';
 import { GrowthIcon } from '../growth/GrowthIcon';
 import { Icon } from '../icons/Icon';
 import { mapName } from '../mapName';
+import { WayStrip } from '../result/WayStrip';
 
 /** Gems counted up one by one with a soft clink (shown at once with reduced motion). */
 function CountUp({ to, delay, still }: { to: number; delay: number; still: boolean }) {
@@ -159,6 +161,8 @@ function ResultCard({
   const at = (i: number) => (reduce ? null : 1.6 + i * 0.25);
   const opened =
     outcome.mapUnlocked !== undefined ? ko.maps.stages[result.stage][outcome.mapUnlocked] : undefined;
+  /** One sum of the round, done another way (v4.0): only to look at. */
+  const way = anotherWay(result.answers, outcome.profile.stageStats[result.stage]?.plays ?? 0);
   const kinds = outcome.newBadges.map((id) => id.split('.')[1] as BadgeKind);
   return (
     <div className="screen-center result-back" data-testid="result">
@@ -309,6 +313,7 @@ function ResultCard({
             />
           )}
         </div>
+        {way && <WayStrip way={way} />}
         <p className="result-goal" data-testid="next-goal">
           <Icon e="🎯" /> {ko.result.nextGoal}: <b>{goal}</b>
         </p>

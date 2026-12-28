@@ -123,17 +123,20 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> play
   play --> hop
+  play --> part
   play --> oops
   hop --> play
   hop --> done
+  part --> play
   oops --> play
   done --> [*]
 ```
 
 | 단계 | 입력 | 연출 | 다음 | 설명 |
 |---|---|---|---|---|
-| play | 예 | — | hop, oops | pick the jump card that lands on the target pad |
+| play | 예 | — | hop, part, oops | pick the jump card that lands on the target pad |
 | hop | — | 예 | play, done | right card: the frog hops there, counting |
+| part | — | 예 | play | half a way: the frog waits on the pad between, another card closes it |
 | oops | — | 예 | play | wrong card: lands on another pad, swims back |
 | done | — | — | — | round over |
 
@@ -277,17 +280,20 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> play
   play --> land
+  play --> part
   play --> hover
   land --> play
   land --> done
+  part --> play
   hover --> play
   done --> [*]
 ```
 
 | 단계 | 입력 | 연출 | 다음 | 설명 |
 |---|---|---|---|---|
-| play | 예 | — | land, hover | pick the card that brings the rocket down onto the pad |
+| play | 예 | — | land, part, hover | pick the card that brings the rocket down onto the pad |
 | land | — | 예 | play, done | right: the rocket counts down the scale and lands |
+| part | — | 예 | play | half a way: the rocket waits at the height between, another stop closes it |
 | hover | — | 예 | play | wrong: it stops in mid-air, shows where it is, floats back up |
 | done | — | — | — | round over |
 

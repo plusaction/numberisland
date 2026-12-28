@@ -102,3 +102,30 @@ export const noteWay = (core: RoundCore, other: boolean): RoundCore =>
 
 export const isOtherWay = (core: RoundCore, values: readonly number[]): boolean =>
   key(values) !== key(core.asked?.question.operands ?? []);
+
+/**
+ * One jump in two (v4.0): 5 → 2 and 3 so that 8 + 5 stops at ten on the way, 15 → 10 and 5, else any two
+ * different parts. Null when the jump is too short to split.
+ */
+export function splitJump(from: number, by: number, op: Op, rng: Rng): [number, number] | null {
+  const toTen = op === '+' ? (10 - (from % 10)) % 10 : from % 10;
+  if (by < 10 && toTen > 0 && toTen < by && toTen * 2 !== by) return [toTen, by - toTen];
+  if (by >= 10 && by % 10 !== 0) return [by - (by % 10), by % 10];
+  if (by >= 10) return by >= 30 ? [10, by - 10] : null;
+  if (by < 3) return null;
+  const x = rng.int(1, Math.floor((by - 1) / 2));
+  return [by - x, x];
+}
+
+/** Is this card the first half of the way: another unused card closes what is left after it? */
+export const halfWay = (
+  cards: readonly { id: number; value: number }[],
+  used: readonly number[],
+  left: number,
+  card: { id: number; value: number },
+): boolean =>
+  card.value < left &&
+  cards.some((c) => c.id !== card.id && !used.includes(c.id) && c.value === left - card.value);
+
+/** Would this card make a pair with one already there? (Look-alikes must stay wrong.) */
+export const pairsUp = (values: readonly number[], by: number, v: number) => values.includes(by - v);

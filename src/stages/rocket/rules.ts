@@ -7,6 +7,7 @@
  * up and the child tries again. No timer, no countdown — it is a landing, not a launch (expectation ethics).
  */
 
+import { BALANCE } from '../../domain/balance';
 import { tagMistake } from '../../domain/edu/distractors';
 import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
@@ -25,6 +26,12 @@ import {
   takeHint,
   withRng,
 } from '../_shared/round';
+import { halfWay, noteWay, pairsUp, splitJump } from '../_shared/ways';
+
+/**
+ * Two ways (v4.0): in many puzzles two smaller stops make the same drop, by way of ten where they can
+ * (15 → 10 → 7 with 5 and 3). The rocket waits at the height between and the sentence grows: 15 − 5 − ? = 7.
+ */
 
 export const ROCKET_SKILLS: readonly SkillId[] = ['SUB_NOBORROW', 'SUB_BORROW'];
 
@@ -41,13 +48,17 @@ export interface RocketPuzzle {
   cards: RocketCard[];
 }
 
-export type RocketPhase = 'play' | 'land' | 'hover' | 'done';
+export type RocketPhase = 'play' | 'land' | 'part' | 'hover' | 'done';
 
 export interface RocketState {
   core: RoundCore;
   puzzle: RocketPuzzle | null;
   phase: RocketPhase;
   phaseLeft: number;
+  /** The height the rocket is at: the start, or the one between after half a way. */
+  at: number;
+  /** Stops of the half already flown. */
+  used: number[];
   /** The card being flown (during land / hover). */
   picked: number | null;
   lastWrong: { value: number; made: number; slip?: MisconceptionTag } | null;
@@ -57,12 +68,26 @@ export type RocketAction = { t: 'card'; id: number } | { t: 'hint' } | { t: 'ret
 
 /** Right: the rocket counts down the scale and lands (2.7 s). */
 export const LAND_TICKS = 160;
+/** Half a way: down to the height between, and it waits there (1.7 s). */
+export const PART_TICKS = 100;
 /** Wrong: it stops in mid-air, shows where it is, floats back up (2.2 s). */
 export const HOVER_TICKS = 130;
 
 export const answerOf = (p: RocketPuzzle) => p.from - p.pad;
-export const solveRocket = (p: RocketPuzzle) =>
-  p.cards.filter((c) => c.value === answerOf(p)).map((c) => c.id);
+export const solveRocket = (p: RocketPuzzle, at = p.from) =>
+  p.cards.filter((c) => c.value === at - p.pad).map((c) => c.id);
+
+/** The other way: two stops that make the drop together, the one that lands on a round number first. */
+export function solveRocketTwo(p: RocketPuzzle): number[] {
+  const halves = p.cards.filter((c) => halfWay(p.cards, [], answerOf(p), c));
+  const round = halves.find((c) => (p.from - c.value) % 10 === 0) ?? halves[0];
+  const rest = round && halves.find((c) => c.id !== round.id && c.value === answerOf(p) - round.value);
+  return round && rest ? [round.id, rest.id] : [];
+}
+
+/** Stops the lever has now: not used up, and never below the ground. */
+export const playable = (s: Pick<RocketState, 'puzzle' | 'at' | 'used'>): RocketCard[] =>
+  s.puzzle?.cards.filter((c) => !s.used.includes(c.id) && c.value <= s.at) ?? [];
 
 export function preferRocket(q: Question): boolean {
   if (q.form !== 'EXPR' || q.operands.length !== 2 || q.ops[0] !== '-') return false;
@@ -74,11 +99,18 @@ export function preferRocket(q: Question): boolean {
 /** Cards: the right drop plus look-alikes — one off, ten off, and the pad's own number (a common mix-up). */
 export function rocketFromQuestion(q: Question, rng: Rng): RocketPuzzle {
   const [a = 0, b = 0] = q.operands;
-  const ok = (v: number) => v >= 1 && v <= a && v !== b;
+  const two = rng.chance(BALANCE.secondWayChance) ? splitJump(a, b, '-', rng) : null;
+  const good = two ? [b, ...two] : [b];
+  const ok = (v: number) => v >= 1 && v <= a && !good.includes(v) && !pairsUp(good, b, v);
   const near = rng.shuffle([b + 1, b - 1, b + 10, b - 10, q.result, b + 2, b - 2]).filter(ok);
-  const decoys = [...new Set(near)].slice(0, 2);
-  for (let v = 1; decoys.length < 2 && v <= a; v++) if (!decoys.includes(v) && v !== b) decoys.push(v);
-  const values = rng.shuffle([b, ...decoys]);
+  // two look-alikes; beside a second way only one (the lever has four stops), one that still fits after a half
+  const most = two ? 1 : 2;
+  const y = two ? Math.min(...two) : 0;
+  const late = two ? rng.shuffle([y + 1, y - 1, y + 2]).filter((v) => v <= a - Math.max(...two)) : near;
+  const decoys: number[] = [];
+  for (const v of [...late, ...near, ...Array.from({ length: a }, (_, i) => i + 1)])
+    if (decoys.length < most && ok(v) && !decoys.includes(v) && !decoys.includes(b - v)) decoys.push(v);
+  const values = rng.shuffle([...good, ...decoys]);
   return { from: a, pad: q.result, cards: values.map((value, id) => ({ id, value })) };
 }
 
@@ -88,7 +120,17 @@ function newPuzzle(s: RocketState): RocketState {
   if (!q) return { ...s, core };
   const r = withRng(core, (rng) => rocketFromQuestion(q, rng));
   core = r.core;
-  return { ...s, core, puzzle: r.value, phase: 'play', phaseLeft: 0, picked: null, lastWrong: null };
+  return {
+    ...s,
+    core,
+    puzzle: r.value,
+    phase: 'play',
+    phaseLeft: 0,
+    at: r.value.from,
+    used: [],
+    picked: null,
+    lastWrong: null,
+  };
 }
 
 export function initRocket(
@@ -101,6 +143,8 @@ export function initRocket(
     puzzle: null,
     phase: 'play',
     phaseLeft: 0,
+    at: 0,
+    used: [],
     picked: null,
     lastWrong: null,
   });
@@ -118,27 +162,38 @@ export function stepRocket(state: RocketState, input: InputFrame<RocketAction>):
       const q = core.asked?.question;
       if (q) {
         const r = withRng(core, (rng) => rocketFromQuestion(q, rng));
-        s = { ...s, core: r.core, puzzle: r.value, picked: null, lastWrong: null };
+        s = {
+          ...s,
+          core: r.core,
+          puzzle: r.value,
+          at: r.value.from,
+          used: [],
+          picked: null,
+          lastWrong: null,
+        };
       }
     }
     if (a.t === 'card') {
-      const c = p.cards.find((x) => x.id === a.id);
+      const c = playable(s).find((x) => x.id === a.id);
       if (!c) continue;
-      if (c.value === answerOf(p)) {
+      const gone = p.from - s.at;
+      if (s.at - c.value === p.pad) {
         s = {
           ...s,
-          core: finaleBonus(recordAttempt(s.core, true, c.value)),
+          core: finaleBonus(noteWay(recordAttempt(s.core, true, gone + c.value), s.used.length > 0)),
           phase: 'land',
           phaseLeft: LAND_TICKS,
           picked: c.id,
         };
+      } else if (halfWay(p.cards, s.used, s.at - p.pad, c)) {
+        s = { ...s, phase: 'part', phaseLeft: PART_TICKS, picked: c.id, lastWrong: null };
       } else {
-        const at = p.from - c.value;
+        const at = s.at - c.value;
         // V2 R3: name the slip (1 off, 10 off, digits swapped…) for the cue line and the grown-up report
-        const slip = tagMistake(c.value, answerOf(p), s.core.asked?.question);
+        const slip = tagMistake(gone + c.value, answerOf(p), s.core.asked?.question);
         s = {
           ...s,
-          core: recordAttempt(s.core, false, c.value, slip),
+          core: recordAttempt(s.core, false, gone + c.value, slip),
           phase: 'hover',
           phaseLeft: HOVER_TICKS,
           picked: c.id,
@@ -147,9 +202,20 @@ export function stepRocket(state: RocketState, input: InputFrame<RocketAction>):
       }
     }
   }
-  if (s.phase === 'land' || s.phase === 'hover') {
+  if (s.phase === 'land' || s.phase === 'part' || s.phase === 'hover') {
     const left = s.phaseLeft - 1;
     if (left > 0) return { ...s, phaseLeft: left };
+    if (s.phase === 'part') {
+      const c = s.puzzle?.cards.find((x) => x.id === s.picked);
+      return {
+        ...s,
+        phase: 'play',
+        phaseLeft: 0,
+        at: s.at - (c?.value ?? 0),
+        used: c ? [...s.used, c.id] : s.used,
+        picked: null,
+      };
+    }
     if (s.phase === 'hover') return { ...s, phase: 'play', phaseLeft: 0, picked: null };
     const core = advancePuzzle(s.core);
     if (core.done) return { ...s, core, phase: 'done' };
@@ -171,7 +237,7 @@ export const ROCKET_PHASES: PhaseTable<RocketPhase> = {
   play: {
     input: true,
     timed: false,
-    to: ['land', 'hover'],
+    to: ['land', 'part', 'hover'],
     note: 'pick the card that brings the rocket down onto the pad',
   },
   land: {
@@ -179,6 +245,12 @@ export const ROCKET_PHASES: PhaseTable<RocketPhase> = {
     timed: true,
     to: ['play', 'done'],
     note: 'right: the rocket counts down the scale and lands',
+  },
+  part: {
+    input: false,
+    timed: true,
+    to: ['play'],
+    note: 'half a way: the rocket waits at the height between, another stop closes it',
   },
   hover: {
     input: false,

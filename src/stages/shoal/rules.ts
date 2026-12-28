@@ -14,6 +14,7 @@ import {
   sentenceValue,
   storyOp,
   storyQuestion,
+  withTurned,
 } from '../../domain/edu/story';
 import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
@@ -34,6 +35,7 @@ import {
   withRng,
 } from '../_shared/round';
 import { threeChoices } from '../_shared/three-choices';
+import { noteWay } from '../_shared/ways';
 
 export const SHOAL_SKILLS: readonly SkillId[] = ['WORD'];
 
@@ -75,6 +77,8 @@ export interface ShoalState {
   phaseLeft: number;
   /** The sentence is found: the gates carry numbers now. */
   found: boolean;
+  /** …and it was the turned-round one (5 + 8): the goal line keeps the child's own. */
+  turned: boolean;
   /** Gates (0..2) that led nowhere in this half; they stay shut. */
   tried: number[];
   /** The gate the shoal swims through right now. */
@@ -89,8 +93,12 @@ export type ShoalAction = { t: 'gate'; id: number } | { t: 'hint' } | { t: 'retr
 export const isRight = (p: ShoalPuzzle, found: boolean, id: number): boolean => {
   if (found) return p.answers[id]?.value === p.answer;
   const s = p.sentences[id];
-  return !!s && s.op === storyOp(p.kind) && s.a === p.a && s.b === p.b;
+  return !!s && s.op === storyOp(p.kind) && ((s.a === p.a && s.b === p.b) || isTurned(p, s));
 };
+
+/** The same numbers the other way round: 5 + 8 for a story of 8 and 5. */
+export const isTurned = (p: ShoalPuzzle, s: Sentence | undefined): boolean =>
+  !!s && s.op === '+' && storyOp(p.kind) === '+' && p.a !== p.b && s.a === p.b && s.b === p.a;
 
 const planned =
   (core: RoundCore, kind?: StoryKind) =>
@@ -109,7 +117,10 @@ export const kindAt = (index: number): StoryKind => PLAN[index % PLAN.length] as
 function deal(s: ShoalState, core0: RoundCore): ShoalState {
   const q = core0.asked?.question;
   if (!q) return { ...s, core: core0 };
-  const r = withRng(core0, (rng) => sentencesFor(q, rng));
+  const r = withRng(core0, (rng) => {
+    const three = sentencesFor(q, rng);
+    return rng.chance(BALANCE.secondWayChance) ? withTurned(q, three) : three;
+  });
   const [a = 0, b = 0] = q.operands;
   return {
     ...s,
@@ -125,6 +136,7 @@ function deal(s: ShoalState, core0: RoundCore): ShoalState {
     phase: 'pick',
     phaseLeft: 0,
     found: false,
+    turned: false,
     tried: [],
     gate: null,
     lastWrong: null,
@@ -143,6 +155,7 @@ export function initShoal(
     phase: 'pick',
     phaseLeft: 0,
     found: false,
+    turned: false,
     tried: [],
     gate: null,
     stories: 0,
@@ -153,7 +166,15 @@ export function initShoal(
 
 function open(s: ShoalState, p: ShoalPuzzle, id: number): ShoalState {
   if (isRight(p, s.found, id)) {
-    if (!s.found) return { ...s, phase: 'told', phaseLeft: TOLD_TICKS, gate: id, lastWrong: null };
+    if (!s.found)
+      return {
+        ...s,
+        phase: 'told',
+        phaseLeft: TOLD_TICKS,
+        gate: id,
+        turned: isTurned(p, p.sentences[id]),
+        lastWrong: null,
+      };
     const clean = s.core.puzzleWrong === 0;
     return {
       ...s,
@@ -161,7 +182,7 @@ function open(s: ShoalState, p: ShoalPuzzle, id: number): ShoalState {
       phaseLeft: HOME_TICKS,
       gate: id,
       stories: s.stories + (clean ? 1 : 0),
-      core: finaleBonus(recordAttempt(s.core, true, p.answer)),
+      core: finaleBonus(noteWay(recordAttempt(s.core, true, p.answer), s.turned)),
     };
   }
   const picked = s.found ? p.answers[id] : undefined;
@@ -207,10 +228,13 @@ export function stepShoal(state: ShoalState, input: InputFrame<ShoalAction>): Sh
 export const gatesOf = (s: ShoalState): readonly unknown[] =>
   s.puzzle ? (s.found ? s.puzzle.answers : s.puzzle.sentences) : [];
 
-/** Solver (G1): the gates that are right now (always exactly one). */
+/** Solver (G1): the gates that are right now; the story's own order comes before the turned-round one. */
 export function solveShoal(s: ShoalState): number[] {
   const p = s.puzzle;
-  return p ? gatesOf(s).flatMap((_, i) => (isRight(p, s.found, i) ? [i] : [])) : [];
+  if (!p) return [];
+  const right = gatesOf(s).flatMap((_, i) => (isRight(p, s.found, i) ? [i] : []));
+  const late = (i: number) => Number(!s.found && isTurned(p, p.sentences[i]));
+  return right.sort((x, y) => late(x) - late(y));
 }
 
 export const shoalRules: StageRules<ShoalState, ShoalAction> = {

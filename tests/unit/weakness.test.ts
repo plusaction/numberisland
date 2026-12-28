@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../src/domain/balance';
+import { fitsStep, type NumberStep } from '../../src/domain/edu/steps';
+import type { MisconceptionTag } from '../../src/domain/edu/types';
+import { aimsAt, invites, type Weakness, weakSpot, workedOut } from '../../src/domain/edu/weakness';
+import type { AnswerLog } from '../../src/domain/profile';
+import { initRound, nextStageQuestion, recordAttempt, weakTurn } from '../../src/stages/_shared/round';
+
+const log = (a: number, op: '+' | '-', b: number, tag?: MisconceptionTag): AnswerLog => ({
+  qid: `A3:ADD_CARRY|EXPR|${a},${b}|${op}||`,
+  skill: 'ADD_CARRY',
+  level: 'A3',
+  correct: !tag,
+  hints: 0,
+  ms: 1000,
+  given: 0,
+  answer: op === '+' ? a + b : a - b,
+  ...(tag ? { misconception: tag } : {}),
+  at: '2026-12-28T00:00:00Z',
+  stage: 'train',
+});
+
+describe('[v4.0] 자주 하는 실수', () => {
+  it('what the child really works out: a hidden number turns the sum round', () => {
+    const q = (operands: number[], op: '+' | '-', missingIndex: number) =>
+      workedOut({ operands, ops: [op], missingIndex });
+    expect(q([8, 5], '+', 1)).toEqual({ a: 13, b: 8, op: '-' });
+    expect(q([8, 5], '+', 0)).toEqual({ a: 13, b: 5, op: '-' });
+    expect(q([13, 5], '-', 0)).toEqual({ a: 8, b: 5, op: '+' });
+    expect(q([13, 5], '-', 1)).toEqual({ a: 13, b: 8, op: '-' });
+    expect(invites({ a: 27, b: 5, op: '+' }, 'CARRY_FORGOTTEN')).toBe(true);
+    expect(invites({ a: 22, b: 5, op: '+' }, 'CARRY_FORGOTTEN')).toBe(false);
+  });
+
+  it('two slips are no habit, three are, and four right sums of that kind end it', () => {
+    const slip = () => log(27, '+', 5, 'CARRY_FORGOTTEN');
+    const right = () => log(36, '+', 7);
+    expect(weakSpot([])).toBeNull();
+    expect(weakSpot([slip(), slip()])).toBeNull();
+    expect(weakSpot([slip(), slip(), slip()])).toEqual({ tag: 'CARRY_FORGOTTEN', op: '+' });
+    // easy sums and take-aways going right say nothing about carrying
+    const other = Array.from({ length: 8 }, () => log(12, '+', 5));
+    expect(weakSpot([slip(), slip(), slip(), ...other])).not.toBeNull();
+    const healed = Array.from({ length: BALANCE.weakness.healed }, right);
+    expect(weakSpot([slip(), slip(), slip(), ...healed])).toBeNull();
+    // old slips fall out of the window
+    const long = Array.from({ length: BALANCE.weakness.window }, () => log(12, '+', 5));
+    expect(weakSpot([slip(), slip(), slip(), ...long])).toBeNull();
+  });
+
+  it('the round asks for it more often, never twice running because of it, and stays in the step and term', () => {
+    const usable = ['ADD_NOCARRY', 'ADD_CARRY', 'SUB_NOBORROW', 'SUB_BORROW'] as const;
+    const weak: Weakness = { tag: 'BORROW_REVERSED', op: '-' };
+    const share = (w: Weakness | null, step: NumberStep) => {
+      let hit = 0;
+      let all = 0;
+      for (let seed = 0; seed < 60; seed++) {
+        let core = initRound('train', `w${seed}`, 'A3', { step, term: '1-2', weak: w });
+        let before = false;
+        for (let i = 0; i < 8; i++) {
+          const turn = weakTurn(core) !== null;
+          expect(turn && before).toBe(false);
+          before = turn;
+          core = nextStageQuestion(core, usable);
+          const q = core.asked?.question;
+          if (!q) throw new Error('no question');
+          expect(fitsStep(q, step, '1-2')).toBe(true);
+          if (turn) expect(aimsAt(q, weak)).toBe(true);
+          if (aimsAt(q, weak)) hit++;
+          all++;
+          core = { ...recordAttempt(core, true, q.answer), index: i + 1, asked: null };
+        }
+      }
+      return hit / all;
+    };
+    for (const step of [2, 3] as const) expect(share(weak, step)).toBeGreaterThan(share(null, step) + 0.08);
+  });
+
+  it('after a miss it waits: the next one is not the hard one again', () => {
+    const core = initRound('train', 'm', 'A3', { step: 2, weak: { tag: 'CARRY_FORGOTTEN', op: '+' } });
+    expect(weakTurn({ ...core, index: 1 })).not.toBeNull();
+    expect(weakTurn({ ...core, index: 1, missRun: 1 })).toBeNull();
+    expect(weakTurn({ ...core, index: 2 })).toBeNull();
+  });
+});

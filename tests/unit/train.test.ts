@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { trainGoal } from '../../src/stages/train/index';
-import { answerOf, fromOf, initTrain, solveTrain, stepTrain } from '../../src/stages/train/rules';
+import { answerOf, carText, fromOf, initTrain, solveTrain, stepTrain } from '../../src/stages/train/rules';
 
 describe('[D73] 무지개 기차', () => {
   it('equal jumps, exactly one siding car fits, the gap is the asked sum, numbers stay in range', () => {
+    let two = 0;
+    let all = 0;
     for (const step of [1, 2, 3] as const)
       for (let seed = 0; seed < 80; seed++) {
         let s = initTrain(`t-${step}-${seed}`, 'A1', { step });
@@ -17,9 +19,17 @@ describe('[D73] 무지개 기차', () => {
           expect(p.gap).toBeGreaterThanOrEqual(1);
           expect(answerOf(p)).toBe(q.result);
           expect(fromOf(p) + p.jump).toBe(q.result);
-          expect(p.choices).toHaveLength(3);
-          expect(new Set(p.choices.map((c) => c.value)).size).toBe(3);
-          expect(solveTrain(p)).toHaveLength(1);
+          // [v4.0] a second right car carries the same number in two parts (7+5 beside 12)
+          const loaded = p.choices.find((c) => c.parts && c.value === answerOf(p));
+          expect(p.choices).toHaveLength(loaded ? 4 : 3);
+          expect(new Set(p.choices.map(carText)).size).toBe(p.choices.length);
+          expect(solveTrain(p)).toHaveLength(loaded ? 2 : 1);
+          expect(p.choices.filter((c) => c.value !== answerOf(p)).length).toBe(2);
+          for (const c of p.choices)
+            if (c.parts)
+              expect(c.parts.op === '+' ? c.parts.a + c.parts.b : c.parts.a - c.parts.b).toBe(c.value);
+          if (loaded) two++;
+          all++;
           const cap = step === 1 ? 20 : 99;
           for (const v of [...p.cars, ...p.choices.map((c) => c.value)]) {
             expect(v).toBeGreaterThanOrEqual(0);
@@ -31,6 +41,7 @@ describe('[D73] 무지개 기차', () => {
             s = stepTrain(s, { tick: k * 500 + i, actions: [] });
         }
       }
+    expect(two / all).toBeGreaterThan(0.3);
   });
 
   it('a wrong car clunks back, the sentence stays true, nothing is lost (P2)', () => {

@@ -14,6 +14,8 @@ import { elevatorModule } from '../../src/stages/elevator/index';
 import { BELL_ID, keys as liftKeys, ridePlan, TOP_FLOOR } from '../../src/stages/elevator/rules';
 import { fishingModule } from '../../src/stages/fishing/index';
 import { solveFishing } from '../../src/stages/fishing/rules';
+import { frogModule } from '../../src/stages/frog/index';
+import { solveFrogTwo } from '../../src/stages/frog/rules';
 import { kangarooModule } from '../../src/stages/kangaroo/index';
 import { hopKeys, hopPlan, LINE_END } from '../../src/stages/kangaroo/rules';
 import { octopusModule } from '../../src/stages/octopus/index';
@@ -22,11 +24,17 @@ import { parcelModule } from '../../src/stages/parcel/index';
 import { deliverPlan } from '../../src/stages/parcel/rules';
 import { pizzaModule } from '../../src/stages/pizza/index';
 import { COUNT_MAX, countable, solvePizza } from '../../src/stages/pizza/rules';
+import { rocketModule } from '../../src/stages/rocket/index';
+import { solveRocketTwo } from '../../src/stages/rocket/rules';
 import { scaleModule } from '../../src/stages/scale/index';
 import { solveScale, solveScaleTwo } from '../../src/stages/scale/rules';
+import { shoalModule } from '../../src/stages/shoal/index';
+import { solveShoal } from '../../src/stages/shoal/rules';
 import { slimeModule } from '../../src/stages/slime/index';
 import { submarineModule } from '../../src/stages/submarine/index';
 import { subPlan } from '../../src/stages/submarine/rules';
+import { trainModule } from '../../src/stages/train/index';
+import { solveTrain } from '../../src/stages/train/rules';
 import type { Any } from './stage-noise';
 
 /**
@@ -37,6 +45,8 @@ import type { Any } from './stage-noise';
  *
  * 🐝 bee, 💣 bomb, 🟢 slime and ⚖️ scale joined in V3.1 Phase 3: their puzzles now hold a second right answer on
  * purpose (before: 0–13 % of puzzles).
+ * 🐸 frog, 🚀 rocket (one jump in two, by way of ten), 🚂 train (7 + 5 beside 12) and 🐠 shoal (5 + 8 for 8 + 5)
+ * joined in v4.0. 🫧 bubble keeps one answer on purpose: which side is more is what it teaches.
  * 🐚 shells is left out as well: which take-away comes first is only an order.
  * 🏁 race's turbo choice was dominated and is even now: `race-turbo.test.ts` measures it (V7).
  */
@@ -309,6 +319,61 @@ CASES.push(
         const two = solveScaleTwo(s.puzzle);
         return (two.length > 0 ? two : solveScale(s.puzzle)).map((id) => ({ t: 'put', id }));
       },
+    },
+  },
+);
+
+CASES.push(
+  {
+    stage: 'frog',
+    mod: frogModule,
+    fill: true,
+    a: { name: '한 번에 뛰기', plan: (s) => frogModule.solution?.(s) ?? [] },
+    b: {
+      name: '10에 들렀다 가기(8 → 10 → 13)',
+      plan: (s) => {
+        const two = solveFrogTwo(s.puzzle);
+        return two.length ? two.map((id) => ({ t: 'jump', id })) : (frogModule.solution?.(s) ?? []);
+      },
+    },
+  },
+  {
+    stage: 'rocket',
+    mod: rocketModule,
+    fill: true,
+    a: { name: '한 번에 내려가기', plan: (s) => rocketModule.solution?.(s) ?? [] },
+    b: {
+      name: '10에 들렀다 내려가기(15 → 10 → 7)',
+      plan: (s) => {
+        const two = solveRocketTwo(s.puzzle);
+        return two.length ? two.map((id) => ({ t: 'card', id })) : (rocketModule.solution?.(s) ?? []);
+      },
+    },
+  },
+  {
+    stage: 'train',
+    mod: trainModule,
+    a: { name: '계산한 수의 칸', plan: (s) => trainModule.solution?.(s) ?? [] },
+    b: {
+      name: '같은 수를 나눠 실은 칸(8 + 4 = 7 + 5)',
+      plan: (s) =>
+        solveTrain(s.puzzle)
+          .slice(-1)
+          .map((id) => ({ t: 'hook', id })),
+    },
+  },
+  {
+    stage: 'shoal',
+    mod: shoalModule,
+    ready: (s) => s.phase === 'pick' && !!s.puzzle,
+    fill: true,
+    a: { name: '이야기 차례대로(8 + 5)', plan: (s) => shoalModule.solution?.(s) ?? [] },
+    b: {
+      name: '큰 수·편한 수부터 바꾸어(5 + 8)',
+      plan: (s) =>
+        solveShoal(s)
+          .slice(-1)
+          .map((id) => ({ t: 'gate', id })),
     },
   },
 );
