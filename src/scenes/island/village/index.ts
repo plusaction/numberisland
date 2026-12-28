@@ -21,7 +21,9 @@ import { DECOR_SIZE, DECOR_SPOT, FAVOR_SPOT, THING_SCALE } from '../spots';
 import { besideSpot } from '../walk';
 import { bakeDecor, decorModel } from './decor';
 import { favorThing } from './favor-things';
+import { createFootfall } from './footfall';
 import { createGuest, type Guest } from './guest';
+import { ONE_LOOK } from './parts';
 
 export { decorModel };
 
@@ -55,6 +57,8 @@ export interface Village {
   update(dt: number, t: number, hero: { x: number; z: number } | null): void;
   /** Over the head of the friend with a favour (world), or null. */
   asker(out: Vector3): Vector3 | null;
+  /** The child's friend put a foot down here, on its way that way. */
+  step(at: { x: number; y: number; z: number }, way: number): void;
   /** Everyone dances for a while (the fifth favour). */
   party(): void;
   dispose(): void;
@@ -117,6 +121,7 @@ export function createVillage(o: VillageOptions): Village {
   let dance = 0;
   let garland: InstancedMesh | null = null;
   const at = new Vector3();
+  const feet = createFootfall({ root: group, islandId: o.islandId });
 
   const spot = (deg: number, r: number) => {
     const a = (deg * Math.PI) / 180;
@@ -227,7 +232,7 @@ export function createVillage(o: VillageOptions): Village {
       if (o.low && lump.children.length > 2) {
         // the batches made before go in again: one mesh per look, however many things there are
         markStatic(lump);
-        mergeStatic(lump, { colors: true });
+        mergeStatic(lump, { colors: true, look: ONE_LOOK, wood: true });
         for (const c of [...lump.children]) if (!(c as Mesh).isMesh) c.removeFromParent();
         o.placed(lump);
       }
@@ -246,7 +251,11 @@ export function createVillage(o: VillageOptions): Village {
       if (s.ready && !shown?.ready) guests[s.favors]?.guest.hop();
       shown = { ...s };
     },
+    step(p, way) {
+      if (!o.calm) feet.step(p, way);
+    },
     update(dt, t, hero) {
+      feet.update(dt);
       dance = Math.max(0, dance - dt);
       for (const s of stands) {
         if (!o.calm) s.model.update?.(t);

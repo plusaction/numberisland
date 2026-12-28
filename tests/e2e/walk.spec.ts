@@ -128,9 +128,9 @@ test('[G7] the mouse alone: a press on the ground, on a game, and a second press
   };
   await page.waitForTimeout(1500);
   const a = await hero(page);
-  // a step along the beach
+  // a step along the beach, away from the slime (beside it, the first press would already go in)
   const r = 6.5;
-  const angle = Math.atan2(a.z, a.x) + 0.25;
+  const angle = Math.atan2(a.z, a.x) - 0.25;
   await press(Math.cos(angle) * r, 0.25, Math.sin(angle) * r);
   await expect
     .poll(

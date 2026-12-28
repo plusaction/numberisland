@@ -1,7 +1,7 @@
 /** Saved profile shape (SPEC §15) — pure types + defaults. Validation lives in infra/storage. */
 import type { TermSetting } from './curriculum/curriculum';
 import { dayKey } from './day';
-import { type AdaptiveState, clampLevel, createAdaptiveState, DEFAULT_SETTINGS } from './edu/adaptive';
+import { type AdaptiveState, clampLevel, createAdaptiveState, DEFAULT_SETTINGS } from './edu/range';
 import { DEFAULT_STEP, type NumberStep } from './edu/steps';
 import type { LevelId, SkillId } from './edu/types';
 import { type Favors, freshFavors } from './favors';

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useStore } from 'zustand';
-import { createAdaptiveState, DEFAULT_SETTINGS } from '../domain/edu/adaptive';
+import { createAdaptiveState, DEFAULT_SETTINGS } from '../domain/edu/range';
 import type { StageId } from '../domain/stage/types';
 import { ko } from '../i18n/ko';
 import { retryImport } from '../infra/platform/chunk';

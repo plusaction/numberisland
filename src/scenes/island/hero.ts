@@ -33,7 +33,7 @@ export interface HeroOptions {
   /** The place it stands beside or is on its way to (null: out for a walk). */
   onPlace(id: PlaceId | null): void;
   /** A step was taken (for dust and footprints). */
-  onStep?(at: Vector3, side: 1 | -1): void;
+  onStep?(at: Vector3, way: number): void;
 }
 
 export interface Hero {
@@ -78,6 +78,9 @@ export function createHero(o: HeroOptions): Hero {
   let scale = 0.75;
   let want = 0.75;
   let steps = 0;
+  let facing = s.heading;
+  let brisk = 0;
+  let bank = 0;
   let y = o.lawn.y;
   /** 1 while a card is up beside the view, eased. */
   let card = place ? 1 : 0;
@@ -179,17 +182,22 @@ export function createHero(o: HeroOptions): Hero {
       g.scale.setScalar(scale);
       const was = Math.floor(steps / Math.PI);
       steps += gone * 5.2;
-      const pace = Math.min(1, s.speed / 1.5);
-      const hop = o.calm ? 0 : Math.abs(Math.sin(steps)) * 0.16 * pace;
+      // by the way it really makes: pushing against the shore it stands, it does not march on the spot
+      brisk += (Math.min(1, gone / Math.max(dt, 1e-3) / 1.5) - brisk) * (1 - Math.exp(-dt * 14));
+      const pace = brisk;
       const floor = r < o.lawn.r ? o.lawn.y : o.lawn.sand;
       y += (floor - y) * (1 - Math.exp(-dt * 14));
-      g.position.set(s.x, y + hop, s.z);
+      g.position.set(s.x, y, s.z);
       g.rotation.y = s.heading;
-      g.rotation.z = o.calm ? 0 : Math.sin(steps) * 0.07 * pace;
+      // leaning into the turn, as a runner does
+      const spin = dt > 0 ? wrap(s.heading - facing) / dt : 0;
+      facing = s.heading;
+      bank += (Math.max(-0.22, Math.min(0.22, -spin * 0.07)) * pace - bank) * (1 - Math.exp(-dt * 9));
+      if (!o.calm) o.friend.gait(steps, pace, bank);
       if (Math.floor(steps / Math.PI) !== was) {
         const side = was % 2 ? 1 : -1;
         foot.set(s.x + Math.cos(s.heading) * 0.16 * side, y, s.z - Math.sin(s.heading) * 0.16 * side);
-        o.onStep?.(foot, side);
+        o.onStep?.(foot, s.heading);
       }
       // it looks at what it stands beside, now and then at the child; out for a walk it looks ahead
       if (p) gaze.set(p.x, 1.1, p.z);

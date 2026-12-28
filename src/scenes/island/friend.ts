@@ -19,6 +19,8 @@ export interface Friend {
   cheer(ok: boolean): void;
   /** Where to look (a world point), or null to look straight ahead. The pupils glide there. */
   lookAt(target: Vector3 | null): void;
+  /** Walking: how far through its steps (radians, a foot down at every π), how brisk 0–1, how far it leans in a turn. */
+  gait(steps: number, pace: number, bank: number): void;
   /** Wide eyes for a moment (a near bump, a snack). */
   surprise(): void;
 }
@@ -43,7 +45,7 @@ export function createFriend(): Friend {
   const eyes: { group: Group; pupil: Mesh; shine: Mesh }[] = [];
   const cheeks: Mesh[] = [];
   const horns: Mesh[] = [];
-  const feet = new Group();
+  const feet: Mesh[] = [];
   for (const x of [-0.36, 0.36]) {
     const eye = new Group();
     const white = new Mesh(ball(0.17, 24), toyMaterial(PALETTE.white));
@@ -84,14 +86,13 @@ export function createFriend(): Friend {
     const foot = new Mesh(ball(0.17, 16), toyMaterial('#7d5fd6'));
     foot.position.set(x * 0.9, 0.1, 0.18);
     foot.scale.set(1, 0.55, 1.2);
-    feet.add(foot);
+    feet.push(foot);
+    g.add(foot);
   }
   // the parts that never move on their own become one mesh per look (V3 1.4): cheeks, mouth and horns ride
-  // on the body, the feet on the ground — the eyes blink and the pupils look round, so they stay apart
+  // on the body — the feet step, the eyes blink and the pupils look round, so they stay apart
   for (const o of [mouth, ...cheeks, ...horns]) markStatic(o);
   mergeStatic(body, { colors: true });
-  mergeStatic(markStatic(feet), { colors: true });
-  g.add(feet);
   g.add(body);
   const squash = new Spring(0, 170, 9);
   let jumpT = 1;
@@ -99,6 +100,9 @@ export function createFriend(): Friend {
   let blinkIn = 1.5;
   let blinkT = 1;
   let wide = 0;
+  let steps = 0;
+  let pace = 0;
+  let bank = 0;
   let gazeX = 0;
   let gazeY = 0;
   let wantX = 0;
@@ -109,12 +113,27 @@ export function createFriend(): Friend {
     update(dt, t, reduced) {
       const s = squash.update(dt);
       const breathe = reduced ? 0 : Math.sin(t * 2.4) * 0.025;
-      body.scale.set(1 - s * 0.12 - breathe, 0.88 + s * 0.16 + breathe, 1 - s * 0.12 - breathe);
+      // at every step it presses down on the foot and springs off it, a jelly through and through
+      const up = Math.abs(Math.sin(steps));
+      const press = (up - 0.55) * 0.13 * pace;
+      body.scale.set(
+        1 - s * 0.12 - breathe - press * 0.6,
+        0.88 + s * 0.16 + breathe + press,
+        1 - s * 0.12 - breathe - press * 0.6,
+      );
       jumpT = Math.min(1, jumpT + dt * 1.6);
       shakeT = Math.min(1, shakeT + dt * 1.8);
       const hop = reduced ? 0 : Math.sin(jumpT * Math.PI) * 0.9;
-      body.position.y = 0.6 + hop;
-      feet.position.y = hop * 0.9; // the feet leave the ground with it, dangling a little
+      body.position.y = 0.6 + hop + up * 0.15 * pace;
+      body.rotation.set(0.13 * pace, 0, Math.sin(steps) * 0.09 * pace + bank);
+      feet.forEach((f, i) => {
+        // one foot in the air while the other carries; both dangle a little in a hop
+        const swing = i ? Math.sin(steps) : -Math.sin(steps);
+        const stride = (i ? -1 : 1) * Math.cos(steps);
+        f.position.y = 0.1 + hop * 0.9 + Math.max(0, swing) * 0.17 * pace;
+        f.position.z = 0.18 + stride * 0.17 * pace;
+        f.rotation.x = -Math.max(0, swing) * 0.5 * pace;
+      });
       g.rotation.z = reduced ? 0 : Math.sin(shakeT * Math.PI * 4) * (1 - shakeT) * 0.25;
       // blinking (now and then, sometimes twice) and the pupils gliding toward what it looks at
       blinkIn -= dt;
@@ -150,6 +169,16 @@ export function createFriend(): Friend {
       wantY = Math.max(-1, Math.min(1, ((local.y - 0.2) / len) * 1.8));
       // behind it: eyes glance to that side
       if (local.z < 0) wantX = Math.sign(local.x || 1);
+    },
+    gait(at, brisk, lean) {
+      // coming to a stop: the jelly runs on for a moment
+      if (pace > 0.5 && brisk <= 0.5) {
+        squash.impulse(-2.6);
+        jelly.wobble.value = Math.max(jelly.wobble.value, 0.7);
+      }
+      steps = at;
+      pace = brisk;
+      bank = lean;
     },
     surprise() {
       wide = 1;

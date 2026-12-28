@@ -18,7 +18,7 @@ export const DECOR_SPOT: Record<DecorId, readonly [number, number]> = {
   windmill: [164, 5.4],
   swing: [119, 3.3],
   fountain: [288, 2.1],
-  kite: [237, 6],
+  kite: [305, 6.1],
   lighthouse: [273, 6.1],
   rainbow: [0, 0],
   lollipops: [39, 3.2],

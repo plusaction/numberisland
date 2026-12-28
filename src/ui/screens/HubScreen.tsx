@@ -23,7 +23,7 @@ import {
 } from '../../domain/meta';
 import type { MapGift, Profile } from '../../domain/profile';
 import type { Ceremony as Moment } from '../../domain/progression/ceremony';
-import { rankFor } from '../../domain/progression/progression';
+import { rankFor } from '../../domain/rank';
 import { dayDone, restDue } from '../../domain/rest';
 import {
   ISLAND_STAGES,

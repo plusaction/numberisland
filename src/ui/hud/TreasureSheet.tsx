@@ -11,7 +11,7 @@ import { DEX, dexOpen } from '../../domain/dex/dex';
 import { festivalDue, nextFestival } from '../../domain/festival';
 import { KEYRINGS, keyringsOpen } from '../../domain/keyrings';
 import { DECOR, decorOpen, nextDecor } from '../../domain/meta';
-import { rankFor } from '../../domain/progression/progression';
+import { rankFor } from '../../domain/rank';
 import { islandOf } from '../../domain/stage/types';
 import { giftStands } from '../../domain/tomorrow';
 import { fmt, ko } from '../../i18n/ko';

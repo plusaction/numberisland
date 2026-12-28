@@ -14,6 +14,7 @@ import { markStatic } from '../../engine/geo/merge';
 import { blob } from '../../engine/geo/shapes';
 import { grassVertexMaterial, toyMaterial, woodMaterial } from '../../engine/tsl/materials';
 import { CROWN_BALLS } from './growth-tree';
+import { leafFlakes } from './leafy';
 
 export interface NumberTree {
   tree: Group;
@@ -90,6 +91,16 @@ export function numberTree(
       geo.setAttribute('color', new Float32BufferAttribute(col, 3));
       parts.push(geo);
     });
+    // leaves on the crown, a shade lighter and darker than the ball they sit on
+    for (const [k, dl] of [0.05, -0.05].entries()) {
+      const flakes = leafFlakes(CROWN_BALLS, 170, 0.2, createRng(`leaves-${islandId}-${k}`));
+      c.set(shade(dl));
+      const n = flakes.getAttribute('position').count;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+      flakes.setAttribute('color', new Float32BufferAttribute(col, 3));
+      parts.push(flakes);
+    }
     const leaves = mergeGeometries(parts, false);
     for (const g of parts) g.dispose();
     if (leaves) {

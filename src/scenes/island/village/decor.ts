@@ -1,10 +1,19 @@
 /**
  * Island decorations (D40): ten little toys an island that appear in a fixed order as the child's coins grow. Procedural and cheap (a handful of meshes each); a few of them move.
  */
-import { ConeGeometry, CylinderGeometry, Group, Mesh, type Object3D, TorusGeometry } from 'three/webgpu';
+import {
+  BufferGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  type Object3D,
+  TorusGeometry,
+} from 'three/webgpu';
 import type { DecorId } from '../../../domain/meta';
 import { mergeStatic } from '../../../engine/geo/merge';
-import { ball, capsule, disc, roundedBox } from '../../../engine/geo/shapes';
+import { ball, capsule, disc, ring, roundedBox } from '../../../engine/geo/shapes';
 import { PALETTE } from '../../../engine/palette';
 import { toyMaterial, woodMaterial } from '../../../engine/tsl/materials';
 import { landOf } from '../lands';
@@ -38,12 +47,34 @@ function buildDecor(id: DecorId): Decor {
       return { group: g };
     }
     case 'lanterns': {
-      const lights: Mesh[] = [];
-      [-0.6, 0, 0.6].forEach((x, i) => {
-        const p = post(0.9 + (i % 2) * 0.3);
+      const lights: Group[] = [];
+      [-0.5, 0, 0.5].forEach((x, i) => {
+        const h = 0.95 + (i % 2) * 0.32;
+        const p = post(h, '#c98a5c');
         p.position.x = x;
-        const l = new Mesh(ball(0.18, 12), toyMaterial(i % 2 ? PALETTE.sun : '#ffb86b', { rimStrength: 1 }));
-        l.position.set(x, 1.15 + (i % 2) * 0.3, 0);
+        const l = new Group();
+        const cap = toyMaterial('#e2695a', { finish: 'satin' });
+        const globe = new Mesh(
+          ball(0.17, 20),
+          toyMaterial(i % 2 ? PALETTE.sun : '#ffb86b', { rimStrength: 1 }),
+        );
+        globe.scale.set(1, 0.92, 1);
+        l.add(globe);
+        for (const y of [-0.15, 0.15]) {
+          const c = new Mesh(disc(0.1, 0.05, 18), cap);
+          c.position.y = y;
+          l.add(c);
+        }
+        for (const y of [-0.07, 0, 0.07]) {
+          const rib = new Mesh(ring(Math.sqrt(0.17 * 0.17 - y * y) + 0.002, 0.007), cap);
+          rib.rotation.x = Math.PI / 2;
+          rib.position.y = y;
+          l.add(rib);
+        }
+        const tassel = new Mesh(new ConeGeometry(0.035, 0.14, 10), toyMaterial(PALETTE.sun));
+        tassel.position.y = -0.24;
+        l.add(tassel);
+        l.position.set(x, h + 0.32, 0);
         lights.push(l);
         g.add(p, l);
       });
@@ -51,7 +82,7 @@ function buildDecor(id: DecorId): Decor {
         group: g,
         update: (t) => {
           lights.forEach((l, i) => {
-            l.scale.setScalar(1 + Math.sin(t * 2 + i) * 0.08);
+            l.rotation.z = Math.sin(t * 1.4 + i) * 0.12;
           });
         },
       };
@@ -130,31 +161,92 @@ function buildDecor(id: DecorId): Decor {
       return { group: g, update: (t) => seat.rotation.set(Math.sin(t * 1.6) * 0.35, 0, 0) };
     }
     case 'fountain': {
-      const bowl = new Mesh(disc(0.6, 0.22, 24), toyMaterial('#cfd6e4', { finish: 'satin' }));
-      bowl.position.y = 0.12;
-      const water = new Mesh(disc(0.5, 0.05, 24), toyMaterial('#7fd6ee', { rimStrength: 0.5 }));
-      water.position.y = 0.24;
-      const stem = new Mesh(capsule(0.07, 0.4), toyMaterial('#cfd6e4', { finish: 'satin' }));
-      stem.position.y = 0.5;
-      const drop = new Mesh(ball(0.12, 12), toyMaterial('#bfefff', { rimStrength: 0.8 }));
-      g.add(bowl, water, stem, drop);
-      return { group: g, update: (t) => drop.position.set(0, 0.85 + Math.abs(Math.sin(t * 3)) * 0.3, 0) };
-    }
-    case 'kite': {
-      const kite = new Group();
-      const body = new Mesh(new ConeGeometry(0.34, 0.1, 4), toyMaterial(PALETTE.berry, { rimStrength: 0.4 }));
-      body.rotation.x = Math.PI / 2;
-      body.scale.set(1, 1, 1.4);
-      const tail = new Mesh(new ConeGeometry(0.06, 0.5, 4), toyMaterial(PALETTE.sun));
-      tail.position.y = -0.55;
-      kite.add(body, tail);
-      kite.position.y = 3.0;
-      g.add(kite);
+      const stone = toyMaterial('#dfe4f0', { finish: 'satin' });
+      const water = toyMaterial('#7fd6ee', { rimStrength: 0.5 });
+      const add = (geo: ConstructorParameters<typeof Mesh>[0], mat: typeof stone, y: number, to = g) => {
+        const m = new Mesh(geo, mat);
+        m.position.y = y;
+        m.castShadow = true;
+        to.add(m);
+        return m;
+      };
+      add(disc(0.66, 0.12, 36), stone, 0.06);
+      add(ring(0.6, 0.075), stone, 0.2).rotation.x = Math.PI / 2;
+      add(disc(0.56, 0.05, 36), water, 0.17);
+      add(new CylinderGeometry(0.09, 0.17, 0.42, 18), stone, 0.36);
+      add(new CylinderGeometry(0.34, 0.1, 0.13, 28), stone, 0.6);
+      add(disc(0.29, 0.04, 28), water, 0.66);
+      add(new CylinderGeometry(0.045, 0.07, 0.2, 14), stone, 0.76);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const s = add(ball(0.06, 12), toyMaterial(i % 2 ? PALETTE.sun : '#ff9fb8'), 0.24);
+        s.position.x = Math.cos(a) * 0.6;
+        s.position.z = Math.sin(a) * 0.6;
+      }
+      // the jet: drops on an arc all round, rising and falling together
+      const jet = new Group();
+      const drop = toyMaterial('#d8f5ff', { rimStrength: 0.8 });
+      add(ball(0.085, 14), drop, 0.18, jet);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const k = i < 6 ? 0.5 : 1;
+        const d = add(ball(0.05, 10), drop, 0.16 - k * k * 0.24, jet);
+        d.position.x = Math.cos(a) * 0.26 * k;
+        d.position.z = Math.sin(a) * 0.26 * k;
+      }
+      jet.position.y = 0.86;
+      g.add(jet);
       return {
         group: g,
         update: (t) => {
-          kite.position.set(Math.sin(t * 0.9) * 0.4, 3.0 + Math.sin(t * 1.4) * 0.2, 0);
-          kite.rotation.z = Math.sin(t * 0.9) * 0.3;
+          jet.scale.y = 1 + Math.sin(t * 3) * 0.18;
+          jet.rotation.y = t * 0.6;
+        },
+      };
+    }
+    case 'kite': {
+      // a diamond of four colours on its two sticks, three bows on the string
+      const kite = new Group();
+      const P = [
+        [0, 0.5],
+        [0.34, 0.12],
+        [0, -0.46],
+        [-0.34, 0.12],
+      ] as const;
+      const colors = [PALETTE.berry, PALETTE.sun, '#2fb4cc', '#7ee08a'];
+      P.forEach(([x, y], i) => {
+        const [nx, ny] = P[(i + 1) % 4] as readonly [number, number];
+        const sail = new BufferGeometry();
+        sail.setAttribute(
+          'position',
+          new Float32BufferAttribute(
+            [0, 0.12, 0.05, nx, ny, 0, x, y, 0, 0, 0.12, 0.03, x, y, -0.02, nx, ny, -0.02],
+            3,
+          ),
+        );
+        sail.computeVertexNormals();
+        kite.add(new Mesh(sail, toyMaterial(colors[i] as string, { finish: 'satin' })));
+      });
+      for (let i = 0; i < 3; i++)
+        for (const side of [-1, 1]) {
+          const bow = new Mesh(new ConeGeometry(0.06, 0.13, 10), toyMaterial(colors[i + 1] as string));
+          bow.position.set(side * 0.06, -0.62 - i * 0.2, 0);
+          bow.rotation.z = (side * Math.PI) / 2;
+          kite.add(bow);
+        }
+      const string = new Mesh(new CylinderGeometry(0.008, 0.008, 0.66, 5), toyMaterial(PALETTE.white));
+      string.position.y = -0.78;
+      kite.add(string);
+      kite.position.y = 2.7;
+      const pole = post(0.5, '#c98a5c');
+      const line = new Mesh(new CylinderGeometry(0.008, 0.008, 1.2, 5), toyMaterial(PALETTE.white));
+      line.position.y = 1.1;
+      g.add(kite, pole, line);
+      return {
+        group: g,
+        update: (t) => {
+          kite.position.set(Math.sin(t * 0.9) * 0.1, 2.75 + Math.sin(t * 1.4) * 0.12, 0);
+          kite.rotation.z = Math.sin(t * 0.9) * 0.22;
         },
       };
     }
@@ -228,7 +320,7 @@ export function bakeDecor(d: Decor): Decor {
   });
   for (const [c, meshes] of loads) {
     for (const m of meshes) m.userData.static = true;
-    mergeStatic(c, { colors: true, look: ONE_LOOK });
+    mergeStatic(c, { colors: true, look: ONE_LOOK, wood: true });
   }
   return d;
 }

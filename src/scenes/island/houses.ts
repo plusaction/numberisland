@@ -1,7 +1,7 @@
-/** The four toy houses of the first island, their doors toward the middle where the paths meet. */
-import { CylinderGeometry, Group, Mesh } from 'three/webgpu';
+/** The four toy houses of the first island, soft round roofs, their doors toward the shore. */
+import { Group, LatheGeometry, Mesh, SphereGeometry, Vector2 } from 'three/webgpu';
 import { markStatic } from '../../engine/geo/merge';
-import { ball, roundedBox } from '../../engine/geo/shapes';
+import { ball, cached, capsule, roundedBox } from '../../engine/geo/shapes';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial, woodMaterial } from '../../engine/tsl/materials';
 import type { Obstacle } from './paths';
@@ -14,73 +14,113 @@ const HOUSES: readonly (readonly [number, string, number])[] = [
   [255, PALETTE.mint, 0.8],
 ];
 
+/** A little dome: a roof tile, a stud. */
+export const tileGeo = (r = 0.115) =>
+  cached(`dome|${r}`, () => new SphereGeometry(r, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2));
+const roofGeo = () =>
+  cached(
+    'house-roof',
+    () =>
+      new LatheGeometry(
+        [
+          [0, -0.04],
+          [0.7, -0.04],
+          [0.76, 0],
+          [0.75, 0.06],
+          [0.62, 0.2],
+          [0.42, 0.38],
+          [0.2, 0.52],
+          [0.06, 0.58],
+          [0, 0.58],
+        ].map(([x, y]) => new Vector2(x, y)),
+        36,
+      ),
+  );
+
 /** Builds them into `root`; returns what the friend has to walk round. */
 export function toyHouses(root: Group): Obstacle[] {
   const obstacles: Obstacle[] = [];
   for (const [deg, color, size] of HOUSES) {
     const a = (deg * Math.PI) / 180;
     obstacles.push({ x: Math.cos(a) * 2.6, z: Math.sin(a) * 2.6, r: size * 0.72 });
-    const house = new Mesh(roundedBox(size, size * 0.9, size), toyMaterial(color, { finish: 'satin' }));
-    house.position.set(Math.cos(a) * 2.6, 0.25 + size * 0.45, Math.sin(a) * 2.6);
-    house.castShadow = true;
-    house.receiveShadow = true;
-    const roof = new Mesh(new CylinderGeometry(0, size * 0.8, size * 0.6, 4), toyMaterial(PALETTE.berry));
-    roof.position.set(house.position.x, house.position.y + size * 0.75, house.position.z);
-    roof.rotation.y = Math.PI / 4;
-    roof.castShadow = true;
-    // a toy house, not a box: a door with a knob, two windows, a chimney and a doorstep, all facing the
-    // centre of the island (where the paths meet)
-    const front = new Group();
-    front.position.copy(house.position);
-    front.lookAt(0, house.position.y, 0);
-    const half = size / 2;
+    const house = new Group();
+    house.position.set(Math.cos(a) * 2.6, 0.25, Math.sin(a) * 2.6);
+    // the door looks out to the shore, where the child walks and the view comes from (v4.0)
+    house.rotation.y = Math.PI / 2 - a;
+    house.scale.setScalar(size);
     const add = (
       geo: ConstructorParameters<typeof Mesh>[0],
       mat: ConstructorParameters<typeof Mesh>[1],
       x: number,
       y: number,
       z: number,
+      turn = 0,
     ) => {
       const m = new Mesh(geo, mat);
       m.position.set(x, y, z);
+      m.rotation.y = turn;
       m.castShadow = true;
-      front.add(markStatic(m));
+      m.receiveShadow = true;
+      house.add(markStatic(m));
       return m;
     };
+    const white = toyMaterial('#fff8ec', { finish: 'satin' });
     const wood = woodMaterial('#9a6a48');
-    add(roundedBox(size * 0.3, size * 0.48, 0.05, 0.03), wood, 0, -size * 0.2, half + 0.02);
-    add(ball(0.025, 8), toyMaterial(PALETTE.sun), size * 0.09, -size * 0.2, half + 0.06);
-    for (const x of [-size * 0.3, size * 0.3]) {
-      add(
-        roundedBox(size * 0.2, size * 0.2, 0.04, 0.02),
-        toyMaterial('#bfe9ff', { rimStrength: 0.6 }),
-        x,
-        size * 0.12,
-        half + 0.02,
-      );
-      add(
-        roundedBox(size * 0.24, 0.025, 0.06, 0.01),
-        toyMaterial(PALETTE.white),
-        x,
-        size * 0.12 - size * 0.11,
-        half + 0.04,
-      );
+    add(roundedBox(0.94, 0.82, 0.94, 0.16), toyMaterial(color, { finish: 'satin' }), 0, 0.42, 0);
+    add(roundedBox(1.02, 0.12, 1.02, 0.05), white, 0, 0.07, 0);
+    // a soft round roof with two rows of tiles
+    const roof = toyMaterial(PALETTE.berry, { finish: 'satin' });
+    const tile = toyMaterial('#ff9ab4', { finish: 'satin' });
+    add(roofGeo(), roof, 0, 0.78, 0);
+    for (const [r, y, n] of [
+      [0.69, 0.86, 16],
+      [0.48, 1.08, 12],
+    ] as const)
+      for (let i = 0; i < n; i++) {
+        const b = ((i + (n === 12 ? 0.5 : 0)) / n) * Math.PI * 2;
+        const t = add(tileGeo(), i % 2 ? tile : roof, Math.sin(b) * r, y, Math.cos(b) * r, b);
+        t.rotation.order = 'YXZ';
+        t.rotation.x = 0.75;
+        t.scale.set(1, 0.4, 1.15);
+      }
+    add(ball(0.07, 12), toyMaterial(PALETTE.sun), 0, 1.36, 0);
+    // the door: an arch in a white frame, a knob, a step
+    for (const [w, mat, z] of [
+      [0.19, white, 0.47],
+      [0.145, wood, 0.49],
+    ] as const) {
+      add(capsule(w, 0.2), mat, 0, 0.3, z).scale.z = 0.25;
     }
-    add(
-      roundedBox(size * 0.42, 0.06, 0.18, 0.02),
-      toyMaterial('#d8cfc4', { finish: 'matte' }),
-      0,
-      -half + 0.03,
-      half + 0.1,
-    );
-    add(
-      roundedBox(size * 0.14, size * 0.38, size * 0.14, 0.03),
-      toyMaterial('#c8553d'),
-      -size * 0.22,
-      size * 0.85,
-      -size * 0.12,
-    );
-    root.add(markStatic(house), markStatic(roof), front);
+    add(ball(0.026, 8), toyMaterial(PALETTE.sun), 0.08, 0.3, 0.535);
+    add(roundedBox(0.44, 0.07, 0.24, 0.03), toyMaterial('#d8cfc4', { finish: 'matte' }), 0, 0.04, 0.58);
+    // a round window at each side of the door and on the other three walls, flowers under it
+    const glass = toyMaterial('#bfe9ff', { rimStrength: 0.6 });
+    for (const [x, wall] of [
+      [-0.31, 0],
+      [0.31, 0],
+      [0, 1],
+      [0, 2],
+      [0, 3],
+    ] as const) {
+      const turn = (wall * Math.PI) / 2;
+      const at = (dx: number, y: number, dz: number) =>
+        [
+          (x + dx) * Math.cos(turn) + dz * Math.sin(turn),
+          y,
+          dz * Math.cos(turn) - (x + dx) * Math.sin(turn),
+          turn,
+        ] as const;
+      const big = wall ? 1.45 : 1;
+      add(ball(0.105 * big, 18), white, ...at(0, 0.55, 0.465)).scale.z = 0.25;
+      add(ball(0.08 * big, 18), glass, ...at(0, 0.55, 0.48)).scale.z = 0.3;
+      if (!wall) continue;
+      add(roundedBox(0.36, 0.07, 0.1, 0.03), wood, ...at(0, 0.34, 0.5));
+      for (const k of [-1, 0, 1])
+        add(ball(0.05, 10), toyMaterial(k ? PALETTE.sun : '#ff8fb0'), ...at(k * 0.11, 0.41, 0.52));
+    }
+    add(roundedBox(0.16, 0.36, 0.16, 0.04), toyMaterial('#c8553d'), -0.3, 1.16, -0.16);
+    add(roundedBox(0.21, 0.07, 0.21, 0.03), white, -0.3, 1.34, -0.16);
+    root.add(house);
   }
   return obstacles;
 }
