@@ -162,7 +162,11 @@ function ResultCard({
   const opened =
     outcome.mapUnlocked !== undefined ? ko.maps.stages[result.stage][outcome.mapUnlocked] : undefined;
   /** One sum of the round, done another way (v4.0): only to look at. */
-  const way = anotherWay(result.answers, outcome.profile.stageStats[result.stage]?.plays ?? 0);
+  const way = anotherWay(
+    result.answers,
+    outcome.profile.stageStats[result.stage]?.plays ?? 0,
+    outcome.profile.settings.term,
+  );
   const kinds = outcome.newBadges.map((id) => id.split('.')[1] as BadgeKind);
   return (
     <div className="screen-center result-back" data-testid="result">

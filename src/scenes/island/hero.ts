@@ -7,8 +7,8 @@ import { Vector3 } from 'three/webgpu';
 import type { StageId } from '../../domain/stage/types';
 import type { ActionSnapshot } from '../../infra/input/input';
 import type { Friend } from './friend';
-import { type Ground, isFree, openSpot, planPath, pushOut } from './paths';
-import { besideSpot, keyWay, standAt, stepWalk, type WalkState, walkTo } from './walk';
+import { type Ground, isFree, openSpot, planPath, pushOut, type Spot, shutIn } from './paths';
+import { besideFrom, besideSpot, keyWay, standAt, stepWalk, type WalkState, walkTo } from './walk';
 
 /** What the friend can stand beside. */
 export type PlaceId = StageId | 'tree' | 'boat' | 'favor';
@@ -62,6 +62,8 @@ export interface Hero {
 }
 
 const BODY = 0.36;
+/** A hop out of a corner that new things have shut (seconds, height). */
+const HOP = { time: 0.55, high: 1.5 };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createHero(o: HeroOptions): Hero {
@@ -97,6 +99,32 @@ export function createHero(o: HeroOptions): Hero {
   const gaze = new Vector3();
   const foot = new Vector3();
   const wideAt = new Vector3();
+  /** How many things stood there when it was last looked at whether the friend can still get away. */
+  let things = ground.obstacles.length;
+  let last = ground.obstacles[things - 1];
+  let hop: { from: Spot; to: Spot; t: number } | null = null;
+  /** Where it was sent, to go on after a hop or a route that failed (once). */
+  let sent: { to: Spot; face: Spot | null; id: PlaceId | null; again: boolean } | null = null;
+
+  /** Shut in (a favour's thing went up right beside it): over the things onto the open ground. */
+  const getOut = (): boolean => {
+    if (hop || !shutIn(ground, s.x, s.z)) return false;
+    const to = openSpot(ground, s.x, s.z);
+    hop = { from: { x: s.x, z: s.z }, to, t: 0 };
+    s.path = [];
+    s.speed = 0;
+    s.lost = false;
+    return true;
+  };
+  /** What it came for: its card stays up although something else stands nearer, until it walks on. */
+  let came: PlaceId | null = null;
+  const send = (to: Spot, face: Spot | null, id: PlaceId | null, again = false) => {
+    sent = { to, face, id, again };
+    const ok = !hop && walkTo(s, ground, to, face);
+    goal = ok || hop ? id : null;
+    came = goal;
+    if (goal) tell(goal);
+  };
 
   const tell = (id: PlaceId | null) => {
     if (id === place) return;
@@ -104,6 +132,8 @@ export function createHero(o: HeroOptions): Hero {
     o.onPlace(id);
   };
   const beside = (): PlaceId | null => {
+    const mine = came && o.places.get(came);
+    if (mine && Math.hypot(mine.x - s.x, mine.z - s.z) < mine.reach) return came;
     let best: PlaceId | null = null;
     let bestD = Number.POSITIVE_INFINITY;
     for (const [id, p] of o.places) {
@@ -132,15 +162,12 @@ export function createHero(o: HeroOptions): Hero {
     goTo(id) {
       const p = o.places.get(id);
       if (!p) return;
-      const to = besideSpot(ground, p);
-      goal = walkTo(s, ground, to, p) ? id : null;
-      if (goal) tell(goal);
+      send(besideFrom(ground, p, s), p, id);
     },
     goToPoint(x, z) {
       const to = { x, z };
       pushOut(ground, to);
-      goal = null;
-      walkTo(s, ground, to);
+      send(to, null, null);
       return to;
     },
     turn(yaw) {
@@ -153,9 +180,34 @@ export function createHero(o: HeroOptions): Hero {
     update(dt, t, input) {
       const keys = input ? new Set([...input.held, ...input.pressed]) : null;
       const way = keys ? keyWay(s, keys, hero.view) : null;
-      if (way) goal = null;
-      const gone = stepWalk(s, ground, way, dt);
-      if (goal && !s.path.length) goal = null;
+      if (way) {
+        goal = null;
+        sent = null;
+        came = null;
+      }
+      if (things !== ground.obstacles.length || last !== ground.obstacles[things - 1]) {
+        things = ground.obstacles.length;
+        last = ground.obstacles[things - 1];
+        getOut();
+      }
+      let gone = 0;
+      if (hop) {
+        hop.t = Math.min(1, hop.t + dt / HOP.time);
+        s.x = hop.from.x + (hop.to.x - hop.from.x) * hop.t;
+        s.z = hop.from.z + (hop.to.z - hop.from.z) * hop.t;
+        s.still = 0;
+        if (hop.t === 1) {
+          hop = null;
+          if (sent) send(sent.to, sent.face, sent.id, true);
+        }
+      } else gone = stepWalk(s, ground, way, dt);
+      if (s.lost) {
+        // it gave up: out of a corner with no way on, else once more from where it stands now
+        s.lost = false;
+        const to = sent;
+        if (!getOut() && to && !to.again) send(to.to, to.face, to.id, true);
+      }
+      if (goal && !s.path.length && !hop) goal = null;
       showing = gone > 0.01 ? 0 : Math.max(0, showing - dt);
       up += ((showing ? 1 : 0) - up) * (1 - Math.exp(-dt * 1.6));
       if (showing && !o.calm) kept = wrap(kept + dt * 0.22);
@@ -187,7 +239,7 @@ export function createHero(o: HeroOptions): Hero {
       const pace = brisk;
       const floor = r < o.lawn.r ? o.lawn.y : o.lawn.sand;
       y += (floor - y) * (1 - Math.exp(-dt * 14));
-      g.position.set(s.x, y, s.z);
+      g.position.set(s.x, y + (hop ? Math.sin(hop.t * Math.PI) * HOP.high : 0), s.z);
       g.rotation.y = s.heading;
       // leaning into the turn, as a runner does
       const spin = dt > 0 ? wrap(s.heading - facing) / dt : 0;
@@ -211,6 +263,8 @@ export function createHero(o: HeroOptions): Hero {
       wonder.set(x, 0, z);
       s.path = [];
       goal = null;
+      sent = null;
+      came = null;
       s.face = { x, z };
     },
     show(seconds) {

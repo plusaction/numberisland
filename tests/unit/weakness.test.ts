@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../src/domain/balance';
+import { tagMistake } from '../../src/domain/edu/distractors';
 import { fitsStep, type NumberStep } from '../../src/domain/edu/steps';
-import type { MisconceptionTag } from '../../src/domain/edu/types';
+import type { MisconceptionTag, Question } from '../../src/domain/edu/types';
 import { aimsAt, invites, type Weakness, weakSpot, workedOut } from '../../src/domain/edu/weakness';
 import type { AnswerLog } from '../../src/domain/profile';
 import { initRound, nextStageQuestion, recordAttempt, weakTurn } from '../../src/stages/_shared/round';
@@ -30,6 +31,56 @@ describe('[v4.0] 자주 하는 실수', () => {
     expect(q([13, 5], '-', 1)).toEqual({ a: 13, b: 8, op: '-' });
     expect(invites({ a: 27, b: 5, op: '+' }, 'CARRY_FORGOTTEN')).toBe(true);
     expect(invites({ a: 22, b: 5, op: '+' }, 'CARRY_FORGOTTEN')).toBe(false);
+  });
+
+  it('every slip the look-alikes name could come up in that very sum, so it can also be healed', () => {
+    const missed: string[] = [];
+    for (let a = 1; a <= 99; a += 3)
+      for (let b = 1; b <= 99; b += 2)
+        for (const op of ['+', '-'] as const) {
+          if (op === '-' ? a <= b : a + b > 198) continue;
+          const answer = op === '+' ? a + b : a - b;
+          const q = {
+            form: 'EXPR',
+            operands: [a, b],
+            ops: [op],
+            answer,
+            result: answer,
+            misconceptionMap: {},
+          } as unknown as Question;
+          for (let v = 0; v <= 198; v++) {
+            // ten times too much is a slip of any sum
+            if (v === answer * 10 || v * 10 === answer || answer >= 100) continue;
+            const tag = v === answer ? undefined : tagMistake(v, answer, q);
+            if (tag && !tag.startsWith('OFF_') && !invites({ a, b, op }, tag))
+              missed.push(`${a}${op}${b} ${tag}`);
+          }
+        }
+    expect(missed).toEqual([]);
+    const slips = [
+      log(23, '+', 14, 'PLACE_SHIFT'),
+      log(31, '+', 25, 'PLACE_SHIFT'),
+      log(42, '+', 15, 'PLACE_SHIFT'),
+    ];
+    expect(weakSpot(slips)?.tag).toBe('PLACE_SHIFT');
+    expect(weakSpot([...slips, ...Array.from({ length: 4 }, () => log(32, '+', 24))])).toBeNull();
+  });
+
+  it('carrying waits for its run of two unless carrying is the slip (D61)', () => {
+    const carries = (tag: MisconceptionTag) => {
+      let n = 0;
+      for (let seed = 0; seed < 80; seed++) {
+        const core = {
+          ...initRound('train', `c${seed}`, 'A3', { step: 2, term: '1-2', weak: { tag, op: '+' } }),
+          index: 3,
+        };
+        const q = nextStageQuestion(core, ['ADD_NOCARRY', 'ADD_CARRY']).asked?.question;
+        if (q && q.skill === 'ADD_CARRY') n++;
+      }
+      return n;
+    };
+    expect(carries('OP_CONFUSED')).toBe(0);
+    expect(carries('CARRY_FORGOTTEN')).toBe(80);
   });
 
   it('two slips are no habit, three are, and four right sums of that kind end it', () => {
@@ -78,8 +129,9 @@ describe('[v4.0] 자주 하는 실수', () => {
 
   it('after a miss it waits: the next one is not the hard one again', () => {
     const core = initRound('train', 'm', 'A3', { step: 2, weak: { tag: 'CARRY_FORGOTTEN', op: '+' } });
-    expect(weakTurn({ ...core, index: 1 })).not.toBeNull();
-    expect(weakTurn({ ...core, index: 1, missRun: 1 })).toBeNull();
-    expect(weakTurn({ ...core, index: 2 })).toBeNull();
+    expect(weakTurn({ ...core, index: 3 })).not.toBeNull();
+    expect(weakTurn({ ...core, index: 3, missRun: 1 })).toBeNull();
+    // not the first one, and not the last of eight (its bonus is no place for the hard one)
+    for (const index of [0, 1, 2, 4, 7]) expect(weakTurn({ ...core, index })).toBeNull();
   });
 });

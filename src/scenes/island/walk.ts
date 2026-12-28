@@ -36,6 +36,8 @@ export interface WalkState {
   line: number | null;
   best: number;
   stuck: number;
+  /** It gave up on its last route. */
+  lost: boolean;
 }
 
 export const standAt = (x: number, z: number, heading: number): WalkState => ({
@@ -49,6 +51,7 @@ export const standAt = (x: number, z: number, heading: number): WalkState => ({
   line: null,
   best: Number.POSITIVE_INFINITY,
   stuck: 0,
+  lost: false,
 });
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -79,6 +82,7 @@ export function walkTo(s: WalkState, w: Ground, to: Spot, face: Spot | null = nu
   s.face = face;
   s.best = Number.POSITIVE_INFINITY;
   s.stuck = 0;
+  s.lost = false;
   return true;
 }
 
@@ -105,6 +109,7 @@ export function stepWalk(s: WalkState, w: Ground, way: Spot | null, dt: number):
       } else s.stuck += dt;
       if (s.stuck > WALK.stuckAfter) {
         s.path = [];
+        s.lost = true;
         dir = null;
       }
     }
@@ -152,26 +157,65 @@ export function stepWalk(s: WalkState, w: Ground, way: Spot | null, dt: number):
   return gone;
 }
 
-/** A free spot beside a round thing, on the side seen from the shore: a little to its left first (the card is right). */
-export function besideSpot(w: Ground, o: Spot & { r: number }, gap = 0.2): Spot {
+const gapTo = (w: Ground, o: { r: number }, gap: number) => o.r + w.body + gap;
+
+/** Where the friend may stand beside a round thing, the side seen from the shore first (the card is right). */
+function* roundIt(w: Ground, o: Spot & { r: number }, gap: number): Generator<Spot> {
   const out = Math.atan2(o.z, o.x);
-  const d = o.r + w.body + gap;
-  let near: Spot | null = null;
-  let tight: Spot | null = null;
+  const d = gapTo(w, o, gap);
   // beside a small thing (another friend) it stands at its side, so neither hides the other
   const sides = o.r < 0.45 ? [90, -90, 70, -70, 110, -110] : [];
   for (const deg of [...sides, 48, 62, 34, 78, 20, -48, -34, -62, 95, -78, 0, 115, -95, 140, -115, 180]) {
     const a = out + (deg * Math.PI) / 180;
-    const p = { x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d };
+    yield { x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d };
+  }
+}
+/** A place it can stand in and walk away from again. */
+const roomy = (w: Ground, p: Spot) => {
+  if (!isFree(w, p.x, p.z, 0.02)) return false;
+  const open = openSpot(w, p.x, p.z);
+  return Math.hypot(open.x - p.x, open.z - p.z) < 0.45;
+};
+
+/** A free spot beside a round thing: a little to its left as seen from the shore, else the next best one. */
+export function besideSpot(w: Ground, o: Spot & { r: number }, gap = 0.2): Spot {
+  let near: Spot | null = null;
+  let tight: Spot | null = null;
+  for (const p of roundIt(w, o, gap)) {
     near ??= p;
-    if (!isFree(w, p.x, p.z, 0.02)) continue;
-    // one it can walk away from again
-    const open = openSpot(w, p.x, p.z);
-    if (Math.hypot(open.x - p.x, open.z - p.z) < 0.45) return p;
-    tight ??= p;
+    if (roomy(w, p)) return p;
+    if (isFree(w, p.x, p.z, 0.02)) tight ??= p;
   }
   if (tight) return tight;
   // all round it is taken (the boat, off the beach): the open ground nearest to it
   const open = openSpot(w, o.x, o.z);
-  return Math.hypot(open.x - o.x, open.z - o.z) < d + 0.5 ? open : (near ?? open);
+  return Math.hypot(open.x - o.x, open.z - o.z) < gapTo(w, o, gap) + 0.5 ? open : (near ?? open);
+}
+
+const length = (from: Spot, path: readonly Spot[]) => {
+  let at = from;
+  let sum = 0;
+  for (const p of path) {
+    sum += Math.hypot(p.x - at.x, p.z - at.z);
+    at = p;
+  }
+  return path.length ? sum : Number.POSITIVE_INFINITY;
+};
+
+/** The spot beside a thing for somebody coming from `from`: the usual one, unless that is a long way round. */
+export function besideFrom(w: Ground, o: Spot & { r: number }, from: Spot): Spot {
+  const usual = besideSpot(w, o);
+  const way = length(from, planPath(w, from.x, from.z, usual.x, usual.z));
+  const straight = Math.hypot(o.x - from.x, o.z - from.z);
+  if (way < straight * 1.6 + 2) return usual;
+  let best = usual;
+  let bestWay = way - 2;
+  for (const p of roundIt(w, o, 0.2)) {
+    if (!roomy(w, p)) continue;
+    const d = length(from, planPath(w, from.x, from.z, p.x, p.z));
+    if (d >= bestWay) continue;
+    best = p;
+    bestWay = d;
+  }
+  return best;
 }

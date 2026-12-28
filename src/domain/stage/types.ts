@@ -121,6 +121,8 @@ export interface AnswerRecord {
   hintsUsed: number;
   given: number | null;
   answer: number;
+  /** The numbers in the order they were asked (the id keeps + sums sorted). */
+  operands?: readonly number[];
   misconception?: string;
   /** Simulation ticks from puzzle shown to this answer (fluency only, never shown to the child). */
   ticks: number;

@@ -78,8 +78,8 @@ function openGround(w: Ground): Uint8Array {
   return out;
 }
 
-/** The marked cell nearest to a point. */
-function nearestCell(w: Ground, g: Uint8Array, x: number, z: number): Cell | null {
+/** The marked cell nearest to a point; `seen`: only one with a straight free way to it. */
+function nearestCell(w: Ground, g: Uint8Array, x: number, z: number, seen = false): Cell | null {
   const n = size(w);
   let best: Cell | null = null;
   let bestD = Number.POSITIVE_INFINITY;
@@ -88,7 +88,7 @@ function nearestCell(w: Ground, g: Uint8Array, x: number, z: number): Cell | nul
     const i = Math.floor(k / n);
     const j = k % n;
     const d = Math.hypot(cellX(w, i) - x, cellX(w, j) - z);
-    if (d >= bestD) continue;
+    if (d >= bestD || (seen && !clearLine(w, x, z, cellX(w, i), cellX(w, j), 0.005))) continue;
     bestD = d;
     best = { i, j };
   }
@@ -96,12 +96,12 @@ function nearestCell(w: Ground, g: Uint8Array, x: number, z: number): Cell | nul
 }
 
 /** Straight line from a to b keeps clear of everything (for shortening the route). */
-function clearLine(w: Ground, ax: number, az: number, bx: number, bz: number): boolean {
+function clearLine(w: Ground, ax: number, az: number, bx: number, bz: number, margin = 0.04): boolean {
   const len = Math.hypot(bx - ax, bz - az);
   const steps = Math.max(1, Math.ceil(len / 0.15));
   for (let k = 1; k <= steps; k++) {
     const t = k / steps;
-    if (!isFree(w, ax + (bx - ax) * t, az + (bz - az) * t, 0.04)) return false;
+    if (!isFree(w, ax + (bx - ax) * t, az + (bz - az) * t, margin)) return false;
   }
   return true;
 }
@@ -111,7 +111,7 @@ export function planPath(w: Ground, fx: number, fz: number, tx: number, tz: numb
   if (clearLine(w, fx, fz, tx, tz)) return [{ x: tx, z: tz }];
   const n = size(w);
   const g = openGround(w);
-  const a = nearestCell(w, g, fx, fz);
+  const a = nearestCell(w, g, fx, fz, true) ?? nearestCell(w, g, fx, fz);
   const b = nearestCell(w, g, tx, tz);
   if (!a || !b) return [];
   const key = (c: Cell) => c.i * n + c.j;
@@ -175,6 +175,11 @@ export function openSpot(w: Ground, x: number, z: number): Spot {
   if (!c) return { x, z };
   const at = { x: cellX(w, c.i), z: cellX(w, c.j) };
   return isFree(w, x, z, 0.06) && Math.hypot(at.x - x, at.z - z) < CELL ? { x, z } : at;
+}
+
+/** Is there no way from here onto the open ground: shut in between things that were put down around it? */
+export function shutIn(w: Ground, x: number, z: number): boolean {
+  return nearestCell(w, openGround(w), x, z, true) === null;
 }
 
 /** Never inside a thing, never off the island. Returns the last thing touched, or null. */

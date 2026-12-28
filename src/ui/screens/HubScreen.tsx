@@ -32,6 +32,7 @@ import {
   PLAYABLE,
   STAGE_GROUP,
   STAGE_IDS,
+  type StageId,
 } from '../../domain/stage/types';
 import { giftDue, giftStands, openGift } from '../../domain/tomorrow';
 import { fmt, ko } from '../../i18n/ko';
@@ -327,6 +328,12 @@ export function HubScreen({
 
   useEffect(() => islandRef.current?.setGrowth([...growth].map(Number)), [growth]);
   useEffect(() => islandRef.current?.select(selected), [selected]);
+  /** Choose a game and walk there — also when it is the one chosen already and the friend has strolled off. */
+  const visit = (id: StageId) => {
+    if (islandOf(id) !== islandOf(store.getState().selected)) store.getState().sail(islandOf(id));
+    store.getState().select(id);
+    islandRef.current?.goTo(id);
+  };
   // the island has its own tune (stages and the result screen switch to theirs)
   useEffect(() => {
     audio.playBgm('island', store.getState().profile?.id ?? 0);
@@ -490,8 +497,7 @@ export function HubScreen({
               say(ko.daily.done);
               return;
             }
-            if (islandOf(courseNext) !== island) store.getState().sail(islandOf(courseNext));
-            store.getState().select(courseNext);
+            visit(courseNext);
           }}
         />
         <DockKey
@@ -600,9 +606,7 @@ export function HubScreen({
             ko.tomorrow.go,
             'gift-go',
             () => {
-              const to = islandOf(present.stage);
-              if (to !== island) store.getState().sail(to);
-              store.getState().select(present.stage);
+              visit(present.stage);
               store.getState().pickMap(present.stage, present.map);
               setPresent(null);
             },
@@ -715,7 +719,10 @@ export function HubScreen({
               setDexShown(false);
               setTreasure('dex');
             }}
-            onPlay={() => setDexShown(false)}
+            onPlay={(stage) => {
+              visit(stage);
+              setDexShown(false);
+            }}
           />
         </Suspense>
       )}
@@ -772,11 +779,7 @@ export function HubScreen({
             hidden={sheet}
             where={() => islandRef.current?.asker() ?? null}
             onCall={() => islandRef.current?.goTo('favor')}
-            onPlay={() => {
-              // the door may be the one chosen already: walk there all the same
-              store.getState().select(favor.favor.stage);
-              islandRef.current?.goTo(favor.favor.stage);
-            }}
+            onPlay={() => visit(favor.favor.stage)}
             onTake={thank}
           />
         </Suspense>
@@ -805,7 +808,8 @@ export function HubScreen({
             <Button
               tone="primary"
               big
-              autoFocus
+              // coming up behind a sheet (the friend was still on its way) it leaves the focus there
+              autoFocus={!sheet}
               className="card-start"
               data-testid="start"
               onClick={() => store.getState().go('intro')}
@@ -823,7 +827,7 @@ export function HubScreen({
       {!walked && !sheet && <WalkHint />}
       <nav className="sr-only" aria-label={ko.hub.regions}>
         {ISLAND_STAGES[island].map((s) => (
-          <button key={s} type="button" onClick={() => store.getState().select(s)}>
+          <button key={s} type="button" onClick={() => visit(s)}>
             {ko.stages[s].name}
           </button>
         ))}

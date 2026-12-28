@@ -150,3 +150,26 @@ test('[G7] the mouse alone: a press on the ground, on a game, and a second press
   await press(Math.cos(s) * 4.7, 0.8, Math.sin(s) * 4.7);
   await expect(page.getByTestId('intro')).toBeVisible();
 });
+
+test('[G7] the key of the day calls the friend back also when that game is the one chosen already', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  await page.getByTestId('daily').click();
+  await expect(page.getByTestId('start')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await hero(page)).walking, { timeout: 30_000 }).toBe(false);
+  const game = (await hero(page)).place;
+  // off for a walk until its card is gone
+  for (let i = 0; i < 12 && (await hero(page)).place === game; i++) {
+    const key = ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'][Math.floor(i / 3)] as string;
+    await page.keyboard.down(key);
+    await page.waitForTimeout(700);
+    await page.keyboard.up(key);
+  }
+  expect((await hero(page)).place).not.toBe(game);
+  await page.getByTestId('daily').click();
+  await expect.poll(async () => (await hero(page)).place, { timeout: 30_000 }).toBe(game);
+  await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', game as string);
+});

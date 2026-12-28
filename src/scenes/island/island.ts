@@ -354,12 +354,17 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   bushes.receiveShadow = true;
   const q = new Quaternion();
   const tint = new Color();
+  const shoreThings = FAVORS[islandId]
+    .map((f) => FAVOR_SPOT[f.id])
+    .flatMap(([deg, dist]) => (dist > 5 ? [(deg * Math.PI) / 180] : []));
   for (let i = 0; i < bushes.count; i++) {
     // never straight in front of a portal (the camera looks at each portal from outside it): a bush that
     // would land within 14° of one is nudged to 16° beside it (no extra rng draw, so the rest is unchanged)
     const a = clearOfPortals(rng.float() * Math.PI * 2, portalAngles);
     const r = 5.6 + rng.float() * 0.8;
-    const sc = 0.75 + rng.float() * 0.55;
+    // a low one in front of what a favour puts by the shore
+    const front = shoreThings.some((t) => Math.abs(Math.atan2(Math.sin(a - t), Math.cos(a - t))) < 0.26);
+    const sc = (0.75 + rng.float() * 0.55) * (front ? 0.55 : 1);
     q.setFromAxisAngle(new Vector3(0, 1, 0), rng.float() * Math.PI * 2);
     const at = new Vector3(Math.cos(a) * r, 0.4, Math.sin(a) * r);
     bushes.setMatrixAt(i, tmp.compose(at, q, new Vector3(sc, sc * 0.85, sc)));

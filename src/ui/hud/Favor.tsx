@@ -2,7 +2,7 @@
  * The friend with a favour (v4.0): a picture bubble over its head on the island — which game, how many rounds —
  * and, when the child's friend stands beside it, its card. Pictures first, one short line, read aloud.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DEX } from '../../domain/dex/dex';
 import type { FavorNow } from '../../domain/favors';
 import type { StageId } from '../../domain/stage/types';
@@ -112,14 +112,21 @@ export function Favor({
     return () => cancelAnimationFrame(id);
   }, [near, hidden]);
 
+  // just thanked: the next friend's words wait until the child comes over to it
+  const [met, setMet] = useState(favor.id);
+  useEffect(() => {
+    if (!near) setMet(favor.id);
+  }, [near, favor.id]);
+  const later = near && met !== favor.id;
+
   // said once when the child comes over
   useEffect(() => {
-    if (!near || hidden) return;
+    if (!near || hidden || later) return;
     audio.play(ready ? 'star' : 'ui.tap');
     speak(text);
-  }, [near, hidden, ready, text]);
+  }, [near, hidden, later, ready, text]);
 
-  if (hidden) return null;
+  if (hidden || later) return null;
   if (!near)
     return (
       <button

@@ -259,7 +259,9 @@ export function stepFrog(state: FrogState, input: InputFrame<FrogAction>): FrogS
         s = { ...s, phase: 'part', phaseLeft: PART_TICKS, jumped: card.id, lastWrong: null };
       } else {
         // V2 R3: name the slip (1 off, 10 off, digits swapped…) for the cue line and the grown-up report
-        const slip = tagMistake(at, p.target, s.core.asked?.question);
+        // a short jump where two together also land is half a thought, not a slip with a name
+        const half = card.value < Math.abs(p.target - s.at) && solveFrogTwo(p).length > 0;
+        const slip = half ? undefined : tagMistake(at, p.target, s.core.asked?.question);
         s = {
           ...s,
           core: recordAttempt(s.core, false, given, slip),

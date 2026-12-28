@@ -4,7 +4,8 @@
  */
 import { type IDBPDatabase, openDB } from 'idb';
 import { mergeProfiles } from '../../domain/merge';
-import { MAX_PROFILES, type Profile } from '../../domain/profile';
+import { MAX_PROFILES, PROFILE_VERSION, type Profile } from '../../domain/profile';
+import { reloadOnce } from '../platform/chunk';
 import { parseProfile } from './schema';
 
 const DB_NAME = 'numberisland';
@@ -64,6 +65,10 @@ function readable(raw: unknown): Profile | null {
   }
 }
 
+/** Saved by a newer version of the game than this tab runs. */
+const newer = (raw: unknown): boolean =>
+  Number((raw as { version?: unknown } | undefined)?.version ?? 0) > PROFILE_VERSION;
+
 function idbStore(db: IDBPDatabase): Store {
   const store: Store = {
     persistent: true,
@@ -98,6 +103,13 @@ function idbStore(db: IDBPDatabase): Store {
       // one transaction: check + merge + write (two quick creates cannot exceed the limit)
       const tx = db.transaction('profiles', 'readwrite');
       const there = (await tx.store.get(p.id)) as unknown;
+      // another tab runs a newer game: writing the older shape over it would lose what was won there (P2)
+      if (newer(there)) {
+        tx.abort();
+        await tx.done.catch(() => undefined);
+        reloadOnce();
+        throw new Error('saved by a newer version');
+      }
       if (there === undefined) {
         // unreadable records (newer app version, corrupt) do not take a slot from the child
         const all = (await tx.store.getAll()) as unknown[];

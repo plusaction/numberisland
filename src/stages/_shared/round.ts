@@ -237,7 +237,11 @@ export function stepQuestion(
   }
   const weak = weakTurn(core);
   if (weak) {
-    const aimed = [...src.easy, ...src.carry].filter((x) => usable.includes(x.skill));
+    // carrying waits for its run of two (D61) unless carrying itself is the slip
+    const over = weak.tag === 'CARRY_FORGOTTEN' || weak.tag === 'BORROW_REVERSED';
+    const aimed = [...src.easy, ...(over || core.streak >= CARRY_AFTER_STREAK ? src.carry : [])].filter((x) =>
+      usable.includes(x.skill),
+    );
     for (let i = 0; i < 60 && aimed.length; i++) {
       const c = rng.pick(aimed);
       const q = generateQuestion({
@@ -275,11 +279,15 @@ export function stepQuestion(
 }
 
 /**
- * The slip to ask for now (v4.0): at every third puzzle, so never twice running, and never right after a miss.
+ * The slip to ask for now (v4.0): at the 4th and 7th puzzle, so never twice running, never as the first or the
+ * last of eight, and never right after a miss.
  * The question still comes from the step's own sources, so the term and the size of the numbers stay.
  */
 export const weakTurn = (core: Partial<Pick<RoundCore, 'weak' | 'index' | 'missRun'>>): Weakness | null =>
-  core.weak && (core.missRun ?? 0) === 0 && (core.index ?? 0) % BALANCE.weakness.every === 1
+  core.weak &&
+  (core.missRun ?? 0) === 0 &&
+  (core.index ?? 0) > 0 &&
+  (core.index ?? 0) % BALANCE.weakness.every === 0
     ? core.weak
     : null;
 
@@ -433,6 +441,7 @@ export function recordAttempt(
       ).session;
     const rec: AnswerRecord = {
       questionId: q.id,
+      operands: q.operands,
       level: q.level,
       skill: q.skill,
       correct: false,
@@ -465,6 +474,7 @@ export function recordAttempt(
       ...answers,
       {
         questionId: q.id,
+        operands: q.operands,
         level: q.level,
         skill: q.skill,
         correct: true,

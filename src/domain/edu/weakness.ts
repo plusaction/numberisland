@@ -33,6 +33,8 @@ export function workedOut(
   return gap === 0 ? { a: a - b, b, op: '+' } : { a, b: a - b, op: '-' };
 }
 
+const turnsRound = (n: number) => n >= 10 && n < 100 && Math.floor(n / 10) !== n % 10;
+
 /** Could this slip happen in this sum? */
 export function invites({ a, b, op }: Sum, tag: MisconceptionTag): boolean {
   const big = Math.max(a, b);
@@ -46,7 +48,8 @@ export function invites({ a, b, op }: Sum, tag: MisconceptionTag): boolean {
     case 'OP_CONFUSED':
       return true;
     case 'PLACE_SHIFT':
-      return big >= 10 && digitCount(big) > digitCount(small);
+      // columns out of line, or a two-digit answer written backwards (37 → 73)
+      return (big >= 10 && digitCount(big) > digitCount(small)) || turnsRound(op === '+' ? a + b : a - b);
     case 'OFF_BY_TEN':
       return big >= 10 && (over || small >= 10);
     case 'OFF_BY_ONE':

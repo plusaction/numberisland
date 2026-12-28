@@ -1,6 +1,9 @@
 /** Where things stand on the islands (degrees round it, distance from the middle) — data only, no models. */
 import type { FavorId } from '../../domain/favors';
 import type { DecorId } from '../../domain/meta';
+import type { IslandId } from '../../domain/stage/types';
+import type { Obstacle } from './paths';
+import { besideSpot } from './walk';
 
 /**
  * How big the things are on each island: the first two have eight doors, so theirs are a little smaller.
@@ -103,13 +106,13 @@ export const FAVOR_SPOT: Record<FavorId, readonly [number, number, number, numbe
   ducks: [85, 3.1, 0.62],
   picnic: [225, 6.2, 0.7, 0.42],
   trampoline: [115, 5.3, 0.62],
-  podium: [292, 3.5, 0.6],
+  podium: [30, 5.45, 0.6],
   stage: [331, 5.6, 0.75],
   signal: [214, 3.3, 0.45],
   leafUmbrella: [247, 5.8, 0.55, 0.3],
   honeyJar: [289, 4.5, 0.5],
   fruitCart: [342, 4.7, 0.6],
-  blockTower: [249, 3.7, 0.55],
+  blockTower: [245, 4.05, 0.55],
   telescope: [225, 4.3, 0.75],
   piggy: [45, 3.3, 0.65],
   hopscotch: [129, 3.2, 0.9, 0],
@@ -121,3 +124,30 @@ export const FAVOR_SPOT: Record<FavorId, readonly [number, number, number, numbe
   lampBuoy: [225, 3.5, 0.5],
   coralHarp: [81, 2.5, 0.5],
 };
+
+const spotAt = (deg: number, r: number) => {
+  const a = (deg * Math.PI) / 180;
+  return { x: Math.cos(a) * r, z: Math.sin(a) * r };
+};
+
+/** A thing on the ground, as the walking friend meets it (null: out of reach). */
+export function thingRoom(
+  island: IslandId,
+  [deg, dist, room, solid]: readonly [number, number, number, number?],
+): Obstacle | null {
+  const scale = THING_SCALE[island];
+  const r = room * scale;
+  return r ? { ...spotAt(deg, dist), r, solid: solid === undefined ? r * 0.75 : solid * scale } : null;
+}
+
+/** Where the friend who asks waits: beside the place of its thing. */
+export function askerRoom(
+  island: IslandId,
+  id: FavorId,
+  obstacles: readonly Obstacle[],
+  edge: number,
+): Obstacle {
+  const [deg, dist, r] = FAVOR_SPOT[id];
+  const thing = { ...spotAt(deg, dist), r: r * THING_SCALE[island] * 0.85 };
+  return { ...besideSpot({ obstacles, edge, body: 0.42 }, thing, 0.08), r: 0.4, solid: 0.25 };
+}

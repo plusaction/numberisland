@@ -22,6 +22,9 @@ const wait = (s: ShoalState, n: number) => {
 };
 const right = (s: ShoalState) => act(s, { t: 'gate', id: solveShoal(s)[0] ?? -1 });
 
+let majority = 0;
+let seen = 0;
+
 describe('[V3 5.2] 물고기 떼 길 규칙', () => {
   it('every story: short lines, one right sentence of three, the numbers of the step, one right answer', () => {
     for (const [step, term] of [
@@ -48,9 +51,13 @@ describe('[V3 5.2] 물고기 떼 길 규칙', () => {
             expect(q && fitsStep(q, step), q?.id).toBe(true);
             // [v4.0] 5 + 8 tells the story of 8 and 5 too; the minus sentence never does
             const turned = p.sentences.some((x) => isTurned(p, x));
+            const pair = p.a !== p.b && p.sentences.some((x) => x.op === '+' && x.a === p.b && x.b === p.a);
+            const plus = p.sentences.filter((x) => x.op === '+').length;
+            if (plus >= 2 === (storyOp(p.kind) === '+')) majority++;
+            seen++;
             expect(solveShoal(s)).toHaveLength(turned ? 2 : 1);
             expect(new Set(p.sentences.map(sentenceValue)).size, JSON.stringify(p.sentences)).toBe(
-              turned ? 2 : 3,
+              pair ? 2 : 3,
             );
             if (turned) expect(storyOp(p.kind)).toBe('+');
             for (const x of p.sentences) expect(sentenceValue(x)).toBeGreaterThanOrEqual(0);
@@ -66,6 +73,12 @@ describe('[V3 5.2] 물고기 떼 길 규칙', () => {
         expect(s.stories).toBe(8);
         expect([...kinds].sort()).toEqual(['join', 'leave', 'more', 'whole']);
       }
+  });
+
+  it('[v4.0] the sign two gates share tells nothing about the story', () => {
+    expect(seen).toBeGreaterThan(200);
+    expect(majority / seen).toBeGreaterThan(0.4);
+    expect(majority / seen).toBeLessThan(0.62);
   });
 
   it('a wrong gate leads back: it stays shut, nothing is lost, the story goes on', () => {

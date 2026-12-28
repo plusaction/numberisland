@@ -37,6 +37,11 @@ export function WayStrip({ way }: { way: AnotherWay }) {
       <figcaption>{ko.result.otherWayTitle}</figcaption>
       <p className="way-sum">
         {asked(way)} = <b>{way.answer}</b>
+        {up && way.jumps.length > 1 && (
+          <small>
+            {way.jumps.join(' + ')} = {way.answer}
+          </small>
+        )}
       </p>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${jumped(way)} = ${end}`}>
         <line x1={8} y1={LINE} x2={W - 8} y2={LINE} className="way-line" />

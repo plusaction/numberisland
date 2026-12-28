@@ -334,6 +334,7 @@ export const ko = {
     skill: '{name} {pct}% ({n}문제)',
     slips: '자주 나온 실수',
     lately: '지금 자주 하는 실수',
+    inOp: { '+': '더하기에서', '-': '빼기에서' },
     tip: '이렇게 도와주세요',
     notebook: '📒 오답 노트',
     noteEmpty: '다시 풀 문제가 없어요!',
@@ -356,8 +357,8 @@ export const ko = {
       BORROW_REVERSED: '거꾸로 빼기',
       OP_CONFUSED: '+ − 헷갈림',
       PLACE_SHIFT: '자리 밀림',
-      OFF_BY_TEN: '10 차이',
-      OFF_BY_ONE: '1 차이',
+      OFF_BY_TEN: '십의 자리 하나 차이',
+      OFF_BY_ONE: '하나 더 세거나 덜 셈',
     },
   },
   easier: {

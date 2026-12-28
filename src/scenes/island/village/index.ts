@@ -17,8 +17,7 @@ import { toyMaterial } from '../../../engine/tsl/materials';
 import type { Place } from '../hero';
 import type { Decor } from '../lands/land';
 import type { Ground, Obstacle } from '../paths';
-import { DECOR_SIZE, DECOR_SPOT, FAVOR_SPOT, THING_SCALE } from '../spots';
-import { besideSpot } from '../walk';
+import { askerRoom, DECOR_SIZE, DECOR_SPOT, FAVOR_SPOT, THING_SCALE, thingRoom } from '../spots';
 import { bakeDecor, decorModel } from './decor';
 import { favorThing } from './favor-things';
 import { createFootfall } from './footfall';
@@ -146,7 +145,8 @@ export function createVillage(o: VillageOptions): Village {
     oneShadow(g);
     (o.low ? lump : group).add(g);
     if (!o.low) o.placed(g);
-    if (r) o.ground.obstacles.push({ x, z, r, solid: solid === undefined ? r * 0.75 : solid * scale });
+    const place = thingRoom(o.islandId, solid === undefined ? [deg, dist, room] : [deg, dist, room, solid]);
+    if (place) o.ground.obstacles.push(place);
     if (o.low) {
       model.update?.(0.8);
       markStatic(g);
@@ -172,15 +172,13 @@ export function createVillage(o: VillageOptions): Village {
     const f = favors[k];
     const entry = f && DEX.find((e) => e.stage === f.stage && e.k === f.guest);
     if (!f || !entry || guests[k]) return;
-    const [deg, dist, r] = FAVOR_SPOT[f.id];
-    const p = spot(deg, dist);
-    const beside = besideSpot({ ...o.ground, body: 0.42 }, { ...p, r: r * scale * 0.85 }, 0.08);
+    const beside = askerRoom(o.islandId, f.id, o.ground.obstacles, o.ground.edge);
     const guest = createGuest(entry);
     guest.group.position.set(beside.x, 0.25, beside.z);
     guest.face(beside.x * 3, beside.z * 3);
     group.add(guest.group);
     o.placed(guest.group);
-    o.ground.obstacles.push({ x: beside.x, z: beside.z, r: 0.4, solid: 0.25 });
+    o.ground.obstacles.push(beside);
     guests[k] = { guest, near: false };
     if (fresh) {
       guest.hop();

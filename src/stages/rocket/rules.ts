@@ -8,6 +8,7 @@
  */
 
 import { BALANCE } from '../../domain/balance';
+import { placeOf } from '../../domain/edu/arith';
 import { tagMistake } from '../../domain/edu/distractors';
 import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
@@ -102,13 +103,20 @@ export function rocketFromQuestion(q: Question, rng: Rng): RocketPuzzle {
   const two = rng.chance(BALANCE.secondWayChance) ? splitJump(a, b, '-', rng) : null;
   const good = two ? [b, ...two] : [b];
   const ok = (v: number) => v >= 1 && v <= a && !good.includes(v) && !pairsUp(good, b, v);
-  const near = rng.shuffle([b + 1, b - 1, b + 10, b - 10, q.result, b + 2, b - 2]).filter(ok);
+  // hundreds stand beside hundreds: 800 − 600 with an 11 on the lever gives itself away
+  const u = a % placeOf(b) === 0 || a >= 100 ? placeOf(b) : 1;
+  const near = rng.shuffle([b + u, b - u, b + 10 * u, b - 10 * u, q.result, b + 2 * u, b - 2 * u]).filter(ok);
   // two look-alikes; beside a second way only one (the lever has four stops), one that still fits after a half
   const most = two ? 1 : 2;
   const y = two ? Math.min(...two) : 0;
-  const late = two ? rng.shuffle([y + 1, y - 1, y + 2]).filter((v) => v <= a - Math.max(...two)) : near;
+  const late = two ? rng.shuffle([y + u, y - u, y + 2 * u]).filter((v) => v <= a - Math.max(...two)) : near;
   const decoys: number[] = [];
-  for (const v of [...late, ...near, ...Array.from({ length: a }, (_, i) => i + 1)])
+  for (const v of [
+    ...late,
+    ...near,
+    ...Array.from({ length: 9 }, (_, i) => (i + 1) * u),
+    ...Array.from({ length: Math.min(a, 30) }, (_, i) => i + 1),
+  ])
     if (decoys.length < most && ok(v) && !decoys.includes(v) && !decoys.includes(b - v)) decoys.push(v);
   const values = rng.shuffle([...good, ...decoys]);
   return { from: a, pad: q.result, cards: values.map((value, id) => ({ id, value })) };
@@ -190,7 +198,9 @@ export function stepRocket(state: RocketState, input: InputFrame<RocketAction>):
       } else {
         const at = s.at - c.value;
         // V2 R3: name the slip (1 off, 10 off, digits swapped…) for the cue line and the grown-up report
-        const slip = tagMistake(gone + c.value, answerOf(p), s.core.asked?.question);
+        // a short stop where two together also land is half a thought, not a slip with a name
+        const half = c.value < s.at - p.pad && solveRocketTwo(p).length > 0;
+        const slip = half ? undefined : tagMistake(gone + c.value, answerOf(p), s.core.asked?.question);
         s = {
           ...s,
           core: recordAttempt(s.core, false, gone + c.value, slip),

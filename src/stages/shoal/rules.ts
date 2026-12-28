@@ -17,6 +17,7 @@ import {
   withTurned,
 } from '../../domain/edu/story';
 import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
+import { aimsAt } from '../../domain/edu/weakness';
 import type { PhaseTable } from '../../domain/fsm';
 import type { Rng } from '../../domain/rng/rng';
 import type { InputFrame, StageRules } from '../../domain/stage/types';
@@ -32,6 +33,7 @@ import {
   sameKindQuestion,
   sourcesForTerm,
   takeHint,
+  weakTurn,
   withRng,
 } from '../_shared/round';
 import { threeChoices } from '../_shared/three-choices';
@@ -105,6 +107,15 @@ const planned =
   (rng: Rng, avoid: readonly string[]): Question | null => {
     const want = kind ?? kindAt(core.index);
     const step = core.step || 1;
+    // the slip of these days: the same story, with a sum it could come up in (v4.0)
+    const weak = weakTurn(core);
+    if (weak && weak.op === storyOp(want))
+      for (let i = 0; i < 24; i++) {
+        const src = step >= 4 ? sourcesForTerm(STEP_SOURCES[step], core.term) : STEP_SOURCES[step];
+        const over = weak.tag === 'CARRY_FORGOTTEN' || weak.tag === 'BORROW_REVERSED';
+        const q = storyQuestion(want, over ? src.carry : src.easy, step, rng, avoid);
+        if (q && aimsAt(q, weak)) return q;
+      }
     const src = step >= 4 ? sourcesForTerm(STEP_SOURCES[step], core.term) : STEP_SOURCES[step];
     const carry =
       core.missRun < BALANCE.adapt.gentleAfterMisses && core.streak >= CARRY_AFTER_STREAK && rng.chance(0.6);

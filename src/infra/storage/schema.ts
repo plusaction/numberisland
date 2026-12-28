@@ -2,7 +2,7 @@
 import * as v from 'valibot';
 import { BALANCE } from '../../domain/balance';
 import { LEVEL_IDS, SKILLS } from '../../domain/edu/types';
-import { FAVORS_PER_ISLAND, freshFavors } from '../../domain/favors';
+import { FAVORS, FAVORS_PER_ISLAND, freshFavors } from '../../domain/favors';
 import { noFestivals } from '../../domain/festival';
 import { seedGrowth } from '../../domain/growth';
 import { KEYRINGS } from '../../domain/keyrings';
@@ -237,6 +237,18 @@ function fillStages<T>(rec: unknown, make: () => T): Raw {
   return out;
 }
 
+/** A favour counts from a number of rounds that was played: a lost count must not make the friend wait longer. */
+function countFavors(p: Profile): Profile {
+  const favors = { ...p.favors };
+  for (const i of ISLAND_IDS) {
+    const { done, from } = favors[i];
+    const stage = FAVORS[i][done]?.stage;
+    const plays = stage ? ((p.stageStats as Partial<Profile['stageStats']>)[stage]?.plays ?? 0) : from;
+    if (from > plays) favors[i] = { done, from: plays };
+  }
+  return { ...p, favors };
+}
+
 export interface LoadResult {
   profile: Profile;
   /** What happened, for the parent log. */
@@ -265,7 +277,7 @@ export function parseProfile(
     repaired.push(`migrated to v${version}`);
   }
   const first = v.safeParse(ProfileSchema, raw);
-  if (first.success) return { profile: first.output as Profile, repaired };
+  if (first.success) return { profile: countFavors(first.output as Profile), repaired };
 
   // Field-level repair: keep every valid piece, replace only what is broken (P2: progress never lost).
   const base = defaultProfile(
@@ -282,7 +294,7 @@ export function parseProfile(
   );
   const second = v.safeParse(ProfileSchema, fixed);
   if (!second.success) throw new Error('profile could not be repaired');
-  return { profile: second.output as Profile, repaired };
+  return { profile: countFavors(second.output as Profile), repaired };
 }
 
 type Schemaish = v.GenericSchema & {

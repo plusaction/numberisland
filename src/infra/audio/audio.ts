@@ -2,7 +2,7 @@
  * Web Audio engine (SPEC §8.2): master limiter (no clipping), BGM/SFX/voice buses with separate volumes,
  * AudioWorklet monster voices, procedural BGM with ducking. Unlocked on the first user gesture.
  */
-import { extraImport, retryImport } from '../platform/chunk';
+import { extraImport } from '../platform/chunk';
 import type { BgmEvent, BgmId } from './bgm';
 import type { Note, SFX, SfxId } from './sfx';
 
@@ -13,7 +13,7 @@ const loadSongs = () => extraImport(() => import('./bgm'));
 let sounds: typeof SFX | null = null;
 let coming: Promise<void> | null = null;
 const loadSounds = () => {
-  coming ??= retryImport(() => import('./sfx')).then(
+  coming ??= extraImport(() => import('./sfx')).then(
     (m) => {
       sounds = m.SFX;
     },
@@ -133,7 +133,8 @@ export class AudioEngine {
       for (const n of sounds?.[id] ?? []) this.note(n, late, pitch, this.bus.sfx);
     };
     if (sounds) ring();
-    else void loadSounds().then(ring);
+    // a sound that comes late is worse than none
+    else void loadSounds().then(() => ctx.currentTime - t0 < 0.3 && ring());
   }
 
   private note(n: Note, t0: number, pitch: number, out: AudioNode) {

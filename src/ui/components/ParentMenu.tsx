@@ -60,6 +60,7 @@ function WeekBars({ days }: { days: { date: string; n: number; correct: number }
 function Report({ store }: { store: GameStore }) {
   const s = ko.parent;
   const history = useStore(store, (st) => st.profile?.history);
+  const step = useStore(store, (st) => st.profile?.settings.numberStep);
   const r = useMemo(
     () => learningReport(history ?? [], new Date().toISOString(), new Date().getTimezoneOffset()),
     [history],
@@ -77,10 +78,10 @@ function Report({ store }: { store: GameStore }) {
       {lately && (
         <p className="parent-lately" data-testid="parent-lately" data-tag={lately.tag}>
           <b>
-            {s.lately}: {s.slipNames[lately.tag]}
+            {s.lately}: {s.inOp[lately.op]} {s.slipNames[lately.tag]}
           </b>
           <br />
-          {ko.parentTips[lately.tag]}
+          {ko.parentTips[lately.tag === 'CARRY_FORGOTTEN' && step === 1 ? 'ADD_CARRY' : lately.tag]}
         </p>
       )}
       <p>{fmt(s.total, { n: r.total, pct: pct(r.correct / r.total) })}</p>
@@ -105,10 +106,15 @@ function Report({ store }: { store: GameStore }) {
               .map((m) => (
                 <li key={m.tag}>
                   <b>{s.slipNames[m.tag as MisconceptionTag]}</b> ×{m.n}
-                  <br />
-                  <small>
-                    {s.tip}: {ko.parentTips[m.tag as MisconceptionTag]}
-                  </small>
+                  {/* the line on top already says this one's tip */}
+                  {m.tag !== lately?.tag && (
+                    <>
+                      <br />
+                      <small>
+                        {s.tip}: {ko.parentTips[m.tag as MisconceptionTag]}
+                      </small>
+                    </>
+                  )}
                 </li>
               ))}
           </ul>

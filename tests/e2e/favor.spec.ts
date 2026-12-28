@@ -7,7 +7,7 @@ type Hook = {
   __hub(): { place: string | null; cutOff: string[]; things: unknown[] };
   __store: {
     getState(): {
-      profile: { favors: Favors; stageStats: Record<string, { rounds?: number }> } & Record<string, unknown>;
+      profile: { favors: Favors; stageStats: Record<string, { plays: number }> } & Record<string, unknown>;
       selected: string;
       setProfile(p: unknown): void;
     };
@@ -15,13 +15,14 @@ type Hook = {
 };
 const favors = (page: Page) =>
   page.evaluate(() => (globalThis as unknown as Hook).__store.getState().profile.favors[1]);
-/** The favour asked first is as good as played: its count starts one lower. */
+/** The rounds the favour asks for are played. */
 const played = (page: Page, done: number, rounds: number) =>
   page.evaluate(
     ([d, n]) => {
       const st = (globalThis as unknown as Hook).__store.getState();
       const p = structuredClone(st.profile);
-      p.favors[1] = { done: d as number, from: -(n as number) };
+      p.favors[1] = { done: d as number, from: 0 };
+      for (const s of Object.values(p.stageStats)) s.plays = Math.max(s.plays, n as number);
       st.setProfile(p);
     },
     [done, rounds],
