@@ -3,7 +3,14 @@ import { expect, type Page, test } from '@playwright/test';
 import { collectErrors, startFresh, throughPlacement, url } from './helpers';
 
 type Hub = {
-  __hub(): { x: number; z: number; place: string | null; walking: boolean; cutOff: string[] };
+  __hub(): {
+    x: number;
+    z: number;
+    place: string | null;
+    walking: boolean;
+    cutOff: string[];
+    things: { r: number }[];
+  };
   __store: {
     getState(): {
       profile: {
@@ -17,13 +24,14 @@ type Hub = {
   };
 };
 const hero = (page: Page) => page.evaluate(() => (globalThis as unknown as Hub).__hub());
-/** Every decoration out, every island open. */
+/** Every decoration and every favour's thing out, every friend there, every island open. */
 const rich = (page: Page) =>
   page.evaluate(() => {
     const st = (globalThis as unknown as Hub).__store.getState();
     const p = structuredClone(st.profile);
     p.settings.allIslands = true;
     p.economy.coins = 999_999;
+    p.favors = Object.fromEntries([1, 2, 3, 4].map((i) => [i, { done: 5, from: 0 }]));
     p.island2Seen = p.island3Seen = p.island4Seen = true;
     st.setProfile(p);
   });
@@ -46,6 +54,10 @@ test('[G7] every game, the tree and the boat can be walked to on all four island
       await page.evaluate((i) => (globalThis as unknown as Hub).__store.getState().sail(i), island);
     await page.evaluate((s) => (globalThis as unknown as Hub).__store.getState().select(s), first);
     await expect.poll(async () => (await hero(page))?.place, { timeout: 60_000 }).toBe(first);
+    // the village comes after the first paint
+    await expect
+      .poll(async () => (await hero(page)).things.filter((t) => t.r === 0.4).length)
+      .toBeGreaterThanOrEqual(5);
     expect((await hero(page)).cutOff, `island ${island}`).toEqual([]);
   }
   expect(errors.filter((e) => !/Device Lost|Instance|popErrorScope|\[render\]|experimental/.test(e))).toEqual(

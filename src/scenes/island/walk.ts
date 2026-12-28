@@ -158,7 +158,9 @@ export function besideSpot(w: Ground, o: Spot & { r: number }, gap = 0.2): Spot 
   const d = o.r + w.body + gap;
   let near: Spot | null = null;
   let tight: Spot | null = null;
-  for (const deg of [48, 62, 34, 78, 20, -48, -34, -62, 95, -78, 0, 115, -95, 140, -115, 180]) {
+  // beside a small thing (another friend) it stands at its side, so neither hides the other
+  const sides = o.r < 0.45 ? [90, -90, 70, -70, 110, -110] : [];
+  for (const deg of [...sides, 48, 62, 34, 78, 20, -48, -34, -62, 95, -78, 0, 115, -95, 140, -115, 180]) {
     const a = out + (deg * Math.PI) / 180;
     const p = { x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d };
     near ??= p;
@@ -168,5 +170,8 @@ export function besideSpot(w: Ground, o: Spot & { r: number }, gap = 0.2): Spot 
     if (Math.hypot(open.x - p.x, open.z - p.z) < 0.45) return p;
     tight ??= p;
   }
-  return tight ?? near ?? { x: o.x, z: o.z };
+  if (tight) return tight;
+  // all round it is taken (the boat, off the beach): the open ground nearest to it
+  const open = openSpot(w, o.x, o.z);
+  return Math.hypot(open.x - o.x, open.z - o.z) < d + 0.5 ? open : (near ?? open);
 }

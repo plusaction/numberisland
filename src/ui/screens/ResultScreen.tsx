@@ -8,6 +8,7 @@ import type { GameStore } from '../../application/stores/game';
 import type { BadgeKind } from '../../domain/badges';
 import { bestStreak } from '../../domain/combo';
 import { DEX, eggOf } from '../../domain/dex/dex';
+import { favorJustReady, favorNow } from '../../domain/favors';
 import { KEYRINGS } from '../../domain/keyrings';
 import { islandOf } from '../../domain/stage/types';
 import { fmt, ko } from '../../i18n/ko';
@@ -20,6 +21,7 @@ import { Ceremony } from '../ceremony/Ceremony';
 import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
+import { DexPortrait } from '../dex/DexPortrait';
 import { EggHatch } from '../dex/EggHatch';
 import { EggIcon } from '../dex/EggIcon';
 import { goalText } from '../goalText';
@@ -148,6 +150,11 @@ function ResultCard({
   /** The next guest of this stage, still in its egg. */
   const egg = eggOf(outcome.profile, result.stage);
   const gift = outcome.newGift;
+  /** The friend whose favour this round finished (v4.0). */
+  const favor = favorJustReady(outcome.profile, result.stage)
+    ? favorNow(outcome.profile, islandOf(result.stage))?.favor
+    : undefined;
+  const asker = favor && DEX.find((e) => e.stage === favor.stage && e.k === favor.guest);
   const rings = KEYRINGS.filter((r) => outcome.newKeyrings.includes(r.id));
   const at = (i: number) => (reduce ? null : 1.6 + i * 0.25);
   const opened =
@@ -218,6 +225,15 @@ function ResultCard({
               at={at(1)}
               icon={<Icon e="🎆" />}
               label={ko.festival.opens}
+            />
+          )}
+          {asker && (
+            <Prize
+              id="favor-done"
+              tone="pink"
+              at={at(1)}
+              icon={<DexPortrait entry={asker} open size={64} />}
+              label={ko.favors.done}
             />
           )}
           {outcome.newToy && (

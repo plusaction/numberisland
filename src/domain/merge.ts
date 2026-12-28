@@ -73,6 +73,13 @@ const played: Rule = (b, m, t) => {
   return { date: mp.date, ms: add(bp.date === mp.date ? bp.ms : 0, mp.ms, tp.ms) };
 };
 
+/** The friends' favours: the tab that got further; at the same one, the earlier start (rounds count on both). */
+const further: Rule = (_b, m, t) => {
+  const [mf, tf] = [m, t] as { done: number; from: number }[];
+  if (!mf || !tf || mf.done === tf.done) return (mf?.from ?? 0) <= (tf?.from ?? 0) ? m : t;
+  return mf.done > tf.done ? m : t;
+};
+
 const RULES: Partial<Record<keyof Profile, Rule>> = {
   settings: each({ volumes: each(mineWins) }),
   placementDone: either,
@@ -97,6 +104,7 @@ const RULES: Partial<Record<keyof Profile, Rule>> = {
   grown: each(add),
   rightDays: days,
   festivals: each(each({ held: best })),
+  favors: each(further),
   kept: each({ dex: each(best), keyrings: best, decor: best, eggs: each(mineWins) }),
 };
 

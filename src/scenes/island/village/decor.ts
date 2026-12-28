@@ -1,64 +1,16 @@
 /**
- * Island decorations (D40): ten little toys that appear on the island, in a fixed order, as the child's
- * coins grow. Procedural and cheap (a handful of meshes each); a few of them move.
+ * Island decorations (D40): ten little toys an island that appear in a fixed order as the child's coins grow. Procedural and cheap (a handful of meshes each); a few of them move.
  */
 import { ConeGeometry, CylinderGeometry, Group, Mesh, type Object3D, TorusGeometry } from 'three/webgpu';
-import type { DecorId } from '../../domain/meta';
-import { mergeStatic } from '../../engine/geo/merge';
-import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
-import { PALETTE } from '../../engine/palette';
-import { toyMaterial, woodMaterial } from '../../engine/tsl/materials';
-import { landOf } from './lands';
-import type { Decor } from './lands/land';
-
-/** Where each one stands: [angle°, radius]. Between the portals, clear of the paths. */
-export const DECOR_SPOT: Record<DecorId, readonly [number, number]> = {
-  flags: [25, 3.0],
-  lanterns: [165, 3.1],
-  balloons: [255, 2.9],
-  bench: [300, 2.6],
-  windmill: [72, 5.9],
-  swing: [118, 3.0],
-  fountain: [335, 2.7],
-  kite: [215, 5.6],
-  lighthouse: [15, 6.1],
-  rainbow: [0, 0],
-  // the rainbow island: portals stand every 45° (0°, 45° …) at r 4.7, the boat at 247.5° — these sit between
-  lollipops: [22.5, 3.0],
-  seesaw: [112.5, 2.8],
-  bubbler: [292.5, 2.9],
-  flowerArch: [67.5, 3.0],
-  drum: [157.5, 2.9],
-  slide: [202.5, 3.0],
-  starLamp: [337.5, 2.8],
-  carousel: [67.5, 6.0],
-  skyBalloon: [160, 5.2],
-  ferris: [22.5, 6.1],
-};
-
-/** How much room each one takes on the ground (for the friend's stroll); 0 = out of reach / in the sky. */
-export const DECOR_SIZE: Record<DecorId, number> = {
-  flags: 0.95,
-  lanterns: 0.4,
-  balloons: 0.45,
-  bench: 0.7,
-  windmill: 0.7,
-  swing: 0.85,
-  fountain: 0.75,
-  kite: 0.3,
-  lighthouse: 0.6,
-  rainbow: 0,
-  lollipops: 0.6,
-  seesaw: 0.8,
-  bubbler: 0.5,
-  flowerArch: 0.8,
-  drum: 0.5,
-  slide: 0.8,
-  starLamp: 0.35,
-  carousel: 0.95,
-  skyBalloon: 0,
-  ferris: 0.9,
-};
+import type { DecorId } from '../../../domain/meta';
+import { mergeStatic } from '../../../engine/geo/merge';
+import { ball, capsule, disc, roundedBox } from '../../../engine/geo/shapes';
+import { PALETTE } from '../../../engine/palette';
+import { toyMaterial, woodMaterial } from '../../../engine/tsl/materials';
+import { landOf } from '../lands';
+import type { Decor } from '../lands/land';
+import { farThing } from './far-things';
+import { ONE_LOOK } from './parts';
 
 const post = (h: number, color = '#8a5a3c') => {
   const m = new Mesh(capsule(0.06, h), woodMaterial(color));
@@ -235,18 +187,19 @@ function buildDecor(id: DecorId): Decor {
       return { group: g };
     }
     default:
-      // the rainbow island's own ten (V2 R5) come with its land
-      return landOf(2)?.decor?.(id, g) ?? { group: g };
+      // the rainbow island's own ten (V2 R5) come with its land, the later islands' twenty from `far-things`
+      return farThing(id, g) ?? landOf(2)?.decor?.(id, g) ?? { group: g };
   }
 }
 
 /**
  * A decoration with its still parts batched per material (V2 4.4: one island had ~300 separate meshes).
  * The moving parts are found by running the idle motion at two moments and seeing which transforms change;
- * those (and everything under them) stay separate, the rest is merged.
+ * those stay separate, what they carry is merged with them, and the rest is one batch.
  */
-export function decorModel(id: DecorId): Decor {
-  const d = buildDecor(id);
+export const decorModel = (id: DecorId): Decor => bakeDecor(buildDecor(id));
+
+export function bakeDecor(d: Decor): Decor {
   const moving = new Set<Object3D>();
   if (d.update) {
     const before = new Map<Object3D, string>();
@@ -262,13 +215,20 @@ export function decorModel(id: DecorId): Decor {
     });
     d.update(0);
   }
-  const still = (o: Object3D): boolean => {
-    for (let p: Object3D | null = o; p && p !== d.group; p = p.parent) if (moving.has(p)) return false;
-    return true;
+  // what stands still on a moving part goes into one batch with it: a wheel with its spokes is one draw too
+  const carrier = (o: Object3D): Object3D => {
+    for (let p: Object3D | null = o; p && p !== d.group; p = p.parent) if (moving.has(p)) return p;
+    return d.group;
   };
+  const loads = new Map<Object3D, Mesh[]>();
   d.group.traverse((o) => {
-    if (o instanceof Mesh && still(o)) o.userData.static = true;
+    if (!(o instanceof Mesh) || moving.has(o)) return;
+    const c = carrier(o);
+    loads.set(c, [...(loads.get(c) ?? []), o]);
   });
-  mergeStatic(d.group, { colors: true });
+  for (const [c, meshes] of loads) {
+    for (const m of meshes) m.userData.static = true;
+    mergeStatic(c, { colors: true, look: ONE_LOOK });
+  }
   return d;
 }

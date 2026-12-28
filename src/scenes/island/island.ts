@@ -20,8 +20,9 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu';
+import { FAVORS } from '../../domain/favors';
 import type { SeasonId } from '../../domain/festival';
-import { DECOR, DECOR_PER_ISLAND, type DecorId } from '../../domain/meta';
+import { DECOR, DECOR_PER_ISLAND } from '../../domain/meta';
 import { createRng } from '../../domain/rng/rng';
 import { ISLAND_STAGES, type IslandId, STAGE_GROUP, type StageId } from '../../domain/stage/types';
 import { ContactShadows } from '../../engine/fx/contact-shadows';
@@ -38,7 +39,7 @@ import { type Grade, OPEN_SKY_GRADE, type RenderWorld, SKIES, UNDERWATER_GRADE }
 import type { ActionSnapshot } from '../../infra/input/input';
 import { retryImport } from '../../infra/platform/chunk';
 import type { PointerInfo, SceneController } from '../common/controller';
-import { DECOR_SIZE, DECOR_SPOT, decorModel } from './decor';
+
 import { createFriend } from './friend';
 import { createGrowthTree } from './growth-tree';
 import { createHero, type Place, type PlaceId } from './hero';
@@ -49,7 +50,9 @@ import type { Obstacle } from './paths';
 import { portalModel } from './portal-models';
 import { openSea, sailBoat } from './sea';
 import type { Fireworks, SeasonDress } from './season';
+import { DECOR_SIZE, DECOR_SPOT, FAVOR_SPOT } from './spots';
 import { numberTree } from './tree';
+import type { Village } from './village';
 
 const ZONE_COLOR = {
   block: PALETTE.peach,
@@ -148,18 +151,25 @@ export interface IslandOptions {
 export interface IslandMeta {
   /** Best stars per stage → pennants beside its portal. */
   stars: Partial<Record<StageId, number>>;
-  /** How many decorations are open (in `DECOR` order). */
+  /** How many of this island's ten decorations are open. */
   decor: number;
   /** 0 baby, 1 child, 2 grown. */
   friendStage: 0 | 1 | 2;
   /** The festival outfit the island wears (V3 3.5), or null for its own look. */
   season: SeasonId | null;
+  /** The friends' favours: how many were thanked for, and whether the current one waits for its thanks (v4.0). */
+  favors: number;
+  ready: boolean;
 }
 
 export interface IslandController extends SceneController {
   /** Showcase only: the monster friend reacts to an answer. */
   cheer(ok: boolean): void;
   select(stage: StageId): void;
+  /** Walk to a place (nothing happens when it is not there). */
+  goTo(place: PlaceId): void;
+  /** The view goes to something for a moment. */
+  admire(x: number, z: number): void;
   setGrowth(stages: readonly number[]): void;
   /** Hub: show earned stars, decorations and the friend's size (new decorations pop in with sparkles). */
   setMeta(meta: IslandMeta): void;
@@ -167,6 +177,10 @@ export interface IslandController extends SceneController {
   feed(): void;
   /** Hub: fireworks over the island (a number festival opens, V3 3.5). */
   festival(): void;
+  /** The island's fifth favour is done: the view goes up, everyone dances, fireworks (v4.0). */
+  party(): void;
+  /** Where the friend with a favour is on the screen (NDC, over its head), or null. */
+  asker(): { x: number; y: number; behind: boolean } | null;
   portalScreenPos(stage: StageId): { x: number; y: number };
   /** Where the friend is and what it stands beside (tests). */
   hero(): {
@@ -182,7 +196,8 @@ export interface IslandController extends SceneController {
 export function createIsland(world: RenderWorld, opts: IslandOptions): IslandController {
   const islandId: IslandId = opts.island ?? 1;
   /** The rainbow island's own rainbow (the first island earns its rainbow as a decoration). */
-  let decorBow: Decor | null = null;
+  /** The big rainbow behind the island: the rainbow island's own, or the first island's last decoration. */
+  let bow: Decor | null = null;
   const look = LOOK[islandId];
   const land = landOf(islandId);
   const rng = createRng(islandId === 1 ? 'island' : `island-${islandId}`);
@@ -350,11 +365,6 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     obstacles.push(...scenery.obstacles);
     inTheWay.push(...(scenery.inTheWay ?? []));
   }
-  if (islandId === 2) {
-    // the rainbow island has its rainbow from the start
-    decorBow = decorModel('rainbow');
-    root.add(decorBow.group);
-  }
   const batch = mergeStatic(root, { colors: true });
   root.userData.batch = batch;
   // draw budget (V3 1.4): small props cast no shadow, the sea mirror sees only big shapes
@@ -415,9 +425,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     portals.get(id)?.spring.impulse(4);
   };
   applySelection(selected);
-  // decorations: built when first opened
-  const decor = new Map<DecorId, Decor>();
-  let decorShown = -1;
+  // what the child's play has put on the island: decorations, friends and their favours (its own download)
+  let village: Village | null = null;
   const friend = createFriend();
   // hub: a tap target on the roaming friend
   const friendProxy = new Mesh(
@@ -470,7 +479,13 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   // swaying meadow over the lawn (V3 1.2): clear of the tree, portals, their stepping stones, houses, bushes
   // and (islands 2·3) the ring path round the portals
   const meadowRng = createRng(`meadow-${islandId}`);
-  const bare = obstacles.map((ob) => ({ x: ob.x, z: ob.z, r: ob.r + 0.22 }));
+  /** Kept clear for the things the friends' favours bring. */
+  const favorSpots = FAVORS[islandId].map(({ id }) => {
+    const [deg, r, size] = FAVOR_SPOT[id];
+    const a = (deg * Math.PI) / 180;
+    return { x: Math.cos(a) * r, z: Math.sin(a) * r, r: size };
+  });
+  const bare = [...favorSpots, ...obstacles].map((ob) => ({ x: ob.x, z: ob.z, r: ob.r + 0.22 }));
   for (const id of ISLAND_STAGES[islandId]) {
     const a = (ANGLES[id] * Math.PI) / 180;
     for (let s = 1; s <= 3; s++)
@@ -555,6 +570,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         taken: [
           ...bare,
           ...obstacles,
+          ...favorSpots,
           ...DECOR.slice((islandId - 1) * DECOR_PER_ISLAND, islandId * DECOR_PER_ISLAND).map((id) => {
             const [deg, r] = DECOR_SPOT[id];
             const a = (deg * Math.PI) / 180;
@@ -574,6 +590,19 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     world.applyMaterialTier();
   };
   let fire: Fireworks | null = null;
+  let lastMeta: IslandMeta | null = null;
+  let askedVillage = false;
+  const askerAt = new Vector3();
+  let addBow = () => {};
+  // a press on the friend with a favour: walk there
+  const askerProxy = new Mesh(new CylinderGeometry(0.7, 0.7, 1.9, 10), friendProxy.material);
+  askerProxy.position.y = -50;
+  askerProxy.layers.set(1);
+  askerProxy.userData.asker = true;
+  if (!opts.showcase) {
+    root.add(askerProxy);
+    proxies.push(askerProxy);
+  }
   // ── the child's walker (v4.0)
   const places = new Map<PlaceId, Place>();
   for (const [id, p] of portals) places.set(id, { x: p.pos.x, z: p.pos.z, r: 0.82, reach: 2.3 });
@@ -608,6 +637,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
     friend: boolean;
     boat: boolean;
     tree: boolean;
+    asker: boolean;
   } | null = null;
   /** The crown bounces when the tree is tapped. */
   const treeSpring = new Spring(0, 160, 10);
@@ -632,6 +662,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       applySelection(id);
       if (hero && hero.place !== id && portals.has(id)) hero.goTo(id);
     },
+    goTo: (id) => hero?.goTo(id),
+    admire: (x, z) => hero?.admire(x, z),
     hero: () =>
       hero && {
         x: hero.state.x,
@@ -644,32 +676,57 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       },
     setGrowth: (stages) => growth.set(stages),
     setMeta(meta) {
-      // each island shows its own ten: the first island DECOR[0..9], the rainbow island DECOR[10..19] (V2 R5)
-      const from = (islandId - 1) * DECOR_PER_ISLAND;
-      DECOR.slice(from, Math.min(from + DECOR_PER_ISLAND, Math.max(from, meta.decor))).forEach((id, k) => {
-        const i = from + k;
-        if (decor.has(id)) return;
-        const d = decorModel(id);
-        const [deg, r] = DECOR_SPOT[id];
-        const a = (deg * Math.PI) / 180;
-        if (id !== 'rainbow') {
-          d.group.position.set(Math.cos(a) * r, 0.25, Math.sin(a) * r);
-          d.group.lookAt(0, 0.25, 0);
-          d.group.rotateY(Math.PI);
-        }
-        root.add(d.group);
-        pruneShadowCasters(d.group, SHADOW_MIN_R);
-        if (mirror) mirrorBig(d.group, MIRROR_MIN_R);
-        decor.set(id, d);
-        const dr = DECOR_SIZE[id];
-        if (dr) obstacles.push({ x: d.group.position.x, z: d.group.position.z, r: dr });
-        // only the ones opened after the first paint arrive with a cheer
-        if (decorShown >= 0 && i >= decorShown)
-          world.particles.emit('sparkle', d.group.position.clone().setY(1.5), 40);
-      });
-      decorShown = meta.decor;
+      lastMeta = meta;
+      village?.set(meta);
+      addBow();
+      if (!askedVillage) {
+        askedVillage = true;
+        void retryImport(() => import('./village')).then((mod) => {
+          if (gone) return;
+          village = mod.createVillage({
+            root,
+            islandId,
+            calm: opts.reducedMotion,
+            low: world.governor.tier === 'low',
+            ground: { obstacles, edge: WALK_EDGE, body: 0 },
+            emit: (at, n) => world.particles.emit('sparkle', at.clone(), n),
+            placed(o) {
+              pruneShadowCasters(o, SHADOW_MIN_R);
+              if (mirror) mirrorBig(o, MIRROR_MIN_R);
+              castAge = 9; // low tier: the newcomers get no shadow either, from the next frame on
+            },
+            onBuilt: (at) => hero?.admire(at.x, at.z),
+            onAsker(at) {
+              if (at) places.set('favor', at);
+              else places.delete('favor');
+              askerProxy.position.set(at?.x ?? 0, at ? 0.9 : -50, at?.z ?? 0);
+            },
+          });
+          if (lastMeta) village.set(lastMeta);
+          addBow = () => {
+            if (bow || !(islandId === 2 || (islandId === 1 && (lastMeta?.decor ?? 0) >= DECOR_PER_ISLAND)))
+              return;
+            bow = mod.decorModel('rainbow');
+            root.add(bow.group);
+            pruneShadowCasters(bow.group, SHADOW_MIN_R);
+          };
+          addBow();
+          world.applyMaterialTier();
+        });
+      }
       hero?.size([0.75, 0.92, 1.1][meta.friendStage] ?? 0.75);
       void wear(meta.season);
+    },
+    party() {
+      village?.party();
+      hero?.show(opts.reducedMotion ? 3 : 7);
+      this.festival();
+    },
+    asker() {
+      const at = village?.asker(askerAt);
+      if (!at) return null;
+      at.project(world.camera);
+      return { x: at.x, y: at.y, behind: at.z > 1 };
     },
     festival() {
       friend.cheer(true);
@@ -746,9 +803,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         );
       }
       friend.update(dt, t, opts.reducedMotion);
-      for (const d of decor.values()) if (!opts.reducedMotion) d.update?.(t);
+      village?.update(dt, t, hero?.state ?? null);
       // the rainbow always arches across the back of the view (seen edge-on it would look like a pole)
-      const bow = decor.get('rainbow') ?? decorBow;
       if (bow) {
         const yaw = Math.atan2(camPos.x, camPos.z);
         bow.group.rotation.y = yaw;
@@ -773,6 +829,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
           friend: hit?.object.userData.friend === true,
           boat: hit?.object.userData.boat === true,
           tree: hit?.object.userData.tree === true,
+          asker: hit?.object.userData.asker === true,
         };
         return;
       }
@@ -786,7 +843,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         return;
       }
       // up
-      const { moved, id, friend: friendTap, boat: boatTap, tree: treeTap } = drag;
+      const { moved, id, friend: friendTap, boat: boatTap, tree: treeTap, asker } = drag;
       drag = null;
       if (moved) {
         hero?.release();
@@ -804,6 +861,10 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         if (!opts.reducedMotion) treeSpring.impulse(9);
         world.particles.emit('sparkle', new Vector3(0, 3.1, 0), 24);
         opts.onTree?.();
+        return;
+      }
+      if (asker) {
+        hero?.goTo('favor');
         return;
       }
       // a press on a game: go there; a second press (or one on the game beside the friend) goes in

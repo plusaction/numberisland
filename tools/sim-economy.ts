@@ -16,7 +16,7 @@ import { stageStep } from '../src/domain/edu/steps';
 import { islandOpen } from '../src/domain/islands';
 import { KEYRINGS, keyringsOpen } from '../src/domain/keyrings';
 import { MAP_COUNT } from '../src/domain/maps';
-import { decorOpen, feedFriend, friendStage, snacksLeft } from '../src/domain/meta';
+import { DECOR_PER_ISLAND, decorOn, feedFriend, friendStage, snacksLeft } from '../src/domain/meta';
 import { defaultProfile, type Profile } from '../src/domain/profile';
 import { type ApplyOutcome, applyRoundResult, rankFor } from '../src/domain/progression/progression';
 import { createRng } from '../src/domain/rng/rng';
@@ -39,6 +39,7 @@ export interface DaySnapshot {
   coins: number;
   coinsPerDay: number;
   decor: number;
+  decorFar: number;
   dex: number;
   keyrings: number;
   friend: 0 | 1 | 2;
@@ -51,7 +52,7 @@ export interface DaySnapshot {
 
 /** Totals the collection can reach. */
 export const TOTALS = {
-  decor: BALANCE.decorAt.length,
+  decor: 2 * DECOR_PER_ISLAND,
   dex: DEX.length,
   keyrings: KEYRINGS.length,
   toys: TOY_IDS.length,
@@ -68,11 +69,25 @@ export const TARGETS: Record<
   // SPEC §12.1, for 15 minutes a day (V3.1 4.1: dex and keyrings are measured too). Gems a day are the spec's own
   // 120–180, over several children (`weekGems`: one child's week swings by ± 10). The dex range is wider than the
   // spec's 8–10, because every game of the first island has a friend at once
-  7: { decor: [5, 8], coinsPerDay: [120, 180], dex: [8, 13], keyrings: [3, 5], friend: [1, 2] },
+  7: {
+    decor: [5, 8],
+    decorFar: [0, 1],
+    coinsPerDay: [120, 180],
+    dex: [8, 13],
+    keyrings: [3, 5],
+    friend: [1, 2],
+  },
   // a month: about 60 % of the friends
-  30: { dex: [36, 50], keyrings: [12, 28], decor: [11, 16], rank: [8, 11], collected: [0.5, 0.85] },
+  30: {
+    dex: [36, 50],
+    keyrings: [12, 28],
+    decor: [11, 16],
+    decorFar: [6, 13],
+    rank: [8, 11],
+    collected: [0.5, 0.85],
+  },
   // two months: still something ahead
-  60: { dex: [50, 71], keyrings: [24, 39], decor: [15, 19], collected: [0.7, 0.97] },
+  60: { dex: [50, 71], keyrings: [24, 39], decor: [15, 19], decorFar: [12, 18], collected: [0.7, 0.97] },
 };
 
 const MOD: Record<string, Any> = Object.fromEntries((MODULES as readonly Any[]).map((m) => [m.id, m]));
@@ -159,7 +174,9 @@ export function simulate(
       rounds,
       coins: p.economy.coins,
       coinsPerDay: p.economy.coins - coinsStart,
-      decor: decorOpen(p),
+      // the first two islands' twenty have the design ranges; the later islands' twenty (v4.0) come on top
+      decor: decorOn(p, 1) + decorOn(p, 2),
+      decorFar: decorOn(p, 3) + decorOn(p, 4),
       dex: dexOpen(p).length,
       keyrings: keyringsOpen(p).length,
       friend: friendStage(p.friendFed),

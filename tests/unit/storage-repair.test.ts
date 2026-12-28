@@ -34,6 +34,7 @@ function rich(): Profile {
   ];
   p.gift = { day: '2026-12-22', stage: 'fishing', map: 2 };
   p.festivals[1] = { held: 2, worn: 1 };
+  p.favors[1] = { done: 3, from: 4 };
   p.dailyPlayMs = { date: '2026-12-22', ms: 1000 };
   p.adaptive.mastery.ADD_CARRY = 0.7;
   p.history = [1, 2].map((n) => ({
@@ -158,6 +159,7 @@ describe('[P4] 저장 데이터: 필드마다 망가뜨려 보기 (V3 6.4)', () 
       15: ['festivals'],
       16: ['island4Seen'],
       17: ['kept'],
+      18: ['favors'],
     };
     for (let version = 1; version < PROFILE_VERSION; version++) {
       const old = structuredClone(good);

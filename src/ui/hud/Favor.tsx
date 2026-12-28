@@ -1,0 +1,168 @@
+/**
+ * The friend with a favour (v4.0): a picture bubble over its head on the island — which game, how many rounds —
+ * and, when the child's friend stands beside it, its card. Pictures first, one short line, read aloud.
+ */
+import { useEffect, useRef } from 'react';
+import { DEX } from '../../domain/dex/dex';
+import type { FavorNow } from '../../domain/favors';
+import type { StageId } from '../../domain/stage/types';
+import { fmt, ko } from '../../i18n/ko';
+import { audio } from '../../infra/audio/audio';
+import { speak } from '../../infra/tts/tts';
+import { Button } from '../components/Button';
+import { SpeakButton } from '../components/SpeakButton';
+import { DexPortrait } from '../dex/DexPortrait';
+import { dexName } from '../dex/names';
+import { Icon } from '../icons/Icon';
+import './favor.css';
+
+const GAME: Record<StageId, string> = {
+  bomb: '💣',
+  zombie: '🎯',
+  fishing: '🎣',
+  slime: '🫧',
+  escape: '🔓',
+  pizza: '🍕',
+  cardbattle: '🃏',
+  race: '🏎',
+  frog: '🐸',
+  scale: '⚖',
+  fruit: '🛒',
+  bubble: '🫧',
+  train: '🚂',
+  bee: '🐝',
+  castle: '🏰',
+  rocket: '🚀',
+  elevator: '🏢',
+  coins: '💰',
+  kangaroo: '🦘',
+  parcel: '📦',
+  octopus: '🐙',
+  shells: '🐚',
+  shoal: '🐠',
+  submarine: '🤿',
+};
+
+/** The game's picture once per round, ticked when it is played. */
+function Rounds({ now }: { now: FavorNow }) {
+  return (
+    <span className="favor-rounds">
+      {Array.from({ length: now.rounds }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a fixed row
+        <span key={i} className="favor-round" data-done={i < now.played || undefined}>
+          <Icon e={GAME[now.favor.stage]} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export function Favor({
+  now,
+  near,
+  hidden,
+  where,
+  onCall,
+  onPlay,
+  onTake,
+}: {
+  now: FavorNow;
+  /** The child's friend stands beside it (or is on its way): the card is up instead of the bubble. */
+  near: boolean;
+  /** A sheet is open over the island. */
+  hidden: boolean;
+  /** Where its head is on the screen (−1…1), asked every frame. */
+  where(): { x: number; y: number; behind: boolean } | null;
+  onCall(): void;
+  onPlay(): void;
+  onTake(): void;
+}) {
+  const bubble = useRef<HTMLButtonElement | null>(null);
+  const find = useRef(where);
+  find.current = where;
+  const { favor, ready } = now;
+  const entry = DEX.find((e) => e.stage === favor.stage && e.k === favor.guest);
+  const text = `${ready ? ko.favors.ready : `${ko.favors.wants[favor.id]}. `}${
+    ready ? '' : fmt(ko.favors.play, { name: ko.stages[favor.stage].name, n: now.rounds })
+  }`;
+
+  // the bubble rides over the friend's head; off the screen it waits at the edge, so it can always be found
+  useEffect(() => {
+    if (near || hidden) return;
+    let id = 0;
+    const follow = () => {
+      id = requestAnimationFrame(follow);
+      const el = bubble.current;
+      const at = find.current();
+      if (!el) return;
+      el.style.visibility = at ? 'visible' : 'hidden';
+      if (!at) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const half = el.offsetWidth / 2 + 8;
+      const left = Math.min(w, h * 1.2) * 0.13;
+      const x = ((at.behind ? -at.x : at.x) * 0.5 + 0.5) * w;
+      const y = (0.5 - at.y * 0.5) * h;
+      const cx = Math.min(w - half, Math.max(left + half, x));
+      const cy = Math.min(h - 24, Math.max(el.offsetHeight + 84, y));
+      el.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px) translate(-50%, -100%)`;
+      el.dataset.edge = String(Math.abs(cx - x) > 2 || Math.abs(cy - y) > 2);
+    };
+    follow();
+    return () => cancelAnimationFrame(id);
+  }, [near, hidden]);
+
+  // said once when the child comes over
+  useEffect(() => {
+    if (!near || hidden) return;
+    audio.play(ready ? 'star' : 'ui.tap');
+    speak(text);
+  }, [near, hidden, ready, text]);
+
+  if (hidden) return null;
+  if (!near)
+    return (
+      <button
+        type="button"
+        ref={bubble}
+        className="favor-bubble"
+        data-testid="favor-bubble"
+        data-ready={ready || undefined}
+        aria-label={`${ko.favors.asks}: ${text}`}
+        onClick={onCall}
+      >
+        {ready ? <Icon e="🎁" /> : <Rounds now={now} />}
+      </button>
+    );
+  return (
+    <section
+      className="hub-card card favor-card"
+      aria-live="polite"
+      data-testid="favor-card"
+      data-favor={favor.id}
+      data-ready={ready}
+    >
+      <div className="card-head flex items-center gap-3">
+        {entry && <DexPortrait entry={entry} open size={84} />}
+        <div className="grow">
+          <p className="favor-name">{entry ? dexName(entry) : ''}</p>
+          <h2 className="favor-says">{ready ? ko.favors.ready : ko.favors.wants[favor.id]}</h2>
+        </div>
+        <SpeakButton text={text} />
+      </div>
+      <div className="favor-ask">
+        <Rounds now={now} />
+      </div>
+      <Button
+        tone="primary"
+        big
+        autoFocus
+        className="card-start"
+        data-testid={ready ? 'favor-take' : 'favor-play'}
+        onClick={ready ? onTake : onPlay}
+      >
+        {ready ? ko.favors.take : ko.favors.go}
+      </Button>
+    </section>
+  );
+}

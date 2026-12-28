@@ -6,18 +6,19 @@ import { useWorld } from '../../app/WorldHost';
 import type { GameStore } from '../../application/stores/game';
 import { BALANCE } from '../../domain/balance';
 import { eggOf } from '../../domain/dex/dex';
+import { favorNow, thankFavor } from '../../domain/favors';
 import { festivalDue, holdFestival, seasonWorn } from '../../domain/festival';
 import { growthSkills, growthStage } from '../../domain/growth';
 import { boatRoutes, islandOpen, islandProgress } from '../../domain/islands';
 import {
-  DECOR,
-  DECOR_PER_ISLAND,
   dailyCourse,
   dailyDone,
   dayKey,
+  decorOn,
   decorOpen,
   feedFriend,
   friendStage,
+  newestDecor,
   snacksLeft,
 } from '../../domain/meta';
 import type { MapGift, Profile } from '../../domain/profile';
@@ -75,6 +76,9 @@ const FestivalSheet = lazy(() =>
   retryImport(() => import('../festival/FestivalSheet')).then((m) => ({ default: m.FestivalSheet })),
 );
 
+/** The friend with a favour: its picture bubble over the island and its card (v4.0). */
+const Favor = lazy(() => retryImport(() => import('../hud/Favor')).then((m) => ({ default: m.Favor })));
+
 /** The friend grows up (V3 4.1). */
 const Ceremony = lazy(() =>
   retryImport(() => import('../ceremony/Ceremony')).then((m) => ({ default: m.Ceremony })),
@@ -108,9 +112,11 @@ function islandMeta(p: Profile, island: IslandId): IslandMeta {
   for (const s of STAGE_IDS) stars[s] = p.stageStats[s].stars;
   return {
     stars,
-    decor: decorOpen(p),
+    decor: decorOn(p, island),
     friendStage: friendStage(p.friendFed),
     season: seasonWorn(p, island),
+    favors: p.favors[island].done,
+    ready: favorNow(p, island)?.ready ?? false,
   };
 }
 
@@ -283,7 +289,7 @@ export function HubScreen({
           setPlace(id);
           everWalked = true;
           setWalked(true);
-          if (id && id !== 'tree' && id !== 'boat') store.getState().select(id);
+          if (id && id !== 'tree' && id !== 'boat' && id !== 'favor') store.getState().select(id);
         },
         onEnter: (s) => {
           if (sheetRef.current) return;
@@ -297,7 +303,7 @@ export function HubScreen({
       });
       islandRef.current = island;
       // test hook: where the friend is (e2e walks it with the real keys)
-      (globalThis as { __hub?: unknown }).__hub = island.hero;
+      Object.assign(globalThis, { __hub: island.hero, __island: island });
       setPlace(store.getState().selected);
       const now = store.getState().profile;
       if (now) island.setMeta(islandMeta(now, here));
@@ -335,11 +341,15 @@ export function HubScreen({
   useEffect(() => {
     if (quiet || opened <= seen) return;
     const p = store.getState().profile;
-    const id = DECOR[opened - 1];
-    if (!p || !id) return;
-    // a rainbow-island decoration opened while on the first island: say where it went
-    const there = opened > DECOR_PER_ISLAND && island === 1;
-    say(fmt(there ? ko.decor.freshThere : ko.decor.fresh, { name: ko.decor.names[id] }));
+    const got = p && newestDecor(p);
+    if (!p || !got) return;
+    // opened on another island: say where it went
+    say(
+      fmt(got.island === island ? ko.decor.fresh : ko.decor.freshThere, {
+        name: ko.decor.names[got.id],
+        island: ko.islands.names[got.island - 1] ?? '',
+      }),
+    );
     audio.play('star');
     store.getState().setProfile({ ...p, decorSeen: opened });
   }, [opened, seen, quiet, store, island]);
@@ -407,6 +417,24 @@ export function HubScreen({
     audio.play('levelup');
     for (const delay of reducedMotion ? [0.3] : [0.3, 1.1, 1.9, 2.7, 3.5, 4.3])
       audio.play('firework', { delay });
+  };
+
+  const favor = favorNow(profile, island);
+  /** The rounds are played: the friend says thank you and its thing pops up; the fifth is a feast. */
+  const thank = () => {
+    const p = store.getState().profile;
+    if (!p || !favor) return;
+    const next = thankFavor(p, island);
+    if (next === p) return;
+    store.getState().setProfile(next);
+    audio.play('levelup');
+    if (favorNow(next, island)) say(fmt(ko.favors.made, { thing: ko.favors.things[favor.favor.id] }));
+    else {
+      islandRef.current?.party();
+      say(ko.favors.party[island - 1] ?? '');
+      for (const delay of reducedMotion ? [0.3] : [0.3, 1.1, 1.9, 2.7, 3.5])
+        audio.play('firework', { delay });
+    }
   };
 
   return (
@@ -736,7 +764,24 @@ export function HubScreen({
           onGo={place === 'tree' ? openTree : () => boat()}
         />
       )}
-      {place && place !== 'tree' && place !== 'boat' && (
+      {favor && (
+        <Suspense fallback={null}>
+          <Favor
+            now={favor}
+            near={place === 'favor'}
+            hidden={sheet}
+            where={() => islandRef.current?.asker() ?? null}
+            onCall={() => islandRef.current?.goTo('favor')}
+            onPlay={() => {
+              // the door may be the one chosen already: walk there all the same
+              store.getState().select(favor.favor.stage);
+              islandRef.current?.goTo(favor.favor.stage);
+            }}
+            onTake={thank}
+          />
+        </Suspense>
+      )}
+      {place && place !== 'tree' && place !== 'boat' && place !== 'favor' && (
         <section className="hub-card card" aria-live="polite" data-testid="info-card" data-stage={selected}>
           <div
             className="card-head flex items-start justify-between gap-3"

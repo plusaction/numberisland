@@ -11,7 +11,7 @@ import { type Ground, isFree, openSpot, planPath, pushOut } from './paths';
 import { besideSpot, keyWay, standAt, stepWalk, type WalkState, walkTo } from './walk';
 
 /** What the friend can stand beside. */
-export type PlaceId = StageId | 'tree' | 'boat';
+export type PlaceId = StageId | 'tree' | 'boat' | 'favor';
 
 export interface Place {
   x: number;
@@ -51,6 +51,10 @@ export interface Hero {
   /** The hand let go: keep the view where it is. */
   release(): void;
   update(dt: number, t: number, input: ActionSnapshot | null): void;
+  /** Something new stands there: the view goes to it for a moment (no card), walking ends it. */
+  admire(x: number, z: number): void;
+  /** Shows the whole island from above for so many seconds; walking ends it. */
+  show(seconds: number): void;
   /** Places the friend could not walk to from here (tests: always none). */
   cutOff(): PlaceId[];
   /** Where the camera wants to stand and look. */
@@ -77,10 +81,19 @@ export function createHero(o: HeroOptions): Hero {
   let y = o.lawn.y;
   /** 1 while a card is up beside the view, eased. */
   let card = place ? 1 : 0;
+  const ADMIRE = 3.4;
+  let admiring = 0;
+  const wonder = new Vector3();
+  let showing = 0;
+  /** 0 = behind the friend, 1 = the whole island. */
+  let up = 0;
+  /** 1 = close to the new thing. */
+  let close = 0;
   const focus = new Vector3(at.x, 0, at.z);
   const aim = new Vector3();
   const gaze = new Vector3();
   const foot = new Vector3();
+  const wideAt = new Vector3();
 
   const tell = (id: PlaceId | null) => {
     if (id === place) return;
@@ -140,18 +153,25 @@ export function createHero(o: HeroOptions): Hero {
       if (way) goal = null;
       const gone = stepWalk(s, ground, way, dt);
       if (goal && !s.path.length) goal = null;
-      tell(goal ?? beside());
+      showing = gone > 0.01 ? 0 : Math.max(0, showing - dt);
+      up += ((showing ? 1 : 0) - up) * (1 - Math.exp(-dt * 1.6));
+      if (showing && !o.calm) kept = wrap(kept + dt * 0.22);
+      admiring = gone > 0.01 && way ? 0 : Math.max(0, admiring - dt);
+      tell(admiring || showing ? null : (goal ?? beside()));
 
       // the view: round the island after the friend, slowly near the middle where a small step is a big angle
       const r = Math.hypot(s.x, s.z);
       const near = Math.min(1, Math.max(0, (r - 0.9) / 2.4));
-      const turn = wrap(Math.atan2(s.z, s.x) - view) * (1 - Math.exp(-dt * 2.6 * near));
+      const to = admiring ? Math.atan2(wonder.z, wonder.x) : Math.atan2(s.z, s.x);
+      const turn = wrap(to - view) * (1 - Math.exp(-dt * 2.6 * (admiring ? 1 : near)));
       view = wrap(view + Math.max(-1.7 * dt, Math.min(1.7 * dt, turn)));
       if (gone > 0 && hand === 0) kept *= Math.exp(-dt * 0.9);
       card += ((place ? 1 : 0) - card) * (1 - Math.exp(-dt * 3.5));
       const p = place && !s.path.length ? o.places.get(place) : null;
       aim.set(p ? s.x * 0.45 + p.x * 0.55 : s.x, 0, p ? s.z * 0.45 + p.z * 0.55 : s.z);
-      focus.lerp(aim, 1 - Math.exp(-dt * (p ? 3 : 7)));
+      if (admiring) aim.copy(wonder);
+      focus.lerp(aim, 1 - Math.exp(-dt * (p || admiring ? 3 : 7)));
+      close += ((admiring ? 1 : 0) - close) * (1 - Math.exp(-dt * 2.4));
 
       // the body: a bouncy waddle
       const g = o.friend.group;
@@ -178,6 +198,16 @@ export function createHero(o: HeroOptions): Hero {
         gaze.set(s.x + Math.cos(hero.view) * 6, 3, s.z + Math.sin(hero.view) * 6);
       o.friend.lookAt(gaze);
     },
+    admire(x, z) {
+      admiring = ADMIRE;
+      wonder.set(x, 0, z);
+      s.path = [];
+      goal = null;
+      s.face = { x, z };
+    },
+    show(seconds) {
+      showing = seconds;
+    },
     cutOff() {
       return [...o.places].flatMap(([id, p]) => {
         const to = besideSpot(ground, p);
@@ -196,13 +226,18 @@ export function createHero(o: HeroOptions): Hero {
       const narrow = aspect < 1;
       const r = Math.hypot(focus.x, focus.z);
       // further in, a little higher: over what stands on the shore
-      const far = narrow ? 8.6 : 7.4;
-      const high = (narrow ? 5.6 : 4.5) + Math.max(0, 5 - r) * 0.42;
+      const far = (narrow ? 8.6 : 7.4) - close * 2.4;
+      const high = (narrow ? 5.6 : 4.5) + Math.max(0, 5 - r) * 0.42 - close * 1.1;
       // beside a card (bottom right; on a phone the lower half) the picture moves over to the free part
       const over = narrow ? 0 : card * 1.25;
       const down = narrow ? card * 1.9 : card * 0.25;
       look.set(focus.x + sin * over, 0.85 - down, focus.z - cos * over);
       pos.set(focus.x + cos * far + sin * over, high, focus.z + sin * far - cos * over);
+      if (up > 0.001) {
+        const wide = narrow ? 19 : 13.5;
+        pos.lerp(wideAt.set(cos * wide, 8.2, sin * wide), up);
+        look.lerp(wideAt.set(0, 0.6, 0), up);
+      }
     },
   };
   o.friend.group.scale.setScalar(scale);

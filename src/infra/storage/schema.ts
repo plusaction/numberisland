@@ -2,6 +2,7 @@
 import * as v from 'valibot';
 import { BALANCE } from '../../domain/balance';
 import { LEVEL_IDS, SKILLS } from '../../domain/edu/types';
+import { FAVORS_PER_ISLAND, freshFavors } from '../../domain/favors';
 import { noFestivals } from '../../domain/festival';
 import { seedGrowth } from '../../domain/growth';
 import { KEYRINGS } from '../../domain/keyrings';
@@ -78,6 +79,11 @@ const stageStat = v.object({
 
 const kept3 = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3));
 
+const favor = v.object({
+  done: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(FAVORS_PER_ISLAND)),
+  from: nonNeg,
+});
+
 export const ProfileSchema = v.object({
   id: v.pipe(v.string(), v.minLength(1)),
   nickname: v.pipe(v.string(), v.maxLength(12)),
@@ -115,6 +121,7 @@ export const ProfileSchema = v.object({
     }),
   ),
   festivals: v.object({ 1: festival, 2: festival, 3: festival, 4: festival }),
+  favors: v.object({ 1: favor, 2: favor, 3: favor, 4: favor }),
   kept: v.object({
     dex: v.record(stageId, kept3),
     keyrings: nonNeg,
@@ -196,6 +203,8 @@ const MIGRATIONS: ((p: Raw, tzOffsetMin: number) => Raw)[] = [
   }),
   // v16 → v17 (V3.1 4.2): new things come more slowly from now on — everything the old marks opened stays open
   (p) => ({ ...p, kept: keptFromOldMarks(p), version: 17 }),
+  // v17 → v18 (v4.0): the village friends' first favours, counted from the rounds already played
+  (p) => ({ ...p, favors: freshFavors(p), version: 18 }),
 ];
 
 /** Counts what a save had open under the marks before V3.1 (dex guests, keyrings, island decorations). */

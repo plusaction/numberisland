@@ -19,7 +19,8 @@ import { isShared } from './shapes';
 
 /**
  * `colors`: toy parts of different colours but the same look share one vertex-coloured mesh (V2 4.4) —
- * one draw call per look instead of one per colour.
+ * one draw call per look instead of one per colour. `look`: everything opaque takes this one look, wood too, so a
+ * small thing is a single draw (v4.0).
  */
 /**
  * Module-level no-op: an arrow made inside `mergeStatic` would share its closure context and keep `victims`
@@ -29,7 +30,7 @@ const noRaycast = () => {};
 
 export function mergeStatic(
   root: Object3D,
-  opts: { colors?: boolean } = {},
+  opts: { colors?: boolean; look?: string } = {},
 ): { before: number; after: number } {
   root.updateMatrixWorld(true);
   const inv = new Matrix4().copy(root.matrixWorld).invert();
@@ -45,8 +46,10 @@ export function mergeStatic(
       if (name !== 'position' && name !== 'normal' && !(painted && name === 'color')) g.deleteAttribute(name);
     g.applyMatrix4(new Matrix4().multiplyMatrices(inv, o.matrixWorld));
     let mat: Material = o.material;
-    const look = mat.userData.toyLook as string | undefined;
-    if (opts.colors && look !== undefined && !mat.transparent) {
+    const toy = mat.userData.toyLook as string | undefined;
+    const plain = toy !== undefined || mat.userData.lowColor !== undefined;
+    const look = opts.look && plain ? opts.look : toy;
+    if (opts.colors && !painted && look !== undefined && !mat.transparent) {
       const c = (mat as MeshStandardNodeMaterial).color;
       const n = g.getAttribute('position').count;
       const col = new Float32Array(n * 3);
