@@ -93,7 +93,7 @@ export function Favor({
     let n = 0;
     let card: DOMRect | null = null;
     let asked = false;
-    const dock = document.querySelector('.hub-dock')?.getBoundingClientRect().right ?? 0;
+    let dock = 0;
     const follow = () => {
       id = requestAnimationFrame(follow);
       const el = bubble.current;
@@ -101,6 +101,7 @@ export function Favor({
       if (!el) return;
       // never over the card of the place the child stands at, and out of the way while a card asks something
       if (n++ % 12 === 0) {
+        dock = document.querySelector('.hub-dock')?.getBoundingClientRect().right ?? 0;
         card = document.querySelector('.hub-card')?.getBoundingClientRect() ?? null;
         asked = document.querySelector('.rest-card') !== null;
       }

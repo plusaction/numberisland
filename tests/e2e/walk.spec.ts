@@ -173,3 +173,50 @@ test('[G7] the key of the day calls the friend back also when that game is the o
   await expect.poll(async () => (await hero(page)).place, { timeout: 30_000 }).toBe(game);
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', game as string);
 });
+
+test('[F7] small windows: no key on the left is under the card, the bubble or off the screen', async ({
+  page,
+}, info) => {
+  await startFresh(page, url(info, '/?tier=low'));
+  await throughPlacement(page);
+  // with a snack to give there are four keys
+  await page.evaluate(() => {
+    const st = (
+      globalThis as unknown as {
+        __store: {
+          getState(): { profile: { economy: object }; setProfile(p: unknown): void };
+        };
+      }
+    ).__store.getState();
+    st.setProfile({ ...st.profile, economy: { ...st.profile.economy, snacks: 6 } });
+  });
+  await expect(page.locator('.dock-key')).toHaveCount(4);
+  for (const [width, height] of [
+    [640, 360],
+    [568, 320],
+    [844, 390],
+    [390, 844],
+    [360, 640],
+    [320, 568],
+    [1280, 720],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() =>
+            [...document.querySelectorAll('.dock-key')]
+              .filter((key) => {
+                const r = key.getBoundingClientRect();
+                return [0.2, 0.5, 0.8].some((x) => {
+                  const on = document.elementFromPoint(r.x + r.width * x, r.y + r.height / 2);
+                  return !on || !key.contains(on);
+                });
+              })
+              .map((key) => (key as HTMLElement).dataset.testid),
+          ),
+        { message: `${width}×${height}` },
+      )
+      .toEqual([]);
+  }
+});
