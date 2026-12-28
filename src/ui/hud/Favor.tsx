@@ -113,9 +113,11 @@ export function Favor({
       el.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px) translate(-50%, -100%)`;
       // at the edge the tail turns to where the friend is
       const way = Math.atan2(y - (cy - el.offsetHeight / 2), x - cx);
-      el.style.setProperty('--way-x', `${50 + Math.cos(way) * 50}%`);
-      el.style.setProperty('--way-y', `${50 + Math.sin(way) * 50}%`);
-      el.style.setProperty('--way', `${way - Math.PI / 4}rad`);
+      const [kx, ky] = [Math.cos(way), Math.sin(way)];
+      const flat = Math.abs(kx) > Math.abs(ky); // on a side of the bubble, clear of its round corners
+      el.style.setProperty('--way-x', `${flat ? 50 + Math.sign(kx) * 50 : 50 + kx * 30}%`);
+      el.style.setProperty('--way-y', `${flat ? 50 + ky * 30 : 50 + Math.sign(ky) * 50}%`);
+      el.style.setProperty('--way', `${(flat ? (kx > 0 ? 0 : 180) : ky > 0 ? 90 : 270) - 45}deg`);
       el.dataset.edge = String(Math.abs(cx - x) > 2 || Math.abs(cy - y) > 2);
     };
     follow();
