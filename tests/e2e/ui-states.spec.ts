@@ -127,7 +127,18 @@ const showResult = (page: Page, ceremony: boolean) =>
         puzzles: 8,
         highlights: [],
         coins: 0,
-        answers: Array.from({ length: 8 }, () => ({ correct: true })),
+        // as a real round leaves them: the result page shows one of these sums done another way
+        answers: Array.from({ length: 8 }, (_, i) => ({
+          questionId: `A2:ADD_CARRY|EXPR|${i + 2},9|+|||||`,
+          level: 'A2',
+          skill: 'ADD_CARRY',
+          correct: true,
+          hintsUsed: 0,
+          given: i + 11,
+          answer: i + 11,
+          operands: [i + 2, 9],
+          ticks: 120,
+        })),
       },
       lastOutcome: {
         profile: st.getState().profile,
@@ -229,6 +240,7 @@ for (const [size, viewport] of Object.entries(SIZES))
     await page.getByTestId('ceremony').waitFor();
     await look(page, size, 'ceremony', found);
     await page.getByTestId('ceremony').waitFor({ state: 'detached', timeout: 20_000 });
+    await page.getByTestId('again').waitFor();
     await look(page, size, 'result', found);
     expect(found).toEqual([]);
   });
