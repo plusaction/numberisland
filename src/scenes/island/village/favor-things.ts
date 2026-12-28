@@ -501,7 +501,7 @@ export function favorThing(id: FavorId): Decor {
       };
     }
     case 'pearl': {
-      const shell = satin('#ffc4d6');
+      const shell = satin('#d9ccff');
       for (const [up, tilt] of [
         [0, 0.12],
         [1, -0.95],
@@ -512,7 +512,7 @@ export function favorThing(id: FavorId): Decor {
           put(
             half,
             capsule(0.09, 0.5),
-            i % 2 ? satin('#ff9fbf') : shell,
+            i % 2 ? satin('#a98bf0') : shell,
             [Math.sin(a) * 0.33, up ? 0.04 : -0.02, Math.cos(a) * 0.33],
             [HALF, 0, -a],
           );

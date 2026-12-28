@@ -32,7 +32,10 @@
   background: inherit;
 }
 .favor-bubble[data-edge="true"]::after {
-  display: none;
+  left: var(--way-x);
+  top: var(--way-y);
+  translate: -50% -50%;
+  rotate: var(--way);
 }
 .favor-bubble[data-ready] {
   background: #ffe27a;

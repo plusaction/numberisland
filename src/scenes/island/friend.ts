@@ -2,7 +2,16 @@
  * "괴물 친구" — the friendly jelly monster who greets the child on the first screens and reacts to
  * placement answers (jump + sparkles when right, a puzzled wobble when not — never scary, P2).
  */
-import { ConeGeometry, Group, Mesh, TorusGeometry, Vector3 } from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import {
+  ConeGeometry,
+  GreaterDepth,
+  Group,
+  Mesh,
+  MeshBasicNodeMaterial,
+  TorusGeometry,
+  Vector3,
+} from 'three/webgpu';
 
 const FORWARD = new Vector3(0, 0, 1);
 
@@ -15,6 +24,8 @@ import { jellyMaterial, toyMaterial } from '../../engine/tsl/materials';
 
 export interface Friend {
   group: Group;
+  /** Its plain shape, seen only where something stands in front of it (the island adds and places it). */
+  ghost: Mesh;
   update(dt: number, t: number, reducedMotion: boolean): void;
   cheer(ok: boolean): void;
   /** Where to look (a world point), or null to look straight ahead. The pupils glide there. */
@@ -23,6 +34,26 @@ export interface Friend {
   gait(steps: number, pace: number, bank: number): void;
   /** Wide eyes for a moment (a near bump, a snack). */
   surprise(): void;
+}
+
+/** Its round body and two horns as one plain shape. */
+function mergeGhost() {
+  const body = ball(0.62, 24);
+  body.scale(1, 0.88, 1);
+  const horns = [-0.3, 0.3].map((x) => {
+    const h = new ConeGeometry(0.1, 0.28, 10);
+    h.rotateZ(-x * 0.8);
+    h.translate(x, 0.52, 0.05);
+    return h;
+  });
+  const parts = [body, ...horns].map((p) => (p.index ? p.toNonIndexed() : p));
+  return mergeGeometries(parts, false) ?? body;
+}
+
+function ghostMaterial() {
+  const m = new MeshBasicNodeMaterial({ color: '#c3adff', fog: false, depthWrite: false });
+  m.depthFunc = GreaterDepth;
+  return m;
 }
 
 export function createFriend(): Friend {
@@ -94,6 +125,13 @@ export function createFriend(): Friend {
   for (const o of [mouth, ...cheeks, ...horns]) markStatic(o);
   mergeStatic(body, { colors: true });
   g.add(body);
+  // drawn after the island, before the friend: where something stands in front, its shape shows through (v4.0)
+  const ghost = new Mesh(mergeGhost(), ghostMaterial());
+  ghost.name = 'friend-ghost';
+  ghost.renderOrder = 1;
+  g.traverse((o) => {
+    o.renderOrder = 2;
+  });
   const squash = new Spring(0, 170, 9);
   let jumpT = 1;
   let shakeT = 1;
@@ -110,6 +148,7 @@ export function createFriend(): Friend {
   const local = new Vector3();
   return {
     group: g,
+    ghost,
     update(dt, t, reduced) {
       const s = squash.update(dt);
       const breathe = reduced ? 0 : Math.sin(t * 2.4) * 0.025;

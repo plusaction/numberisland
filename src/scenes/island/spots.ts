@@ -149,5 +149,5 @@ export function askerRoom(
 ): Obstacle {
   const [deg, dist, r] = FAVOR_SPOT[id];
   const thing = { ...spotAt(deg, dist), r: r * THING_SCALE[island] * 0.85 };
-  return { ...besideSpot({ obstacles, edge, body: 0.42 }, thing, 0.08), r: 0.4, solid: 0.25 };
+  return { ...besideSpot({ obstacles, edge, body: 0.5 }, thing, 0.08), r: 0.4, solid: 0.25 };
 }

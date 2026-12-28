@@ -26,6 +26,7 @@ import { markStatic } from '../../../engine/geo/merge';
 import { ball, blob, disc } from '../../../engine/geo/shapes';
 import { rainbowDress } from '../../../engine/rainbow/dress';
 import { toyMaterial, waterMaterial } from '../../../engine/tsl/materials';
+import { WAVES_TOY } from '../../../engine/water/waves';
 import type { Obstacle } from '../paths';
 
 const PATH_R = 4.7;
@@ -87,7 +88,7 @@ export function rainbowIsland(o: {
   const pond = at(POND_DEG, PATH_R);
   const pondRim = new Mesh(disc(0.66, 0.16, 32), toyMaterial('#f6e7ff', { finish: 'satin' }));
   pondRim.position.set(pond.x, 0.2, pond.z);
-  const pondWater = new Mesh(disc(0.56, 0.04, 32), waterMaterial('#3fb8e0', '#9be7ff', 0.6));
+  const pondWater = new Mesh(disc(0.56, 0.04, 32), waterMaterial('#3fb8e0', '#9be7ff', 0.6, WAVES_TOY));
   pondWater.position.set(pond.x, 0.29, pond.z);
   statics.add(pondRim);
   group.add(pondWater);

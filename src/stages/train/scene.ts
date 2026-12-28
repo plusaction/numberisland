@@ -141,6 +141,7 @@ interface SidingCar {
   label: NumberLabel;
   /** Length of its sum when it is loaded in two parts, else 0. */
   parts: number;
+  proxy: Mesh;
   home: Vector3;
 }
 
@@ -298,6 +299,7 @@ export function createTrainYard(
         g: m.g,
         label: m.label,
         parts: c.parts ? carText(c).length : 0,
+        proxy,
         home: new Vector3(),
       });
     });
@@ -305,15 +307,28 @@ export function createTrainYard(
     applyBoost();
   };
 
+  /** Tall screen, cars in two parts: the numbers stand high and low by turns, so each has room for two cars. */
+  let onPhone = false;
+  const placeLabel = (c: SidingCar, by: boolean) => {
+    const high = by && c.id % 2 === 1;
+    c.label.centreOn(0, by ? (high ? 1.95 : 0.5) : 0.95, 0, by && !high ? 1.6 : 1.1);
+    c.proxy.scale.y = high ? 1.7 : 1;
+    c.proxy.position.y = high ? 1.36 : 0.8;
+  };
+
   const applyBoost = () => {
+    const stagger = onPhone && [...sidingCars.values()].some((c) => c.parts > 4);
     for (const c of cars) c.label.scale.setScalar(boost);
     // a car in two parts ("50+13") keeps within its own car, however big the plain numbers grow on a phone
     for (const c of sidingCars.values())
       c.label.scale.setScalar(
         c.parts
-          ? Math.min(boost * 1.1, c.parts > 4 ? 0.94 : 1.3)
-          : Math.min(boost * 1.1, sidingCars.size > 3 ? 1.32 : 9),
+          ? stagger
+            ? 1.35
+            : Math.min(boost * 1.1, c.parts > 4 ? 0.94 : 1.3)
+          : Math.min(boost * 1.1, stagger ? 1.2 : sidingCars.size > 3 ? 1.32 : 9),
       );
+    for (const c of sidingCars.values()) placeLabel(c, stagger);
   };
 
   return {
@@ -323,12 +338,16 @@ export function createTrainYard(
     layout(tall) {
       spacing = tall ? 1.85 : 2.0;
       boost = tall ? 1.55 : 1.2;
+      onPhone = tall;
       const half = trainSpan(puzzleRef?.cars.length ?? 5) / 2;
       if (puzzleRef) layout(puzzleRef);
       applyBoost();
       return [
         ...boxPoints({ x: -half, y: 0, z: TRACK_Z - 0.7 }, { x: half, y: 2.0, z: TRACK_Z + 0.7 }),
-        ...boxPoints({ x: -3.6, y: 0, z: SIDING_Z - 0.6 }, { x: 3.6, y: 1.6, z: SIDING_Z + 0.7 }),
+        ...boxPoints(
+          { x: tall ? -4.1 : -3.6, y: 0, z: SIDING_Z - 0.6 },
+          { x: tall ? 4.1 : 3.6, y: 1.6, z: SIDING_Z + 0.7 },
+        ),
       ];
     },
     sync(state, dt, time) {
@@ -400,7 +419,15 @@ export function createTrainYard(
       for (const [id, c] of sidingCars) {
         const mine = id === state.hooked;
         if (mine) {
-          // hop from the siding into the gap (in the moving train's frame)
+          // hop from the siding into the gap (in the moving train's frame); there its number fits its own car
+          if (onPhone && c.parts > 4) {
+            const back = phase === 'clunk' && e > HOP + 0.9;
+            if (back) applyBoost();
+            else {
+              c.label.scale.setScalar(0.94);
+              placeLabel(c, false);
+            }
+          }
           const onBed = tmp.copy(gapSlot).add(new Vector3(train.position.x, 0, 0));
           const f = Math.min(1, hookT / hop);
           if (phase === 'clunk' && e > HOP + 0.6) {

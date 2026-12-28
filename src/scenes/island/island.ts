@@ -150,7 +150,7 @@ const LOOK: Record<IslandId, { sand: string; grass: string; crown: string; house
   1: { sand: PALETTE.sand, grass: '#7cc96f', crown: '#5fb86c', houses: true },
   2: { sand: '#ffe0ef', grass: '#9fe3c4', crown: '#ffb3d1', houses: false },
   3: { sand: '#f3f0ff', grass: '#bfe6a8', crown: '#ffd27a', houses: false },
-  4: { sand: '#f6dfae', grass: '#ffe9bd', crown: '#ff9fb8', houses: false },
+  4: { sand: '#eccb8c', grass: '#f3cf8a', crown: '#ff9fb8', houses: false },
 };
 
 export interface IslandOptions {
@@ -240,7 +240,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   // wash out to white; an own copy, so leaving takes off only this hub's grade, never a stage's
   // (D93: under the new tone curve all three hubs looked a stop duller than the games, so each is lifted)
   const grade: Grade = land?.underwater
-    ? { ...UNDERWATER_GRADE }
+    ? { ...UNDERWATER_GRADE, exposure: 1, hemi: 0.92 } // near the ground the pale sand fills the picture
     : islandId === 1
       ? { exposure: 1.18, sun: 1.12, hemi: 1.15, env: 1.05, fog: 1, sky: 0 }
       : { ...OPEN_SKY_GRADE, exposure: 1.22, sun: 1.04, hemi: 1.05, env: 0.9 };
@@ -511,6 +511,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const friendHit = new Vector3();
   friend.group.position.set(3.9, 0.25, 5.0);
   root.add(friend.group);
+  if (!opts.showcase) root.add(friend.ghost);
   pruneShadowCasters(friend.group, SHADOW_MIN_R);
   // low tier (V3 1.4): nothing on the island casts into the sun's shadow map (its pass cost as many draws as
   // the island), soft discs instead. The sun itself keeps `castShadow`: flipping it changes every material's
@@ -873,6 +874,17 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         );
       }
       friend.update(dt, t, opts.reducedMotion);
+      if (hero) {
+        // a little nearer to the camera, so grass blades and its own stand do not count as "in front"
+        const from = friend.group.position;
+        const g = friend.ghost;
+        g.position.copy(from).setY(from.y + 0.6 * friend.group.scale.x);
+        const d = g.position.distanceTo(world.camera.position);
+        const k = Math.max(0.2, (d - 0.75) / d);
+        g.position.lerp(world.camera.position, 1 - k);
+        g.scale.setScalar(friend.group.scale.x * k * 0.96);
+        g.rotation.y = friend.group.rotation.y;
+      }
       if (hero && !opts.reducedMotion) rustle(dt, hero.state.x, hero.state.z);
       meadowFoot.value.set(friend.group.position.x, friend.group.position.z, hero ? 0.85 : 0);
       village?.update(dt, t, hero?.state ?? null);

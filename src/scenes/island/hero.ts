@@ -66,6 +66,33 @@ const BODY = 0.36;
 const HOP = { time: 0.55, high: 1.5 };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/**
+ * From which side a new thing is best seen: round from the outside, the direction with the least standing
+ * between it and the camera (pure).
+ */
+export function openView(obstacles: Ground['obstacles'], x: number, z: number, far = 5): number {
+  const out = Math.atan2(z, x);
+  let best = out;
+  let least = Number.POSITIVE_INFINITY;
+  for (const turn of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2]) {
+    const cos = Math.cos(out + turn);
+    const sin = Math.sin(out + turn);
+    let cost = Math.abs(turn) * 0.25;
+    for (const ob of obstacles) {
+      const along = (ob.x - x) * cos + (ob.z - z) * sin;
+      // the thing itself, what is behind it and what is behind the camera do not count
+      if (along < 0.45 || along > far + 0.6) continue;
+      const aside = Math.abs((ob.z - z) * cos - (ob.x - x) * sin);
+      cost += Math.max(0, 1 - Math.max(0, aside - ob.r) / 0.6) * (along > 3.2 ? 1.4 : 1);
+    }
+    if (cost < least) {
+      least = cost;
+      best = out + turn;
+    }
+  }
+  return best;
+}
+
 export function createHero(o: HeroOptions): Hero {
   const ground: Ground = { ...o.ground, body: BODY };
   const first = o.places.get(o.start);
@@ -89,6 +116,7 @@ export function createHero(o: HeroOptions): Hero {
   const ADMIRE = 3.4;
   let admiring = 0;
   const wonder = new Vector3();
+  let clearSide = 0;
   let showing = 0;
   /** 0 = behind the friend, 1 = the whole island. */
   let up = 0;
@@ -217,7 +245,7 @@ export function createHero(o: HeroOptions): Hero {
       // the view: round the island after the friend, slowly near the middle where a small step is a big angle
       const r = Math.hypot(s.x, s.z);
       const near = Math.min(1, Math.max(0, (r - 0.9) / 2.4));
-      const to = admiring ? Math.atan2(wonder.z, wonder.x) : Math.atan2(s.z, s.x);
+      const to = admiring ? clearSide : Math.atan2(s.z, s.x);
       const turn = wrap(to - view) * (1 - Math.exp(-dt * 2.6 * (admiring ? 1 : near)));
       view = wrap(view + Math.max(-1.7 * dt, Math.min(1.7 * dt, turn)));
       if (gone > 0 && hand === 0) kept *= Math.exp(-dt * 0.9);
@@ -261,6 +289,7 @@ export function createHero(o: HeroOptions): Hero {
     admire(x, z) {
       admiring = ADMIRE;
       wonder.set(x, 0, z);
+      clearSide = openView(ground.obstacles, x, z);
       s.path = [];
       goal = null;
       sent = null;
@@ -289,7 +318,7 @@ export function createHero(o: HeroOptions): Hero {
       const r = Math.hypot(focus.x, focus.z);
       // further in, a little higher: over what stands on the shore
       const far = (narrow ? 8.6 : 7.4) - close * 2.4;
-      const high = (narrow ? 5.6 : 4.5) + Math.max(0, 5 - r) * 0.42 - close * 1.1;
+      const high = (narrow ? 5.6 : 4.5) + Math.max(0, 5 - r) * 0.42 - close * 0.3;
       // beside a card (bottom right; on a phone the lower half) the picture moves over to the free part
       const over = narrow ? 0 : card * 1.25;
       const down = narrow ? card * 1.9 : card * 0.25;

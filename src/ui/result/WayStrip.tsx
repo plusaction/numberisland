@@ -6,6 +6,9 @@ import type { AnotherWay } from '../../domain/edu/another-way';
 import { ko } from '../../i18n/ko';
 import './way.css';
 
+/** Tens are blue and ones green, as everywhere in the game. */
+const placeOf = (j: number) => (j % 10 ? 1 : j % 100 ? 10 : 100);
+
 const minus = (n: number) => (n < 0 ? '−' : '+');
 const W = 300;
 const H = 92;
@@ -54,7 +57,7 @@ export function WayStrip({ way }: { way: AnotherWay }) {
           const s = Math.sign(b - a) * 5;
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: the jumps never change order
-            <g key={i} className={`way-jump way-jump-${i}`}>
+            <g key={i} className="way-jump" data-place={placeOf(j)}>
               <path d={`M ${a} ${LINE - 4} Q ${mid} ${2 * top - LINE} ${b} ${LINE - 6}`} />
               <path d={`M ${b - s - 3} ${LINE - 15} L ${b} ${LINE - 6} L ${b - s * 2.4} ${LINE - 8}`} />
               <text x={top > 20 ? Math.max(a, b) + 16 : mid} y={top > 20 ? 34 : top + 22}>

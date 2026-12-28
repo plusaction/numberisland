@@ -39,13 +39,10 @@
 }
 .way-jump path {
   fill: none;
-  stroke: #e8743b;
+  stroke: #6b7f99;
   stroke-width: 3.5;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.way-jump-1 path {
-  stroke: #2a7fc9;
 }
 .way text {
   font-size: 20px;
@@ -54,10 +51,13 @@
   fill: #1f3a5f;
 }
 .way-jump text {
-  fill: #b34a17;
+  fill: #1a8443;
 }
-.way-jump-1 text {
-  fill: #1c5f9c;
+.way-jump[data-place="10"] text {
+  fill: #2f6fe8;
+}
+.way-jump[data-place="100"] text {
+  fill: #8a46dc;
 }
 .way-stop circle {
   fill: #fff;

@@ -90,6 +90,9 @@ export function Favor({
   useEffect(() => {
     if (near || hidden) return;
     let id = 0;
+    let n = 0;
+    let card: DOMRect | null = null;
+    const dock = document.querySelector('.hub-dock')?.getBoundingClientRect().right ?? 0;
     const follow = () => {
       id = requestAnimationFrame(follow);
       const el = bubble.current;
@@ -100,12 +103,19 @@ export function Favor({
       const w = window.innerWidth;
       const h = window.innerHeight;
       const half = el.offsetWidth / 2 + 8;
-      const left = Math.min(w, h * 1.2) * 0.13;
       const x = ((at.behind ? -at.x : at.x) * 0.5 + 0.5) * w;
       const y = (0.5 - at.y * 0.5) * h;
-      const cx = Math.min(w - half, Math.max(left + half, x));
-      const cy = Math.min(h - 24, Math.max(el.offsetHeight + 84, y));
+      const cx = Math.min(w - half, Math.max(dock + 6 + half, x));
+      // never over the card of the place the child stands at
+      if (n++ % 12 === 0) card = document.querySelector('.hub-card')?.getBoundingClientRect() ?? null;
+      const foot = card && cx + half > card.left ? card.top - 16 : h - 24;
+      const cy = Math.max(el.offsetHeight + 84, Math.min(foot, y));
       el.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px) translate(-50%, -100%)`;
+      // at the edge the tail turns to where the friend is
+      const way = Math.atan2(y - (cy - el.offsetHeight / 2), x - cx);
+      el.style.setProperty('--way-x', `${50 + Math.cos(way) * 50}%`);
+      el.style.setProperty('--way-y', `${50 + Math.sin(way) * 50}%`);
+      el.style.setProperty('--way', `${way - Math.PI / 4}rad`);
       el.dataset.edge = String(Math.abs(cx - x) > 2 || Math.abs(cy - y) > 2);
     };
     follow();

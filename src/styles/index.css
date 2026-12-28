@@ -4284,6 +4284,9 @@
     width: 2.4rem;
     height: 2.4rem;
   }
+  .prize:nth-child(n + 4) .prize-icon > svg:not(:first-child) {
+    display: none;
+  }
   .prize:nth-child(n + 4) .prize-label {
     position: absolute;
     width: 1px;

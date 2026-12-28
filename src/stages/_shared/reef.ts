@@ -199,7 +199,7 @@ export function reefStage(
     const g = new Group();
     const tails: Object3D[] = [];
     for (let k = 0; k < (low ? 2 : 3 - i); k++) {
-      const f = reefFish(0.95 - k * 0.1, look.fish[i], i ? '#5fb8ff' : '#fff6e6');
+      const f = reefFish(0.95 - k * 0.1, look.fish[i], i ? '#5fb8ff' : '#ffe27a');
       f.position.set(k === 1 ? 0.45 : k === 2 ? -0.4 : 0, k * 0.2 - 0.1, -k * 0.6);
       tails.push(f.userData.tail as Object3D);
       // far behind: no shadow of theirs reaches the place

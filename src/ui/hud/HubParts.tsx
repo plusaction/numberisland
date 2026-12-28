@@ -75,7 +75,9 @@ export function AskCard({
 export function PlaceCard({ id, title, go, onGo }: { id: string; title: string; go: string; onGo(): void }) {
   return (
     <section className="hub-card card" aria-live="polite" data-testid="place-card" data-place={id}>
-      <h2 className="stage-name">{title}</h2>
+      <div className="card-head">
+        <h2 className="stage-name">{title}</h2>
+      </div>
       <Button tone="primary" big autoFocus className="card-start" data-testid="place-go" onClick={onGo}>
         {go}
       </Button>
