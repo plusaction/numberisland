@@ -11,7 +11,7 @@ import { createRng } from '../../../domain/rng/rng';
 import { markStatic } from '../../../engine/geo/merge';
 import { ball, roundedBox } from '../../../engine/geo/shapes';
 import { toyMaterial } from '../../../engine/tsl/materials';
-import type { Obstacle } from '../wander';
+import type { Obstacle } from '../paths';
 
 const PATH_R = 4.7;
 /** Wall and roof, a pair for each house in turn (sky pastels; the roof is the stronger one). */

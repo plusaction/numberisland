@@ -4,10 +4,26 @@
  */
 import { extraImport } from '../platform/chunk';
 import type { BgmEvent, BgmId } from './bgm';
-import { type Note, SFX, type SfxId } from './sfx';
+import type { Note, SFX, SfxId } from './sfx';
 
 /** The songs are not in the first download: no music can sound before the first tap anyway (V3 3.4). */
 const loadSongs = () => extraImport(() => import('./bgm'));
+
+/** Nor are the notes of the sounds (v4.0): they come right after the first paint, before a child can tap. */
+let sounds: typeof SFX | null = null;
+let coming: Promise<void> | null = null;
+const loadSounds = () => {
+  coming ??= extraImport(() => import('./sfx')).then(
+    (m) => {
+      sounds = m.SFX;
+    },
+    () => {
+      coming = null; // asked again with the next sound
+    },
+  );
+  return coming;
+};
+if (typeof document !== 'undefined') setTimeout(loadSounds, 200);
 
 export interface Volumes {
   bgm: number;
@@ -112,7 +128,13 @@ export class AudioEngine {
     // ±3% random detune so repeated sounds don't fatigue (SOUND_LIST mixing rule)
     const pitch = (opts.pitch ?? 1) * (0.97 + Math.random() * 0.06);
     const t0 = ctx.currentTime + (opts.delay ?? 0) + 0.005;
-    for (const n of SFX[id]) this.note(n, t0, pitch, this.bus.sfx);
+    const ring = () => {
+      const late = Math.max(t0, ctx.currentTime);
+      for (const n of sounds?.[id] ?? []) this.note(n, late, pitch, this.bus.sfx);
+    };
+    if (sounds) ring();
+    // a sound that comes late is worse than none
+    else void loadSounds().then(() => ctx.currentTime - t0 < 0.3 && ring());
   }
 
   private note(n: Note, t0: number, pitch: number, out: AudioNode) {

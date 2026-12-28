@@ -267,7 +267,8 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     let i = 0;
     for (const tg of tags.values()) {
       tg.home.x = (i++ - (n - 1) / 2) * tagGap - 0.8;
-      tg.g.scale.setScalar(tagGap > 1.6 ? 1.55 : 1);
+      // the board grows with its number (the pose below multiplies this; it used to overwrite it)
+      tg.label.scale.setScalar(tagGap > 1.6 ? 1.3 : boost);
       // a phone looks down steeply: the board leans further back there, or it would look like a thin strip
       tg.board.rotation.x = tagGap > 1.6 ? -0.95 : -0.42;
     }
@@ -460,7 +461,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
         tg.g.position.set(tg.home.x, y + lift, tg.home.z);
         tg.g.rotation.z = rz;
         const glow = glowId === id ? 1 + Math.abs(Math.sin(t * 4)) * 0.12 : 1;
-        tg.g.scale.setScalar((cursorId === id ? 1.08 : 1) * glow);
+        tg.g.scale.setScalar((tagGap > 1.6 ? 1.85 : 1) * (cursorId === id ? 1.08 : 1) * glow);
       }
     },
     pointer(ptr: PointerInfo, state, emit) {

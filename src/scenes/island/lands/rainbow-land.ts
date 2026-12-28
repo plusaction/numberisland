@@ -26,7 +26,8 @@ import { markStatic } from '../../../engine/geo/merge';
 import { ball, blob, disc } from '../../../engine/geo/shapes';
 import { rainbowDress } from '../../../engine/rainbow/dress';
 import { toyMaterial, waterMaterial } from '../../../engine/tsl/materials';
-import type { Obstacle } from '../wander';
+import { WAVES_TOY } from '../../../engine/water/waves';
+import type { Obstacle } from '../paths';
 
 const PATH_R = 4.7;
 /** The waterfall cliff, inside the portal ring (behind the pond as the camera sees it from outside). */
@@ -87,11 +88,11 @@ export function rainbowIsland(o: {
   const pond = at(POND_DEG, PATH_R);
   const pondRim = new Mesh(disc(0.66, 0.16, 32), toyMaterial('#f6e7ff', { finish: 'satin' }));
   pondRim.position.set(pond.x, 0.2, pond.z);
-  const pondWater = new Mesh(disc(0.56, 0.04, 32), waterMaterial('#3fb8e0', '#9be7ff', 0.6));
+  const pondWater = new Mesh(disc(0.56, 0.04, 32), waterMaterial('#3fb8e0', '#9be7ff', 0.6, WAVES_TOY));
   pondWater.position.set(pond.x, 0.29, pond.z);
   statics.add(pondRim);
   group.add(pondWater);
-  obstacles.push({ x: pond.x, z: pond.z, r: 0.7, interesting: true });
+  obstacles.push({ x: pond.x, z: pond.z, r: 0.7 });
 
   // the cliff stands inside the portal ring, behind the pond (V3 1.3 art review): out on the rim it came into
   // the foreground whenever the camera looked at 🚂 or 🐝 from outside, a big blurred lilac cake

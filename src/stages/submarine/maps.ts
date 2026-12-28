@@ -94,9 +94,11 @@ export function dressSubmarine(map: number, root: Group, life: Life) {
         arm.rotation.z = -a;
         star.add(arm);
       }
-      star.position.set(0, 0.62, 0.5);
-      star.rotation.x = -0.75;
-      g.add(star);
+      // stands beside the batch, so pressing it makes it hop
+      const toy = bakeParts(star);
+      toy.position.set(s * 5.1, 0.62, -1.2);
+      toy.rotation.x = -0.75;
+      root.add(toy);
     } else if (map === 1) {
       const shell = new Mesh(ball(0.85, 22), satin('#7fbf8a'));
       shell.scale.set(1.15, 0.7, 1);

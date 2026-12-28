@@ -18,16 +18,16 @@ export function same(a: unknown, b: unknown): boolean {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => same(a[k], b[k]));
 }
 
-/** One rule for one field; only asked when both sides changed it. */
+/** One rule for one field. What was earned never gets less, even when their tab knows less than `base` (P2). */
 type Rule = (base: unknown, mine: unknown, theirs: unknown) => unknown;
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
 const list = <T>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
 
-const add: Rule = (b, m, t) => Math.max(0, num(m) + num(t) - num(b));
+const add: Rule = (b, m, t) => num(m) + Math.max(0, num(t) - num(b));
 const best: Rule = (_b, m, t) => Math.max(num(m), num(t));
 const either: Rule = (_b, m, t) => Boolean(m || t);
 /** Mine first: used where it cannot be put together (a setting, the level the child is at). */
-const mineWins: Rule = (_b, m) => m;
+const mineWins: Rule = (b, m, t) => (same(m, b) ? t : m);
 const later: Rule = (_b, m, t) => (String(m ?? '') > String(t ?? '') ? m : t);
 /** Everything in their list, then what only this tab has found. */
 const union: Rule = (_b, m, t) => {
@@ -48,15 +48,13 @@ const each =
     }
     return out;
   };
-/** Only one side changed it: that side. Both: the rule. */
-const field = (rule: Rule, b: unknown, m: unknown, t: unknown) =>
-  same(m, b) ? t : same(t, b) ? m : rule(b, m, t);
+const field = (rule: Rule, b: unknown, m: unknown, t: unknown) => (same(t, b) ? m : rule(b, m, t));
 
-const history: Rule = (b, m, t) => {
-  const known = new Set(list<AnswerLog>(b).map((x) => JSON.stringify(x)));
-  const fresh = list<AnswerLog>(m).filter((x) => !known.has(JSON.stringify(x)));
-  return [...list<AnswerLog>(t), ...fresh].sort((x, y) => x.at.localeCompare(y.at)).slice(-HISTORY_LIMIT);
-};
+/** Every answer either side knows, once. */
+const history: Rule = (_b, m, t) =>
+  [...new Map([...list<AnswerLog>(t), ...list<AnswerLog>(m)].map((x) => [JSON.stringify(x), x])).values()]
+    .sort((x, y) => x.at.localeCompare(y.at))
+    .slice(-HISTORY_LIMIT);
 const days: Rule = (b, m, t) => {
   const count = (v: unknown) => new Map(list<{ d: string; n: number }>(v).map((x) => [x.d, x.n]));
   const [bd, md, td] = [count(b), count(m), count(t)];
@@ -71,6 +69,13 @@ const played: Rule = (b, m, t) => {
   if (!bp || !mp || !tp) return m;
   if (mp.date !== tp.date) return mp.date > tp.date ? mp : tp;
   return { date: mp.date, ms: add(bp.date === mp.date ? bp.ms : 0, mp.ms, tp.ms) };
+};
+
+/** The friends' favours: the tab that got further; at the same one, the earlier start (rounds count on both). */
+const further: Rule = (_b, m, t) => {
+  const [mf, tf] = [m, t] as { done: number; from: number }[];
+  if (!mf || !tf || mf.done === tf.done) return (mf?.from ?? 0) <= (tf?.from ?? 0) ? m : t;
+  return mf.done > tf.done ? m : t;
 };
 
 const RULES: Partial<Record<keyof Profile, Rule>> = {
@@ -97,11 +102,11 @@ const RULES: Partial<Record<keyof Profile, Rule>> = {
   grown: each(add),
   rightDays: days,
   festivals: each(each({ held: best })),
+  favors: each(further),
   kept: each({ dex: each(best), keyrings: best, decor: best, eggs: each(mineWins) }),
 };
 
 export function mergeProfiles(base: Profile, mine: Profile, theirs: Profile): Profile {
   if (same(mine, theirs) || same(theirs, base)) return mine;
-  if (same(mine, base)) return theirs;
   return each(RULES as Record<string, Rule>)(base, mine, theirs) as Profile;
 }

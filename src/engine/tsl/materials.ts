@@ -20,6 +20,7 @@ import {
   normalView,
   normalViewGeometry,
   normalWorld,
+  positionGeometry,
   positionLocal,
   positionViewDirection,
   positionWorld,
@@ -367,6 +368,8 @@ export function lawnMaterial(hex: ColorRepresentation): MeshStandardNodeMaterial
 
 /** Wind strength for every meadow (1 = breeze, 0 = still: reduced motion sets it to 0). */
 export const meadowWind = uniform(1);
+/** Where someone stands in the meadow (x, z, how far round it the grass lies down); 0 = nobody. */
+export const meadowFoot = uniform(new Vector3(0, 0, 0));
 /** Height of a meadow tuft in its own space (the sway grows from 0 at the root to full at this height). */
 export const MEADOW_BLADE_H = 0.34;
 
@@ -378,7 +381,8 @@ export const MEADOW_BLADE_H = 0.34;
 export function meadowMaterial(): MeshStandardNodeMaterial {
   return shared('meadow', () => {
     const m = new MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0, side: DoubleSide });
-    m.userData.lowColor = 0x8fd17f;
+    // nearly white: every tuft and flower brings its own colour (green here once greyed the pink flowers)
+    m.userData.lowColor = 0xd9e6d2;
     const h = positionLocal.y.div(MEADOW_BLADE_H).clamp(0, 1);
     const bend = h.mul(h);
     const ph = instanceIndex.toFloat().mul(2.399);
@@ -387,7 +391,18 @@ export function meadowMaterial(): MeshStandardNodeMaterial {
       .add(sin(time.mul(0.57).add(ph.mul(0.37))).mul(0.35))
       .mul(bend)
       .mul(meadowWind);
-    m.positionNode = positionLocal.add(vec3(sway.mul(0.07), float(0), sway.mul(0.04)));
+    // the grass parts round the friend's feet and lies down where it stands (the instance is placed already here,
+    // the blade's own height is in `positionGeometry`)
+    const tip = positionGeometry.y.div(MEADOW_BLADE_H).clamp(0, 1);
+    const from = positionLocal.xz.sub(meadowFoot.xy);
+    const far = from.length().max(0.001);
+    const push = float(1)
+      .sub(far.div(meadowFoot.z.max(0.001)).clamp(0, 1))
+      .mul(tip);
+    const away = from.div(far).mul(push).mul(0.34);
+    m.positionNode = positionLocal.add(
+      vec3(sway.mul(0.07).add(away.x), push.mul(-0.2), sway.mul(0.04).add(away.y)),
+    );
     m.colorNode = materialColor.mul(mix(float(0.58), float(1.02), h));
     // the blades' normals point mostly up on both faces; double-sided lighting would flip them down on the back
     // face, which turned half the meadow near-black (V3 1.3 art review) — keep the geometry normal as is

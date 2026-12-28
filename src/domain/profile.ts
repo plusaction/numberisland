@@ -1,15 +1,16 @@
 /** Saved profile shape (SPEC §15) — pure types + defaults. Validation lives in infra/storage. */
 import type { TermSetting } from './curriculum/curriculum';
 import { dayKey } from './day';
-import { type AdaptiveState, clampLevel, createAdaptiveState, DEFAULT_SETTINGS } from './edu/adaptive';
+import { type AdaptiveState, clampLevel, createAdaptiveState, DEFAULT_SETTINGS } from './edu/range';
 import { DEFAULT_STEP, type NumberStep } from './edu/steps';
 import type { LevelId, SkillId } from './edu/types';
+import { type Favors, freshFavors } from './favors';
 import { type Festivals, noFestivals } from './festival';
 import { type DayCount, noGrowth } from './growth';
 import type { Stars } from './scoring/medals';
 import { type IslandId, STAGE_IDS, type StageId } from './stage/types';
 
-export const PROFILE_VERSION = 17;
+export const PROFILE_VERSION = 18;
 export const MAX_PROFILES = 3;
 export const HISTORY_LIMIT = 500;
 
@@ -127,6 +128,8 @@ export interface Profile {
   gift: MapGift | null;
   /** Number festivals held and the season worn, per island (V3 3.5). */
   festivals: Festivals;
+  /** The village friends' favours, per island (v4.0). */
+  favors: Favors;
   /** What the quicker marks before V3.1 had already opened: it stays open, whatever the marks say now (P2). */
   kept: Kept;
   version: number;
@@ -187,6 +190,7 @@ export function defaultProfile(id: string, nickname: string, now: string): Profi
     rightDays: [],
     gift: null,
     festivals: noFestivals(),
+    favors: freshFavors(),
     kept: noneKept(),
     version: PROFILE_VERSION,
   };

@@ -17,11 +17,14 @@ test('[G7] hub: 8 portals selectable by keyboard, info card + medals, intro and 
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
   const card = page.getByTestId('info-card');
+  // the list for screen readers names every game; picking one sends the friend there (walking: walk.spec.ts)
+  const games = page.getByTestId('hub').getByRole('navigation').getByRole('button');
+  await expect(games).toHaveCount(8);
   const seen = new Set<string>();
   for (let i = 0; i < 8; i++) {
-    seen.add((await card.getAttribute('data-stage')) ?? '');
-    await page.keyboard.press('ArrowRight');
+    await games.nth(i).evaluate((el) => (el as HTMLButtonElement).click());
     await page.waitForTimeout(120);
+    seen.add((await card.getAttribute('data-stage')) ?? '');
   }
   expect(seen.size).toBe(8);
   await expect(card.getByRole('img', { name: /별 0개/ })).toBeVisible();
@@ -101,8 +104,8 @@ test('[G7] (원칙 P9) settings sheet: switches apply at once, are saved, and th
   await page.getByTestId('set-motion').getByRole('button', { name: '켬' }).click();
   expect(await settings()).toMatchObject({ tts: false, shakeIntensity: 0, reducedMotion: true });
   expect((await settings()).volumes.bgm).toBe(0);
-  // arrow keys do not turn the island under the sheet
-  await page.keyboard.press('ArrowRight');
+  // the friend does not walk under the sheet
+  await page.keyboard.press('ArrowRight', { delay: 600 });
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', before ?? '');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings')).toHaveCount(0);
@@ -132,31 +135,32 @@ test('[G7] (원칙 P9) settings sheet: switches apply at once, are saved, and th
   expect(await settings()).toMatchObject({ tts: false, reducedMotion: true });
 });
 
-test('[G7] dragging the island turns it and settles on the portal now in front; a plain tap does not turn', async ({
+test('[G7] dragging the island turns the view and it stays turned; a plain tap on the sea does nothing', async ({
   page,
 }, info) => {
   await startFresh(page, url(info, '/'));
   await throughPlacement(page);
   const card = page.getByTestId('info-card');
   const before = await card.getAttribute('data-stage');
+  const view = () =>
+    page.evaluate(() => (globalThis as unknown as { __hub(): { view: number } }).__hub().view);
   const vp = page.viewportSize() ?? { width: 1280, height: 800 };
   const y = vp.height * 0.3;
-  // a tap on empty sea keeps the selection
+  const start = await view();
   await page.mouse.click(vp.width * 0.04, vp.height * 0.92);
   await expect(card).toHaveAttribute('data-stage', before ?? '');
+  expect(await view()).toBeCloseTo(start, 1);
   // drag a third of the screen to the right
   await page.mouse.move(vp.width * 0.3, y);
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(vp.width * (0.3 + 0.045 * i), y, { steps: 2 });
   await page.mouse.up();
-  await expect(card).not.toHaveAttribute('data-stage', before ?? '', { timeout: 10_000 });
-  // and back again the other way
-  const turned = await card.getAttribute('data-stage');
-  await page.mouse.move(vp.width * 0.66, y);
-  await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(vp.width * (0.66 - 0.045 * i), y, { steps: 2 });
-  await page.mouse.up();
-  await expect(card).not.toHaveAttribute('data-stage', turned ?? '', { timeout: 10_000 });
+  await expect.poll(async () => Math.abs((await view()) - start)).toBeGreaterThan(0.3);
+  // it stays, and the friend is still beside its game
+  const turned = await view();
+  await page.waitForTimeout(800);
+  expect(await view()).toBeCloseTo(turned, 1);
+  await expect(card).toHaveAttribute('data-stage', before ?? '');
 });
 
 test('[R2] long game on the island: badges, snack feeding (never below zero), today’s adventure', async ({
@@ -445,11 +449,13 @@ test('[D64] the boat: locked until each of the 8 games is played once, then it s
   expect(saved.lastIsland).toBe(2);
   expect(saved.island2Seen).toBe(true);
   // [D70][D72-76] eight portals on the rainbow island, every one of them playable now (no "coming soon")
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+  const games = page.getByTestId('hub').getByRole('navigation').getByRole('button');
+  await expect(games).toHaveCount(8);
+  await games.nth(3).evaluate((el) => (el as HTMLButtonElement).click());
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'bubble');
   await expect(page.getByTestId('soon')).toHaveCount(0);
   await expect(page.getByTestId('start')).toBeVisible();
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft');
+  await games.nth(0).evaluate((el) => (el as HTMLButtonElement).click());
   await expect(page.getByTestId('info-card')).toHaveAttribute('data-stage', 'frog');
   // and back home again
   await page.getByTestId('boat').click();
@@ -559,7 +565,7 @@ test('[V2 6.1-6.4] grown-up menu: a 3-second hold opens it, report + notebook wo
   await openGrownUp(page);
   await expect(page.getByTestId('parent-report')).toContainText('푼 문제 3개');
   await expect(page.getByTestId('parent-week').locator('rect')).toHaveCount(14);
-  await expect(page.getByTestId('parent-report')).toContainText('1 차이');
+  await expect(page.getByTestId('parent-report')).toContainText('하나 더 세거나 덜 셈');
   const nb = page.getByTestId('parent-notebook');
   await expect(nb).toHaveAttribute('data-left', '2');
   await page.getByTestId('note-go').click();

@@ -2,6 +2,7 @@ import type { StageModule } from '../_shared/module';
 import { isFinale } from '../_shared/round';
 import {
   answerOf,
+  carText,
   fromOf,
   initTrain,
   solveTrain,
@@ -24,7 +25,8 @@ export function trainGoal(s: TrainState): string {
   const jumpText = (to: number) => `${from} ${to >= from ? '+' : '−'} ${Math.abs(to - from)}`;
   const hooked = s.hooked === null ? undefined : p.choices.find((c) => c.id === s.hooked);
   if (!hooked) return `🚂 ${jumpText(answerOf(p))} = ?`;
-  return `🚂 ${jumpText(hooked.value)} = ${hooked.value}`;
+  // a car loaded in two parts: 8 + 4 = 7 + 5
+  return `🚂 ${jumpText(hooked.value)} = ${hooked.parts ? carText(hooked).replace(/[+−]/, ' $& ') : hooked.value}`;
 }
 
 export const trainModule: StageModule<TrainState, TrainAction> = {

@@ -10,21 +10,24 @@ import {
   frogRules,
   initFrog,
   landing,
+  playable,
   solveFrog,
 } from './rules';
 import { createFrogScene } from './scene';
 
 /**
  * Goal line: "🐸 7 + ? = 12". While the frog hops, the card fills the "?"; after a wrong card it shows the
- * true sentence of where the frog really went (7 + 3 = 10), never a false "= 12".
+ * true sentence of where the frog really went (7 + 3 = 10), never a false "= 12". Half a way is kept in the
+ * sentence: 8 + 2 + ? = 13.
  */
 export function frogGoal(s: FrogState): string {
   const p = s.puzzle;
   if (!p) return '';
   const card = s.jumped === null ? undefined : p.cards.find((c) => c.id === s.jumped);
   const op = p.op === '+' ? '+' : '−';
-  if (card) return `🐸 ${p.start} ${op} ${card.value} = ${landing(p, card.value)}`;
-  return `🐸 ${p.start} ${op} ? = ${p.target}`;
+  const gone = s.used.map((id) => ` ${op} ${p.cards.find((c) => c.id === id)?.value ?? 0}`).join('');
+  if (card) return `🐸 ${p.start}${gone} ${op} ${card.value} = ${landing({ ...p, start: s.at }, card.value)}`;
+  return `🐸 ${p.start}${gone} ${op} ? = ${p.target}`;
 }
 
 export const frogModule: StageModule<FrogState, FrogAction> = {
@@ -33,7 +36,7 @@ export const frogModule: StageModule<FrogState, FrogAction> = {
   bgm: 'fishing',
   createScene: createFrogScene,
   keyboard: {
-    targets: (s) => (s.phase === 'play' ? (s.puzzle?.cards.map((c) => c.id) ?? []) : []),
+    targets: (s) => (s.phase === 'play' ? playable(s).map((c) => c.id) : []),
     confirm: (_s, id) => ({ action: { t: 'jump', id } }),
   },
   // five right jumps in a row: the golden frog says hello (a fixed rule, D65)
@@ -47,16 +50,17 @@ export const frogModule: StageModule<FrogState, FrogAction> = {
     hintMode: 'pair',
     ...(s.puzzle ? { target: s.puzzle.target, pairOp: s.puzzle.op } : {}),
   }),
-  glowTarget: (s) => (s.puzzle ? (solveFrog(s.puzzle)[0] ?? null) : null),
+  glowTarget: (s) => (s.puzzle ? (solveFrog(s.puzzle, s.at)[0] ?? null) : null),
   solution: (s) =>
     s.puzzle
-      ? solveFrog(s.puzzle)
+      ? solveFrog(s.puzzle, s.at)
           .slice(0, 1)
           .map((id) => ({ t: 'jump' as const, id }))
       : [],
   phases: FROG_PHASES,
   initialPhase: FROG_PHASES_INITIAL,
-  hudKey: (s) => `${s.puzzle ? `${s.puzzle.start}${s.puzzle.op}${s.puzzle.target}` : '-'}|${s.jumped ?? ''}`,
+  hudKey: (s) =>
+    `${s.puzzle ? `${s.puzzle.start}${s.puzzle.op}${s.puzzle.target}` : '-'}|${s.jumped ?? ''}|${s.at}`,
   finale: (s) => isFinale(s.core),
   hintAction: { t: 'hint' },
   retryAction: { t: 'retry' },

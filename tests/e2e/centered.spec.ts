@@ -45,7 +45,6 @@ for (const [name, size] of [
     };
     const solo = async () => expect(await page.locator('body').innerText()).not.toMatch(/둘이|번갈아/);
     await expect(page.getByTestId('hub')).toBeVisible();
-    await centred('.hub-arrows > .toy-btn', 2);
     await centred('[data-testid="start"]', 1);
     await solo();
     await page.getByTestId('start').click();

@@ -22,7 +22,8 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     gpuParticles: true,
     maxParticles: 50_000,
     shadows: 'soft',
-    shadowMapSize: 2048,
+    // the child's friend is seen from close by now (v4.0): shadows with a clean edge
+    shadowMapSize: 4096,
     physics: true,
   },
   high: {

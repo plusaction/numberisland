@@ -13,6 +13,7 @@ import { keyringsNewlyOpen } from '../keyrings';
 import { MAP_COUNT, mapsOpenAfter, missionMet } from '../maps';
 import { dailyCourse, dailyDone, dayKey } from '../meta';
 import { type MapGift, type Profile, pushHistory } from '../profile';
+import { rankFor } from '../rank';
 import { coinsForClear, type Stars, trophiesFor } from '../scoring/medals';
 import { islandOf, type RoundResult, type StageId } from '../stage/types';
 import { planGift } from '../tomorrow';
@@ -20,6 +21,7 @@ import { nextToy, type ToyId } from '../toys';
 import type { Achievement } from './achievement';
 import { type Ceremony, ceremonyFor } from './ceremony';
 
+export { rankFor } from '../rank';
 export type { Achievement } from './achievement';
 
 export type NextGoal =
@@ -30,14 +32,6 @@ export type NextGoal =
   | { kind: 'map'; stage: StageId; map: number }
   /** Every star, stage, rank and map is done: nothing left to chase, just play. */
   | { kind: 'allDone' };
-
-export function rankFor(trophies: number): number {
-  let r = 0;
-  BALANCE.ranks.forEach((need, i) => {
-    if (trophies >= need) r = i;
-  });
-  return r;
-}
 
 export interface ApplyOutcome {
   profile: Profile;

@@ -38,11 +38,13 @@ import {
   HOP_TICKS,
   landing,
   OOPS_TICKS,
+  PART_TICKS,
   padValues,
+  playable,
 } from './rules';
 
 /** Card colours (with the number on each card, colour is never the only cue). */
-const CARD_COLORS = ['#ff9fc5', '#ffd23f', '#b9a6f2', '#ffb27a'];
+const CARD_COLORS = ['#ff9fc5', '#ffd23f', '#b9a6f2', '#ffb27a', '#8fdcc4'];
 const LINE_Z = -0.5;
 /** Top of a lily pad on calm water. */
 const PAD_Y = WATER_Y + 0.06;
@@ -63,6 +65,8 @@ interface CardView {
   group: Group;
   label: NumberLabel;
   proxy: Mesh;
+  /** Its place in the row on a wide screen. */
+  x: number;
 }
 
 export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<FrogState, FrogAction> {
@@ -194,7 +198,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       const n = p.cards.length;
       g.position.set((i - (n - 1) / 2) * 1.6, 0.05, CARD_Z);
       cardsG.add(g);
-      cards.set(c.id, { id: c.id, value: c.value, group: g, label, proxy });
+      cards.set(c.id, { id: c.id, value: c.value, group: g, label, proxy, x: g.position.x });
     });
     lastHop = -1;
     landed = false;
@@ -278,7 +282,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       // …and rows close together: the number at the frog's feet landed on the row in front (V3 7.1)
       const fit = Math.min(1.35, gap / 1.2, L.rows > 1 ? rowGap(L) / 1.36 : 2);
       // the pad the frog sits on shows its number in front of the frog, so the frog never hides it (D67)
-      const sitting = state.phase === 'play' ? padIndex(p.start) : -1;
+      const sitting = state.phase === 'play' ? padIndex(state.at) : -1;
       pond.step(vdt);
       pads.forEach((v, i) => {
         padAt(i, L, pa);
@@ -333,20 +337,20 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       target.scale.multiplyScalar(ctx.reducedMotion ? 1 : 1 + Math.sin(t * 3) * 0.06);
 
       // the frog: on its pad, or hopping along the route of the card it jumped with
-      padAt(padIndex(p.start), L, pa);
+      padAt(padIndex(state.at), L, pa);
       const startX = pa.x;
       const startZ = pa.z;
       let fx = startX;
       let fz = startZ;
       let fy = PAD_Y + 0.02;
-      let under = padIndex(p.start);
+      let under = padIndex(state.at);
       let face = 0;
       const jumped = state.jumped === null ? null : p.cards.find((c) => c.id === state.jumped);
-      if ((state.phase === 'hop' || state.phase === 'oops') && jumped) {
-        const total = state.phase === 'hop' ? HOP_TICKS : OOPS_TICKS;
+      if ((state.phase === 'hop' || state.phase === 'part' || state.phase === 'oops') && jumped) {
+        const total = state.phase === 'hop' ? HOP_TICKS : state.phase === 'part' ? PART_TICKS : OOPS_TICKS;
         const e = (total - state.phaseLeft) / 60;
-        const to = landing(p, jumped.value);
-        const path = route(p.start, to);
+        const to = landing({ ...p, start: state.at }, jumped.value);
+        const path = route(state.at, to);
         const hops = Math.max(1, path.length - 1);
         const per = Math.min(0.34, 1.6 / hops);
         const k = Math.min(hops, e / per);
@@ -387,6 +391,10 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
             audio.play('correct.big');
             world.particles.emit('sparkle', tmp, 30);
             celebrate(world, tmp, state.core.streak, !!state.core.asked?.question.tags.includes('SIX_SEVEN'));
+          } else if (state.phase === 'part') {
+            // half a way: a small sparkle, no fanfare yet
+            audio.play('correct');
+            world.particles.emit('sparkle', tmp, 12);
           } else {
             audio.play('splash');
             audio.play('slide', { delay: 0.1 });
@@ -451,12 +459,17 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
       frog.scale.set(fs * s.x, fs * s.y, fs * s.z);
       frog.rotation.y = face === 0 ? 0 : face * 0.9;
 
+      const shown = new Set(playable(state).map((c) => c.id));
       for (const [id, c] of cards) {
         const used = state.jumped === id;
+        c.group.visible = shown.has(id) || used;
         const lift = cursorId === id ? 0.18 + Math.sin(t * 6) * 0.05 : used ? 0.3 : 0;
         const glow = glowId === id ? 1 + Math.abs(Math.sin(t * 4)) * 0.12 : 1;
         c.group.position.y = 0.05 + lift;
-        c.group.scale.setScalar((cursorId === id ? 1.08 : 1) * glow);
+        // five cards on a phone stand closer and a little smaller
+        const k = tall ? Math.min(1, 3.7 / cards.size) : 1;
+        c.group.position.x = c.x * k;
+        c.group.scale.setScalar((cursorId === id ? 1.08 : 1) * glow * k);
         if (glow > 1 && Math.floor(t * 6) % 4 === 0) {
           c.group.getWorldPosition(tmp);
           world.particles.emit('sparkle', tmp.setY(tmp.y + 0.6), 2);

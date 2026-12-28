@@ -43,6 +43,13 @@ export const WAVES_CALM: WaveParams = {
   list: WAVES_POND.list.map((w) => ({ ...w, amp: w.amp * 0.3 })),
 };
 
+/** The hub's toy ponds, hardly bigger than the friend: ripples that never dip under the stand they lie on. */
+export const WAVES_TOY: WaveParams = {
+  name: 'toy',
+  foamAt: 1,
+  list: WAVES_POND.list.map((w) => ({ ...w, amp: w.amp * 0.12 })),
+};
+
 /** Sea around the hub island: a big rolling swell with choppy little waves riding on it. */
 export const WAVES_SEA: WaveParams = {
   name: 'sea',

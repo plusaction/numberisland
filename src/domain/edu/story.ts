@@ -87,23 +87,40 @@ export function sentencesFor(q: Pick<Question, 'operands' | 'ops'>, rng: Rng): S
     : big >= 20
       ? [10, -10, 1, -1]
       : [1, -1, 2];
-  const near = rng
-    .shuffle(
-      by.flatMap((d): Sentence[] => [
-        { a: a + d, op, b },
-        { a, op, b: b + d },
+  // the misread one carries either sign: two of a kind must not point at the right sign
+  const sign = rng.chance(0.5) ? op : other.op;
+  const cands = rng.shuffle(
+    by.flatMap((d): Sentence[] =>
+      [op, sign].flatMap((o) => [
+        { a: a + d, op: o, b },
+        { a, op: o, b: b + d },
       ]),
-    )
-    .find(
-      (s) =>
-        s.a >= 1 &&
-        s.b >= 1 &&
-        String(s.a).length === String(a).length &&
-        String(s.b).length === String(b).length &&
-        (op === '+' || s.a > s.b) &&
-        sentenceValue(s) !== sentenceValue(other),
-    ) ?? { a: a + 1, op, b };
+    ),
+  );
+  const fits = (s: Sentence) =>
+    s.a >= 1 &&
+    s.b >= 1 &&
+    String(s.a).length === String(a).length &&
+    String(s.b).length === String(b).length &&
+    (s.op === '+' || s.a > s.b) &&
+    sentenceValue(s) !== sentenceValue(right) &&
+    sentenceValue(s) !== sentenceValue(other);
+  const near = cands.find((s) => s.op === sign && fits(s)) ?? cands.find(fits) ?? { a: a + 1, op, b };
   return rng.shuffle([right, other, near]);
+}
+
+/**
+ * The + sentence turned round (v4.0) in the place of the misread number: 8 came and 5 more came is 8 + 5, and
+ * 5 + 8 tells it too. A − story gets one as well (13 + 5 and 5 + 13, both wrong), so that a turned pair never
+ * tells which sign the story has.
+ */
+export function withTurned(q: Pick<Question, 'operands' | 'ops'>, sentences: Sentence[]): Sentence[] {
+  const [a = 0, b = 0] = q.operands;
+  if (a === b) return sentences;
+  const told = (s: Sentence) => s.a === a && s.b === b;
+  const small = Math.min(a, b);
+  const other = (s: Sentence) => s.a === Math.max(a, b) && s.b === small && s.op !== q.ops[0];
+  return sentences.map((s) => (told(s) || other(s) ? s : { a: b, op: '+', b: a }));
 }
 
 export const sentenceValue = (s: Sentence): number => (s.op === '+' ? s.a + s.b : s.a - s.b);

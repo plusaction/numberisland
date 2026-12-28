@@ -28,7 +28,7 @@ import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
 import { dressTrain, TRAIN_LOOKS, TRAIN_MOODS } from './maps';
-import { CLUNK_TICKS, GO_TICKS, type TrainAction, type TrainPuzzle, type TrainState } from './rules';
+import { CLUNK_TICKS, carText, GO_TICKS, type TrainAction, type TrainPuzzle, type TrainState } from './rules';
 
 const CAR_COLORS = ['#ff9fc5', '#ffd23f', '#7fe0c0', '#7fc8ff', '#b9a6f2'];
 const SIDING_COLORS = ['#ffb27a', '#9fd8ff', '#c9a6ff'];
@@ -57,7 +57,7 @@ function wheels(g: Group, half: number) {
 }
 
 /** One car: a chassis on wheels and a coloured box with its number on the side. No value: the empty place for it. */
-function carModel(color: string, value: number | null) {
+function carModel(color: string, value: number | string | null) {
   const g = new Group();
   if (value === null) {
     // only a place on the rails: a flatbed here had a car with wheels standing on wheels (V3.1 2.2)
@@ -78,7 +78,12 @@ function carModel(color: string, value: number | null) {
   body.position.y = 0.95;
   body.castShadow = true;
   g.add(body);
-  const label = new NumberLabel(value, { size: 0.66, placeColors: true });
+  const sum = typeof value === 'string';
+  // "27+15" is wider than the car's side: smaller, and it still stands clear of the next car
+  const label = new NumberLabel(value, {
+    size: !sum ? 0.66 : value.length > 4 ? 0.38 : 0.45,
+    placeColors: true,
+  });
   // well in front of the box: the camera looks down, and a sprite's depth is its centre's (the roof's
   // front edge would cut the top of the badge)
   label.centreOn(0, 0.95, 0, 1.1);
@@ -134,6 +139,9 @@ interface SidingCar {
   value: number;
   g: Group;
   label: NumberLabel;
+  /** Length of its sum when it is loaded in two parts, else 0. */
+  parts: number;
+  proxy: Mesh;
   home: Vector3;
 }
 
@@ -279,21 +287,48 @@ export function createTrainYard(
       cars.push(m);
     });
     p.choices.forEach((c, i) => {
-      const m = carModel(SIDING_COLORS[i % SIDING_COLORS.length] as string, c.value);
+      const m = carModel(SIDING_COLORS[i % SIDING_COLORS.length] as string, c.parts ? carText(c) : c.value);
       const proxy = hitCylinder(1.0, 1.6, c.id);
       proxy.position.y = 0.8;
       m.g.add(proxy);
       proxies.push(proxy);
       siding.add(m.g);
-      sidingCars.set(c.id, { id: c.id, value: c.value, g: m.g, label: m.label, home: new Vector3() });
+      sidingCars.set(c.id, {
+        id: c.id,
+        value: c.value,
+        g: m.g,
+        label: m.label,
+        parts: c.parts ? carText(c).length : 0,
+        proxy,
+        home: new Vector3(),
+      });
     });
     layout(p);
     applyBoost();
   };
 
+  /** Tall screen, cars in two parts: the numbers stand high and low by turns, so each has room for two cars. */
+  let onPhone = false;
+  const placeLabel = (c: SidingCar, by: boolean) => {
+    const high = by && c.id % 2 === 1;
+    c.label.centreOn(0, by ? (high ? 1.95 : 0.5) : 0.95, 0, by && !high ? 1.6 : 1.1);
+    c.proxy.scale.y = high ? 1.7 : 1;
+    c.proxy.position.y = high ? 1.36 : 0.8;
+  };
+
   const applyBoost = () => {
+    const stagger = onPhone && [...sidingCars.values()].some((c) => c.parts > 4);
     for (const c of cars) c.label.scale.setScalar(boost);
-    for (const c of sidingCars.values()) c.label.scale.setScalar(boost * 1.1);
+    // a car in two parts ("50+13") keeps within its own car, however big the plain numbers grow on a phone
+    for (const c of sidingCars.values())
+      c.label.scale.setScalar(
+        c.parts
+          ? stagger
+            ? 1.35
+            : Math.min(boost * 1.1, c.parts > 4 ? 0.94 : 1.3)
+          : Math.min(boost * 1.1, stagger ? 1.2 : sidingCars.size > 3 ? 1.32 : 9),
+      );
+    for (const c of sidingCars.values()) placeLabel(c, stagger);
   };
 
   return {
@@ -303,12 +338,16 @@ export function createTrainYard(
     layout(tall) {
       spacing = tall ? 1.85 : 2.0;
       boost = tall ? 1.55 : 1.2;
+      onPhone = tall;
       const half = trainSpan(puzzleRef?.cars.length ?? 5) / 2;
       if (puzzleRef) layout(puzzleRef);
       applyBoost();
       return [
         ...boxPoints({ x: -half, y: 0, z: TRACK_Z - 0.7 }, { x: half, y: 2.0, z: TRACK_Z + 0.7 }),
-        ...boxPoints({ x: -3.6, y: 0, z: SIDING_Z - 0.6 }, { x: 3.6, y: 1.6, z: SIDING_Z + 0.7 }),
+        ...boxPoints(
+          { x: tall ? -4.1 : -3.6, y: 0, z: SIDING_Z - 0.6 },
+          { x: tall ? 4.1 : 3.6, y: 1.6, z: SIDING_Z + 0.7 },
+        ),
       ];
     },
     sync(state, dt, time) {
@@ -380,7 +419,15 @@ export function createTrainYard(
       for (const [id, c] of sidingCars) {
         const mine = id === state.hooked;
         if (mine) {
-          // hop from the siding into the gap (in the moving train's frame)
+          // hop from the siding into the gap (in the moving train's frame); there its number fits its own car
+          if (onPhone && c.parts > 4) {
+            const back = phase === 'clunk' && e > HOP + 0.9;
+            if (back) applyBoost();
+            else {
+              c.label.scale.setScalar(0.94);
+              placeLabel(c, false);
+            }
+          }
           const onBed = tmp.copy(gapSlot).add(new Vector3(train.position.x, 0, 0));
           const f = Math.min(1, hookT / hop);
           if (phase === 'clunk' && e > HOP + 0.6) {

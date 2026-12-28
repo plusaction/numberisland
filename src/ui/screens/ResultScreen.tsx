@@ -8,6 +8,8 @@ import type { GameStore } from '../../application/stores/game';
 import type { BadgeKind } from '../../domain/badges';
 import { bestStreak } from '../../domain/combo';
 import { DEX, eggOf } from '../../domain/dex/dex';
+import { anotherWay } from '../../domain/edu/another-way';
+import { favorJustReady, favorNow } from '../../domain/favors';
 import { KEYRINGS } from '../../domain/keyrings';
 import { islandOf } from '../../domain/stage/types';
 import { fmt, ko } from '../../i18n/ko';
@@ -20,12 +22,14 @@ import { Ceremony } from '../ceremony/Ceremony';
 import { Button } from '../components/Button';
 import { GemIcon } from '../components/GemIcon';
 import { SpeakButton } from '../components/SpeakButton';
+import { DexPortrait } from '../dex/DexPortrait';
 import { EggHatch } from '../dex/EggHatch';
 import { EggIcon } from '../dex/EggIcon';
 import { goalText } from '../goalText';
 import { GrowthIcon } from '../growth/GrowthIcon';
 import { Icon } from '../icons/Icon';
 import { mapName } from '../mapName';
+import { WayStrip } from '../result/WayStrip';
 
 /** Gems counted up one by one with a soft clink (shown at once with reduced motion). */
 function CountUp({ to, delay, still }: { to: number; delay: number; still: boolean }) {
@@ -148,10 +152,21 @@ function ResultCard({
   /** The next guest of this stage, still in its egg. */
   const egg = eggOf(outcome.profile, result.stage);
   const gift = outcome.newGift;
+  /** The friend whose favour this round finished (v4.0). */
+  const favor = favorJustReady(outcome.profile, result.stage)
+    ? favorNow(outcome.profile, islandOf(result.stage))?.favor
+    : undefined;
+  const asker = favor && DEX.find((e) => e.stage === favor.stage && e.k === favor.guest);
   const rings = KEYRINGS.filter((r) => outcome.newKeyrings.includes(r.id));
   const at = (i: number) => (reduce ? null : 1.6 + i * 0.25);
   const opened =
     outcome.mapUnlocked !== undefined ? ko.maps.stages[result.stage][outcome.mapUnlocked] : undefined;
+  /** One sum of the round, done another way (v4.0): only to look at. */
+  const way = anotherWay(
+    result.answers,
+    outcome.profile.stageStats[result.stage]?.plays ?? 0,
+    outcome.profile.settings.term,
+  );
   const kinds = outcome.newBadges.map((id) => id.split('.')[1] as BadgeKind);
   return (
     <div className="screen-center result-back" data-testid="result">
@@ -218,6 +233,15 @@ function ResultCard({
               at={at(1)}
               icon={<Icon e="🎆" />}
               label={ko.festival.opens}
+            />
+          )}
+          {asker && (
+            <Prize
+              id="favor-done"
+              tone="pink"
+              at={at(1)}
+              icon={<DexPortrait entry={asker} open size={64} />}
+              label={ko.favors.done}
             />
           )}
           {outcome.newToy && (
@@ -293,6 +317,7 @@ function ResultCard({
             />
           )}
         </div>
+        {way && <WayStrip way={way} />}
         <p className="result-goal" data-testid="next-goal">
           <Icon e="🎯" /> {ko.result.nextGoal}: <b>{goal}</b>
         </p>

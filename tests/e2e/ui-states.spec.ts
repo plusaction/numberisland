@@ -5,6 +5,7 @@
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { ko } from '../../src/i18n/ko';
 import { openGrownUp, startFresh, throughPlacement } from './helpers';
 
 const OUT = process.env.SHOTS ?? 'reports/ui-states';
@@ -126,7 +127,18 @@ const showResult = (page: Page, ceremony: boolean) =>
         puzzles: 8,
         highlights: [],
         coins: 0,
-        answers: Array.from({ length: 8 }, () => ({ correct: true })),
+        // as a real round leaves them: the result page shows one of these sums done another way
+        answers: Array.from({ length: 8 }, (_, i) => ({
+          questionId: `A2:ADD_CARRY|EXPR|${i + 2},9|+|||||`,
+          level: 'A2',
+          skill: 'ADD_CARRY',
+          correct: true,
+          hintsUsed: 0,
+          given: i + 11,
+          answer: i + 11,
+          operands: [i + 2, 9],
+          ticks: 120,
+        })),
       },
       lastOutcome: {
         profile: st.getState().profile,
@@ -228,6 +240,7 @@ for (const [size, viewport] of Object.entries(SIZES))
     await page.getByTestId('ceremony').waitFor();
     await look(page, size, 'ceremony', found);
     await page.getByTestId('ceremony').waitFor({ state: 'detached', timeout: 20_000 });
+    await page.getByTestId('again').waitFor();
     await look(page, size, 'result', found);
     expect(found).toEqual([]);
   });
@@ -415,12 +428,7 @@ test('[F7] 단추는 가리키면·누르면 모양이 바뀌고, 키보드가 �
       await page.screenshot({ path: `${OUT}/state-${screen}-focus.png` });
     }
   };
-  await probe('hub', [
-    '[data-testid=open-settings]',
-    '[data-testid=daily]',
-    '.hub-arrows button',
-    '[data-testid=start]',
-  ]);
+  await probe('hub', ['[data-testid=open-settings]', '[data-testid=daily]', '[data-testid=start]']);
   await page.getByTestId('open-treasure').click();
   await probe('treasure', ['[data-testid=treasure-close]', '[data-testid=open-dex]']);
   await page.getByTestId('open-tree').click();
@@ -447,4 +455,37 @@ test('[F7] 단추는 가리키면·누르면 모양이 바뀌고, 키보드가 �
   await page.getByTestId('again').waitFor();
   await probe('result', ['[data-testid=to-hub]', '[data-testid=again]']);
   expect(bad).toEqual([]);
+});
+
+test('[E8] 어른 화면: 지금 자주 하는 실수와 도와줄 말이 한 줄씩 보임', async ({ page }, info) => {
+  test.skip(info.project.name !== 'webgl', 'the screens are the same on both renderers');
+  test.setTimeout(120_000);
+  await startFresh(page, '/?renderer=webgl&tier=low');
+  await throughPlacement(page);
+  await page.evaluate(() => {
+    const st = (
+      globalThis as unknown as {
+        __store: { getState(): { profile: Record<string, unknown>; setProfile(p: unknown): void } };
+      }
+    ).__store.getState();
+    const slip = (a: number, b: number) => ({
+      qid: `A3:ADD_CARRY|EXPR|${a},${b}|+||`,
+      skill: 'ADD_CARRY',
+      level: 'A3',
+      correct: false,
+      hints: 0,
+      ms: 1000,
+      given: a + b - 10,
+      answer: a + b,
+      misconception: 'CARRY_FORGOTTEN',
+      at: new Date().toISOString(),
+      stage: 'train',
+    });
+    st.setProfile({ ...structuredClone(st.profile), history: [slip(27, 5), slip(36, 7), slip(48, 5)] });
+  });
+  await openGrownUp(page);
+  const line = page.getByTestId('parent-lately');
+  await expect(line).toHaveAttribute('data-tag', 'CARRY_FORGOTTEN');
+  await expect(line).toContainText(`${ko.parent.inOp['+']} ${ko.parent.slipNames.CARRY_FORGOTTEN}`);
+  await expect(line).toContainText('10 만들기');
 });

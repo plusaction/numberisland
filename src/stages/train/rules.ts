@@ -7,6 +7,7 @@
  * sentence shows what that car would really need (7 + 5 = 12) and the child tries again (P2, no timer).
  */
 
+import { BALANCE } from '../../domain/balance';
 import { tagMistake } from '../../domain/edu/distractors';
 import type { MisconceptionTag, Question, SkillId } from '../../domain/edu/types';
 import type { PhaseTable } from '../../domain/fsm';
@@ -25,13 +26,22 @@ import {
   takeHint,
   withRng,
 } from '../_shared/round';
+import { noteWay, otherPair } from '../_shared/ways';
 
 export const TRAIN_SKILLS: readonly SkillId[] = ['ADD_NOCARRY', 'ADD_CARRY', 'SUB_NOBORROW', 'SUB_BORROW'];
 
 export interface TrainChoice {
   id: number;
   value: number;
+  /**
+   * A car loaded in two parts (v4.0): it carries "7 + 5" instead of 12. In many puzzles one such car fits the
+   * gap as well as the plain one — 8 + 4 and 7 + 5 are the same number.
+   */
+  parts?: { a: number; op: '+' | '-'; b: number };
 }
+
+export const carText = (c: Pick<TrainChoice, 'value' | 'parts'>): string =>
+  c.parts ? `${c.parts.a}${c.parts.op === '+' ? '+' : '−'}${c.parts.b}` : `${c.value}`;
 
 export interface TrainPuzzle {
   /** Car numbers front to back, the missing one included. */
@@ -68,7 +78,10 @@ const CARS = 5;
 
 export const answerOf = (p: TrainPuzzle) => p.cars[p.gap] as number;
 export const solveTrain = (p: TrainPuzzle) =>
-  p.choices.filter((c) => c.value === answerOf(p)).map((c) => c.id);
+  p.choices
+    .filter((c) => c.value === answerOf(p))
+    .sort((x, y) => Number(!!x.parts) - Number(!!y.parts)) // the plain car first (hints point at it)
+    .map((c) => c.id);
 /** The car before the gap: where the asked jump starts. */
 export const fromOf = (p: TrainPuzzle) => p.cars[p.gap - 1] as number;
 
@@ -115,8 +128,24 @@ export function trainFromQuestion(q: Question, rng: Rng): TrainPuzzle {
     (v) => inRange(v) && v !== answer && !cars.includes(v),
   );
   const decoys = [...pool, ...extra.filter((v) => !pool.includes(v))].slice(0, 2);
-  const values = rng.shuffle([answer, ...decoys]);
-  return { cars, gap, jump, choices: values.map((value, id) => ({ id, value })) };
+  const choices: Omit<TrainChoice, 'id'>[] = [answer, ...decoys].map((value) => ({ value }));
+  // a second right car, loaded in two parts as hard as the asked sum, and a look-alike loaded the same way
+  const op = minus ? '-' : '+';
+  const pair = rng.chance(BALANCE.secondWayChance)
+    ? otherPair(minus ? a : from, Math.abs(jump), op, rng, [a, b], cap)
+    : null;
+  if (pair) {
+    const [x, y] = pair;
+    const off = decoys[1] ?? answer + 1;
+    const z = op === '+' ? off - x : x - off;
+    const loaded = (v: number): Omit<TrainChoice, 'id'> => ({
+      value: op === '+' ? x + v : x - v,
+      parts: { a: x, op, b: v },
+    });
+    choices.push(loaded(y));
+    if (z >= 1 && z !== y && String(z).length === String(y).length) choices[2] = loaded(z);
+  }
+  return { cars, gap, jump, choices: rng.shuffle(choices).map((c, id) => ({ id, ...c })) };
 }
 
 function newPuzzle(s: TrainState): TrainState {
@@ -163,7 +192,7 @@ export function stepTrain(state: TrainState, input: InputFrame<TrainAction>): Tr
       if (c.value === answerOf(p)) {
         s = {
           ...s,
-          core: finaleBonus(recordAttempt(s.core, true, c.value)),
+          core: finaleBonus(noteWay(recordAttempt(s.core, true, c.value), !!c.parts)),
           phase: 'go',
           phaseLeft: GO_TICKS,
           hooked: c.id,

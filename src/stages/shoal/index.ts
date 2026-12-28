@@ -18,7 +18,8 @@ export function shoalGoal(s: ShoalState): string {
   const p = s.puzzle;
   if (!p) return '';
   const plus = p.kind === 'join' || p.kind === 'whole';
-  return `🐠 ${p.a} ${plus ? '+' : '−'} ${p.b} = ${s.phase === 'home' || s.phase === 'done' ? p.answer : '?'}`;
+  const [a, b] = s.turned ? [p.b, p.a] : [p.a, p.b];
+  return `🐠 ${a} ${plus ? '+' : '−'} ${b} = ${s.phase === 'home' || s.phase === 'done' ? p.answer : '?'}`;
 }
 
 /** The three lines of the story (a story in the goal box until its sentence is found). */
@@ -56,7 +57,9 @@ export const shoalModule: StageModule<ShoalState, ShoalAction> = {
   glowTarget: (s) => solveShoal(s)[0] ?? null,
   solution: (s) =>
     s.phase === 'pick' || s.phase === 'last'
-      ? solveShoal(s).map((id): ShoalAction => ({ t: 'gate', id }))
+      ? solveShoal(s)
+          .slice(0, 1)
+          .map((id): ShoalAction => ({ t: 'gate', id }))
       : [],
   phases: SHOAL_PHASES,
   initialPhase: SHOAL_PHASES_INITIAL,

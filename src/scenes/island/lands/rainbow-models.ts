@@ -1,14 +1,19 @@
 /** Portal models of the rainbow island's eight games (loaded with the island). */
+
 import { ConeGeometry, CylinderGeometry, Group, TorusGeometry } from 'three/webgpu';
 import { ball, capsule, disc, roundedBox } from '../../../engine/geo/shapes';
 import { PALETTE } from '../../../engine/palette';
 import { jellyMaterial, metalMaterial, waterMaterial, woodMaterial } from '../../../engine/tsl/materials';
+import { WAVES_TOY } from '../../../engine/water/waves';
 import { eyes, part } from '../portal-parts';
 import type { PortalModels } from './land';
 
 /** 🐸 A frog mid-hop over a pond of lily pads (number-line stepping stones). */
 function frog(g: Group) {
-  part(g, disc(0.78, 0.06, 40), '#5fc9e8', { at: [0, 0.03, 0], mat: waterMaterial('#3fb6d9', '#8fe3f2', 1) });
+  part(g, disc(0.78, 0.06, 40), '#5fc9e8', {
+    at: [0, 0.03, 0],
+    mat: waterMaterial('#3fb6d9', '#8fe3f2', 1, WAVES_TOY),
+  });
   // a curved path of pads, the frog on the middle one about to jump
   const pads: [number, number][] = [
     [-0.5, 0.28],

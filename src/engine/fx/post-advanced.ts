@@ -94,6 +94,8 @@ export function createAdvancedPost(
       lit = blendColor(lit, refl);
     }
     const glow = bloom(lit, full ? 0.3 : 0.2, 0.45, 0.92);
+    // the strongest cards draw the glow at full size: no shimmer round small lights while walking (v4.0)
+    if (full) glow.setResolutionScale(1);
     disposers.push(glow);
     // number labels write labelMask = 1 (alpha-blended): there the image keeps its original colours,
     // untouched by contact shadows and bloom (P9 place-value colours stay exact)

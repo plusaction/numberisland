@@ -64,7 +64,7 @@ function shoalRing(g: Group) {
     [-0.22, 0.46, 0.02, 0.75, '#ffd23f'],
     [0.23, 0.78, 0.0, 0.75, '#ff7fa8'],
   ] as const)
-    stand(g, reefFish(s, c, c === '#ffd23f' ? '#5fb8ff' : '#fff6e6'), [x, y, z], 0.6);
+    stand(g, reefFish(s, c, c === '#ffd23f' ? '#5fb8ff' : '#ffe27a'), [x, y, z], 0.6);
 }
 
 /** 🤿 잠수함 깊이: a submarine beside a depth pole with bright marks. */

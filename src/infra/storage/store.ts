@@ -4,7 +4,8 @@
  */
 import { type IDBPDatabase, openDB } from 'idb';
 import { mergeProfiles } from '../../domain/merge';
-import { MAX_PROFILES, type Profile } from '../../domain/profile';
+import { MAX_PROFILES, PROFILE_VERSION, type Profile } from '../../domain/profile';
+import { reloadOnce } from '../platform/chunk';
 import { parseProfile } from './schema';
 
 const DB_NAME = 'numberisland';
@@ -64,6 +65,44 @@ function readable(raw: unknown): Profile | null {
   }
 }
 
+/** Saved by a newer version of the game than this tab runs. */
+const newer = (raw: unknown): boolean =>
+  Number((raw as { version?: unknown } | undefined)?.version ?? 0) > PROFILE_VERSION;
+
+/**
+ * A second copy of every save, out of reach of the game's older versions (D147). A tab left open from before an
+ * update cannot read the newer save, so it writes its own old one over it. When that has happened the disk holds
+ * an older version than this copy: what the old tab has won since is added to the copy, and nothing is lost (P2).
+ */
+interface Kept {
+  profile: Profile;
+  /** The older version's save as it was last taken in: what both started from. */
+  old: Profile | null;
+}
+const keptKey = (id: string) => `kept:${id}`;
+const older = (raw: unknown): boolean =>
+  Number((raw as { version?: unknown } | undefined)?.version ?? 0) < PROFILE_VERSION;
+
+/** What is really saved: the record on the disk, put together with the copy when an older tab wrote over it. */
+function settle(
+  raw: unknown,
+  kept: Kept | undefined,
+): { profile: Profile; repaired: string[]; old: Profile | null } {
+  const read = parseProfile(raw);
+  if (!older(raw)) return { ...read, old: kept?.old ?? null };
+  const mine = kept && readable(kept.profile);
+  if (!mine) return { ...read, old: read.profile };
+  const base = readable(kept.old) ?? read.profile;
+  return { profile: mergeProfiles(base, mine, read.profile), repaired: [], old: read.profile };
+}
+
+const reloadHidden = () => void reloadOnce();
+/** A newer version runs in another tab: this one starts again as soon as nobody is looking at it. */
+function leaveToNewer() {
+  if (typeof document === 'undefined' || document.visibilityState === 'hidden') reloadOnce();
+  else document.addEventListener('visibilitychange', reloadHidden, { once: true });
+}
+
 function idbStore(db: IDBPDatabase): Store {
   const store: Store = {
     persistent: true,
@@ -72,7 +111,8 @@ function idbStore(db: IDBPDatabase): Store {
       const out: Profile[] = [];
       for (const raw of all) {
         try {
-          const { profile, repaired } = parseProfile(raw);
+          const id = String((raw as { id?: unknown })?.id);
+          const { profile, repaired } = settle(raw, await store.getMeta<Kept>(keptKey(id)));
           if (repaired.length)
             await store.log({
               at: new Date().toISOString(),
@@ -92,27 +132,48 @@ function idbStore(db: IDBPDatabase): Store {
     },
     async getProfile(id) {
       const raw = (await db.get('profiles', id)) as unknown;
-      return raw ? parseProfile(raw).profile : null;
+      return raw ? settle(raw, await store.getMeta<Kept>(keptKey(id))).profile : null;
     },
     async putProfile(p, base) {
       // one transaction: check + merge + write (two quick creates cannot exceed the limit)
-      const tx = db.transaction('profiles', 'readwrite');
-      const there = (await tx.store.get(p.id)) as unknown;
+      const tx = db.transaction(['profiles', 'meta'], 'readwrite');
+      const saves = tx.objectStore('profiles');
+      const copies = tx.objectStore('meta');
+      const there = (await saves.get(p.id)) as unknown;
+      const kept = (await copies.get(keptKey(p.id))) as Kept | undefined;
+      // another tab runs a newer game: writing the older shape over it would lose what was won there (P2)
+      if (newer(there) || (there !== undefined && newer(kept?.profile))) {
+        tx.abort();
+        await tx.done.catch(() => undefined);
+        leaveToNewer();
+        throw new Error('saved by a newer version');
+      }
       if (there === undefined) {
         // unreadable records (newer app version, corrupt) do not take a slot from the child
-        const all = (await tx.store.getAll()) as unknown[];
+        const all = (await saves.getAll()) as unknown[];
         if (all.filter(readable).length >= MAX_PROFILES) {
           tx.abort();
           throw new Error('max profiles');
         }
       }
-      const out = there !== undefined && base ? mergeProfiles(base, p, readable(there) ?? base) : p;
-      await tx.store.put(structuredClone(out));
+      let now: ReturnType<typeof settle> | null = null;
+      try {
+        if (there !== undefined) now = settle(there, kept);
+      } catch {
+        // broken beyond repair: this tab's own profile takes its place
+      }
+      const out = there !== undefined && base ? mergeProfiles(base, p, now?.profile ?? base) : p;
+      await saves.put(structuredClone(out));
+      await copies.put(
+        structuredClone({ profile: out, old: now?.old ?? null } satisfies Kept),
+        keptKey(p.id),
+      );
       await tx.done;
       return out;
     },
     async deleteProfile(id) {
       await db.delete('profiles', id);
+      await db.delete('meta', keptKey(id));
     },
     async getMeta<T>(key: string) {
       return (await db.get('meta', key)) as T | undefined;

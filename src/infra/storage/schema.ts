@@ -2,6 +2,7 @@
 import * as v from 'valibot';
 import { BALANCE } from '../../domain/balance';
 import { LEVEL_IDS, SKILLS } from '../../domain/edu/types';
+import { FAVORS, FAVORS_PER_ISLAND, freshFavors } from '../../domain/favors';
 import { noFestivals } from '../../domain/festival';
 import { seedGrowth } from '../../domain/growth';
 import { KEYRINGS } from '../../domain/keyrings';
@@ -78,6 +79,11 @@ const stageStat = v.object({
 
 const kept3 = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3));
 
+const favor = v.object({
+  done: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(FAVORS_PER_ISLAND)),
+  from: nonNeg,
+});
+
 export const ProfileSchema = v.object({
   id: v.pipe(v.string(), v.minLength(1)),
   nickname: v.pipe(v.string(), v.maxLength(12)),
@@ -115,6 +121,7 @@ export const ProfileSchema = v.object({
     }),
   ),
   festivals: v.object({ 1: festival, 2: festival, 3: festival, 4: festival }),
+  favors: v.object({ 1: favor, 2: favor, 3: favor, 4: favor }),
   kept: v.object({
     dex: v.record(stageId, kept3),
     keyrings: nonNeg,
@@ -196,6 +203,8 @@ const MIGRATIONS: ((p: Raw, tzOffsetMin: number) => Raw)[] = [
   }),
   // v16 → v17 (V3.1 4.2): new things come more slowly from now on — everything the old marks opened stays open
   (p) => ({ ...p, kept: keptFromOldMarks(p), version: 17 }),
+  // v17 → v18 (v4.0): the village friends' first favours, counted from the rounds already played
+  (p) => ({ ...p, favors: freshFavors(p), version: 18 }),
 ];
 
 /** Counts what a save had open under the marks before V3.1 (dex guests, keyrings, island decorations). */
@@ -228,6 +237,18 @@ function fillStages<T>(rec: unknown, make: () => T): Raw {
   return out;
 }
 
+/** A favour counts from a number of rounds that was played: a lost count must not make the friend wait longer. */
+function countFavors(p: Profile): Profile {
+  const favors = { ...p.favors };
+  for (const i of ISLAND_IDS) {
+    const { done, from } = favors[i];
+    const stage = FAVORS[i][done]?.stage;
+    const plays = stage ? ((p.stageStats as Partial<Profile['stageStats']>)[stage]?.plays ?? 0) : from;
+    if (from > plays) favors[i] = { done, from: plays };
+  }
+  return { ...p, favors };
+}
+
 export interface LoadResult {
   profile: Profile;
   /** What happened, for the parent log. */
@@ -256,7 +277,7 @@ export function parseProfile(
     repaired.push(`migrated to v${version}`);
   }
   const first = v.safeParse(ProfileSchema, raw);
-  if (first.success) return { profile: first.output as Profile, repaired };
+  if (first.success) return { profile: countFavors(first.output as Profile), repaired };
 
   // Field-level repair: keep every valid piece, replace only what is broken (P2: progress never lost).
   const base = defaultProfile(
@@ -273,7 +294,7 @@ export function parseProfile(
   );
   const second = v.safeParse(ProfileSchema, fixed);
   if (!second.success) throw new Error('profile could not be repaired');
-  return { profile: second.output as Profile, repaired };
+  return { profile: countFavors(second.output as Profile), repaired };
 }
 
 type Schemaish = v.GenericSchema & {

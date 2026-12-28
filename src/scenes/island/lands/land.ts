@@ -3,7 +3,7 @@ import type { Group, Object3D } from 'three/webgpu';
 import type { DecorId } from '../../../domain/meta';
 import type { StageId } from '../../../domain/stage/types';
 import type { Mood } from '../../../engine/world';
-import type { Obstacle } from '../wander';
+import type { Obstacle } from '../paths';
 
 /** Builders of an island's portal models, by game. */
 export type PortalModels = Partial<Record<StageId, (g: Group) => void>>;

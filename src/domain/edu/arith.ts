@@ -105,3 +105,18 @@ export function columnSteps(a: number, b: number, op: Op): ColumnStep[] {
   }
   return steps;
 }
+
+/** The place a number lives in: 900 → 100, 60 → 10, 25 → 1 (thousands count in hundreds: 1200 is 12 of them). */
+export const placeOf = (n: number): number => (n % 100 === 0 ? 100 : n % 10 === 0 ? 10 : 1);
+
+/**
+ * A one-digit jump of its place that passes the next round number, cut there: 8 + 5 → 2 and 3,
+ * 8200 − 900 → 200 and 700. Null when it passes none.
+ */
+export function stopAtTen(from: number, by: number, op: '+' | '-'): [number, number] | null {
+  const unit = placeOf(by);
+  if (by < 1 || by / unit >= 10) return null;
+  const digit = Math.floor(from / unit) % 10;
+  const need = (op === '+' ? (10 - digit) % 10 : digit) * unit;
+  return need > 0 && need < by ? [need, by - need] : null;
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FAVORS } from '../../src/domain/favors';
 import { defaultProfile, PROFILE_VERSION, type Profile } from '../../src/domain/profile';
 import { parseProfile } from '../../src/infra/storage/schema';
 import { exportProfiles, importProfiles } from '../../src/infra/storage/store';
@@ -34,6 +35,8 @@ function rich(): Profile {
   ];
   p.gift = { day: '2026-12-22', stage: 'fishing', map: 2 };
   p.festivals[1] = { held: 2, worn: 1 };
+  p.favors[1] = { done: 3, from: 4 };
+  for (const f of FAVORS[1]) p.stageStats[f.stage].plays = Math.max(9, p.stageStats[f.stage].plays);
   p.dailyPlayMs = { date: '2026-12-22', ms: 1000 };
   p.adaptive.mastery.ADD_CARRY = 0.7;
   p.history = [1, 2].map((n) => ({
@@ -81,9 +84,15 @@ function expectRestKept(before: Json, after: Json, damaged: Path, name: string) 
   const list = damaged.findIndex((k) => typeof k === 'number');
   // tomorrow's map is one promise: half a promise is dropped whole, and the next round makes a new one
   if (damaged[0] === 'gift') damaged = ['gift'];
+  // a favour never waits longer than the rounds that are left in the save
+  const lost = damaged[0] === 'stageStats';
   const unit = list >= 0 ? damaged.slice(0, list) : damaged;
   for (const p of places(before)) {
     if (isBox(get(before, p)) || unit.every((k, i) => p[i] === k)) continue;
+    if (lost && p[0] === 'favors' && p[2] === 'from') {
+      expect(get(after, p)).toBeLessThanOrEqual(get(before, p) as number);
+      continue;
+    }
     expect(get(after, p), `${name}: ${p.join('.')}`).toEqual(get(before, p));
   }
   if (list < 0) return;
@@ -158,6 +167,7 @@ describe('[P4] 저장 데이터: 필드마다 망가뜨려 보기 (V3 6.4)', () 
       15: ['festivals'],
       16: ['island4Seen'],
       17: ['kept'],
+      18: ['favors'],
     };
     for (let version = 1; version < PROFILE_VERSION; version++) {
       const old = structuredClone(good);

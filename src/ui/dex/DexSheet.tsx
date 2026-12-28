@@ -10,7 +10,7 @@ import { useStore } from 'zustand';
 import type { GameStore } from '../../application/stores/game';
 import { DEX, type DexEntry, dexOpen, dexRoundsFor, isDexOpen } from '../../domain/dex/dex';
 import { islandOpen } from '../../domain/islands';
-import { ISLAND_IDS, ISLAND_STAGES, islandOf } from '../../domain/stage/types';
+import { ISLAND_IDS, ISLAND_STAGES, islandOf, type StageId } from '../../domain/stage/types';
 import { fmt, ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
 import { Button } from '../components/Button';
@@ -27,7 +27,7 @@ export function DexSheet({
   store: GameStore;
   onClose(): void;
   /** "놀러 가기": straight to the island with that game picked. */
-  onPlay?(): void;
+  onPlay?(stage: StageId): void;
 }) {
   const profile = useStore(store, (s) => s.profile);
   const sheet = useRef<HTMLElement | null>(null);
@@ -44,11 +44,8 @@ export function DexSheet({
   const toThis = dexRoundsFor(pick, profile);
   const reachable = islandOpen(profile, islandOf(pick.stage));
   const goPlay = () => {
-    const isl = islandOf(pick.stage);
-    if (islandOf(store.getState().selected) !== isl) store.getState().sail(isl);
-    store.getState().select(pick.stage);
     audio.play('ui.tap');
-    onPlay();
+    onPlay(pick.stage);
   };
   return (
     <div

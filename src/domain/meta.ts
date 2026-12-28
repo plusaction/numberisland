@@ -9,7 +9,7 @@ import { BALANCE } from './balance';
 import { dayKey } from './day';
 
 import type { Profile } from './profile';
-import { islandOf, type StageId } from './stage/types';
+import { type IslandId, islandOf, type StageId } from './stage/types';
 
 export { dayKey };
 
@@ -35,19 +35,59 @@ export const DECOR = [
   'carousel',
   'skyBalloon',
   'ferris',
+  // the cloud city's and the coral village's own ten each (v4.0): they open in between, at marks of their own
+  'lampPosts',
+  'flowerBus',
+  'iceStand',
+  'robot',
+  'pinwheel',
+  'cloudSofa',
+  'gumball',
+  'plane',
+  'miniRocket',
+  'starBench',
+  'coralArch',
+  'treasure',
+  'seahorse',
+  'crab',
+  'turtle',
+  'jellyLamp',
+  'whaleFountain',
+  'bubbleMachine',
+  'littleBoat',
+  'pearlFountain',
 ] as const;
-/** The first island shows the first ten; the rainbow island the rest. */
+/** Ten an island, in island order. */
 export const DECOR_PER_ISLAND = 10;
 export type DecorId = (typeof DECOR)[number];
 
 type Decorated = Pick<Profile, 'economy' | 'kept'>;
 
-/** How many decorations are open: by the coins ever earned (they only ever grow), or kept from before V3.1. */
-export const decorOpen = (p: Decorated): number =>
-  Math.max(p.kept.decor, BALANCE.decorAt.filter((mark) => p.economy.coins >= mark).length);
+const openAt = (p: Decorated, i: number): boolean =>
+  i < p.kept.decor || p.economy.coins >= (BALANCE.decorAt[i] ?? Number.POSITIVE_INFINITY);
+/** All of them in the order they open (each island's ten go up on their own marks). */
+const BY_MARK = DECOR.map((id, i) => ({ id, i, at: BALANCE.decorAt[i] ?? 0 })).sort((a, b) => a.at - b.at);
 
-/** Coins needed for the next decoration, or null when all are open. */
-export const nextDecorAt = (p: Decorated): number | null => BALANCE.decorAt[decorOpen(p)] ?? null;
+/** How many decorations are open: by the coins ever earned (they only ever grow), or kept from before V3.1. */
+export const decorOpen = (p: Decorated): number => DECOR.filter((_, i) => openAt(p, i)).length;
+
+/** How many of an island's own ten are open (always its first ones). */
+export const decorOn = (p: Decorated, island: IslandId): number =>
+  Array.from({ length: DECOR_PER_ISLAND }, (_, k) => (island - 1) * DECOR_PER_ISLAND + k).filter((i) =>
+    openAt(p, i),
+  ).length;
+
+/** The one that opened last, and its island; null when there is none. */
+export function newestDecor(p: Decorated): { id: DecorId; island: IslandId } | null {
+  const last = BY_MARK.filter((d) => openAt(p, d.i)).at(-1);
+  return last ? { id: last.id, island: (Math.floor(last.i / DECOR_PER_ISLAND) + 1) as IslandId } : null;
+}
+
+/** The next one and the coins it opens at, or null when all are open. */
+export function nextDecor(p: Decorated): { id: DecorId; at: number } | null {
+  const next = BY_MARK.find((d) => !openAt(p, d.i));
+  return next ? { id: next.id, at: next.at } : null;
+}
 
 /** Snacks still in the bag (earned minus fed). */
 export const snacksLeft = (p: Pick<Profile, 'economy' | 'friendFed'>) =>

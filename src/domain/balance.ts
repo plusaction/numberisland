@@ -20,7 +20,13 @@ export const BALANCE = {
     30, 90, 200, 380, 600, 850, 1150, 1500, 1900, 2350,
     // the rainbow island's ten (V2 R5 / D81): a long tail so there is still something ahead after a month
     2900, 3500, 4200, 5000, 6000, 7200, 8600, 10200, 12000, 14000,
+    // the cloud city's ten and the coral village's ten (v4.0), on their own marks between the rainbow island's
+    1300,
+    1800, 2500, 3300, 4300, 5500, 7000, 8800, 11000, 13500, 2100, 2800, 3700, 4700, 6200, 7700, 9500, 11800,
+    14500, 17500,
   ] as const,
+  /** Rounds each of an island's five favours takes (v4.0). */
+  favorRounds: [1, 1, 1, 2, 2],
   /**
    * Monster dex (V3 3.1): a stage's three guests hatch after this many finished rounds of it (never closes).
    * The next one waits as an egg that cracks a little more with every round (V3 3.4).
@@ -90,6 +96,11 @@ export const BALANCE = {
   bonus: { at: 3, coins: 2, minPuzzles: 6 },
   /** 💣 🟢 ⚖️ share of puzzles made with a second right answer of the same size (V3.1 Phase 3). */
   secondWayChance: 0.6,
+  /**
+   * The slip of the last `window` answers (v4.0): it counts from `slips` times on, until `healed` sums that could
+   * have brought it up went right. A round asks for it at every `every`-th puzzle — never twice running.
+   */
+  weakness: { window: 60, slips: 3, healed: 4, every: 3 },
   /** Slime: coins for making the target in the fewest merges ("깔끔!"). */
   slimeNeatBonus: 1,
   /** Fishing: coins for also catching the second pair when the pond holds one (optional). */

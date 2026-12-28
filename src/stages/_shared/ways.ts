@@ -1,5 +1,5 @@
 import { type TermSetting, termRank } from '../../domain/curriculum/curriculum';
-import { digitCount, hasBorrow, hasCarry } from '../../domain/edu/arith';
+import { digitCount, hasBorrow, hasCarry, placeOf, stopAtTen } from '../../domain/edu/arith';
 import { countCarries } from '../../domain/edu/hints';
 import { borrowsAcrossZero, gradeOneThree } from '../../domain/edu/steps';
 import type { Op, Question } from '../../domain/edu/types';
@@ -102,3 +102,35 @@ export const noteWay = (core: RoundCore, other: boolean): RoundCore =>
 
 export const isOtherWay = (core: RoundCore, values: readonly number[]): boolean =>
   key(values) !== key(core.asked?.question.operands ?? []);
+
+/**
+ * One jump in two (v4.0), by the jump's own place so that a half is never harder than the whole: 8 + 5 stops at
+ * ten (2, 3), 8200 − 900 at 8000 (200, 700), 27 + 15 goes tens first (10, 5). A jump that crosses nothing falls
+ * into any two different parts. Null when it is too short, or when stopping at ten needs the same card twice.
+ */
+export function splitJump(from: number, by: number, op: Op, rng: Rng): [number, number] | null {
+  const unit = placeOf(by);
+  const n = by / unit;
+  if (n >= 10) {
+    const small = n % 10;
+    return small ? [by - small * unit, small * unit] : null;
+  }
+  const cross = stopAtTen(from, by, op);
+  if (cross) return cross[0] === cross[1] ? null : cross;
+  if (n < 3) return null;
+  const x = rng.int(1, Math.floor((n - 1) / 2));
+  return [(n - x) * unit, x * unit];
+}
+
+/** Is this card the first half of the way: another unused card closes what is left after it? */
+export const halfWay = (
+  cards: readonly { id: number; value: number }[],
+  used: readonly number[],
+  left: number,
+  card: { id: number; value: number },
+): boolean =>
+  card.value < left &&
+  cards.some((c) => c.id !== card.id && !used.includes(c.id) && c.value === left - card.value);
+
+/** Would this card make a pair with one already there? (Look-alikes must stay wrong.) */
+export const pairsUp = (values: readonly number[], by: number, v: number) => values.includes(by - v);

@@ -10,8 +10,8 @@ import { BALANCE } from '../../domain/balance';
 import { DEX, dexOpen } from '../../domain/dex/dex';
 import { festivalDue, nextFestival } from '../../domain/festival';
 import { KEYRINGS, keyringsOpen } from '../../domain/keyrings';
-import { DECOR, decorOpen, nextDecorAt } from '../../domain/meta';
-import { rankFor } from '../../domain/progression/progression';
+import { DECOR, decorOpen, nextDecor } from '../../domain/meta';
+import { rankFor } from '../../domain/rank';
 import { islandOf } from '../../domain/stage/types';
 import { giftStands } from '../../domain/tomorrow';
 import { fmt, ko } from '../../i18n/ko';
@@ -54,8 +54,7 @@ export function TreasureSheet({
   const fest = nextFestival(profile, island);
   const rank = rankFor(profile.trophies.total);
   const nextNeed = BALANCE.ranks[rank + 1];
-  const decorNext = nextDecorAt(profile);
-  const decorId = DECOR[decorOpen(profile)];
+  const decorNext = nextDecor(profile);
   const gift = profile.gift && giftStands(profile) ? mapName(profile.gift) : '';
   const tiles: [TreasureId, string, string, string][] = [
     ['tree', '🌳', ko.tree.open, treeSays],
@@ -115,8 +114,8 @@ export function TreasureSheet({
           )}
           <li data-testid="decor-next">
             <GemIcon />
-            {decorNext !== null && decorId
-              ? fmt(ko.decor.next, { n: decorNext, name: ko.decor.names[decorId] })
+            {decorNext
+              ? fmt(ko.decor.next, { n: decorNext.at, name: ko.decor.names[decorNext.id] })
               : ko.decor.all}
           </li>
           {gift && (

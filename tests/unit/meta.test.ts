@@ -3,13 +3,16 @@ import { BADGE_KINDS, badgeId, badgesEarned, newBadges, stageBadges } from '../.
 import { BALANCE } from '../../src/domain/balance';
 import {
   DECOR,
+  DECOR_PER_ISLAND,
   dailyCourse,
   dailyDone,
   dayKey,
+  decorOn,
   decorOpen,
   feedFriend,
   friendStage,
-  nextDecorAt,
+  newestDecor,
+  nextDecor,
   snacksLeft,
 } from '../../src/domain/meta';
 import { defaultProfile } from '../../src/domain/profile';
@@ -64,13 +67,22 @@ describe('[M2] 섬 꾸미기 · 괴물 친구', () => {
     expect(decorOpen(at(0))).toBe(0);
     expect(decorOpen(at(BALANCE.decorAt[0]))).toBe(1);
     expect(decorOpen(at(1_000_000))).toBe(DECOR.length);
-    expect(nextDecorAt(at(0))).toBe(BALANCE.decorAt[0]);
-    expect(nextDecorAt(at(1_000_000))).toBeNull();
+    expect(nextDecor(at(0))).toEqual({ id: 'flags', at: BALANCE.decorAt[0] });
+    expect(nextDecor(at(1_000_000))).toBeNull();
     // [P2] ones open before V3.1 stay, and the next goal is the first closed one
     expect(decorOpen(at(0, 12))).toBe(12);
-    expect(nextDecorAt(at(0, 12))).toBe(BALANCE.decorAt[12]);
-    for (let i = 1; i < BALANCE.decorAt.length; i++)
-      expect(BALANCE.decorAt[i]).toBeGreaterThan(BALANCE.decorAt[i - 1] as number);
+    expect(nextDecor(at(0, 12))?.at).toBe(Math.min(...BALANCE.decorAt.slice(12)));
+    // [v4.0] every island's ten have their own rising marks, and no two of all forty open at once
+    for (const i of [1, 2, 3, 4] as const) {
+      const marks = BALANCE.decorAt.slice((i - 1) * DECOR_PER_ISLAND, i * DECOR_PER_ISLAND);
+      expect(marks).toEqual([...marks].sort((x, y) => x - y));
+      expect(marks).toHaveLength(DECOR_PER_ISLAND);
+      expect(decorOn(at(1_000_000), i)).toBe(DECOR_PER_ISLAND);
+      expect(decorOn(at(0), i)).toBe(0);
+    }
+    expect(new Set(BALANCE.decorAt).size).toBe(DECOR.length);
+    expect(newestDecor(at(0))).toBeNull();
+    expect(newestDecor(at(BALANCE.decorAt[20]))).toEqual({ id: DECOR[20], island: 3 });
   });
 
   it('feeding uses a snack from the bag, never more than earned; the friend grows at the set marks', () => {

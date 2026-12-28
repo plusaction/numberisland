@@ -31,7 +31,7 @@ import {
   WEED_GREENS,
 } from '../../../engine/life/underwater';
 import { sandMaterial, toyMaterial } from '../../../engine/tsl/materials';
-import type { Obstacle } from '../wander';
+import type { Obstacle } from '../paths';
 import type { LandOptions, LandScene } from './land';
 
 const PATH_R = 4.7;
@@ -184,7 +184,8 @@ export function coralLand(o: LandOptions): LandScene {
   for (let k = 0; k < (o.low ? 10 : 20); k++) {
     const out = k % 2 === 1;
     const deg = k * 47 + 33;
-    if (nearPortal(deg, 14) || gap(deg, o.boatDeg) < 14) continue;
+    // the tall ones out on the bed stay well out of the way of the camera at a door
+    if (nearPortal(deg, out ? 30 : 14) || gap(deg, o.boatDeg) < 14) continue;
     const c = at(deg, out ? 8.6 + (k % 3) : 6.55);
     for (let j = 0; j < 6; j++)
       weeds.push({
@@ -223,7 +224,7 @@ export function coralLand(o: LandOptions): LandScene {
     const school = new Group();
     const tails: Object3D[] = [];
     for (let k = 0; k < (o.low ? 2 : 3); k++) {
-      const f = reefFish(0.72 - k * 0.07, FISH[i], i === 1 ? '#5fb8ff' : '#fff6e6');
+      const f = reefFish(0.72 - k * 0.07, FISH[i], i === 1 ? '#5fb8ff' : '#ffe27a');
       f.position.set(k === 1 ? 0.38 : k === 2 ? -0.32 : 0, k * 0.14 - 0.1, -k * 0.42);
       f.traverse((m) => {
         if (m instanceof Mesh) m.castShadow = false;

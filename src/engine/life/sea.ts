@@ -11,7 +11,7 @@ import { eyes } from './eyes';
 const satin = (hex: string) => toyMaterial(hex, { finish: 'satin' });
 
 /** A plump reef fish about 0.6 long: two bands, a fan tail and side fins. `userData.tail` swings. */
-export function reefFish(scale = 1, color = '#ff9d4d', band = '#fff6e6'): Group {
+export function reefFish(scale = 1, color = '#ff9d4d', band = '#ffe27a'): Group {
   const g = new Group();
   const body = new Mesh(ball(0.2, 18), satin(color));
   body.scale.set(0.66, 0.95, 1.25);

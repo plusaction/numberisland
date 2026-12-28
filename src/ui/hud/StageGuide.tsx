@@ -5,7 +5,7 @@
  * - StepGuide: three icon chips — find → think → pick — with the current one lit.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fmt, ko } from '../../i18n/ko';
 import { speak } from '../../infra/tts/tts';
 import type { HudView } from '../../stages/_shared/module';
@@ -64,11 +64,31 @@ export function StoryCard({ story, voice }: { story: NonNullable<HudView['story'
   );
 }
 
-export function RoomCut({ cut }: { cut: NonNullable<HudView['cut']> }) {
+export function RoomCut({
+  cut,
+  map,
+  onDone,
+}: {
+  cut: NonNullable<HudView['cut']>;
+  /** The map's name and mission, when this title opens the round. */
+  map: { n: number; name: string; icon: string; mission: string } | null;
+  onDone(): void;
+}) {
+  const [first] = useState(map);
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => () => done.current(), []);
   return (
-    <div key={cut.key} className="room-cut" data-testid="room-cut" aria-live="assertive">
+    <div className="room-cut" data-testid="room-cut" aria-live="assertive">
       <div className="room-cut-iris" />
-      <p className="room-cut-title">{cut.title}</p>
+      <p className="room-cut-title">
+        {cut.title}
+        {first && (
+          <small>
+            {first.icon} {fmt(ko.maps.cut, { n: first.n, name: first.name })} · {first.mission}
+          </small>
+        )}
+      </p>
     </div>
   );
 }

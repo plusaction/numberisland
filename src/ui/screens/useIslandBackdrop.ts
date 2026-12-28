@@ -13,7 +13,6 @@ export function useIslandBackdrop(reducedMotion: boolean) {
       growth: [3, 2, 1, 3, 2, 1, 2, 3],
       reducedMotion,
       showcase: true,
-      onSelect: () => {},
       onEnter: () => {},
     });
     ref.current = island;
