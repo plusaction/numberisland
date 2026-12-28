@@ -122,6 +122,8 @@ export default defineConfig({
     alias: [{ find: /^three$/, replacement: 'three/webgpu' }],
   },
   build: {
+    // every browser that can run the game has it; an older one just fetches a moment later (410 kB first load)
+    modulePreload: { polyfill: false },
     target: 'es2023',
     sourcemap: false,
     chunkSizeWarningLimit: 1500,

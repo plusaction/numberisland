@@ -213,6 +213,24 @@ describe('[P4] a tab of the older version is still open on the day of an update 
     expect(again?.favors[1].done).toBe(2);
   });
 
+  it('an old tab that slept through a whole day takes nothing off, and what it wins next still counts', async () => {
+    const p = await start('day-asleep');
+    const gems = (coins: number) => ({ ...p, economy: { ...p.economy, coins } });
+    await oldTabWrites(gems(150)); // another old tab, while the first slept at 100
+    const a = await tab(await disk(p.id));
+    a.earn(30);
+    await a.saver.flush();
+    await oldTabWrites(gems(110));
+    await a.look();
+    expect(a.gems).toBe(180);
+    a.earn(5);
+    await a.saver.flush();
+    expect(a.gems).toBe(185);
+    await oldTabWrites(gems(120));
+    await a.look();
+    expect(a.gems).toBe(195);
+  });
+
   it('a removed child stays removed, and a newer save is never written over', async () => {
     const p = await start('day-gone');
     const db = await openStore();
