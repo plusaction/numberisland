@@ -29,7 +29,7 @@ import { ISLAND_STAGES, type IslandId, STAGE_GROUP, type StageId } from '../../d
 import { ContactShadows } from '../../engine/fx/contact-shadows';
 import { Spring } from '../../engine/fx/juice';
 import { SightFade } from '../../engine/fx/occlusion';
-import { mirrorBig, pruneShadowCasters } from '../../engine/geo/budget';
+import { mirrorBig, pruneShadowCasters, shadowOfBiggest } from '../../engine/geo/budget';
 import { createMeadow } from '../../engine/geo/meadow';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { releaseTree } from '../../engine/geo/release';
@@ -438,18 +438,19 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   root.userData.batch = batch;
   // draw budget (V3 1.4): small props cast no shadow, the sea mirror sees only big shapes
   pruneShadowCasters(root, SHADOW_MIN_R);
+  for (const p of portals.values()) shadowOfBiggest(p.group);
   if (mirror) mirrorBig(root, MIRROR_MIN_R);
   // every portal and the tree stay in clear view; anything floating in the near foreground fades too (D69)
   // …and so does anything that drifts behind a HUD pill, a button or the stage card on screen (V3 1.3): a bird
   // over the rank bar or a balloon on the card's corner read as part of the UI. Fully hidden, not a ghost.
   const uiRects: { l: number; t: number; r: number; b: number }[] = [];
   let uiAge = 1;
+  let cv = { left: 0, top: 0, width: 1, height: 1 };
   const ndc = new Vector3();
   const behindUi = (p: Vector3) => {
     if (!uiRects.length) return 0;
     ndc.copy(p).project(world.camera);
     if (ndc.z > 1) return 0;
-    const cv = world.renderer.domElement.getBoundingClientRect();
     const x = cv.left + ((ndc.x + 1) / 2) * cv.width;
     const y = cv.top + ((1 - ndc.y) / 2) * cv.height;
     const pad = UI_PAD_PX;
@@ -458,6 +459,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const readUi = () => {
     uiRects.length = 0;
     if (typeof document === 'undefined') return;
+    cv = world.renderer.domElement.getBoundingClientRect();
     for (const el of document.querySelectorAll(UI_PANELS)) {
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) uiRects.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
@@ -653,6 +655,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         calm: opts.reducedMotion,
       });
       root.add(dress.group);
+      void world.prepare(dress.group);
       obstacles.push(...dress.obstacles);
       pruneShadowCasters(dress.group, SHADOW_MIN_R);
       if (mirror) mirrorBig(dress.group, MIRROR_MIN_R);
@@ -662,6 +665,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   let fire: Fireworks | null = null;
   let lastMeta: IslandMeta | null = null;
   let askedVillage = false;
+  /** Fetched parts that belong in the first picture. */
+  const arriving: Promise<unknown>[] = [];
   const askerAt = new Vector3();
   let addBow = () => {};
   // a press on the friend with a favour: walk there
@@ -729,6 +734,11 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   camLook.copy(wantLook);
 
   return {
+    free: true,
+    get arriving() {
+      return arriving.length ? Promise.all(arriving) : null;
+    },
+    calm: () => !hero || hero.state.still > 0.8,
     select(id) {
       applySelection(id);
       if (hero && hero.place !== id && portals.has(id)) hero.goTo(id);
@@ -752,41 +762,45 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       addBow();
       if (!askedVillage) {
         askedVillage = true;
-        void retryImport(() => import('./village')).then((mod) => {
-          if (gone) return;
-          village = mod.createVillage({
-            root,
-            islandId,
-            calm: opts.reducedMotion,
-            low: world.governor.tier === 'low',
-            ground: { obstacles, edge: WALK_EDGE, body: 0 },
-            emit: (at, n) => world.particles.emit('sparkle', at.clone(), n),
-            placed(o) {
-              pruneShadowCasters(o, SHADOW_MIN_R);
-              if (mirror) mirrorBig(o, MIRROR_MIN_R);
-              castAge = 9; // low tier: the newcomers get no shadow either, from the next frame on
-            },
-            onBuilt: (at) => hero?.admire(at.x, at.z),
-            onAsker(at) {
-              if (at) places.set('favor', at);
-              else places.delete('favor');
-              askerProxy.position.set(at?.x ?? 0, at ? 0.9 : -50, at?.z ?? 0);
-            },
-          });
-          if (lastMeta) village.set(lastMeta);
-          addBow = () => {
-            if (bow || !(islandId === 2 || (islandId === 1 && (lastMeta?.decor ?? 0) >= DECOR_PER_ISLAND)))
-              return;
-            bow = mod.decorModel('rainbow');
-            root.add(bow.group);
-            pruneShadowCasters(bow.group, SHADOW_MIN_R);
-          };
-          addBow();
-          world.applyMaterialTier();
-        });
+        arriving.push(
+          retryImport(() => import('./village')).then((mod) => {
+            if (gone) return;
+            village = mod.createVillage({
+              root,
+              islandId,
+              calm: opts.reducedMotion,
+              low: world.governor.tier === 'low',
+              ground: { obstacles, edge: WALK_EDGE, body: 0 },
+              emit: (at, n) => world.particles.emit('sparkle', at.clone(), n),
+              placed(o) {
+                pruneShadowCasters(o, SHADOW_MIN_R);
+                if (mirror) mirrorBig(o, MIRROR_MIN_R);
+                void world.prepare(o);
+                castAge = 9; // low tier: the newcomers get no shadow either, from the next frame on
+              },
+              onBuilt: (at) => hero?.admire(at.x, at.z),
+              onAsker(at) {
+                if (at) places.set('favor', at);
+                else places.delete('favor');
+                askerProxy.position.set(at?.x ?? 0, at ? 0.9 : -50, at?.z ?? 0);
+              },
+            });
+            if (lastMeta) village.set(lastMeta);
+            addBow = () => {
+              if (bow || !(islandId === 2 || (islandId === 1 && (lastMeta?.decor ?? 0) >= DECOR_PER_ISLAND)))
+                return;
+              bow = mod.decorModel('rainbow');
+              root.add(bow.group);
+              void world.prepare(bow.group);
+              pruneShadowCasters(bow.group, SHADOW_MIN_R);
+            };
+            addBow();
+            world.applyMaterialTier();
+          }),
+        );
       }
       hero?.size([0.75, 0.92, 1.1][meta.friendStage] ?? 0.75);
-      void wear(meta.season);
+      arriving.push(wear(meta.season));
     },
     party() {
       village?.party();
@@ -806,8 +820,14 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       void retryImport(() => import('./season')).then((mod) => {
         if (gone) return;
         if (fire) releaseTree(fire.mesh);
-        fire = mod.createFireworks(camPos);
-        root.add(fire.mesh);
+        fire = null;
+        const next = mod.createFireworks(camPos);
+        root.add(next.mesh);
+        // the first rocket goes up when it can be seen
+        void world.prepare(next.mesh).then(() => {
+          if (gone || fire) releaseTree(next.mesh);
+          else fire = next;
+        });
       });
     },
     feed() {

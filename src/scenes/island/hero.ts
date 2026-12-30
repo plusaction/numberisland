@@ -237,10 +237,10 @@ export function createHero(o: HeroOptions): Hero {
         if (!getOut() && to && !to.again) send(to.to, to.face, to.id, true);
       }
       if (goal && !s.path.length && !hop) goal = null;
-      showing = gone > 0.01 ? 0 : Math.max(0, showing - dt);
+      showing = gone > dt * 0.6 ? 0 : Math.max(0, showing - dt);
       up += ((showing ? 1 : 0) - up) * (1 - Math.exp(-dt * 1.6));
       if (showing && !o.calm) kept = wrap(kept + dt * 0.22);
-      admiring = gone > 0.01 && way ? 0 : Math.max(0, admiring - dt);
+      admiring = gone > dt * 0.6 && way ? 0 : Math.max(0, admiring - dt);
       tell(admiring || showing ? null : (goal ?? beside()));
 
       // the view: round the island after the friend, slowly near the middle where a small step is a big angle

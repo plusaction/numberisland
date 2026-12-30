@@ -9,13 +9,17 @@ import { type Camera, RenderPipeline, type Scene, type WebGPURenderer } from 'th
 import { extraImport } from '../../infra/platform/chunk';
 import type { TierConfig } from '../quality/quality';
 
-import type { Post } from './post-types';
+import { compileFor, type Post } from './post-types';
 
 export type { Post };
 
 export function createPost(renderer: WebGPURenderer, scene: Scene, camera: Camera, cfg: TierConfig): Post {
   if (cfg.post === 'none') {
-    return { render: () => renderer.render(scene, camera), dispose: () => {} };
+    return {
+      render: () => renderer.render(scene, camera),
+      compile: (only) => compileFor(renderer, scene, camera, null, only),
+      dispose: () => {},
+    };
   }
   if (cfg.post === 'min') {
     const pipeline = new RenderPipeline(renderer);
@@ -26,6 +30,7 @@ export function createPost(renderer: WebGPURenderer, scene: Scene, camera: Camer
       .mul(mix(float(1), float(0.86), smoothstep(0.45, 1.0, d)));
     return {
       render: () => pipeline.render(),
+      compile: (only) => compileFor(renderer, scene, camera, scenePass, only),
       dispose: () => {
         pipeline.dispose();
         scenePass.dispose();
@@ -34,7 +39,7 @@ export function createPost(renderer: WebGPURenderer, scene: Scene, camera: Camer
   }
   let inner: Post | null = null;
   let disposed = false;
-  extraImport(() => import('./post-advanced')).then(
+  const loaded = extraImport(() => import('./post-advanced')).then(
     ({ createAdvancedPost }) => {
       if (!disposed) inner = createAdvancedPost(renderer, scene, camera, cfg);
     },
@@ -42,6 +47,11 @@ export function createPost(renderer: WebGPURenderer, scene: Scene, camera: Camer
   );
   return {
     render: () => (inner ? inner.render() : renderer.render(scene, camera)),
+    // the shaders of the plain picture are no use to this one: wait for it (it comes with the world's own code)
+    compile: async (only) => {
+      if (!inner) await loaded;
+      if (!disposed) await (inner?.compile(only) ?? compileFor(renderer, scene, camera, null, only));
+    },
     dispose: () => {
       disposed = true;
       inner?.dispose();

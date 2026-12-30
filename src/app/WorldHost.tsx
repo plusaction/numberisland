@@ -16,10 +16,11 @@ import { Raycaster, Vector2 } from 'three/webgpu';
 import { sharedGeometryCount } from '../engine/geo/shapes';
 import { createFixedLoop, type FixedLoop } from '../engine/loop/fixed-loop';
 import { initDigitAtlas } from '../engine/numbers/number-label';
-import { tierFromUrl } from '../engine/quality/quality';
+import { readTierMemory, tierFromUrl } from '../engine/quality/quality';
 import { RenderWorld } from '../engine/world';
 import { ko } from '../i18n/ko';
 import { InputManager } from '../infra/input/input';
+import { sharedStore } from '../infra/storage/store';
 import type { SceneController } from '../scenes/common/controller';
 
 /** Only with `?debug=1`. */
@@ -33,6 +34,13 @@ export interface WorldApi {
 
 const Ctx = createContext<WorldApi | null>(null);
 export const useWorld = () => useContext(Ctx);
+
+const TIERS_KEY = 'tiers';
+/** What `job` gives, or undefined when it fails or takes longer than `ms`. */
+const within = <T,>(ms: number, job: Promise<T>): Promise<T | undefined> =>
+  Promise.race([job, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]).catch(
+    () => undefined,
+  );
 
 const debug = new URLSearchParams(location.search).get('debug') === '1';
 
@@ -93,9 +101,25 @@ export function WorldHost({ children }: { children: ReactNode }) {
       performance.mark('ni:world-start');
       // the digit atlas (waits for the number font) is made while the renderer starts, not after it
       const atlasReady = initDigitAtlas();
+      // the quality this device managed last time (D148); never worth a long wait
+      const db = sharedStore();
+      const tiers = tier
+        ? undefined
+        : await within(
+            400,
+            db.then((d) => d.getMeta<unknown>(TIERS_KEY)),
+          );
       world = await RenderWorld.create({
         canvas,
         ...(tier ? { tier, lockTier: true } : {}),
+        remembered: (b) => readTierMemory(tiers, b),
+        onTier: (b, found) =>
+          void db
+            .then(async (d) => {
+              const all = (await d.getMeta<object>(TIERS_KEY)) ?? {};
+              await d.setMeta(TIERS_KEY, { ...all, [b]: { ...found, at: Date.now() } });
+            })
+            .catch(() => {}),
         onFatal: () => setFatal(true),
         onCanvasReplaced: (cv) => {
           cv.className = canvas.className;
@@ -118,7 +142,11 @@ export function WorldHost({ children }: { children: ReactNode }) {
           const snap = input.snapshot();
           if (w.ready || !controller?.waitsForPicture) controller?.update(dt, snap);
         },
-        render: (_a, dt) => w.frame(dt, loop.frameMs),
+        render: (_a, dt) => {
+          w.calm = controller?.calm?.() ?? false;
+          w.frame(dt, loop.frameMs);
+        },
+        free: () => controller?.free ?? false,
       });
       loopRef.current = loop;
       loop.start();
@@ -135,7 +163,8 @@ export function WorldHost({ children }: { children: ReactNode }) {
           w.clearFx();
           controller = c;
           // a new scene: compile its shaders off the main path before its first frame
-          if (c) void w.warm();
+          if (c) void w.warm({ arriving: c.arriving ?? null });
+          else w.betweenScenes();
         },
       });
       cleanup = () => {

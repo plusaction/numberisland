@@ -6,7 +6,6 @@ import { ko } from '../i18n/ko';
 import { retryImport } from '../infra/platform/chunk';
 import { STAGE_LOADERS } from '../stages/registry';
 import { ErrorBoundary } from '../ui/components/ErrorBoundary';
-import { HubScreen } from '../ui/screens/HubScreen';
 import type { IntroScreen } from '../ui/screens/IntroScreen';
 import { WelcomeScreen } from '../ui/screens/WelcomeScreen';
 import { type App as AppHandle, bootApp, newProfile } from './bootstrap';
@@ -18,6 +17,9 @@ const params = new URLSearchParams(location.search);
 // so the title screen's own download stays small
 const loadStage = () => retryImport(() => import('../ui/screens/StageScreen'));
 const loadResult = () => retryImport(() => import('../ui/screens/ResultScreen'));
+/** The island's own screen: a first visit starts at the title, a later one fetches it while the save is read. */
+const loadHub = () => retryImport(() => import('../ui/screens/HubScreen'));
+const HubScreen = lazy(() => loadHub().then((m) => ({ default: m.HubScreen })));
 /** Played once in a profile's life: fetched while the child types their name. */
 const loadPlacement = () => retryImport(() => import('../ui/screens/PlacementScreen'));
 const PlacementScreen = lazy(() => loadPlacement().then((m) => ({ default: m.PlacementScreen })));
@@ -124,7 +126,7 @@ function Screens({ app }: { app: AppHandle }) {
       prefetchPlay(screen === 'intro' ? store.getState().selected : undefined);
       // the intro card floats over the living island (same HubScreen instance: the 3D scene stays up)
       return (
-        <>
+        <Suspense fallback={null}>
           <HubScreen
             store={store}
             db={db}
@@ -132,7 +134,7 @@ function Screens({ app }: { app: AppHandle }) {
             quiet={screen === 'intro' && Intro !== null}
           />
           {screen === 'intro' && Intro && <Intro store={store} />}
-        </>
+        </Suspense>
       );
     case 'stage':
       return (
@@ -152,6 +154,7 @@ function Screens({ app }: { app: AppHandle }) {
 export function App() {
   const [app, setApp] = useState<AppHandle | null>(null);
   useEffect(() => {
+    void loadHub().catch(() => {}); // beside the save, so neither waits for the other
     void bootApp().then(setApp);
   }, []);
   if (params.get('demo') === 'engine')

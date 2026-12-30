@@ -1,4 +1,4 @@
-/** Quality tiers with frame-time EMA auto adjust + hysteresis (SPEC §7.2). */
+/** Quality tiers that adjust themselves to how fast and how evenly the pictures come (SPEC §7.2, D148). */
 import type { Backend } from '../../infra/render/renderer';
 
 export type Tier = 'ultra' | 'high' | 'balanced' | 'low';
@@ -72,70 +72,118 @@ export function maxTier(backend: Backend): Tier {
   return backend === 'webgpu' ? 'ultra' : 'high';
 }
 
+/** What a device was found to manage (kept in IndexedDB per backend, D148). */
+export interface TierMemory {
+  tier: Tier;
+  /** The highest tier worth trying: the one above it was too slow here. */
+  cap: Tier;
+}
+
 export interface QualityGovernor {
   tier: Tier;
   locked: boolean;
-  /** Feed a frame time; returns the new tier if it changed. */
-  sample(frameMs: number): Tier | null;
+  /** The highest tier it may still climb to. */
+  readonly cap: Tier;
+  /**
+   * Feed the time of one picture; returns the new tier if it changed. While the child is watching something move
+   * (`calm` false) a change waits, unless the pictures are so slow already that it cannot make them worse.
+   */
+  sample(frameMs: number, calm?: boolean): Tier | null;
+  /** The screen changes: the moment for a change that is due (the only one for a step up). */
+  settle(): Tier | null;
+  /** Do not count the next so many ms: a scene that has just appeared is not how the device runs. */
+  rest(ms: number): void;
 }
 
+/** A picture later than this was missed (a 60 Hz screen skipped one). */
+const LATE_MS = 28;
+/** This share of late pictures is a stutter one can see, although the average looks fine. */
+const LATE_SHARE = 0.1;
+/** Under 25 pictures a second: change at once. */
+const VERY_SLOW_MS = 40;
+
 /**
- * Down-tier when EMA > 24 ms (≈ <42 fps) for 2 s; up-tier when EMA < 12 ms for 6 s.
- * Hysteresis prevents oscillation; a locked governor never changes (parent setting).
+ * A step down is due when the average picture took > 24 ms (≈ <42 fps) or one in ten came late, for 2 s; a step up
+ * when the average is < 12 ms for 6 s. A change makes every shader again, so it is made while nothing moves, and
+ * a step up only between two screens. A locked governor never changes (parent setting, `?tier=`).
  */
 export function createGovernor(
   backend: Backend,
   start?: Tier,
   locked = false,
   mobile = false,
+  maxed?: Tier,
 ): QualityGovernor {
   let ema = 16.7;
+  let late = 0;
   let slowFor = 0;
   let fastFor = 0;
+  /** After a change, and while a new scene settles, nothing is counted. */
   let cooldown = 0;
-  /** Tiers we had to leave for being too slow: never upgrade back into them this session. */
-  const failed = new Set<Tier>();
+  const top = TIERS.indexOf(maxTier(backend));
+  /** Tiers that were too slow are out of reach for good (kept over a reload, too). */
+  let cap = Math.min(top, maxed ? TIERS.indexOf(maxed) : top);
   const changed = (t: Tier) => {
     gov.tier = t;
     ema = 16.7;
+    late = 0;
     slowFor = 0;
     fastFor = 0;
     cooldown = 10_000;
     return t;
   };
-  const top = TIERS.indexOf(maxTier(backend));
+  const down = (): Tier | null => {
+    const idx = TIERS.indexOf(gov.tier);
+    if (slowFor <= 2000 || idx <= 0) return null;
+    cap = Math.min(cap, idx - 1);
+    return changed(TIERS[idx - 1] as Tier);
+  };
   const gov: QualityGovernor = {
     tier: start ?? initialTier(backend, mobile),
     locked,
-    sample(frameMs) {
-      ema = ema * 0.9 + frameMs * 0.1;
+    get cap() {
+      return TIERS[cap] as Tier;
+    },
+    sample(frameMs, calm = true) {
       if (gov.locked) return null;
       if (cooldown > 0) {
         cooldown -= frameMs;
         return null;
       }
-      const idx = TIERS.indexOf(gov.tier);
-      if (ema > 24) {
+      ema = ema * 0.9 + frameMs * 0.1;
+      late = late * 0.995 + (frameMs > LATE_MS ? 0.005 : 0);
+      if (ema > 24 || late > LATE_SHARE) {
         slowFor += frameMs;
         fastFor = 0;
-      } else if (ema < 12) {
-        fastFor += frameMs;
-        slowFor = 0;
       } else {
         slowFor = 0;
-        fastFor = 0;
+        fastFor = ema < 12 ? fastFor + frameMs : 0;
       }
-      if (slowFor > 2000 && idx > 0) {
-        failed.add(gov.tier);
-        return changed(TIERS[idx - 1] as Tier);
-      }
-      const up = TIERS[idx + 1] as Tier | undefined;
-      if (fastFor > 6000 && idx < top && up && !failed.has(up)) return changed(up);
-      if (fastFor > 6000) fastFor = 0;
-      return null;
+      return calm || ema > VERY_SLOW_MS ? down() : null;
+    },
+    settle() {
+      if (gov.locked || cooldown > 0) return null;
+      const idx = TIERS.indexOf(gov.tier);
+      const lower = down();
+      if (lower) return lower;
+      return fastFor > 6000 && idx < cap ? changed(TIERS[idx + 1] as Tier) : null;
+    },
+    rest(ms) {
+      cooldown = Math.max(cooldown, ms);
     },
   };
   return gov;
+}
+
+/** What was kept about this device, checked (null: nothing usable, or older than two weeks: try afresh). */
+export function readTierMemory(raw: unknown, backend: Backend, now = Date.now()): TierMemory | null {
+  const m = (raw as Record<string, { tier?: unknown; cap?: unknown; at?: unknown }> | undefined)?.[backend];
+  const known = (t: unknown): t is Tier => (TIERS as readonly unknown[]).includes(t);
+  if (!m || !known(m.tier) || !known(m.cap) || typeof m.at !== 'number') return null;
+  if (now - m.at > 14 * 86_400_000 || m.at > now + 86_400_000) return null;
+  const max = TIERS.indexOf(maxTier(backend));
+  const clamp = (t: Tier) => TIERS[Math.min(max, TIERS.indexOf(t))] as Tier;
+  return { tier: clamp(m.tier), cap: clamp(m.cap) };
 }
 
 /** `?tier=` from the URL, validated (unknown values are ignored). */
