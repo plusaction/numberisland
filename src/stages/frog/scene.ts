@@ -239,7 +239,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
   type Layout = ReturnType<typeof layout>;
   // rows far enough apart that the back row's numbers never sit on the front row's (D69: 1.35 merged them)
   // four rows only on a phone: 16 pads in three rows of six ran into one long number there (V3 7.3)
-  const rowGap = (L: Layout) => (L.rows >= 4 ? 1.45 : L.rows === 3 ? 1.6 : 1.9);
+  const rowGap = (L: Layout) => (L.rows >= 4 ? 1.45 : L.rows === 3 ? 1.6 : 2.15);
   const padAt = (i: number, L: Layout, out: Vector3) => {
     const r = Math.floor(i / L.perRow);
     const c = i % L.perRow;
@@ -307,8 +307,22 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         // …in the back row of three the sum card is right above: there it slips out in front (V3.1 1.4)
         else if (i === frogOn && landed)
           v.label.centreOn(pa.x, PAD_Y + 0.1 + v.y + v.pulse * 0.25, pa.z + 0.5 * fit, 0.5);
-        else v.label.centreOn(pa.x, PAD_Y + 0.05 + v.y + v.pulse * 0.25, pa.z, 0.4);
-        v.label.scale.setScalar(Math.max(0.9, fit) * (1 + v.pulse * 0.35));
+        else {
+          // right behind the frog its head stood in front of the number (v4.1): there the number stands up a
+          // little and comes out in front of the frog
+          const ahead = frog.position.z - pa.z;
+          const near = Math.max(0, 1 - Math.abs(frog.position.x - pa.x) / (1.25 * fit));
+          const behind = ahead > 0.6 && ahead < rowGap(L) * 1.4 ? Math.min(1, near * 2.5) : 0;
+          v.label.centreOn(
+            pa.x,
+            PAD_Y + 0.05 + v.y + v.pulse * 0.25 + behind * 0.3 * fit,
+            pa.z,
+            0.4 + behind * (ahead + 0.4),
+          );
+        }
+        // out in front of the frog it is nearer to the camera, but must not look bigger than its neighbours
+        const nearer = 1 - Math.max(0, v.label.out - 0.5) / world.camera.position.distanceTo(pa);
+        v.label.scale.setScalar(Math.max(0.9, fit) * nearer * (1 + v.pulse * 0.35));
       });
       const ti = padIndex(p.target);
       target.position.copy(padAt(ti, L, pa));

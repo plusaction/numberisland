@@ -91,10 +91,32 @@
   word-break: keep-all;
 }
 .favor-ask {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
   min-height: 5rem;
   font-size: 4rem;
+}
+.favor-to {
+  width: 2.4rem;
+  fill: #ffc93d;
+  stroke: var(--ui-line);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+/* the thing that will stand on the island: a dashed frame until it is there */
+.favor-thing {
+  display: grid;
+  place-items: center;
+  width: 1.45em;
+  height: 1.45em;
+  border: 3px dashed var(--ui-line);
+  border-radius: 1.2rem;
+  background: #fff6d8;
+}
+[data-ready="true"] .favor-thing {
+  border-style: solid;
 }
 @media (max-width: 640px) {
   .favor-says {

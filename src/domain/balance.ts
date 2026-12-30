@@ -98,7 +98,7 @@ export const BALANCE = {
   secondWayChance: 0.6,
   /**
    * The slip of the last `window` answers (v4.0): it counts from `slips` times on, until `healed` sums that could
-   * have brought it up went right. A round asks for it at every `every`-th puzzle — never twice running.
+   * have brought it up went right. A round asks for it at its 3rd and 6th puzzle (`weakTurn`).
    */
   weakness: { window: 60, slips: 3, healed: 4, every: 3 },
   /** Slime: coins for making the target in the fewest merges ("깔끔!"). */

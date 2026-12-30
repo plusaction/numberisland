@@ -10,7 +10,7 @@
 
 import { ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
 import { ball, ring, roundedBox } from '../../engine/geo/shapes';
-import { NumberLabel } from '../../engine/numbers/number-label';
+import { badgeWidth, NumberLabel } from '../../engine/numbers/number-label';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
@@ -50,12 +50,14 @@ const LEVER_X = 3.0;
 const LEVER_Z = 0.9;
 const LEVER_TOP = 4.75;
 /** Heights of the stops, the smallest number first (the shortest pull). */
-const STOPS = [3.35, 2.1, 0.85];
+const STOPS = [3.6, 2.2, 0.8];
 /** …and with a second way on the lever, four of them (their plates a little smaller). */
-const STOPS_FOUR = [3.85, 2.78, 1.71, 0.64];
+const STOPS_FOUR = [3.98, 2.86, 1.74, 0.62];
 /** The handle clicks into a stop from this near. */
 const STOP_REACH = 0.62;
 const REACH_FOUR = 0.46;
+/** Boards on a lever with four stops are this much smaller. */
+const FOUR = 0.82;
 const CARD_COLORS = ['#ff9fc5', '#ffd23f', '#7fe0c0', '#b9a6f2'];
 
 function rocketModel(body: string, fin: string) {
@@ -85,14 +87,19 @@ function rocketModel(body: string, fin: string) {
 /** A stop of the lever: a number plate at the slot's side. */
 function stopModel(color: string, value: number) {
   const g = new Group();
-  const board = new Mesh(roundedBox(1.35, 1.05, 0.16, 0.14), toyMaterial(color));
+  // the board is a frame round the number, however long that is: its colour tells the stops apart
+  const wide = Math.max(1.5, badgeWidth(String(value).length, 0.6) * 1.27 + 0.4);
+  const board = new Mesh(roundedBox(wide, 1.24, 0.16, 0.14), toyMaterial(color));
   board.castShadow = true;
   g.add(board);
   const label = new NumberLabel(value, { size: 0.6, placeColors: true });
   label.centreOn(0, 0, 0, 0.3);
   g.add(label);
-  return { g, label };
+  return { g, label, wide };
 }
+
+/** The red knob's right side, with room for it to swell: a board never comes under it. */
+const CLEAR_OF_KNOB = 0.78;
 
 interface CardView {
   id: number;
@@ -184,7 +191,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     return best;
   };
   const pulledTo = () =>
-    Math.max(cards.size > 3 ? 0.64 : 0.85, Math.min(LEVER_TOP, root.worldToLocal(tmp.copy(hand.at)).y));
+    Math.max(cards.size > 3 ? 0.62 : 0.8, Math.min(LEVER_TOP, root.worldToLocal(tmp.copy(hand.at)).y));
   let inStop: number | null = null;
   let puzzleRef: RocketPuzzle | null = null;
   let cursorId: number | null = null;
@@ -198,6 +205,10 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
   let fitKey = '';
   const tmp = new Vector3();
   let yOf = (v: number) => BOTTOM + v;
+  /** Width of the widest board now. */
+  let widest = 1.5;
+  /** A little bigger on a tall screen. */
+  let boards = 1;
 
   const build = (p: RocketPuzzle) => {
     for (const c of [...deck.children, ...ticks.children]) disposeTree(c);
@@ -224,9 +235,13 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     padLabel.set(p.pad);
     padLabel.position.set(SCALE_X - 0.65, yOf(p.pad), 0.2);
     const order = [...p.cards].sort((x, y) => x.value - y.value);
+    // all boards as far out as the widest one needs: they stand in one column
+    const digits = Math.max(...order.map((c) => String(c.value).length));
+    widest = Math.max(1.5, badgeWidth(digits, 0.6) * 1.27 + 0.4) * (order.length > 3 ? FOUR : 1);
     order.forEach((c, i) => {
       const m = stopModel(CARD_COLORS[i % CARD_COLORS.length] as string, c.value);
-      const home = new Vector3(LEVER_X + 1.25, (order.length > 3 ? STOPS_FOUR : STOPS)[i] as number, LEVER_Z);
+      const y = (order.length > 3 ? STOPS_FOUR : STOPS)[i] as number;
+      const home = new Vector3(LEVER_X + CLEAR_OF_KNOB + widest / 2, y, LEVER_Z);
       m.g.position.copy(home);
       const proxy = hitCylinder(0.75, order.length > 3 ? 1.05 : 1.15, c.id);
       m.g.add(proxy);
@@ -239,12 +254,15 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
 
   const applyBoost = () => {
     for (const l of [fromLabel, padLabel, atLabel]) l.scale.setScalar(boost);
-    for (const c of cards.values()) c.label.scale.setScalar(boost * (cards.size > 3 ? 0.95 : 1.1));
+    for (const c of cards.values()) c.label.scale.setScalar(1.27);
   };
   const fitView = () => {
     const tall = world.camera.aspect < 0.8;
-    const long = tall && (puzzleRef?.from ?? 0) > 999; // "5870" beside the tower needs more room on a phone
-    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}|${long}`;
+    // the heights beside the tower and the boards beside the lever: as much room as their numbers are long
+    const left = 0.65 + (badgeWidth(String(puzzleRef?.from ?? 0).length, 0.72) / 2) * (tall ? 1.45 : 1.15);
+    boards = tall && cards.size < 4 ? 1.12 : 1;
+    const right = CLEAR_OF_KNOB + widest * (1 + boards) * 0.5 + 0.2;
+    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}|${left}|${right}`;
     if (key === fitKey) return;
     fitKey = key;
     boost = tall ? 1.45 : 1.15;
@@ -252,13 +270,10 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     fitCameraToPoints(
       world,
       [
-        ...boxPoints(
-          { x: SCALE_X - (long ? 1.6 : 1.1), y: 0, z: -0.6 },
-          { x: ROCKET_X + 1.4, y: TOP + 3, z: 0.6 },
-        ),
+        ...boxPoints({ x: SCALE_X - left, y: 0, z: -0.6 }, { x: ROCKET_X + 1.4, y: TOP + 3, z: 0.6 }),
         ...boxPoints(
           { x: LEVER_X - 0.6, y: 0, z: LEVER_Z },
-          { x: LEVER_X + 2.0, y: LEVER_TOP + 0.5, z: LEVER_Z + 0.6 },
+          { x: LEVER_X + right, y: LEVER_TOP + 0.5, z: LEVER_Z + 0.6 },
         ),
       ],
       tall ? 18 : 18,
@@ -273,7 +288,6 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
       env.update(dt);
       // V2 R6: a tiny hit-stop + camera nudge on right / wrong answers
       t += juice.step(state, prev, dt);
-      fitView();
       const p = state.puzzle;
       if (p !== puzzleRef) {
         puzzleRef = p;
@@ -281,6 +295,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
         if (p) build(p);
         lastMark = -1;
       }
+      fitView();
       if (!p) return;
       const phase = state.phase;
       const total = phase === 'land' ? LAND_TICKS : phase === 'part' ? PART_TICKS : HOVER_TICKS;
@@ -365,14 +380,14 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
       }
 
       const shown = new Set(playable(state).map((c) => c.id));
-      const plate = cards.size > 3 ? 0.82 : 1;
+      const plate = cards.size > 3 ? FOUR : 1;
       for (const [id, c] of cards) {
         c.g.visible = shown.has(id) || id === state.picked;
         const mine = id === state.picked;
         const on = mine || inStop === id;
         const glow = glowId === id && phase === 'play' ? 1 + Math.abs(Math.sin(t * 4)) * 0.1 : 1;
         c.g.position.x += (c.home.x + (on ? 0.12 : 0) - c.g.position.x) * Math.min(1, dt * 12);
-        c.g.scale.setScalar((on ? 1.12 : 1) * glow * plate);
+        c.g.scale.setScalar((on ? 1.12 : 1) * glow * plate * boards);
         if (glow > 1 && Math.floor(t * 6) % 4 === 0) {
           c.label.getWorldPosition(tmp);
           world.particles.emit('sparkle', tmp, 2);

@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { FAVORS } from '../../src/domain/favors';
 import { ko } from '../../src/i18n/ko';
 
 const svg = readFileSync('src/ui/icons/icons.svg', 'utf8');
@@ -41,6 +42,10 @@ describe('[F1][F7] (원칙 P3) 직접 그린 아이콘', () => {
   });
   it('the badges and the islands have theirs', () => {
     for (const e of [...Object.values(ko.badges.icons), ...ko.islands.icons]) expect(has(e), e).toBe(true);
+  });
+  it('every thing a favour leaves on the island has its picture (v4.1)', () => {
+    const ids = Object.values(FAVORS).flatMap((l) => l.map((f) => f.id));
+    for (const id of ids) expect(svg.includes(`<symbol id="t-${id}"`), id).toBe(true);
   });
   it('drawings hold no text and no outside links', () => {
     expect(svg).not.toMatch(/<text|<image|<script|href=/);

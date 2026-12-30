@@ -13,7 +13,7 @@ import { Button } from '../components/Button';
 import { SpeakButton } from '../components/SpeakButton';
 import { DexPortrait } from '../dex/DexPortrait';
 import { dexName } from '../dex/names';
-import { Icon } from '../icons/Icon';
+import { Icon, ThingIcon } from '../icons/Icon';
 import './favor.css';
 
 const GAME: Record<StageId, string> = {
@@ -180,6 +180,18 @@ export function Favor({
       </div>
       <div className="favor-ask">
         <Rounds now={now} />
+        {/* what these rounds are for: the picture says it, no words (v4.1) */}
+        <svg className="favor-to" viewBox="0 0 32 24" aria-hidden="true" focusable="false">
+          <path d="M3 9h14V3l12 9-12 9v-6H3z" />
+        </svg>
+        <span
+          className="favor-thing"
+          data-testid="favor-thing"
+          role="img"
+          aria-label={ko.favors.things[favor.id]}
+        >
+          <ThingIcon id={favor.id} />
+        </span>
       </div>
       <Button
         tone="primary"
