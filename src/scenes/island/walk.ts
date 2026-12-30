@@ -153,7 +153,7 @@ export function stepWalk(s: WalkState, w: Ground, way: Spot | null, dt: number):
     }
   } else pushOut(w, s); // something was put down on this very spot
   const gone = Math.hypot(s.x - x0, s.z - z0);
-  s.still = gone > 0.002 ? 0 : s.still + dt;
+  s.still = gone > dt * 0.12 ? 0 : s.still + dt;
   return gone;
 }
 

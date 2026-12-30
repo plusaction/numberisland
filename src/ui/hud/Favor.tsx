@@ -94,6 +94,8 @@ export function Favor({
     let card: DOMRect | null = null;
     let asked = false;
     let dock = 0;
+    let wide = 0;
+    let tall = 0;
     const follow = () => {
       id = requestAnimationFrame(follow);
       const el = bubble.current;
@@ -104,20 +106,22 @@ export function Favor({
         dock = document.querySelector('.hub-dock')?.getBoundingClientRect().right ?? 0;
         card = document.querySelector('.hub-card')?.getBoundingClientRect() ?? null;
         asked = document.querySelector('.rest-card') !== null;
+        wide = el.offsetWidth;
+        tall = el.offsetHeight;
       }
       el.style.visibility = at && !asked ? 'visible' : 'hidden';
       if (!at || asked) return;
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const half = el.offsetWidth / 2 + 8;
+      const half = wide / 2 + 8;
       const x = ((at.behind ? -at.x : at.x) * 0.5 + 0.5) * w;
       const y = (0.5 - at.y * 0.5) * h;
       const cx = Math.min(w - half, Math.max(dock + 6 + half, x));
       const foot = card && cx + half > card.left ? card.top - 16 : h - 24;
-      const cy = Math.max(el.offsetHeight + 84, Math.min(foot, y));
+      const cy = Math.max(tall + 84, Math.min(foot, y));
       el.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px) translate(-50%, -100%)`;
       // at the edge the tail turns to where the friend is
-      const way = Math.atan2(y - (cy - el.offsetHeight / 2), x - cx);
+      const way = Math.atan2(y - (cy - tall / 2), x - cx);
       const [kx, ky] = [Math.cos(way), Math.sin(way)];
       const flat = Math.abs(kx) > Math.abs(ky); // on a side of the bubble, clear of its round corners
       el.style.setProperty('--way-x', `${flat ? 50 + Math.sign(kx) * 50 : 50 + kx * 30}%`);

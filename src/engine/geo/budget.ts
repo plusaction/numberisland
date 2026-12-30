@@ -42,6 +42,16 @@ export function pruneShadowCasters(root: Object3D, minRadius: number): number {
   return casters;
 }
 
+/** Of one toy's parts, only those near the size of its biggest one cast a shadow (`share` of its radius). */
+export function shadowOfBiggest(toy: Object3D, share = 0.7): void {
+  const parts: { o: Object3D; r: number }[] = [];
+  toy.traverse((o) => {
+    if ((o as { isMesh?: boolean }).isMesh && o.castShadow) parts.push({ o, r: worldRadius(o) });
+  });
+  const most = Math.max(0, ...parts.map((p) => p.r));
+  for (const p of parts) if (p.r < most * share) p.o.castShadow = false;
+}
+
 /** Puts meshes under `root` at least `minRadius` big on the mirror layer too (they stay on layer 0). */
 export function mirrorBig(root: Object3D, minRadius: number): number {
   let n = 0;

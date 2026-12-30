@@ -4,7 +4,7 @@ import { createGameStore, type GameStore } from '../application/stores/game';
 import { defaultProfile, fitProfileToTerm, type Profile } from '../domain/profile';
 import { audio } from '../infra/audio/audio';
 import { setHaptics } from '../infra/platform/haptics';
-import { createSaver, openStore, type Store } from '../infra/storage/store';
+import { createSaver, type Store, sharedStore } from '../infra/storage/store';
 import { keepTabsTogether } from '../infra/storage/tabs';
 
 export interface App {
@@ -15,7 +15,7 @@ export interface App {
 
 export async function bootApp(): Promise<App> {
   const store = createGameStore();
-  const db = await openStore();
+  const db = await sharedStore();
   store.getState().setStorageWarning(!db.persistent);
   // short debounce: a child may close the tab right after an action (pagehide flushes are not guaranteed)
   const saver = createSaver(db, 200, undefined, (sent, onDisk) => tabs.saved(sent, onDisk));

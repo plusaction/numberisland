@@ -44,17 +44,21 @@ export async function openStore(): Promise<Store> {
         if (!d.objectStoreNames.contains('logs')) d.createObjectStore('logs', { autoIncrement: true });
       },
     });
-    try {
-      await navigator.storage?.persist?.();
-    } catch {
-      // best effort
-    }
+    // best effort, and not waited for: a browser may ask the grown-up first
+    void navigator.storage?.persist?.().catch(() => {});
     return idbStore(db);
   } catch (err) {
     console.warn('[storage] IndexedDB unavailable, using memory', err);
     return memoryStore();
   }
 }
+
+let shared: Promise<Store> | null = null;
+/** The one store of the running game (the profile and the picture quality both live in it). */
+export const sharedStore = (): Promise<Store> => {
+  shared ??= openStore();
+  return shared;
+};
 
 /** A saved record as a profile; null when this version cannot read it. */
 function readable(raw: unknown): Profile | null {

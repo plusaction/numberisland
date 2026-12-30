@@ -5,7 +5,7 @@
  * walks by.
  */
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three/webgpu';
+import { Color, Group, InstancedMesh, Matrix4, Mesh, type Object3D, Quaternion, Vector3 } from 'three/webgpu';
 import { DEX } from '../../../domain/dex/dex';
 import { FAVORS, FAVORS_PER_ISLAND } from '../../../domain/favors';
 import { DECOR, DECOR_PER_ISLAND, type DecorId } from '../../../domain/meta';
@@ -36,7 +36,7 @@ export interface VillageOptions {
   ground: Ground & { obstacles: Obstacle[] };
   emit(at: Vector3, n: number): void;
   /** A new model went on the island (shadows, mirror). */
-  placed(o: Group): void;
+  placed(o: Object3D): void;
   /** Where the friend with a favour stands now (null: all five are done). */
   onAsker(at: Place | null): void;
   /** A favour's thing just popped up here. */
@@ -205,7 +205,9 @@ export function createVillage(o: VillageOptions): Village {
       garland.setColorAt(i, c.set(colors[i % colors.length] as string));
     }
     garland.name = 'garland';
+    garland.userData.noMirror = true;
     group.add(garland);
+    o.placed(garland);
   };
 
   return {

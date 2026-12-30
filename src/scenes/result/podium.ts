@@ -259,6 +259,7 @@ export function createPodium(
   };
 
   return {
+    free: true,
     setFree(area) {
       free = area;
     },

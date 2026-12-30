@@ -26,6 +26,7 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
   type Node,
+  type Object3D,
   PerspectiveCamera,
   PMREMGenerator,
   type RenderTarget,
@@ -38,6 +39,7 @@ import { createRng } from '../domain/rng/rng';
 import { extraImport } from '../infra/platform/chunk';
 import { type Backend, createRenderer, type RendererHandle } from '../infra/render/renderer';
 import { createPost, type Post } from './fx/post';
+import { revealHidden } from './fx/post-types';
 import { setDisposeGate } from './geo/release';
 import { refreshDigitAtlas } from './numbers/number-label';
 import { PALETTE } from './palette';
@@ -52,6 +54,7 @@ import {
   TIER_CONFIG,
   TIERS,
   type Tier,
+  type TierMemory,
 } from './quality/quality';
 import {
   invalidateSharedMaterials,
@@ -68,6 +71,10 @@ export interface WorldOptions {
   forceWebGL?: boolean;
   tier?: Tier;
   lockTier?: boolean;
+  /** What this device was found to manage last time (D148). */
+  remembered?: (b: Backend) => TierMemory | null;
+  /** The quality tier changed by itself: worth remembering. */
+  onTier?: (b: Backend, found: TierMemory) => void;
   onBackendChange?: (b: Backend) => void;
   onRecovered?: () => void;
   /** Rendering cannot continue at all (both backends failed): show the kid-safe error screen. */
@@ -275,7 +282,8 @@ export class RenderWorld {
     });
     this.opts.onBackendChange?.(this.handle.backend);
     // Governor is per backend: after a WebGPU → WebGL2 fallback the tier is clamped to what WebGL2 can do.
-    const prev = this.governor?.tier ?? this.opts.tier;
+    const known = this.opts.lockTier ? null : (this.opts.remembered?.(this.handle.backend) ?? null);
+    const prev = this.governor?.tier ?? this.opts.tier ?? known?.tier;
     const top = maxTier(this.handle.backend);
     const start = prev && TIERS.indexOf(prev) <= TIERS.indexOf(top) ? prev : top;
     this.governor = createGovernor(
@@ -283,6 +291,7 @@ export class RenderWorld {
       prev ? start : undefined,
       this.opts.lockTier ?? false,
       isMobile(),
+      known?.cap,
     );
     this.applyTier();
     performance.mark('ni:backend-ready');
@@ -544,6 +553,7 @@ export class RenderWorld {
         fx.setGround(this.ground.y, this.ground.radius);
         this.physics = fx;
         this.scene.add(fx.object);
+        void this.prepare(fx.object);
       })
       .catch((err) => console.warn('[physics] unavailable; particles only', err));
     return this.physicsLoading;
@@ -602,11 +612,16 @@ export class RenderWorld {
     this.applyTier();
   }
 
-  private applyTier() {
+  /** The tier moved by itself: note it for the next visit, then put it on. */
+  private onTierChange(tier: Tier) {
+    this.opts.onTier?.(this.backend, { tier, cap: this.governor.cap });
+    console.info(`[quality] ${tier}`);
+  }
+
+  private applyTier(keepRatio = false) {
     const cfg = TIER_CONFIG[this.governor.tier];
     this.applyExposure(); // also puts the grade back on a recreated renderer
-    const cap = isMobile() ? Math.min(cfg.dprCap, MOBILE_DPR_CAP) : cfg.dprCap;
-    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, cap));
+    if (!keepRatio) this.applyRatio();
     this.renderer.shadowMap.enabled = cfg.shadows !== 'off';
     this.sun.shadow.radius = cfg.shadows === 'soft' ? 4 : 1;
     if (this.sun.shadow.mapSize.x !== cfg.shadowMapSize) {
@@ -629,6 +644,12 @@ export class RenderWorld {
     }
   }
 
+  private applyRatio() {
+    const cfg = TIER_CONFIG[this.governor.tier];
+    const cap = isMobile() ? Math.min(cfg.dprCap, MOBILE_DPR_CAP) : cfg.dprCap;
+    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, cap));
+  }
+
   resize() {
     const c = this.opts.canvas;
     const w = c.clientWidth || 1;
@@ -640,34 +661,101 @@ export class RenderWorld {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Per-frame: particles + render + quality sampling. */
   private warming: Promise<void> | null = null;
+  /** The new scene's late parts are still on their way: whatever is added now is made with the rest. */
+  private gathering = false;
+  private warmRun = 0;
+  /** The child is not watching anything move closely (set every frame by the scene): quality may change. */
+  calm = false;
   /**
-   * Compile every shader the scene needs *before* it is first drawn (`compileAsync`: parallel / async on
-   * both backends). Without it the first frame of a new scene freezes while dozens of materials compile;
-   * meanwhile the canvas simply keeps its last picture. Never waits longer than `maxMs`.
+   * Make every shader the scene needs *before* it is first seen, and draw it once behind the curtain: what
+   * `compileAsync` does not reach (shadow map, sea mirror, glow) is made by that hidden picture. Without it the
+   * first frames of a new scene stop while dozens of materials compile. Never waits longer than `maxMs`.
    */
-  warm(maxMs = 4000): Promise<void> {
+  warm({ arriving = null, maxMs = 4000 }: { arriving?: Promise<unknown> | null; maxMs?: number } = {}) {
     // hide the stale picture (the previous scene, or black on some GPUs) and show the CSS sky meanwhile
     this.setCanvasShown(false);
     this.blankChecks = 0;
     this.blankRun = 0;
+    return this.prepareAll(arriving, maxMs, () => {});
+  }
+
+  /**
+   * One scene has gone and the next is not built yet: nobody sees the picture change, and the next one is built for
+   * the quality it will be drawn in.
+   */
+  betweenScenes() {
+    const tier = this.governor.settle();
+    if (!tier) return;
+    this.setCanvasShown(false);
+    this.applyTier();
+    this.onTierChange(tier);
+  }
+
+  /** The last picture stays while the shaders of another quality are made, then it takes over. */
+  private changeTier(tier: Tier) {
+    this.applyTier(true);
+    this.onTierChange(tier);
+    void this.prepareAll(null, 2500, () => this.applyRatio());
+  }
+
+  private prepareAll(arriving: Promise<unknown> | null, maxMs: number, before: () => void): Promise<void> {
+    const wait = (ms: number) => new Promise<void>((done) => globalThis.setTimeout(done, ms));
     this.compiling++;
-    const compile = this.renderer
-      .compileAsync(this.scene, this.camera)
+    this.gathering = true;
+    const run = ++this.warmRun;
+    const compile = (async () => {
+      // a slow network does not hold the picture back: a part that comes later is made on its own (`prepare`)
+      if (arriving) await Promise.race([arriving, wait(ARRIVE_MAX_MS)]).catch(() => {});
+      if (run !== this.warmRun || this.disposed) return; // another scene has taken over
+      this.applyMaterialTier();
+      const made = this.post.compile();
+      this.gathering = false;
+      await made;
+    })()
       .catch(() => {})
       .finally(() => this.compileDone());
-    const job = Promise.race([compile, new Promise<void>((done) => globalThis.setTimeout(done, maxMs))]).then(
-      () => {
-        if (this.warming === job) {
-          this.warming = null;
-          this.setCanvasShown(true);
-        }
-        performance.mark('ni:warm-done');
-      },
-    );
+    const job = Promise.race([compile, wait(maxMs)]).then(() => {
+      if (run === this.warmRun) {
+        this.gathering = false;
+        before();
+        if (!this.recovering && !this.fatal && !this.disposed) this.hiddenPicture();
+        this.warming = null;
+        this.governor.rest(1500);
+        this.setCanvasShown(true);
+      }
+      performance.mark('ni:warm-done');
+    });
     this.warming = job;
     return job;
+  }
+
+  private hiddenPicture() {
+    const hide = revealHidden(this.scene);
+    try {
+      this.post.render();
+    } catch (err) {
+      console.warn('[render] first picture', err);
+    }
+    hide();
+  }
+
+  /**
+   * Something new comes into a scene that is up: its shaders are made while it is still hidden, then it shows.
+   * Nothing on screen waits for it.
+   */
+  prepare(o: Object3D): Promise<void> {
+    if (this.gathering || this.recovering || this.fatal || this.disposed) return Promise.resolve();
+    this.compiling++;
+    this.applyMaterialTier();
+    const made = this.post
+      .compile(o)
+      .catch(() => {})
+      .finally(() => this.compileDone());
+    o.visible = false;
+    return Promise.race([made, new Promise<void>((done) => globalThis.setTimeout(done, 1500))]).then(() => {
+      o.visible = true;
+    });
   }
 
   /** Shader compiles in flight, and scene teardowns waiting for them (see `setDisposeGate`). */
@@ -774,12 +862,13 @@ export class RenderWorld {
     }
   }
 
+  /** Per-frame: particles + render + quality sampling. `frameMs` is the running average (debug HUD). */
   frame(dt: number, frameMs: number) {
     if (this.recovering || this.fatal) return;
     // shaders still compiling in the background: keep the last picture (the scene still updates)
     if (this.warming) return;
     // new objects appear during play (fish, slimes): keep the low-tier material swap current
-    if (++this.frameNo % 20 === 0) this.applyMaterialTier();
+    if (++this.frameNo % 20 === 0 && this.governor.tier === 'low') this.applyMaterialTier();
     waterTime.value += Math.min(dt, 1 / 20);
     this.physics?.step(Math.min(dt, 1 / 20));
     this.particles.update(Math.min(dt, 1 / 20), this.renderer);
@@ -797,8 +886,8 @@ export class RenderWorld {
     this.stats.geometries = info.memory?.geometries ?? 0;
     this.stats.textures = info.memory?.textures ?? 0;
     this.stats.frameMs = frameMs;
-    const changed = this.governor.sample(frameMs);
-    if (changed) this.applyTier();
+    const changed = this.governor.sample(dt * 1000, this.calm);
+    if (changed) this.changeTier(changed);
     this.checkBackendSpeed(frameMs);
   }
 
@@ -847,3 +936,5 @@ const LOW_TIER_EXPOSURE = 1.1;
 const LOW_TIER_FILL = 2;
 /** Longest a scene teardown waits for a shader compile before letting go anyway. */
 const HOLD_MAX_MS = 15_000;
+/** Longest a new scene's first picture waits for the parts of it that are still being fetched. */
+const ARRIVE_MAX_MS = 1200;

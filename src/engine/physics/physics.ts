@@ -119,6 +119,8 @@ export async function createPhysicsFx(): Promise<PhysicsFx> {
     m.castShadow = true;
     m.frustumCulled = false; // bodies move every frame; their bounds would need recomputing each frame
     m.count = 0;
+    // nothing flies: no draw at all (each kind cost one, and one more in the shadow map)
+    m.visible = false;
     for (let i = 0; i < CAP[k]; i++) m.setColorAt(i, white);
     root.add(m);
   }
@@ -203,6 +205,7 @@ export async function createPhysicsFx(): Promise<PhysicsFx> {
       KINDS.forEach((k, id) => {
         const m = meshes[k];
         m.count = counts[id] ?? 0;
+        m.visible = m.count > 0;
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
       });
@@ -210,7 +213,10 @@ export async function createPhysicsFx(): Promise<PhysicsFx> {
     clear() {
       if (!disposed) phys.world_clear(w);
       live = 0;
-      for (const k of KINDS) meshes[k].count = 0;
+      for (const k of KINDS) {
+        meshes[k].count = 0;
+        meshes[k].visible = false;
+      }
     },
     dispose() {
       if (disposed) return;

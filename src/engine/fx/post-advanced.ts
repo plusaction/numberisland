@@ -32,7 +32,7 @@ import {
 import { type Camera, RenderPipeline, type Scene, type WebGPURenderer } from 'three/webgpu';
 import { setLabelMask } from '../numbers/number-label';
 import type { TierConfig } from '../quality/quality';
-import type { Post } from './post-types';
+import { compileFor, type Post } from './post-types';
 
 /** Loaded on demand (separate chunk) only when a tier with contact shadows / reflections runs. */
 export function createAdvancedPost(
@@ -41,18 +41,13 @@ export function createAdvancedPost(
   camera: Camera,
   cfg: TierConfig,
 ): Post {
-  if (cfg.post === 'none') {
-    return { render: () => renderer.render(scene, camera), dispose: () => {} };
-  }
   const pipeline = new RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
   const d = screenUV.sub(0.5).length().mul(1.35);
   const vig = mix(float(1), float(0.86), smoothstep(0.45, 1.0, d));
   const disposers: { dispose(): void }[] = [];
 
-  if (cfg.post === 'min') {
-    pipeline.outputNode = scenePass.getTextureNode('output').mul(vig);
-  } else {
+  {
     const full = cfg.post === 'full';
     scenePass.setMRT(
       mrt({
@@ -107,6 +102,7 @@ export function createAdvancedPost(
   }
   return {
     render: () => pipeline.render(),
+    compile: (only) => compileFor(renderer, scene, camera, scenePass, only),
     dispose: () => {
       setLabelMask(null);
       for (const d of disposers) d.dispose();

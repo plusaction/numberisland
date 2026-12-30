@@ -1,15 +1,32 @@
 /**
  * Fixed 60 Hz simulation + interpolated rendering (SPEC §6.3).
  * The accumulator is capped (no spiral of death) and the loop pauses while the tab is hidden.
+ *
+ * Two clocks (D148). A game is judged and replayed, so it advances in exact 60 Hz steps. A scene that judges nothing
+ * (the island) advances by the time that really passed, once a picture: with fixed steps a 75 or 144 Hz screen — or
+ * a 60 Hz one whose pictures come a hair early or late — showed the walker standing still in one picture and
+ * jumping two steps in the next.
  */
 export const STEP = 1 / 60;
 const MAX_FRAME = 0.25;
+/** The longest step of a free-running scene: a slower picture is walked through in several (walls, springs). */
+const MAX_FREE_STEP = 1 / 30;
+/** A picture this close to a whole number of steps counts as exactly that (timer jitter, 59.94 Hz screens). */
+const SNAP = 0.002;
+
+/** Time of one picture, put on the 60 Hz grid when it is as good as on it. */
+export function snapToSteps(dt: number): number {
+  const n = Math.round(dt / STEP);
+  return n > 0 && Math.abs(dt - n * STEP) < SNAP ? n * STEP : dt;
+}
 
 export interface LoopCallbacks {
-  /** Advance the simulation by exactly STEP seconds. */
+  /** Advance the simulation: by exactly STEP seconds, or by the picture's own time while `free` says so. */
   update(dt: number, tick: number): void;
   /** Draw; alpha ∈ [0,1) is the interpolation factor between the last two simulation states. */
   render(alpha: number, frameDt: number): void;
+  /** The scene now up judges nothing: it moves with the pictures instead of in fixed steps. */
+  free?(): boolean;
 }
 
 export interface FixedLoop {
@@ -37,11 +54,20 @@ export function createFixedLoop(
   let hiddenPaused = false;
 
   const advance = (seconds: number) => {
-    acc += Math.min(seconds, MAX_FRAME);
-    while (acc >= STEP) {
+    if (cb.free?.()) {
+      acc = 0;
+      const dt = Math.min(seconds, MAX_FRAME);
+      if (dt <= 0) return;
+      const n = Math.ceil(dt / MAX_FREE_STEP - 1e-6);
+      for (let i = 0; i < n; i++) cb.update(dt / n, tick++);
+      return;
+    }
+    acc += Math.min(snapToSteps(seconds), MAX_FRAME);
+    // a hair under a whole step is a whole step (sums of 1/60 in floating point)
+    while (acc >= STEP - 1e-9) {
       cb.update(STEP, tick);
       tick++;
-      acc -= STEP;
+      acc = Math.max(0, acc - STEP);
     }
   };
 
