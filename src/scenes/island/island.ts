@@ -773,8 +773,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
               ground: { obstacles, edge: WALK_EDGE, body: 0 },
               emit: (at, n) => world.particles.emit('sparkle', at.clone(), n),
               placed(o) {
+                // little things on the lawn: the island's rim hides them from the water, so none is mirrored
                 pruneShadowCasters(o, SHADOW_MIN_R);
-                if (mirror) mirrorBig(o, MIRROR_MIN_R);
                 void world.prepare(o);
                 castAge = 9; // low tier: the newcomers get no shadow either, from the next frame on
               },
