@@ -194,12 +194,14 @@ export function HubScreen({
     const now = new Date().toISOString();
     const tz = new Date().getTimezoneOffset();
     const day = dayKey(now, tz);
-    if (p && dayShown !== day && dayDone(p.dailyPlayMs, p.settings.dailyLimitMinutes, now, tz)) {
-      dayShown = day;
-      return 'day';
-    }
+    if (p && dayShown !== day && dayDone(p.dailyPlayMs, p.settings.dailyLimitMinutes, now, tz)) return 'day';
     return restDue(performance.now(), restSince, p?.settings.restMinutes ?? 0) ? 'eyes' : false;
   });
+  // noted once the card is really on the screen: this screen loads on its own, and React may throw away its first
+  // drawing and start again, which must not count as shown
+  useEffect(() => {
+    if (rest === 'day') dayShown = dayKey(new Date().toISOString(), new Date().getTimezoneOffset());
+  }, [rest]);
   const sheetRef = useRef(false);
   const sheet =
     settingsOpen ||
