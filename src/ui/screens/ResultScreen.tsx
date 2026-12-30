@@ -104,15 +104,15 @@ export function ResultScreen(props: ResultProps) {
   useLayoutEffect(() => {
     const el = card.current;
     if (moment || !el) return;
-    const fit = () => podium.current?.setFree(freeBeside(el));
-    fit();
+    const settle = () => podium.current?.setFree(freeBeside(el));
+    settle();
     podium.current?.play();
-    const seen = new ResizeObserver(fit);
+    const seen = new ResizeObserver(settle);
     seen.observe(el);
-    window.addEventListener('resize', fit);
+    window.addEventListener('resize', settle);
     return () => {
       seen.disconnect();
-      window.removeEventListener('resize', fit);
+      window.removeEventListener('resize', settle);
     };
   }, [moment]);
   return moment ? (
