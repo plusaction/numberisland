@@ -3,7 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { createRng } from '../../src/domain/rng/rng';
 import type { Action } from '../../src/infra/input/actions';
 import { type Ground, girth, isFree, type Obstacle, openSpot } from '../../src/scenes/island/paths';
-import { besideSpot, keyWay, standAt, stepWalk, WALK, walkTo } from '../../src/scenes/island/walk';
+import {
+  besideSpot,
+  glide,
+  glideAt,
+  keyWay,
+  standAt,
+  stepWalk,
+  WALK,
+  walkTo,
+} from '../../src/scenes/island/walk';
 
 const PORTALS = [200, 230, 280, 315, 350, 50, 95, 140];
 /** Roughly the hub island: tree, four houses, eight portals, a few decorations. */
@@ -146,5 +155,37 @@ describe('[G7] 걸어 다니기', () => {
     expect(s.path.length).toBeGreaterThan(0);
     stepWalk(s, w, { x: 1, z: 0 }, 1 / 60);
     expect(s.path).toHaveLength(0);
+  });
+});
+
+describe('[v4.1] the view glides', () => {
+  it('starts and stops softly, never passes its target, and the frame rate does not matter', () => {
+    const run = (hz: number) => {
+      const g = glideAt(0);
+      const path = [0];
+      for (let i = 0; i < hz * 3; i++) path.push(glide(g, 1, 0.5, 1 / hz));
+      return path;
+    };
+    const p = run(60);
+    // the first frame hardly moves (easing towards it took its biggest step first), the last ones rest
+    const steps = p.slice(1).map((v, i) => v - (p[i] as number));
+    const most = Math.max(...steps);
+    expect(steps[0]).toBeLessThan(most * 0.2);
+    expect(steps.at(-1)).toBeLessThan(1e-4);
+    for (const v of p) expect(v).toBeLessThanOrEqual(1 + 1e-9);
+    expect(p.at(-1)).toBeCloseTo(1, 3);
+    for (const hz of [30, 75, 144])
+      for (const s of [0.2, 0.5, 1])
+        expect(run(hz)[Math.round(hz * s)]).toBeCloseTo(p[Math.round(60 * s)] as number, 1);
+  });
+
+  it('a new target half-way makes no jerk', () => {
+    const g = glideAt(0);
+    const at: number[] = [];
+    for (let i = 0; i < 90; i++) at.push(glide(g, i < 20 ? 3 : -2, i < 45 ? 0.26 : 0.6, 1 / 60));
+    const v = at.slice(1).map((x, i) => x - (at[i] as number));
+    const jerk = v.slice(1).map((x, i) => Math.abs(x - (v[i] as number)));
+    // easing towards the target changed the speed by 0.58 in one frame here (5 units × 7 a second ÷ 60)
+    expect(Math.max(...jerk)).toBeLessThan(0.3);
   });
 });

@@ -219,3 +219,25 @@ export function besideFrom(w: Ground, o: Spot & { r: number }, from: Spot): Spot
   }
   return best;
 }
+
+/** A value on its way to another one, with the speed it has now. */
+export interface Glide {
+  at: number;
+  v: number;
+}
+export const glideAt = (at: number): Glide => ({ at, v: 0 });
+
+/**
+ * Moves towards `to` the way a hand does: it starts and stops softly, never past it, and a new target or another
+ * `time` never makes a jerk — the speed goes on from what it was (v4.1). Behind a moving target it lags `time`
+ * seconds. The same way however the seconds are cut into frames (closely enough). Pure but for `g` itself.
+ */
+export function glide(g: Glide, to: number, time: number, dt: number): number {
+  const k = 2 / time;
+  const fade = Math.exp(-k * dt);
+  const off = g.at - to;
+  const push = (g.v + k * off) * dt;
+  g.v = (g.v - k * push) * fade;
+  g.at = to + (off + push) * fade;
+  return g.at;
+}

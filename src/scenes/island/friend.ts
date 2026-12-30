@@ -51,7 +51,7 @@ function mergeGhost() {
 }
 
 function ghostMaterial() {
-  const m = new MeshBasicNodeMaterial({ color: '#c3adff', fog: false, depthWrite: false });
+  const m = new MeshBasicNodeMaterial({ color: '#d5c8ff', fog: false, depthWrite: false });
   m.depthFunc = GreaterDepth;
   return m;
 }

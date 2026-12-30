@@ -93,7 +93,7 @@ export function numberTree(
     });
     // leaves on the crown, a shade lighter and darker than the ball they sit on
     for (const [k, dl] of [0.05, -0.05].entries()) {
-      const flakes = leafFlakes(CROWN_BALLS, 170, 0.2, createRng(`leaves-${islandId}-${k}`));
+      const flakes = leafFlakes(CROWN_BALLS, 260, 0.25, createRng(`leaves-${islandId}-${k}`));
       c.set(shade(dl));
       const n = flakes.getAttribute('position').count;
       const col = new Float32Array(n * 3);
