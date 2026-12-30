@@ -1,7 +1,7 @@
 /**
  * Scene audit (V2_PLAN 0.1): every stage × map × screen size, measured at the start of a round, after a solved
  * question and — V3 7.3 — with the help card of a wrong answer up. Writes one JSON per scene to reports/scene-audit/; `report.ts` turns them into
- * docs/V2_DEFECTS.md. Filters: STG=a,b  MAPS=0,1  VPS=phone,tablet,desktop  SHOTS=<dir> (screenshots).
+ * docs/V2_DEFECTS.md. Filters: STG=a,b  MAPS=0,1  VPS=phone,tablet,desktop,small  SHOTS=<dir> (screenshots).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test } from '@playwright/test';
@@ -12,6 +12,8 @@ const VIEWPORTS = {
   phone: { width: 390, height: 844 },
   tablet: { width: 820, height: 1180 },
   desktop: { width: 1440, height: 900 },
+  /** A low, wide window (v4.1). */
+  small: { width: 844, height: 390 },
 } as const;
 type Vp = keyof typeof VIEWPORTS;
 const STAGES = process.env.STG ? process.env.STG.split(',') : [...PLAYABLE];
