@@ -4251,7 +4251,7 @@
   .prizes {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: stretch;
     justify-content: center;
     gap: 0.8rem;
   }
@@ -4274,26 +4274,34 @@
   .egg-hatch {
     display: flex;
   }
-  /* three big prizes; whatever else was won stands in a row of small pictures under them (V3 7.3) */
-  .prize:nth-child(n + 4) {
+  /* whatever else was won stands small beside the big ones, or under them where there is no room (D149) */
+  .prize-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem 1rem;
+  }
+  .prizes-small {
+    gap: 0.5rem;
+  }
+  .result-card .prizes-small .prize {
     position: relative;
-    width: 3.7rem;
+    width: auto;
+    min-width: 3.7rem;
     min-height: 0;
     padding: 0.25rem;
     border-radius: 1rem;
   }
-  .prize:nth-child(n + 4) .prize-icon {
+  .result-card .prizes-small .prize .prize-icon {
     height: 2.5rem;
     font-size: 1.9rem;
   }
-  .prize:nth-child(n + 4) .prize-icon > svg {
+  .result-card .prizes-small .prize .prize-icon > svg {
     width: 2.4rem;
     height: 2.4rem;
   }
-  .prize:nth-child(n + 4) .prize-icon > svg:not(:first-child) {
-    display: none;
-  }
-  .prize:nth-child(n + 4) .prize-label {
+  .result-card .prizes-small .prize .prize-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -4354,6 +4362,53 @@
     margin-right: 0.6rem;
     font-size: 1.6rem;
     font-weight: 700;
+  }
+  /* a low, wide window: the whole result on one page, the stars never cut off */
+  @media (max-height: 520px) and (orientation: landscape) {
+    .result-back .result-card {
+      gap: 0.35rem;
+      padding: 0.6rem 0.9rem;
+    }
+    .result-back .result-stars {
+      font-size: 2.8rem;
+    }
+    .result-back .result-new {
+      font-size: 1.6rem;
+    }
+    .result-back .prize {
+      width: 6.4rem;
+      min-height: 4.6rem;
+      padding: 0.25rem;
+      border-radius: 1rem;
+      font-size: 0.95rem;
+    }
+    .result-back .prize-icon {
+      height: 2.4rem;
+      font-size: 1.8rem;
+    }
+    .result-back .prize-icon > svg {
+      width: 2.3rem;
+      height: 2.3rem;
+    }
+    .result-back .prize-icon > svg:not(:only-child) {
+      width: 1.8rem;
+      height: 1.8rem;
+    }
+    .result-back .way {
+      margin: 0;
+      padding-block: 0.1rem;
+    }
+    .result-back .way svg {
+      max-height: 4.2rem;
+    }
+    .result-back .result-goal {
+      font-size: 1.1rem;
+    }
+    .result-back .result-foot > button {
+      min-height: 3.4rem;
+      padding-block: 0.2rem;
+      font-size: 1.4rem;
+    }
   }
   /* a small window has no room for four keys under each other: two and two */
   @media (max-height: 420px) and (orientation: landscape), (max-width: 640px) and (max-height: 700px) {

@@ -253,6 +253,8 @@ export const ko = {
     otherWayTitle: '이렇게도 풀 수 있어!',
     coins: '+{n} 보석',
     best: '{n}연속!',
+    /** Several good things about one round, in one picture. */
+    praise: '아주 잘했어!',
     newMap: '새 맵: {name}',
     gems: '보석',
     trophies: '+{n} 트로피',
