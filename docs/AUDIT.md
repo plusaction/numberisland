@@ -1,5 +1,21 @@
 # 적대적 감사 기록
 
+## 사양 §16.1의 9항목 점검표 (v4.1)
+
+항목마다 무엇으로 확인하는지와 아직 못 본 것을 적는다. 브라우저 시험은 배포 전마다 WebGL과 WebGPU로 돈다.
+
+| # | 항목 | 어떻게 확인하나 | 증거 | 남은 것 |
+|---|---|---|---|---|
+| 1 | 풀 수 없는 문제, 틀린 정답 | 단계마다 문제 1만 개를 게임과 따로 짠 계산으로 다시 풂. 24놀이를 17단계 × 12시드 × 난이도 3으로 끝까지 풂 | `tests/property/questions.test.ts`, `tests/replay/finishable.test.ts`, `gold-slice.test.ts` | 없음 |
+| 2 | 음수, 범위를 넘는 계산 | 같은 1만 개에서 음수 0, 단계의 가장 큰 수 이하. 학기 밖의 수가 안 나옴 | `questions.test.ts`, `tests/replay/term-range.test.ts`, `steps.test.ts` | 없음 |
+| 3 | 바깥 네트워크 | 빌드 파일 전체에서 바깥 주소와 통신 함수를 찾고, 막는 규칙(CSP)이 있는지 봄 | `tools/check-offline.mjs`, `tests/unit/offline.test.ts`, `tests/e2e/offline.spec.ts` | 없음 |
+| 4 | 기록을 잃음 | 옛 저장 형식(v0부터)을 지금 형식으로 올림, 깨진 칸만 고침, 두 탭, 옛 버전 탭, 새 버전을 알아본 탭, 내보내기와 가져오기, 되돌리기 | `tests/unit/storage.test.ts`, `tabs.test.ts`, `tests/e2e/hub.spec.ts` | 브라우저가 저장소를 통째로 비우는 일은 못 막음(어른 화면의 저장 파일로 대비) |
+| 5 | WebGPU·WebGL 바꿔 타기 | 두 방식 모두로 전체 시험, 놀이 중에 그래픽 장치를 잃으면 같은 문제로 이어짐 | `tests/e2e/engine.spec.ts` | 진짜 그래픽카드에서는 사람이 확인(`docs/HUMAN_INPUT.md`) |
+| 6 | 못 나가는 화면 | 놀이 중 언제든 나가기. 24놀이마다 아무거나 90번 누르기. 고장 난 화면은 다시 하기 단추 | `tests/e2e/stages.spec.ts`(G7), `chaos.spec.ts`, `a11y.spec.ts`, `boot.spec.ts` | 없음 |
+| 7 | 접근성, 번쩍임 | 24놀이와 모든 시트를 axe로 검사, 키보드만으로 완주, 24놀이를 연달아 맞히며 화면 네 칸의 번쩍임을 셈(1초에 3번 이하) | `a11y.spec.ts`, `tests/replay/keyboard-rounds.test.ts`, `flash.spec.ts` | 없음 |
+| 8 | 메모리 누수 | 24놀이를 섬마다 되풀이해 드나들며 물건, 그림, 메모리가 안 늘어남 | `tests/e2e/leak.spec.ts`(보통 4번, `ROUNDS=20`으로 20번) | LEAK20 |
+| 9 | 교과 범위 | 단계와 학기마다 문제 표를 뽑아 교과 표와 대조, 교과 심사자가 다시 봄 | `docs/CURRICULUM_VERIFY.md`, `tests/unit/curriculum-review.test.ts` | 교과서로 확인할 세 가지(1학년의 24+37, 2-1의 어림과 세 자리 덧셈, 2-2의 네 자리 수) |
+
 ## v4.0 심사 (2026-12-28, 가지 `v4`)
 
 심사자 셋(`adversarial-reviewer`·`art-reviewer`·`curriculum-checker`)이 읽기만 하며 두 번 이상 봤다. 자기 채점은 하지 않았고 HUMAN 항목은 비워 두었다. 점수는 `docs/review/verdicts.json`.
