@@ -8,12 +8,14 @@
  * scenery is about a dozen draw calls. The layout is fixed (no randomness), so a map looks the same each time.
  */
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  type BufferGeometry,
+  BufferGeometry,
   Color,
   type ColorRepresentation,
   ConeGeometry,
   Euler,
+  Float32BufferAttribute,
   Group,
   InstancedMesh,
   type Material,
@@ -27,7 +29,7 @@ import { ContactShadows } from '../fx/contact-shadows';
 import { releaseTree } from '../geo/release';
 import { ball, disc, ring } from '../geo/shapes';
 import { PALETTE } from '../palette';
-import { sandMaterial, toyMaterial } from '../tsl/materials';
+import { grassVertexMaterial, sandMaterial, toyMaterial, toyVertexMaterial } from '../tsl/materials';
 
 /** Height of the table's top (see `mapDiorama`). */
 const TABLE_Y = -1.15;
@@ -64,6 +66,33 @@ function instances(geo: BufferGeometry, mat: Material, items: readonly Item[], n
   return m;
 }
 
+/** Many shapes in many colours as one mesh (one draw): for what never moves and is never pressed. */
+function baked(name: string, mat: Material, sets: readonly [BufferGeometry, readonly Item[]][]): Mesh {
+  const parts: BufferGeometry[] = [];
+  for (const [geo, items] of sets)
+    for (const it of items) {
+      const g = geo.clone();
+      if (!g.index) g.setIndex(Array.from({ length: g.getAttribute('position').count }, (_, i) => i));
+      for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
+      const s = it.scale ?? 1;
+      if (typeof s === 'number') scl.setScalar(s);
+      else scl.set(...s);
+      const [x, y, z] = it.rot ?? [0, 0, 0];
+      g.applyMatrix4(mat4.compose(pos.set(...it.at), quat.setFromEuler(eul.set(x, y, z)), scl));
+      tint.set(it.color);
+      const n = g.getAttribute('position').count;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([tint.r, tint.g, tint.b], i * 3);
+      g.setAttribute('color', new Float32BufferAttribute(col, 3));
+      parts.push(g);
+    }
+  const all = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  const m = new Mesh(all ?? new BufferGeometry(), mat);
+  m.name = name;
+  return m;
+}
+
 const candy = (i: number) => CANDY[i % CANDY.length] as string;
 /** Degrees around the table: 0 = straight back, positive to the right. */
 const around = (deg: number, r: number): [number, number] => {
@@ -87,6 +116,95 @@ const BLOCK = 2.1;
 
 const mix = (a: ColorRepresentation, b: ColorRepresentation, k: number) =>
   `#${new Color(a).lerp(new Color(b), k).getHexString()}`;
+
+/** Height of a hill's skin over a point beside its middle (the hills are flattened balls, turned to face in). */
+function onHill(h: Item, across: number, inward: number): [number, number, number] {
+  const [sx, sy, sz] = h.scale as [number, number, number];
+  const turn = h.rot?.[1] ?? 0;
+  const x = h.at[0] + Math.cos(turn) * across + Math.sin(turn) * inward;
+  const z = h.at[2] - Math.sin(turn) * across + Math.cos(turn) * inward;
+  const k = Math.max(0, 1 - (across / sx) ** 2 - (inward / sz) ** 2);
+  return [x, h.at[1] + sy * Math.sqrt(k), z];
+}
+
+/**
+ * What stands on the hills (v4.1, D154): firs in twos and threes, a few cottages with lit doors, drifts of flowers,
+ * and a third row of hills, pale with distance. Baked into two meshes, all far behind the play area.
+ */
+function countryside(
+  hills: readonly Item[],
+  crowns: readonly Item[],
+  trunks: readonly Item[],
+  green: string,
+): Mesh[] {
+  const firs: Item[] = [];
+  const walls: Item[] = [];
+  const roofs: Item[] = [];
+  const doors: Item[] = [];
+  const blooms: Item[] = [];
+  const far: Item[] = [];
+  hills.forEach((h, i) => {
+    const back = i % 2 === 1;
+    const turn = h.rot?.[1] ?? 0;
+    if (back)
+      for (let j = 0; j < 3; j++) {
+        const [x, y, z] = onHill(h, -2.6 + j * 1.9 + ((i * 5) % 3) * 0.4, 0.4 + ((i + j) % 2) * 0.9);
+        const s = 0.75 + ((i * 3 + j * 5) % 4) * 0.14;
+        const c = mix(j % 2 ? '#3f9f7a' : '#58b487', green, 0.3);
+        for (let k = 0; k < 3; k++)
+          firs.push({
+            at: [x, y + (0.5 + k * 0.62) * s, z],
+            scale: [s * (1 - k * 0.24), s, s * (1 - k * 0.24)],
+            color: c,
+          });
+      }
+    else {
+      if (i % 4 === 0) {
+        const [x, y, z] = onHill(h, i % 8 ? 2.3 : -2.3, 1.6);
+        const rot = [0, turn, 0] as const;
+        walls.push({ at: [x, y + 0.35, z], rot, color: i % 8 ? '#fff3dc' : '#ffe6ea' });
+        roofs.push({ at: [x, y + 1.32, z], rot: [0, turn + Math.PI / 4, 0], color: candy(i / 4) });
+        doors.push({
+          at: [x + Math.sin(turn) * 0.62, y + 0.2, z + Math.cos(turn) * 0.62],
+          rot,
+          color: '#ffc861',
+        });
+      }
+      for (let j = 0; j < 9; j++) {
+        const [x, y, z] = onHill(h, -3.4 + ((j * 7 + i) % 9) * 0.82, 1.4 + ((j * 5 + i) % 4) * 0.62);
+        blooms.push({
+          at: [x, y + 0.03, z],
+          scale: 0.13 + (j % 3) * 0.035,
+          color: j % 3 ? '#ffffff' : candy(i + j),
+        });
+      }
+    }
+  });
+  for (let i = 0; i < 15; i++) {
+    const [x, z] = around(i * 24 + 9, 47);
+    far.push({
+      at: [x, TABLE_Y - 1, z],
+      scale: [11, 8.4 + ((i * 5) % 4) * 1.5, 6],
+      rot: [0, -((i * 24 + 9) * Math.PI) / 180, 0],
+      color: mix(mix(green, '#b7d7f6', 0.72), '#ffffff', 0.2),
+    });
+  }
+  return [
+    baked('hills', grassVertexMaterial(), [
+      [ball(1, 28), hills],
+      [ball(1, 14), crowns],
+      [new ConeGeometry(0.72, 1.05, 10), firs],
+    ]),
+    baked('countryside', toyVertexMaterial('0.8|0'), [
+      [disc(0.22, 1.4, 8), trunks],
+      [new RoundedBoxGeometry(1.3, 1.1, 1.2, 1, 0.08), walls],
+      [new ConeGeometry(1.22, 0.95, 4), roofs],
+      [new RoundedBoxGeometry(0.36, 0.56, 0.08, 1, 0.04), doors],
+      [ball(1, 6), blooms],
+      [ball(1, 20), far],
+    ]),
+  ];
+}
 
 /** The scenery for a map whose diorama top is `ground` (the mat's border and the hills take its colour). */
 export function playland(ground: string): Group {
@@ -132,17 +250,6 @@ export function playland(ground: string): Group {
       panels.push({ at, rot: [0, rot[1] + Math.PI / 2, 0], color: pale });
     }
   }
-  const plastic = toyMaterial('#ffffff');
-  g.add(instances(new RoundedBoxGeometry(BLOCK, BLOCK, BLOCK, 2, 0.22), plastic, cubes, 'blocks'));
-  g.add(
-    instances(
-      new RoundedBoxGeometry(BLOCK * 0.66, BLOCK * 0.66, BLOCK * 1.03, 2, 0.1),
-      plastic,
-      panels,
-      'panels',
-    ),
-  );
-
   // crayons lying about: a body and a paler pointed tip
   const bodies: Item[] = [];
   const tips: Item[] = [];
@@ -166,8 +273,6 @@ export function playland(ground: string): Group {
     });
     spot(x, z, 1.5);
   });
-  g.add(instances(disc(0.36, 3.5, 18), plastic, bodies, 'crayons'));
-  g.add(instances(new ConeGeometry(0.3, 0.8, 18), plastic, tips, 'crayon-tips'));
 
   // two stacking-ring towers and a few balls
   const rings: Item[] = [];
@@ -185,7 +290,15 @@ export function playland(ground: string): Group {
         color: candy(i),
       });
   }
-  g.add(instances(ring(1, 0.36), plastic, rings, 'stack-rings'));
+  g.add(
+    baked('table-toys', toyVertexMaterial('0.3|0'), [
+      [new RoundedBoxGeometry(BLOCK, BLOCK, BLOCK, 2, 0.22), cubes],
+      [new RoundedBoxGeometry(BLOCK * 0.66, BLOCK * 0.66, BLOCK * 1.03, 2, 0.1), panels],
+      [disc(0.36, 3.5, 18), bodies],
+      [new ConeGeometry(0.3, 0.8, 18), tips],
+      [ring(1, 0.36), rings],
+    ]),
+  );
   const balls: Item[] = (
     [
       [-3, 16, 1.3],
@@ -199,7 +312,7 @@ export function playland(ground: string): Group {
     spot(x, z, s * 1.15);
     return { at: [x, TABLE_Y + s, z] as const, scale: s, color: candy(i * 5 + 2) };
   });
-  g.add(instances(ball(1, 28), plastic, balls, 'balls'));
+  g.add(instances(ball(1, 28), toyMaterial('#ffffff'), balls, 'balls'));
 
   // toy hills hide the table's far edge; two rows, the back one paler and bigger
   const green = mix(PALETTE.leaf, ground, 0.35);
@@ -214,7 +327,7 @@ export function playland(ground: string): Group {
       at: [x, TABLE_Y - 0.4, z],
       scale: [5.6, h, 4.6],
       rot: [0, -(i / 26) * Math.PI * 2, 0],
-      color: back ? mix(green, '#ffffff', 0.28) : mix(green, '#2f9a63', (i % 4) * 0.06),
+      color: back ? mix(green, '#e6f6ff', 0.3) : mix(green, '#2f9a63', (i % 4) * 0.06),
     });
     if (!back) {
       const s = 0.9 + ((i * 3) % 4) * 0.16;
@@ -222,17 +335,14 @@ export function playland(ground: string): Group {
       crowns.push({ at: [x, TABLE_Y + h + s * 1.3, z], scale: s, color: mix(candy(i + 3), green, 0.25) });
     }
   }
-  const matte = toyMaterial('#ffffff', { finish: 'matte' });
-  g.add(instances(ball(1, 20), matte, hills, 'hills'));
-  g.add(instances(disc(0.22, 1.4, 10), matte, trunks, 'trunks'));
-  g.add(instances(ball(1, 14), matte, crowns, 'crowns'));
+  for (const m of countryside(hills, crowns, trunks, green)) g.add(m);
 
   // the shadows are one more draw; the group is static, so nothing here runs per frame
   g.add(shade.mesh);
   return g;
 }
 
-const DRY = new Set(['hills', 'trunks', 'crowns', 'balls']);
+const DRY = new Set(['hills', 'countryside', 'balls']);
 /**
  * A map with the sea all round (pirate ship, beach): the mat, blocks and crayons stood half sunk in the water,
  * so only the hills on the horizon and the balls (they float) stay.

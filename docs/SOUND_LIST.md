@@ -22,6 +22,7 @@
 | ID | 의미 | 상태 |
 |---|---|---|
 | ui.tap / ui.back | 버튼 | ✅ |
+| jump / land | 섬에서 친구가 뛰고 내려올 때 | ✅ |
 | correct / correct.big | 정답 / 연속·큰 정답 | ✅ |
 | wrong.duck / wrong.boing / wrong.pfft | 웃긴 실패음(고무오리·뿅·뿡) | ✅ |
 | slime.squish / slime.grab | 슬라임 합체 철퍽·뽀글, 집을 때 쫀득한 소리 | ✅ |

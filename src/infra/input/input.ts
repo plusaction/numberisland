@@ -19,6 +19,8 @@ export class InputManager {
   /** The last actions pressed, newest last (tests read it). */
   readonly recent: Action[] = [];
   enabled = true;
+  /** On the island the space bar jumps, whichever button has the focus (Enter presses it; D153). */
+  spacePlays = false;
 
   constructor(private readonly target: Window = window) {
     target.addEventListener('keydown', this.onDown, { passive: false });
@@ -43,7 +45,9 @@ export class InputManager {
     const action = this.keymap[e.code];
     const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
     // Let focused buttons keep native Space/Enter activation (keyboard-only play, P9).
-    const onButton = e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter');
+    const onButton =
+      e.target instanceof HTMLButtonElement &&
+      ((e.code === 'Space' && !this.spacePlays) || e.code === 'Enter');
     if (!inField && !onButton && PREVENT_DEFAULT.has(e.code) && action) e.preventDefault();
     if (!this.enabled || !action || inField) return;
     // the focused button presses itself

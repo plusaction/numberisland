@@ -16,6 +16,7 @@ import { disc, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes
 import { PALETTE } from '../../engine/palette';
 import { playland } from '../../engine/scenery/playland';
 import {
+  lawnMaterial,
   sandMaterial,
   tableMaterial,
   toyMaterial,
@@ -198,9 +199,17 @@ export function groundTone(color: string, floor: DioramaFloor): string {
   return capLightness(color, SEA_GROUND_MAX_L, SEA_GROUND_MIN_SAT, SEA_GROUND_MAX_SAT);
 }
 
+/** The play top's surface: a green one is a lawn, any other colour felt or sand (v4.1). */
+function topMaterial(color: string, floor: DioramaFloor) {
+  const tone = groundTone(color, floor);
+  tint.set(tone).getHSL(hsl, SRGBColorSpace);
+  const deg = hsl.h * 360;
+  return deg > 78 && deg < 150 && hsl.s > 0.2 ? lawnMaterial(tone) : sandMaterial(tone);
+}
+
 export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: DioramaFloor = 'table'): Group {
   const g = new Group();
-  const base = new Mesh(disc(radius, 0.9, 96), sandMaterial(groundTone(color, floor)));
+  const base = new Mesh(disc(radius, 0.9, 96), topMaterial(color, floor));
   base.position.y = -0.45;
   base.receiveShadow = true;
   g.add(base);
@@ -259,7 +268,7 @@ export function mapDiorama(
     }
     return m;
   };
-  const base = top(radius, 0.9, sandMaterial(groundTone(color, floor)));
+  const base = top(radius, 0.9, topMaterial(color, floor));
   base.position.y = -0.45;
   base.receiveShadow = true;
   base.traverse((o) => {

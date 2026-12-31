@@ -165,7 +165,7 @@ export const ko = {
     },
   },
   /** Walking the friend round the island (v4.0). */
-  walk: { hint: '걸어 봐!' },
+  walk: { hint: '걸어 봐!', jump: '뛰어 봐!' },
   islands: {
     names: ['숫자섬', '무지개 섬', '구름 도시', '산호 마을'],
     icons: ['🏝️', '🌈', '🏙️', '🪸'],

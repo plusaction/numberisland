@@ -6,6 +6,10 @@
  * (the island) advances by the time that really passed, once a picture: with fixed steps a 75 or 144 Hz screen — or
  * a 60 Hz one whose pictures come a hair early or late — showed the walker standing still in one picture and
  * jumping two steps in the next.
+ *
+ * A game's *picture* runs on the second clock too (v4.1, D155): its rules take exact steps, but what is shown moves by
+ * the time that really passed. Each step is told its share of that time (`shown`), and a picture between two steps
+ * (a fast screen) is drawn all the same, with `between`. Springs, swims and walks are then even at 75, 120 and 144 Hz.
  */
 export const STEP = 1 / 60;
 const MAX_FRAME = 0.25;
@@ -21,8 +25,13 @@ export function snapToSteps(dt: number): number {
 }
 
 export interface LoopCallbacks {
-  /** Advance the simulation: by exactly STEP seconds, or by the picture's own time while `free` says so. */
-  update(dt: number, tick: number): void;
+  /**
+   * Advance the simulation: by exactly STEP seconds, or by the picture's own time while `free` says so. `shown` =
+   * the real seconds the picture moves on with this step.
+   */
+  update(dt: number, tick: number, shown: number): void;
+  /** A picture without a step of its own: only what is seen moves on, by so many seconds. */
+  between?(shown: number): void;
   /** Draw; alpha ∈ [0,1) is the interpolation factor between the last two simulation states. */
   render(alpha: number, frameDt: number): void;
   /** The scene now up judges nothing: it moves with the pictures instead of in fixed steps. */
@@ -59,16 +68,19 @@ export function createFixedLoop(
       const dt = Math.min(seconds, MAX_FRAME);
       if (dt <= 0) return;
       const n = Math.ceil(dt / MAX_FREE_STEP - 1e-6);
-      for (let i = 0; i < n; i++) cb.update(dt / n, tick++);
+      for (let i = 0; i < n; i++) cb.update(dt / n, tick++, dt / n);
       return;
     }
-    acc += Math.min(snapToSteps(seconds), MAX_FRAME);
+    const dt = Math.min(snapToSteps(seconds), MAX_FRAME);
+    acc += dt;
     // a hair under a whole step is a whole step (sums of 1/60 in floating point)
-    while (acc >= STEP - 1e-9) {
-      cb.update(STEP, tick);
+    const n = Math.floor(acc / STEP + 1e-7);
+    for (let i = 0; i < n; i++) {
+      cb.update(STEP, tick, dt / n);
       tick++;
-      acc = Math.max(0, acc - STEP);
     }
+    acc = Math.max(0, acc - n * STEP);
+    if (n === 0 && dt > 0) cb.between?.(dt);
   };
 
   const frame = (now: number) => {

@@ -69,6 +69,43 @@ function cellular(cells: number, seed: string): Float32Array {
 }
 
 let tex: DataTexture | null = null;
+let slopes: DataTexture | null = null;
+
+/** Repeating, smooth, with mipmaps: how both shared textures are read. */
+function tiled(data: Uint8Array<ArrayBuffer>, name: string): DataTexture {
+  const t = new DataTexture(data, SIZE, SIZE, RGBAFormat);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4; // grounds are seen at a low angle: without it the grain smears to nothing a little way off
+  t.needsUpdate = true;
+  t.name = name;
+  return t;
+}
+
+/**
+ * The slopes of the same noise (v4.1, D154): RG = fine grain, BA = lumps, 0.5 = flat. One read tilts a surface's
+ * normal, so felt, grass, clay and wood catch the light in their grain instead of being painted flat.
+ */
+export function reliefTexture(): DataTexture {
+  if (slopes) return slopes;
+  const src = noiseTexture().image.data as Uint8Array;
+  const at = (x: number, y: number, c: number) =>
+    src[(((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)) * 4 + c] ?? 0;
+  const data = new Uint8Array(SIZE * SIZE * 4);
+  const put = (v: number) => Math.max(0, Math.min(255, Math.round(127.5 + v)));
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) {
+      const i = (y * SIZE + x) * 4;
+      data[i] = put((at(x - 1, y, 0) - at(x + 1, y, 0)) * 0.35);
+      data[i + 1] = put((at(x, y - 1, 0) - at(x, y + 1, 0)) * 0.35);
+      data[i + 2] = put((at(x - 1, y, 1) - at(x + 1, y, 1)) * 2);
+      data[i + 3] = put((at(x, y - 1, 1) - at(x, y + 1, 1)) * 2);
+    }
+  slopes = tiled(data, 'shared-relief');
+  return slopes;
+}
 
 export function noiseTexture(): DataTexture {
   if (tex) return tex;
@@ -83,12 +120,6 @@ export function noiseTexture(): DataTexture {
     data[i * 4 + 2] = Math.round((b[i] ?? 0) * 255);
     data[i * 4 + 3] = Math.round((1 - (a[i] ?? 0)) * 255);
   }
-  tex = new DataTexture(data, SIZE, SIZE, RGBAFormat);
-  tex.wrapS = tex.wrapT = RepeatWrapping;
-  tex.magFilter = LinearFilter;
-  tex.minFilter = LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.needsUpdate = true;
-  tex.name = 'shared-noise';
+  tex = tiled(data, 'shared-noise');
   return tex;
 }

@@ -17,6 +17,8 @@ export interface Note {
 export type SfxId =
   | 'ui.tap'
   | 'ui.back'
+  | 'jump'
+  | 'land'
   | 'correct'
   | 'correct.big'
   | 'wrong.duck'
@@ -116,6 +118,11 @@ export const SFX: Record<SfxId, Note[]> = {
     { at: 0.16, freq: 2637, dur: 0.3, wave: 'sine', gain: 0.16 },
   ],
   'ui.tap': [{ at: 0, freq: 880, to: 990, dur: 0.06, wave: 'sine', gain: 0.25 }],
+  jump: [{ at: 0, freq: 260, to: 700, dur: 0.16, wave: 'sine', gain: 0.24 }],
+  land: [
+    { at: 0, freq: 190, to: 90, dur: 0.12, wave: 'sine', gain: 0.3 },
+    { at: 0, freq: 500, dur: 0.05, wave: 'sine', gain: 0.08, noise: true },
+  ],
   'ui.back': [{ at: 0, freq: 660, to: 520, dur: 0.08, wave: 'sine', gain: 0.22 }],
   correct: [
     { at: 0, freq: C5, dur: 0.12, wave: 'triangle', gain: 0.26 },

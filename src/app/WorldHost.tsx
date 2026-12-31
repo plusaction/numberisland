@@ -138,9 +138,12 @@ export function WorldHost({ children }: { children: ReactNode }) {
       performance.mark('ni:atlas-ready');
       const loop = createFixedLoop({
         // a stage's clock (race fuel, rivals, timers) only runs while its picture is on screen
-        update: (dt) => {
+        update: (dt, _tick, shown) => {
           const snap = input.snapshot();
-          if (w.ready || !controller?.waitsForPicture) controller?.update(dt, snap);
+          if (w.ready || !controller?.waitsForPicture) controller?.update(dt, snap, shown);
+        },
+        between: (shown) => {
+          if (w.ready || !controller?.waitsForPicture) controller?.between?.(shown);
         },
         render: (_a, dt) => {
           w.calm = controller?.calm?.() ?? false;

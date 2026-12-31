@@ -277,6 +277,14 @@ export function HubScreen({
   treeRef.current = openTree;
   const boatRef = useRef(boat);
   boatRef.current = boat;
+  // the space bar jumps here; a sheet over the island gets it back for its buttons
+  useEffect(() => {
+    if (!api) return;
+    api.input.spacePlays = !sheet;
+    return () => {
+      api.input.spacePlays = false;
+    };
+  }, [api, sheet]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the scene is rebuilt when the island changes
   useEffect(() => {
     if (!api) return;
@@ -294,6 +302,7 @@ export function HubScreen({
           setWalked(true);
           if (id && id !== 'tree' && id !== 'boat' && id !== 'favor') store.getState().select(id);
         },
+        onJump: (landed) => audio.play(landed ? 'land' : 'jump'),
         onEnter: (s) => {
           if (sheetRef.current) return;
           store.getState().select(s);

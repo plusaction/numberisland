@@ -307,11 +307,10 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       subs.clear();
     },
   };
-  // render-rate sync lives in update's caller via world frame; we hook a light per-frame sync here
+  // the rules step 60 times a second; what is seen moves with the pictures (D155)
   const origUpdate = rt.update;
   let pruneAge = 1;
-  rt.update = (dt, input) => {
-    origUpdate(dt, input);
+  const draw = (dt: number) => {
     toys.before();
     if (pulse) pulse.obj.scale.divideScalar(pulse.k);
     scene.sync(state, prev, dt);
@@ -350,5 +349,10 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       scene.setGlow(state.core.puzzleHints >= 3 && mod.glowTarget ? mod.glowTarget(state) : null);
     prev = state;
   };
+  rt.update = (dt, input, shown = dt) => {
+    origUpdate(dt, input);
+    draw(shown);
+  };
+  rt.between = draw;
   return rt;
 }

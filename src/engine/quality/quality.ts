@@ -85,6 +85,11 @@ export interface QualityGovernor {
   /** The highest tier it may still climb to. */
   readonly cap: Tier;
   /**
+   * How sharp this tier is drawn (share of its pixel ratio). The first answer to a slow device is a slightly softer
+   * picture (v4.1, D155): that makes no shader again, a lower tier makes all of them.
+   */
+  readonly sharp: number;
+  /**
    * Feed the time of one picture; returns the new tier if it changed. While the child is watching something move
    * (`calm` false) a change waits, unless the pictures are so slow already that it cannot make them worse.
    */
@@ -101,9 +106,11 @@ const LATE_MS = 28;
 const LATE_SHARE = 0.1;
 /** Under 25 pictures a second: change at once. */
 const VERY_SLOW_MS = 40;
+/** The softer picture: two thirds of the pixels. */
+const SOFT = 0.82;
 
 /**
- * A step down is due when the average picture took > 24 ms (≈ <42 fps) or one in ten came late, for 2 s; a step up
+ * First the picture gets softer, then a tier goes: a step down is due when the average picture took > 24 ms (≈ <42 fps) or one in ten came late, for 2 s; a step up
  * when the average is < 12 ms for 6 s. A change makes every shader again, so it is made while nothing moves, and
  * a step up only between two screens. A locked governor never changes (parent setting, `?tier=`).
  */
@@ -120,11 +127,13 @@ export function createGovernor(
   let fastFor = 0;
   /** After a change, and while a new scene settles, nothing is counted. */
   let cooldown = 0;
+  let sharp = 1;
   const top = TIERS.indexOf(maxTier(backend));
   /** Tiers that were too slow are out of reach for good (kept over a reload, too). */
   let cap = Math.min(top, maxed ? TIERS.indexOf(maxed) : top);
   const changed = (t: Tier) => {
     gov.tier = t;
+    sharp = 1;
     ema = 16.7;
     late = 0;
     slowFor = 0;
@@ -134,7 +143,16 @@ export function createGovernor(
   };
   const down = (): Tier | null => {
     const idx = TIERS.indexOf(gov.tier);
-    if (slowFor <= 2000 || idx <= 0) return null;
+    if (slowFor <= 2000) return null;
+    if (sharp === 1 && ema <= VERY_SLOW_MS) {
+      sharp = SOFT;
+      ema = 16.7;
+      late = 0;
+      slowFor = 0;
+      cooldown = 1500;
+      return null;
+    }
+    if (idx <= 0) return null;
     cap = Math.min(cap, idx - 1);
     return changed(TIERS[idx - 1] as Tier);
   };
@@ -143,6 +161,9 @@ export function createGovernor(
     locked,
     get cap() {
       return TIERS[cap] as Tier;
+    },
+    get sharp() {
+      return sharp;
     },
     sample(frameMs, calm = true) {
       if (gov.locked) return null;
@@ -166,7 +187,7 @@ export function createGovernor(
       const idx = TIERS.indexOf(gov.tier);
       const lower = down();
       if (lower) return lower;
-      return fastFor > 6000 && idx < cap ? changed(TIERS[idx + 1] as Tier) : null;
+      return fastFor > 6000 && idx < cap && sharp === 1 ? changed(TIERS[idx + 1] as Tier) : null;
     },
     rest(ms) {
       cooldown = Math.max(cooldown, ms);

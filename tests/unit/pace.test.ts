@@ -81,18 +81,31 @@ describe('[E] quality follows late pictures, at a quiet moment, and is remembere
   /** One picture in eight comes two beats late: the average looks fine, the eye sees it stutter. */
   const stutter = (i: number) => (i % 8 === 0 ? 50 : 16.7);
 
-  it('goes down once for a stutter the average does not show', () => {
+  it('draws softer first (no shader is made again), then goes down once, for a stutter the average does not show', () => {
     const g = createGovernor('webgpu', 'high');
     const seen: string[] = [];
-    for (let i = 0; i < 700; i++) {
+    for (let i = 0; g.sharp === 1 && i < 900; i++) expect(g.sample(stutter(i))).toBeNull();
+    expect(g.sharp).toBeLessThan(1);
+    expect(g.tier).toBe('high');
+    for (let i = 0; i < 1200; i++) {
       const t = g.sample(stutter(i));
       if (t) seen.push(t);
     }
     expect(seen).toEqual(['balanced']);
+    expect(g.sharp).toBe(1); // the lower tier starts at its full sharpness
     expect(g.cap).toBe('balanced');
     for (let i = 0; i < 9000; i++) g.sample(5);
     g.settle();
     expect(g.tier).toBe('balanced'); // the tier that stuttered is not tried again
+  });
+
+  it('stays there when the softer picture is smooth, and does not climb from it', () => {
+    const g = createGovernor('webgpu', 'high');
+    for (let i = 0; g.sharp === 1 && i < 900; i++) g.sample(stutter(i));
+    for (let i = 0; i < 9000; i++) expect(g.sample(8)).toBeNull();
+    expect(g.settle()).toBeNull();
+    expect(g.tier).toBe('high');
+    expect(g.sharp).toBeLessThan(1);
   });
 
   it('a hiccup now and then changes nothing', () => {
@@ -103,7 +116,9 @@ describe('[E] quality follows late pictures, at a quiet moment, and is remembere
   it('waits while the child walks, unless it is very slow already', () => {
     const g = createGovernor('webgpu', 'high');
     for (let i = 0; i < 2000; i++) expect(g.sample(stutter(i), false)).toBeNull();
-    expect(g.sample(16.7, true)).toBe('balanced');
+    expect(g.sharp).toBe(1);
+    expect(g.sample(16.7, true)).toBeNull();
+    expect(g.sharp).toBeLessThan(1); // a quiet moment: softer
     const slow = createGovernor('webgpu', 'high');
     let t: string | null = null;
     for (let i = 0; i < 100 && !t; i++) t = slow.sample(60, false);
@@ -132,6 +147,45 @@ describe('[E] quality follows late pictures, at a quiet moment, and is remembere
       expect(readTierMemory(bad, 'webgpu', now)).toBeNull();
     const high = { webgl2: { tier: 'ultra', cap: 'ultra', at: now } };
     expect(readTierMemory(high, 'webgl2', now)).toEqual({ tier: 'high', cap: 'high' });
+  });
+});
+
+describe('a game is judged in exact steps and seen in real time (D155)', () => {
+  it.each([50, 60, 75, 120, 144])('at %i pictures a second every picture moves on by its own time', (hz) => {
+    const shown: number[] = [];
+    let steps = 0;
+    let now = 0;
+    const cb: { now?: (t: number) => void } = {};
+    const loop = createFixedLoop(
+      {
+        update: (dt, _t, s) => {
+          expect(dt).toBe(STEP);
+          steps++;
+          pic += s;
+        },
+        between: (s) => {
+          pic += s;
+        },
+        render: () => {
+          shown.push(pic);
+          pic = 0;
+        },
+      },
+      ((f: (t: number) => void) => {
+        cb.now = f;
+        return 1;
+      }) as never,
+    );
+    let pic = 0;
+    loop.start();
+    for (let i = 0; i < hz * 2; i++) {
+      now += 1000 / hz;
+      cb.now?.(now);
+    }
+    // two seconds of rules, and no picture that stood still or jumped
+    expect(Math.abs(steps - 120)).toBeLessThanOrEqual(1);
+    for (const s of shown.slice(1)) expect(s).toBeCloseTo(1 / hz, 2);
+    loop.dispose();
   });
 });
 

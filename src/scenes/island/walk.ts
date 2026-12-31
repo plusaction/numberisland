@@ -241,3 +241,53 @@ export function glide(g: Glide, to: number, time: number, dt: number): number {
   g.at = to + (off + push) * fade;
   return g.at;
 }
+
+/** Jumping (v4.1, D153): a hop the child asks for with the space bar. It only lifts the friend; nothing counts it. */
+export const JUMP = {
+  /** Take-off speed and pull (units a second, a second²): up 1.25 units, 0.7 s in the air. */
+  up: 7.1,
+  pull: 20,
+  /** Holding the key keeps it up a little longer: the pull is this much weaker on the way up. */
+  float: 0.72,
+  /** Reduced motion: a small hop instead of a leap. */
+  calm: 0.5,
+  /** A press this short before landing still jumps (s). */
+  early: 0.14,
+} as const;
+
+export interface Air {
+  /** Height over the ground, and how fast it goes up. */
+  y: number;
+  v: number;
+  /** Seconds since the last press that has not jumped yet. */
+  asked: number;
+}
+export const onGround = (): Air => ({ y: 0, v: 0, asked: Number.POSITIVE_INFINITY });
+
+/** One step in the air. Mutates `a`; says whether it took off or came down (with what speed) just now. */
+export function stepJump(
+  a: Air,
+  press: boolean,
+  held: boolean,
+  dt: number,
+  calm = false,
+): { off: boolean; down: number } {
+  a.asked = press ? 0 : a.asked + dt;
+  let down = 0;
+  if (a.y > 0 || a.v > 0) {
+    const pull = JUMP.pull * (held && a.v > 0 && !calm ? JUMP.float : 1);
+    a.y += a.v * dt - 0.5 * pull * dt * dt;
+    a.v -= pull * dt;
+    if (a.y <= 0) {
+      down = Math.max(0.01, -a.v);
+      a.y = 0;
+      a.v = 0;
+    }
+  }
+  const off = a.y === 0 && a.asked <= JUMP.early;
+  if (off) {
+    a.v = JUMP.up * (calm ? JUMP.calm : 1);
+    a.asked = Number.POSITIVE_INFINITY;
+  }
+  return { off, down };
+}

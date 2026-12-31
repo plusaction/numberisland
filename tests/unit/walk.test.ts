@@ -7,8 +7,11 @@ import {
   besideSpot,
   glide,
   glideAt,
+  JUMP,
   keyWay,
+  onGround,
   standAt,
+  stepJump,
   stepWalk,
   WALK,
   walkTo,
@@ -187,5 +190,54 @@ describe('[v4.1] the view glides', () => {
     const jerk = v.slice(1).map((x, i) => Math.abs(x - (v[i] as number)));
     // easing towards the target changed the speed by 0.58 in one frame here (5 units × 7 a second ÷ 60)
     expect(Math.max(...jerk)).toBeLessThan(0.3);
+  });
+});
+
+describe('the friend jumps with the space bar (D153)', () => {
+  const leap = (dt: number, held = true, calm = false) => {
+    const a = onGround();
+    const seen = { top: 0, time: 0, offs: 0, downs: 0 };
+    for (let t = 0; t < 2; t += dt) {
+      const r = stepJump(a, t === 0, held, dt, calm);
+      if (r.off) seen.offs++;
+      if (r.down) seen.downs++;
+      if (a.y > 0) seen.time += dt;
+      seen.top = Math.max(seen.top, a.y);
+    }
+    return { ...seen, a };
+  };
+
+  it('one press is one jump: up over its own height and down on the ground again, on any screen', () => {
+    for (const hz of [30, 60, 75, 144]) {
+      const j = leap(1 / hz, false);
+      expect([j.offs, j.downs]).toEqual([1, 1]);
+      expect(j.a.y).toBe(0);
+      expect(j.top).toBeGreaterThan(1.1);
+      expect(j.top).toBeLessThan(1.35);
+      expect(j.time).toBeLessThan(0.85);
+    }
+  });
+
+  it('holding the key jumps higher; reduced motion makes it a small hop', () => {
+    expect(leap(1 / 60, true).top).toBeGreaterThan(leap(1 / 60, false).top + 0.2);
+    expect(leap(1 / 60, true, true).top).toBeLessThan(0.45);
+  });
+
+  it('a press just before landing jumps again, one high in the air does not', () => {
+    const again = (left: number) => {
+      const a = onGround();
+      stepJump(a, true, false, 1 / 60);
+      let offs = 0;
+      const land = (2 * JUMP.up) / JUMP.pull;
+      let asked = false;
+      for (let t = 1 / 60; t < land + 0.3; t += 1 / 60) {
+        const press: boolean = !asked && t >= land - left;
+        asked ||= press;
+        if (stepJump(a, press, false, 1 / 60).off) offs++;
+      }
+      return offs;
+    };
+    expect(again(0.08)).toBe(1);
+    expect(again(0.45)).toBe(0);
   });
 });

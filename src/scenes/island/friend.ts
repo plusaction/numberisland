@@ -32,6 +32,8 @@ export interface Friend {
   lookAt(target: Vector3 | null): void;
   /** Walking: how far through its steps (radians, a foot down at every π), how brisk 0–1, how far it leans in a turn. */
   gait(steps: number, pace: number, bank: number): void;
+  /** A jump: `hard` 0 = taking off (it stretches), else how hard it lands (it squashes). */
+  leap(hard: number): void;
   /** Wide eyes for a moment (a near bump, a snack). */
   surprise(): void;
 }
@@ -218,6 +220,11 @@ export function createFriend(): Friend {
       steps = at;
       pace = brisk;
       bank = lean;
+    },
+    leap(hard) {
+      squash.impulse(hard ? -7 * hard : 5.5);
+      jelly.wobble.value = Math.max(jelly.wobble.value, 0.5 + hard * 0.5);
+      if (!hard) wide = 0.7;
     },
     surprise() {
       wide = 1;

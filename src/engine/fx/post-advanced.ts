@@ -22,6 +22,7 @@ import {
   pass,
   roughness,
   sample,
+  saturation,
   screenUV,
   smoothstep,
   unpackRGBToNormal,
@@ -88,6 +89,8 @@ export function createAdvancedPost(
       disposers.push(refl);
       lit = blendColor(lit, refl);
     }
+    // a touch more colour in the toys and the land; the numbers keep theirs exactly (the mask below)
+    lit = vec4(saturation(lit.rgb, 1.08), lit.a) as typeof lit;
     const glow = bloom(lit, full ? 0.3 : 0.2, 0.45, 0.92);
     // the strongest cards draw the glow at full size: no shimmer round small lights while walking (v4.0)
     if (full) glow.setResolutionScale(1);

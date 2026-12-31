@@ -8,12 +8,12 @@
  * whose scale the scene does not animate every frame (their scale at the first frame is their rest size).
  * Stages that time their own wrong moment (the frog lands on a pad later) call `wobble()` themselves.
  */
-import type { Camera, Object3D } from 'three/webgpu';
+import type { Camera, Object3D, PerspectiveCamera } from 'three/webgpu';
 import { HitStop, Shake, Spring, squashScale } from '../../engine/fx/juice';
 import type { StageCtx } from './module';
 
 interface Counted {
-  core: { correct: number; wrong: number };
+  core: { correct: number; wrong: number; streak?: number };
 }
 
 export interface JuiceKitOptions {
@@ -39,6 +39,10 @@ export interface JuiceKit {
 const KICK_GOOD = 2.6;
 const KICK_BAD = -3.2;
 const SQUASH_AMP = 0.5;
+/** The view leans in on a right answer (a little more in a streak) and back on a wrong one (v4.1): 1–3 % of zoom. */
+const LEAN_GOOD = 0.32;
+const LEAN_STREAK = 0.09;
+const LEAN_BAD = -0.2;
 
 export function juiceKit(ctx: StageCtx, camera: Camera, opts: JuiceKitOptions = {}): JuiceKit {
   const hit = new HitStop();
@@ -49,6 +53,11 @@ export function juiceKit(ctx: StageCtx, camera: Camera, opts: JuiceKitOptions = 
   }));
   const spring = new Spring(0, 260, 11);
   const squashing = heroes.length > 0 && !ctx.reducedMotion;
+  const lean = new Spring(0, 150, 15);
+  const leaning = !ctx.reducedMotion && ctx.shakeIntensity > 0;
+  let zoomOff = 1;
+  let setZoom = Number.NaN;
+  let streak = 0;
   const auto = opts.auto ?? true;
   let off = { x: 0, y: 0 };
   let setX = Number.NaN;
@@ -57,13 +66,16 @@ export function juiceKit(ctx: StageCtx, camera: Camera, opts: JuiceKitOptions = 
     hit.trigger(opts.goodMs ?? 45);
     shake.add((opts.good ?? 0.18) * ctx.shakeIntensity);
     if (squashing) spring.impulse(KICK_GOOD);
+    if (leaning) lean.impulse((LEAN_GOOD + LEAN_STREAK * Math.min(4, streak)) * ctx.shakeIntensity);
   };
   const wobble = () => {
     shake.add((opts.bad ?? 0.4) * ctx.shakeIntensity);
     if (squashing) spring.impulse(KICK_BAD);
+    if (leaning) lean.impulse(LEAN_BAD * ctx.shakeIntensity);
   };
   return {
     step(state, prev, dt) {
+      streak = state.core.streak ?? 0;
       if (prev && auto) {
         if (state.core.correct > prev.core.correct) cheer();
         if (state.core.wrong > prev.core.wrong) wobble();
@@ -77,6 +89,16 @@ export function juiceKit(ctx: StageCtx, camera: Camera, opts: JuiceKitOptions = 
       p.y = baseY + off.y;
       setX = p.x;
       setY = p.y;
+      const cam = camera as PerspectiveCamera;
+      if (leaning && cam.isPerspectiveCamera && !(lean.settled && zoomOff === 1)) {
+        // the same trick as above: a zoom set by someone else (a resize) is the new rest
+        const rest = cam.zoom === setZoom ? cam.zoom / zoomOff : cam.zoom;
+        zoomOff = 1 + lean.update(Math.min(dt, 1 / 30));
+        if (lean.settled) zoomOff = 1;
+        cam.zoom = zoomOff === 1 ? rest : rest * zoomOff;
+        setZoom = cam.zoom;
+        cam.updateProjectionMatrix();
+      }
       const vdt = hit.filter(dt);
       if (squashing) {
         const s = squashScale(spring.update(Math.min(vdt, 1 / 30)) * SQUASH_AMP);

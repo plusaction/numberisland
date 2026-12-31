@@ -25,7 +25,7 @@ import type { Rng } from '../../domain/rng/rng';
 import { createRng } from '../../domain/rng/rng';
 import { createMeadow, type Meadow } from '../geo/meadow';
 import { releaseTree } from '../geo/release';
-import { disc } from '../geo/shapes';
+import { ball, disc } from '../geo/shapes';
 import type { Tier } from '../quality/quality';
 import { sandMaterial, toyMaterial } from '../tsl/materials';
 
@@ -167,6 +167,25 @@ export function rainbowDress(o: RainbowDressOptions): RainbowDress {
       g.rotation.y = rng.float() * Math.PI;
       group.add(g);
     }
+  }
+
+  // blue hills of other islands on the horizon (v4.1): the sea has an end, and the picture a depth
+  if (!o.low) {
+    const spots = [-172, -148, -131, -112, -97, -74, -52, -38, -12, 8];
+    const far = new InstancedMesh(ball(1, 18), toyMaterial('#ffffff', { finish: 'matte' }), spots.length * 2);
+    spots.forEach((deg, i) => {
+      const a = (deg * Math.PI) / 180;
+      for (let j = 0; j < 2; j++) {
+        tmp.position.set(Math.cos(a + j * 0.09) * (74 + j * 6), -2.2, Math.sin(a + j * 0.09) * (74 + j * 6));
+        tmp.rotation.set(0, -a, 0);
+        tmp.scale.set(5, 3.4 + ((i * 3 + j * 2) % 4) * 0.9, 9 + ((i * 5) % 3) * 3);
+        tmp.updateMatrix();
+        far.setMatrixAt(i * 2 + j, tmp.matrix);
+        far.setColorAt(i * 2 + j, new Color(j ? '#b4d4f4' : '#a5dbe6'));
+      }
+    });
+    far.name = 'far-islands';
+    group.add(far);
   }
 
   // the rainbow, far behind the play area

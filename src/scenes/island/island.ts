@@ -168,6 +168,8 @@ export interface IslandOptions {
   onPlace?(place: PlaceId | null): void;
   /** Something is open over the island: keys and presses are not for the friend now. */
   busy?(): boolean;
+  /** The friend jumped or landed. */
+  onJump?(landed: boolean): void;
   onEnter(stage: StageId): void;
   /** The monster friend was tapped (hub: feed it). */
   onFriend?(): void;
@@ -217,6 +219,8 @@ export interface IslandController extends SceneController {
     place: PlaceId | null;
     walking: boolean;
     cutOff: PlaceId[];
+    /** Height over the ground in a jump. */
+    air: number;
     things: readonly Obstacle[];
   } | null;
 }
@@ -693,6 +697,24 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         calm: opts.reducedMotion,
         lawn: { r: 6.55, y: 0.25, sand: 0 },
         onStep: (at, way) => village?.step(at, way),
+        onJump(at, down) {
+          opts.onJump?.(down > 0);
+          if (opts.reducedMotion || !down) return;
+          // a ring of dust, and what stands near gives a little hop with it
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            village?.step({ x: at.x + Math.cos(a) * 0.42, y: at.y, z: at.z + Math.sin(a) * 0.42 }, a);
+          }
+          for (const p of portals.values())
+            if (Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < 2.2) p.spring.impulse(26 * down);
+          for (const b of leafy)
+            if (Math.hypot(b.at.x - at.x, b.at.z - at.z) < 1.6) {
+              b.spring.impulse(4 * down);
+              b.busy = true;
+            }
+          village?.jolt(at.x, at.z, down);
+          if (Math.hypot(at.x, at.z) < 2.4) treeSpring.impulse(5 * down);
+        },
         onPlace(id) {
           if (id && portals.has(id as StageId)) applySelection(id as StageId);
           else for (const p of portals.values()) p.ring.visible = false;
@@ -753,6 +775,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         view: hero.view,
         walking: hero.state.path.length > 0 || hero.state.speed > 0.1,
         cutOff: hero.cutOff(),
+        air: hero.air,
         things: obstacles,
       },
     setGrowth: (stages) => growth.set(stages),

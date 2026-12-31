@@ -13,8 +13,11 @@ import {
   besideSpot,
   glide,
   glideAt,
+  JUMP,
   keyWay,
+  onGround,
   standAt,
+  stepJump,
   stepWalk,
   type WalkState,
   walkTo,
@@ -44,6 +47,8 @@ export interface HeroOptions {
   onPlace(id: PlaceId | null): void;
   /** A step was taken (for dust and footprints). */
   onStep?(at: Vector3, way: number): void;
+  /** It jumped (`down` 0) or landed again (`down` = how hard, 0–1). */
+  onJump?(at: Vector3, down: number): void;
 }
 
 export interface Hero {
@@ -52,6 +57,8 @@ export interface Hero {
   /** The view's angle round the island. */
   readonly view: number;
   size(scale: number): void;
+  /** Height over the ground in a jump. */
+  readonly air: number;
   /** Walk to a place. */
   goTo(id: PlaceId): void;
   /** Walk to a point on the ground (the nearest free one). Returns where it will stop. */
@@ -145,6 +152,7 @@ export function createHero(o: HeroOptions): Hero {
   /** How many things stood there when it was last looked at whether the friend can still get away. */
   let things = ground.obstacles.length;
   let last = ground.obstacles[things - 1];
+  const air = onGround();
   let hop: { from: Spot; to: Spot; t: number } | null = null;
   /** Where it was sent, to go on after a hop or a route that failed (once). */
   let sent: { to: Spot; face: Spot | null; id: PlaceId | null; again: boolean } | null = null;
@@ -199,6 +207,9 @@ export function createHero(o: HeroOptions): Hero {
     },
     get view() {
       return view + kept + hand;
+    },
+    get air() {
+      return air.y;
     },
     size(k) {
       want = k;
@@ -259,6 +270,19 @@ export function createHero(o: HeroOptions): Hero {
       tell(admiring || showing ? null : (goal ?? beside()));
 
       // the view: round the island after the friend, slowly near the middle where a small step is a big angle
+      const leap = stepJump(
+        air,
+        !!input?.pressed.has('primary') && !hop,
+        !!input?.held.has('primary'),
+        dt,
+        o.calm,
+      );
+      if (leap.off || leap.down) {
+        const hard = Math.min(1, leap.down / JUMP.up);
+        if (leap.off) admiring = showing = 0;
+        o.friend.leap(hard);
+        o.onJump?.(foot.set(s.x, y, s.z), hard);
+      }
       const r = Math.hypot(s.x, s.z);
       const near = Math.min(1, Math.max(0, (r - 0.9) / 2.4));
       const to = admiring ? clearSide : Math.atan2(s.z, s.x);
@@ -283,17 +307,17 @@ export function createHero(o: HeroOptions): Hero {
       steps += gone * 5.2;
       // by the way it really makes: pushing against the shore it stands, it does not march on the spot
       brisk += (Math.min(1, gone / Math.max(dt, 1e-3) / 1.5) - brisk) * (1 - Math.exp(-dt * 14));
-      const pace = brisk;
+      const pace = brisk * (air.y > 0 ? 0.25 : 1);
       const floor = r < o.lawn.r ? o.lawn.y : o.lawn.sand;
       y += (floor - y) * (1 - Math.exp(-dt * 14));
-      g.position.set(s.x, y + (hop ? Math.sin(hop.t * Math.PI) * HOP.high * (o.calm ? 0.2 : 1) : 0), s.z);
+      g.position.set(s.x, y + (hop ? Math.sin(hop.t * Math.PI) * HOP.high * (o.calm ? 0.2 : 1) : air.y), s.z);
       g.rotation.y = s.heading;
       // leaning into the turn, as a runner does
       const spin = dt > 0 ? wrap(s.heading - facing) / dt : 0;
       facing = s.heading;
       bank += (Math.max(-0.22, Math.min(0.22, -spin * 0.07)) * pace - bank) * (1 - Math.exp(-dt * 9));
       if (!o.calm) o.friend.gait(steps, pace, bank);
-      if (Math.floor(steps / Math.PI) !== was) {
+      if (Math.floor(steps / Math.PI) !== was && air.y === 0) {
         const side = was % 2 ? 1 : -1;
         foot.set(s.x + Math.cos(s.heading) * 0.16 * side, y, s.z - Math.sin(s.heading) * 0.16 * side);
         o.onStep?.(foot, s.heading);

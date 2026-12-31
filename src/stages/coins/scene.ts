@@ -58,10 +58,10 @@ const SPOTS: Readonly<Record<number, readonly (readonly [number, number])[]>> = 
     [0.88, 0],
   ],
   4: [
-    [-1.2, -0.22],
-    [-0.12, -0.03],
-    [0.75, 0.1],
-    [1.4, 0.18],
+    [-1.42, -0.12],
+    [-0.24, 0.02],
+    [0.78, 0.08],
+    [1.62, 0.1],
   ],
 };
 
@@ -238,7 +238,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
     stacks = [];
     proxies.length = 0;
     const n = p.coins.length;
-    wide = n > 3 ? 1.22 : 1;
+    wide = n > 3 ? 1.42 : 1;
     for (const o of [rightGoods, tagB]) o.position.x = n > 3 ? 2.15 : 1.95;
     for (const o of [leftGoods, purse, tagA]) o.position.x = n > 3 ? -2.15 : -1.95;
     // stacks on the tray, biggest coin on the left (like the digits of the number)
