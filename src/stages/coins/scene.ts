@@ -357,7 +357,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
           ...boxPoints({ x: -2.2, y: 0, z: 0.2 }, { x: 2.2, y: 0.5, z: 2.75 }),
         ],
         30,
-        { top: 0.265, bottom: 0.15, side: 0.03 },
+        { top: 0.23, bottom: 0.14, side: 0.03 },
       );
     }
   };

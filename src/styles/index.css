@@ -4472,3 +4472,55 @@
     translate: 1.6rem 0;
   }
 }
+/*
+ * Low, wide windows (v4.1): the goal stands in the free end of the top row, not in a second row under it. There it
+ * lay over the numbers of the play field — the cameras keep the top quarter free, and two rows took a third.
+ */
+@media (max-height: 680px) and (min-width: 700px) and (orientation: landscape) {
+  .stage-hud > .hud-goal {
+    top: 0.6rem;
+    left: 24.5rem;
+    right: 1rem;
+    width: fit-content;
+    max-width: calc(100vw - 25.5rem);
+    margin-inline: auto;
+    transform: none;
+  }
+  /* praise shows for a moment at the foot of the window, never on the numbers that are cheering */
+  .hud-top > .hud-praise {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 2.9rem;
+    z-index: 3;
+  }
+  .stage-hud .tutorial-skip {
+    top: auto;
+    right: auto;
+    left: 1.25rem;
+    bottom: 1.25rem;
+  }
+}
+/* wide enough on both sides: the goal keeps to the middle of the window, over the play field */
+@media (max-height: 680px) and (min-width: 1120px) and (orientation: landscape) {
+  .stage-hud > .hud-goal {
+    right: 24.5rem;
+    max-width: calc(100vw - 49rem);
+  }
+  .hud-top > .hud-praise {
+    left: auto;
+    right: 1rem;
+    top: 3.4rem;
+    bottom: auto;
+    width: 22rem;
+  }
+}
+/* lower still: the big key ("배달!") stands over the hint key, off the last row of the play field */
+@media (max-height: 540px) and (min-width: 700px) and (orientation: landscape) {
+  .stage-hud > .hud-primary {
+    left: auto;
+    right: 1.25rem;
+    bottom: 6rem;
+    translate: none;
+  }
+}

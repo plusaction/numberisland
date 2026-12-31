@@ -50,8 +50,11 @@ export interface Defect {
   detail: string;
 }
 
-/** Smallest digit height (CSS px) a child can read at arm's length; on the 900 px computer screen 5% of it (V3.1 1.5). */
-export const MIN_GLYPH = { phone: 28, tablet: 24, desktop: 45, small: 24 } as Record<string, number>;
+/** Smallest digit height (CSS px) a child can read at arm’s length; on a computer screen 5% of its height (V3.1 1.5). */
+export const MIN_GLYPH = { phone: 28, tablet: 24, desktop: 45, small: 24, laptop: 32 } as Record<
+  string,
+  number
+>;
 /** Two numbers overlapping by more than this share of the smaller one read as one blob. */
 export const OVERLAP_SHARE = 0.25;
 /**

@@ -1,6 +1,6 @@
 /**
  * V2 3.1 — one rule for every 3D number: on screen, a digit is never shorter than a child can read at arm's
- * length (phone 28 px, bigger screens 24 px, and on a computer's wide screen 5% of its height). Each frame, a label that would come out smaller grows (its
+ * length (upright phone 28 px, other screens 24 px, and on a computer's wide screen 5% of its height). Each frame, a label that would come out smaller grows (its
  * inner `fit` group, up to MAX_BOOST, eased so nothing pops); one that is big enough is left at its size.
  * And it is always one straight line across the screen, however the toy under it turns (V3 7.1).
  */
@@ -14,8 +14,9 @@ export const WIDE_SHARE = 0.05;
 
 /** The shortest digit (CSS px) this screen may show. Pure (unit-tested). */
 export function minGlyphPx(viewW: number, viewH: number): number {
-  if (Math.min(viewW, viewH) < 600) return MIN_GLYPH_PX.phone;
-  return viewW > viewH ? Math.max(MIN_GLYPH_PX.other, viewH * WIDE_SHARE) : MIN_GLYPH_PX.other;
+  // a low, wide window too: grown to the phone's bar, the keys of a four-digit game ran into each other (v4.1)
+  if (viewW > viewH) return Math.max(MIN_GLYPH_PX.other, viewH * WIDE_SHARE);
+  return viewW < 600 ? MIN_GLYPH_PX.phone : MIN_GLYPH_PX.other;
 }
 
 const v = new Vector3();

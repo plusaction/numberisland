@@ -7,6 +7,7 @@ describe('[V2 3.1] every 3D number stays readable', () => {
     expect(minGlyphPx(820, 1180)).toBe(24);
     expect(minGlyphPx(1440, 900)).toBeCloseTo(45);
     expect(minGlyphPx(1280, 640)).toBeCloseTo(32);
+    expect(minGlyphPx(844, 390)).toBe(24); // a low window: bigger, the four-digit keys touch
   });
   it('a number already big enough keeps its size', () => {
     expect(readableBoost(40, 28)).toBe(1);
