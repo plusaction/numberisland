@@ -34,6 +34,7 @@ import { createMeadow } from '../../engine/geo/meadow';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { releaseTree } from '../../engine/geo/release';
 import { ball, blob, cached, disc, ring } from '../../engine/geo/shapes';
+import { beach, COAST, LAWN_EDGE, rolledLawn } from '../../engine/geo/shore';
 import { PALETTE } from '../../engine/palette';
 import {
   grassMaterial,
@@ -42,6 +43,7 @@ import {
   sandMaterial,
   toyMaterial,
 } from '../../engine/tsl/materials';
+import { beachMaterial } from '../../engine/tsl/shore-materials';
 import { type Grade, OPEN_SKY_GRADE, type RenderWorld, SKIES, UNDERWATER_GRADE } from '../../engine/world';
 import type { ActionSnapshot } from '../../infra/input/input';
 import { retryImport } from '../../infra/platform/chunk';
@@ -56,7 +58,7 @@ import type { Decor } from './lands/land';
 import { bushGeometry } from './leafy';
 import type { Obstacle } from './paths';
 import { portalModel } from './portal-models';
-import { openSea, sailBoat } from './sea';
+import { openSea, SAND_FROM, SEA_Y, sailBoat } from './sea';
 import type { Fireworks, SeasonDress } from './season';
 import { DECOR_SIZE, DECOR_SPOT, FAVOR_SPOT } from './spots';
 import { numberTree } from './tree';
@@ -123,8 +125,8 @@ const BOW_BACK = 4.4;
 /** The hub's UI boxes that floating friends hide behind (V3 1.3), and the margin round them in CSS px. */
 const UI_PANELS = '.hub-overlay .pill, .hub-overlay .card, .hub-overlay button';
 const UI_PAD_PX = 28;
-/** How far out the boat waits: the sand rim is r 7.2, the hull is ±0.55 wide (side-on). */
-const BOAT_R = 8.15;
+/** How far out the boat waits: the waves meet the sand at about r 7.75 (`COAST`), the hull is ±0.55 wide (side-on). */
+const BOAT_R = 8.65;
 /** The stand under a game: a soft step at the foot and a round lip. */
 const pedestalGeo = () =>
   cached(
@@ -244,7 +246,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   // wash out to white; an own copy, so leaving takes off only this hub's grade, never a stage's
   // (D93: under the new tone curve all three hubs looked a stop duller than the games, so each is lifted)
   const grade: Grade = land?.underwater
-    ? { ...UNDERWATER_GRADE, exposure: 1, hemi: 0.92 } // near the ground the pale sand fills the picture
+    ? { ...UNDERWATER_GRADE, exposure: 1.1, hemi: 0.95 } // near the ground the pale sand fills the picture
     : islandId === 1
       ? { exposure: 1.18, sun: 1.12, hemi: 1.15, env: 1.05, fog: 1, sky: 0 }
       : { ...OPEN_SKY_GRADE, exposure: 1.22, sun: 1.04, hemi: 1.05, env: 0.9 };
@@ -256,12 +258,15 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const rich = world.governor.tier === 'high' || world.governor.tier === 'ultra';
   const mirror = rich && !land?.underwater ? reflector({ resolutionScale: 0.4, bounces: false }) : undefined;
   if (!land?.underwater) root.add(...openSea(world, mirror));
-  const base = new Mesh(disc(7.2, 1.4, 96), sandMaterial(look.sand));
-  base.position.y = -0.7;
+  // the sand runs down into the sea in bays and capes, dark where the waves wet it (v4.1, D156)
+  const base = new Mesh(
+    beach('hub', SAND_FROM, COAST, land?.underwater ? -1.12 : SEA_Y),
+    land?.underwater ? sandMaterial(look.sand) : beachMaterial(look.sand, SEA_Y),
+  );
   base.receiveShadow = true;
   root.add(markStatic(base));
-  const grass = new Mesh(disc(6.6, 0.3, 128), lawnMaterial(look.grass));
-  grass.position.y = 0.1;
+  const grass = new Mesh(rolledLawn('hub', LAWN_EDGE, 0.3), lawnMaterial(look.grass));
+  grass.position.y = 0.25;
   grass.receiveShadow = true;
   // not part of the static batch: a festival outfit gives the lawn another colour (it was a draw of its own anyway)
   root.add(grass);
@@ -402,7 +407,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const boat = land?.boat?.() ?? sailBoat(islandId);
   {
     const ba = (BOAT_ANGLE[islandId] * Math.PI) / 180;
-    // side-on to the beach and clear of the sand rim (r 7.2): the hull no longer pokes into the island
+    // side-on to the beach and clear of the sand (`COAST`): the hull no longer pokes into the island
     boat.position.set(Math.cos(ba) * BOAT_R, boatY, Math.sin(ba) * BOAT_R);
     // the submarine's nose is along +Z, the hull along X: both lie side-on
     boat.rotation.y = land?.boat ? -ba : -ba + Math.PI / 2;
@@ -886,7 +891,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         sight.update(dt, camPos, sightTargets, camLook);
       }
       for (const [sid, p] of portals) {
-        const bob = sid === selected && !opts.reducedMotion ? Math.sin(t * 3) * 0.06 : 0;
+        const bob = sid === selected && !opts.reducedMotion ? 0.05 + Math.sin(t * 3) * 0.05 : 0;
         const s = 1 + p.spring.update(dt) * 0.05;
         p.group.position.y = 0.3 + bob;
         p.group.scale.setScalar(sid === selected ? 1.12 * s : s);

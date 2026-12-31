@@ -216,22 +216,15 @@ export function playland(ground: string): Group {
   // the play mat: a cream round with a border in the map's colour and a ring of dots
   const border = new Mesh(disc(11.2, 0.06, 72), sandMaterial(mix(ground, PALETTE.lavender, 0.25)));
   border.position.y = TABLE_Y;
-  const inner = new Mesh(disc(10.4, 0.06, 72), sandMaterial(PALETTE.cream));
+  const inner = new Mesh(disc(10.4, 0.06, 72), sandMaterial('#f5e2b8'));
   inner.position.y = TABLE_Y + 0.02;
   border.receiveShadow = true;
   inner.receiveShadow = true;
   g.add(border, inner);
-  g.add(
-    instances(
-      disc(0.34, 0.06, 20),
-      toyMaterial('#ffffff', { finish: 'matte' }),
-      Array.from({ length: 30 }, (_, i) => {
-        const [x, z] = around(i * 12, 9.6);
-        return { at: [x, TABLE_Y + 0.035, z] as const, color: candy(i) };
-      }),
-      'mat-dots',
-    ),
-  );
+  const dots: Item[] = Array.from({ length: 30 }, (_, i) => {
+    const [x, z] = around(i * 12, 9.6);
+    return { at: [x, TABLE_Y + 0.035, z] as const, color: candy(i) };
+  });
 
   // building blocks: a coloured cube with paler panels showing on its faces
   const cubes: Item[] = [];
@@ -297,6 +290,7 @@ export function playland(ground: string): Group {
       [disc(0.36, 3.5, 18), bodies],
       [new ConeGeometry(0.3, 0.8, 18), tips],
       [ring(1, 0.36), rings],
+      [disc(0.34, 0.06, 20), dots],
     ]),
   );
   const balls: Item[] = (

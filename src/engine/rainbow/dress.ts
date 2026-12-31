@@ -15,10 +15,12 @@ import {
   CylinderGeometry,
   Group,
   InstancedMesh,
+  LatheGeometry,
   Mesh,
   Object3D,
   SphereGeometry,
   TorusGeometry,
+  Vector2,
   Vector3,
 } from 'three/webgpu';
 import type { Rng } from '../../domain/rng/rng';
@@ -65,23 +67,62 @@ export interface RainbowDress {
 
 function islet(rng: Rng): Group {
   const g = new Group();
-  const sand = new Mesh(disc(1.1 + rng.float() * 0.6, 0.5, 24), toyMaterial('#ffe0ef', { finish: 'matte' }));
-  sand.position.y = -0.2;
-  g.add(sand);
+  // a heap of sand with a green cap, foam where it meets the sea (v4.1, D156: it was a flat plate)
+  const r = 1.1 + rng.float() * 0.6;
+  const heap = (points: [number, number][], hex: string, y = 0) => {
+    const m = new Mesh(
+      new LatheGeometry(
+        points.map(([x, h]) => new Vector2(x * r, h)),
+        28,
+      ),
+      toyMaterial(hex, { finish: 'matte' }),
+    );
+    m.position.y = y;
+    g.add(m);
+  };
+  heap(
+    [
+      [1.3, -0.5],
+      [1.16, -0.3],
+      [1.02, -0.12],
+      [0.8, 0.02],
+      [0, 0.04],
+    ],
+    '#ffe0ef',
+  );
+  heap(
+    [
+      [0.82, -0.04],
+      [0.8, 0.07],
+      [0.7, 0.14],
+      [0.4, 0.22],
+      [0, 0.25],
+    ],
+    '#a6dfae',
+  );
+  heap(
+    [
+      [1.36, -0.34],
+      [1.33, -0.3],
+      [1.12, -0.3],
+      [1.1, -0.36],
+    ],
+    '#ffffff',
+  );
   const trees = 1 + rng.int(0, 2);
   for (let i = 0; i < trees; i++) {
     const trunk = new Mesh(
       new CylinderGeometry(0.06, 0.09, 0.8, 6),
       toyMaterial('#f3d2a8', { finish: 'matte' }),
     );
-    const x = (rng.float() - 0.5) * 0.9;
-    const z = (rng.float() - 0.5) * 0.9;
-    trunk.position.set(x, 0.4, z);
+    const x = (rng.float() - 0.5) * 0.8;
+    const z = (rng.float() - 0.5) * 0.8;
+    trunk.position.set(x, 0.52, z);
     const puff = new Mesh(
       new SphereGeometry(0.42, 12, 10),
       toyMaterial(rng.pick(CANDY.slice(0, 5)), { finish: 'satin' }),
     );
-    puff.position.set(x, 0.95, z);
+    puff.position.set(x, 1.07, z);
     g.add(trunk, puff);
   }
   return bakeParts(g);

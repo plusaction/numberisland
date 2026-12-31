@@ -5,14 +5,23 @@ import type { IslandId } from '../../domain/stage/types';
 import { MIRROR_LAYER } from '../../engine/geo/budget';
 import { bakeParts } from '../../engine/geo/merge';
 import { capsule, roundedBox, waterPlane, waterRing } from '../../engine/geo/shapes';
+import { COAST, type Outline, washStrip } from '../../engine/geo/shore';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial, waterMaterial, woodMaterial } from '../../engine/tsl/materials';
+import { washMaterial } from '../../engine/tsl/shore-materials';
 import { WAVES_SEA } from '../../engine/water/waves';
 import type { RenderWorld } from '../../engine/world';
 
+/** How low the sea lies under the flat sand, and where the beach starts to run down into it. */
+export const SEA_Y = -0.55;
+export const SAND_FROM: Outline = () => 6.95;
+
 /** The sea round an island: the near swell (with a mirror on high tiers) and the flat far ring. */
 export function openSea(world: RenderWorld, mirror: ReturnType<typeof reflector> | undefined): Mesh[] {
-  const sea = new Mesh(waterPlane(22, 96), waterMaterial('#0b5f86', '#2fb4cc', 22, WAVES_SEA, true, mirror));
+  const sea = new Mesh(
+    waterPlane(22, 96),
+    waterMaterial('#0b5f86', '#2fb4cc', 22, WAVES_SEA, true, mirror, 8.3),
+  );
   if (mirror) {
     // the mirror only sees the island's big shapes (V3 1.4): at 0.4 resolution under the swell small props do
     // not show, and each one cost a draw in the mirror pass. Its camera is a clone of the main one made on the
@@ -46,14 +55,19 @@ export function openSea(world: RenderWorld, mirror: ReturnType<typeof reflector>
     mirror.target.rotateX(-Math.PI / 2);
     sea.add(mirror.target);
   }
-  sea.position.y = -0.55;
+  sea.position.y = SEA_Y;
   sea.receiveShadow = true;
   sea.userData.noMirror = true; // the mirror is the water: it never shows the water itself
   // far sea to the horizon: same material (flat beyond the wave radius), 1/40 of the vertices
   const farSea = new Mesh(waterRing(22, 140), sea.material);
   farSea.position.y = sea.position.y;
   farSea.userData.noMirror = true;
-  return [sea, farSea];
+  // the waves that come in over the beach (v4.1, D156)
+  const wash = new Mesh(washStrip('hub', SAND_FROM, COAST, SEA_Y), washMaterial('#8fe3e0'));
+  wash.name = 'wash';
+  wash.receiveShadow = true;
+  wash.userData.noMirror = true;
+  return [sea, farSea, wash];
 }
 
 /** The toy sailing boat between the islands (D64), its flag in the island's colour. */

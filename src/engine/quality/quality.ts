@@ -17,7 +17,7 @@ export interface TierConfig {
 
 export const TIER_CONFIG: Record<Tier, TierConfig> = {
   ultra: {
-    dprCap: 1.75,
+    dprCap: 2,
     post: 'full',
     gpuParticles: true,
     maxParticles: 50_000,
@@ -27,7 +27,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     physics: true,
   },
   high: {
-    dprCap: 1.5,
+    dprCap: 1.75,
     post: 'partial',
     gpuParticles: true,
     maxParticles: 20_000,

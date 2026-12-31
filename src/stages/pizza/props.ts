@@ -16,6 +16,7 @@ import {
   SphereGeometry,
   TorusGeometry,
 } from 'three/webgpu';
+import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
 import { canLaugh } from '../../engine/life/eyes';
 import { NumberLabel } from '../../engine/numbers/number-label';
@@ -251,6 +252,7 @@ function face(group: Group, y: number, z: number, spread = 0.26) {
   const white = toyMaterial(PALETTE.white);
   const ink = toyMaterial(PALETTE.ink);
   const cheek = toyMaterial('#ff9fb8', { finish: 'matte' });
+  const still = new Group();
   for (const x of [-spread, spread]) {
     const w = new Mesh(ball(0.17, 16), white);
     w.position.set(x, y, z);
@@ -259,13 +261,16 @@ function face(group: Group, y: number, z: number, spread = 0.26) {
     const c = new Mesh(ball(0.08, 10), cheek);
     c.position.set(x * 1.55, y - 0.2, z - 0.02);
     c.scale.set(1, 0.6, 0.4);
-    group.add(w, p, c);
+    still.add(w, p, c);
   }
   // a smile, not a flat line (they looked cross while waiting)
   const mouth = new Mesh(new TorusGeometry(0.1, 0.03, 8, 16, Math.PI), ink);
   mouth.rotation.z = Math.PI;
   mouth.position.set(0, y - 0.18, z + 0.1);
-  group.add(mouth);
+  still.add(mouth);
+  // seven little parts that never move against each other: one draw
+  mergeStatic(markStatic(still), { colors: true, look: '0.3|0' });
+  group.add(still);
   canLaugh(group, { y, z, r: 0.17, gap: spread, mouthY: y - 0.2 });
 }
 

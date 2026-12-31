@@ -71,7 +71,8 @@ const rim = (power: number) =>
   float(1).sub(normalView.dot(positionViewDirection).abs().clamp(0, 1)).pow(power);
 
 const cache = new Map<string, MeshPhysicalNodeMaterial | MeshStandardNodeMaterial | MeshBasicNodeMaterial>();
-function shared<T extends MeshPhysicalNodeMaterial | MeshStandardNodeMaterial | MeshBasicNodeMaterial>(
+/** One material per key for the whole game. */
+export function shared<T extends MeshPhysicalNodeMaterial | MeshStandardNodeMaterial | MeshBasicNodeMaterial>(
   key: string,
   make: () => T,
 ): T {
@@ -395,6 +396,13 @@ export function grassVertexMaterial(): MeshStandardNodeMaterial {
   });
 }
 
+/** The shade of a cloud drifting slowly over the land (v4.1, D156): soft-edged and never deep. */
+const cloudShade = () => {
+  const at = vec2(positionWorld.x, positionWorld.z).mul(0.027);
+  const n = texture(noiseTexture(), at.add(vec2(waterTime.mul(0.0035), waterTime.mul(0.0014)))).b;
+  return mix(vec3(0.8, 0.86, 0.95), vec3(1.03, 1.02, 0.99), smoothstep(0.34, 0.56, n));
+};
+
 /**
  * The island lawn (D66): the grass colour broken up at five scales — sunny patches, mid mottling, clumps,
  * blade speckle and a very fine grain — sampled in flat xz so close-up views stay crisp instead of blurry.
@@ -418,7 +426,8 @@ export function lawnMaterial(hex: ColorRepresentation): MeshStandardNodeMaterial
       .mul(mix(vec3(0.8, 0.88, 0.86), vec3(1.1, 1.06, 0.92), patch))
       .mul(mix(float(0.84), float(1.07), mottle))
       .mul(mix(float(0.93), float(1.05), clump))
-      .mul(mix(float(0.86), float(1.1), blade.mul(0.6).add(grain.mul(0.4))));
+      .mul(mix(float(0.86), float(1.1), blade.mul(0.6).add(grain.mul(0.4))))
+      .mul(cloudShade());
     m.roughnessNode = float(0.8).add(grain.mul(0.15));
     return m;
   });
@@ -641,25 +650,32 @@ export function waterMaterial(
     m.positionNode = p.add(vec3(dx, dy, dz).mul(swell));
     // fine ripples running over the swell: two noise layers scrolling against each other tilt the normal
     // (cheap: two texture reads), so light and reflections shimmer all over the surface
-    const rippleA = texture(noiseTexture(), xz.mul(0.9).add(vec2(waterTime.mul(0.07), waterTime.mul(0.045))));
+    // the open sea is big: ripples as small as a pond's were finer than a pixel there and turned to grain (D156)
+    const fine = opaque ? 0.24 : 0.9;
+    const calm = opaque ? 0.4 : 1;
+    const rippleA = texture(
+      noiseTexture(),
+      xz.mul(fine).add(vec2(waterTime.mul(0.07 * calm), waterTime.mul(0.045 * calm))),
+    );
     // turned against the first layer: laid square on each other they drew a chequered cloth over the open sea (v4.1)
     const turned = vec2(p.x.mul(0.8).sub(p.z.mul(0.6)), p.x.mul(0.6).add(p.z.mul(0.8)));
     const rippleB = texture(
       noiseTexture(),
-      turned.mul(1.37).sub(vec2(waterTime.mul(0.05), waterTime.mul(0.08))),
+      turned.mul(fine * 1.52).sub(vec2(waterTime.mul(0.05 * calm), waterTime.mul(0.08 * calm))),
     );
     // away from the shore long swells take over from the ripples, whose small tile showed from afar
-    const long = opaque
-      ? texture(
-          noiseTexture(),
-          turned.mul(vec2(0.11, 0.21)).add(vec2(waterTime.mul(0.012), waterTime.mul(0.02))),
-        )
+    // (soft lumps of two sizes crossing each other: the fine grain stretched one way read as woven cloth, D156)
+    const longA = opaque
+      ? texture(noiseTexture(), turned.mul(0.043).add(vec2(waterTime.mul(0.004), waterTime.mul(0.007))))
+      : rippleB;
+    const longB = opaque
+      ? texture(noiseTexture(), xz.mul(0.117).sub(vec2(waterTime.mul(0.011), waterTime.mul(0.006))))
       : rippleB;
     const away = opaque ? smoothstep(radius * 0.24, radius * 0.7, r).mul(0.96) : float(0);
     const chop = vec3(
-      mix(rippleA.r.add(rippleB.g).sub(1), long.r.add(long.g).sub(1), away).mul(0.45),
+      mix(rippleA.r.add(rippleB.g).sub(1), longA.g.add(longB.g).sub(1).mul(0.8), away).mul(0.45),
       float(0),
-      mix(rippleA.g.add(rippleB.r).sub(1), long.g.sub(long.r), away).mul(0.45),
+      mix(rippleA.g.add(rippleB.r).sub(1), longA.g.sub(longB.g).mul(0.8), away).mul(0.45),
       // the open sea keeps its ripples past the wave mesh and calms down slowly with distance: cut off at the mesh's
       // edge they drew a ring round the island and left the far sea a flat dark slab (v3.2)
     ).mul(
@@ -698,8 +714,12 @@ export function waterMaterial(
       .add(farOut.mul(0.35))
       .add(away.mul(0.14))
       .add(close.oneMinus().mul(0.22));
-    const sparkle = texture(noiseTexture(), scrollA.mul(6)).r.mul(texture(noiseTexture(), scrollB.mul(7)).r);
-    const glint = smoothstep(0.5, 0.75, sparkle).mul(float(1).sub(away).pow(2)).mul(close);
+    const sparkle = texture(noiseTexture(), scrollA.mul(opaque ? 1.3 : 6)).r.mul(
+      texture(noiseTexture(), scrollB.mul(opaque ? 1.5 : 7)).r,
+    );
+    const glint = smoothstep(opaque ? 0.6 : 0.5, opaque ? 0.82 : 0.75, sparkle)
+      .mul(float(1).sub(away).pow(2))
+      .mul(close);
     // reflection: the sky (or, on high tiers, the live scene) mirrored by the rippled surface, strongest at
     // grazing angles (Fresnel), plus a sharp sun streak dancing on the wave facets
     const toEye = cameraPosition.sub(positionWorld).normalize();
