@@ -26,7 +26,6 @@ import { PLAYABLE, STAGE_STEP_CAP } from '../../domain/stage/types';
 import { auditLabels } from '../../engine/numbers/label-audit';
 import { fmt, ko, PRAISE_POOL_SIZES, praiseText } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
-import { buzz } from '../../infra/platform/haptics';
 import { stopSpeaking } from '../../infra/tts/tts';
 import type { HudView } from '../../stages/_shared/module';
 import { isBonus } from '../../stages/_shared/round';
@@ -36,7 +35,6 @@ import { Button } from '../components/Button';
 import { FeedbackOverlay } from '../hints/FeedbackOverlay';
 import { HintBody, HintPanel, PairHint } from '../hints/HintPanel';
 import { CheerFriend, cheerWho } from '../hud/CheerFriend';
-import { FingerPreview } from '../hud/FingerPreview';
 import { RaceBar, RoomCut, SayBubble, StepGuide, StoryCard } from '../hud/StageGuide';
 import { Icon } from '../icons/Icon';
 import { ChoiceCross } from '../question/ChoiceCross';
@@ -196,7 +194,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       askedBefore.set(`${profile.id}:${mod.id}`, core?.session?.recentKeys ?? []);
     };
     bankedRef.current = 0;
-    // the page is being hidden (tab switched, closed, phone locked): put this round's gems away now (V2 1.3)
+    // the page is being hidden (tab switched, closed): put this round's gems away now (V2 1.3)
     const bank = () => {
       if (!document.hidden || rt.state.phase === 'done') return;
       const earned = (mod.rules.summary(rt.state) as { coins: number }).coins;
@@ -287,9 +285,7 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       lastPicks = picks?.length ?? 0;
       if (c.puzzleHints > lastHints) send('hint.open'); // keyboard H opens the panel too
       lastHints = c.puzzleHints;
-      // a little buzz for a miss (two soft taps) — never a punishment, just the "boing" felt in the hand
       if (s.core.wrong > lastWrong) {
-        buzz('oops');
         // real-time stages hold the world while a hint is read: a miss closes the panel so the funny
         // miss (race banana slip) plays out instead of freezing half-way (chaos bot V2 0.2)
         if (mod.realtime && sessionRef.current === 'hint') send('hint.close');
@@ -297,7 +293,6 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       lastWrong = s.core.wrong;
       if (s.core.correct > lastCorrect) {
         lastCorrect = s.core.correct;
-        buzz('good');
         const cat = praiseCategory({
           correct: true,
           afterWrong: s.core.puzzleWrong > 0,
@@ -314,7 +309,6 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
         const level = comboHit(lastStreak, s.core.streak);
         if (level > 0) {
           audio.play('combo', { delay: 0.25, pitch: 1 + (level - 1) * 0.12 });
-          buzz('combo');
           setCombo({ n: s.core.streak, level });
           window.clearTimeout(comboTimer);
           comboTimer = window.setTimeout(() => setCombo(null), 1600);
@@ -516,10 +510,9 @@ export function StageScreen({ store, reducedMotion }: { store: GameStore; reduce
       data-puzzle={core.index}
       data-phase={(rtRef.current?.state as { phase?: string } | undefined)?.phase}
     >
-      <FingerPreview />
       <header className="hud-top">
         <Button onClick={exit} aria-label={ko.stageHud.exit} data-testid="exit">
-          ✕ <span className="hide-narrow ml-1 text-xl">{ko.stageHud.exit}</span>
+          ✕ <span className="ml-1 text-xl">{ko.stageHud.exit}</span>
         </Button>
         <div
           className={`pill${core.puzzles > 7 ? ' dots-many' : ''}`}

@@ -17,6 +17,8 @@ export interface Note {
 export type SfxId =
   | 'ui.tap'
   | 'ui.back'
+  | 'jump'
+  | 'land'
   | 'correct'
   | 'correct.big'
   | 'wrong.duck'
@@ -31,6 +33,8 @@ export type SfxId =
   | 'gift'
   | 'merge'
   | 'pop'
+  | 'bite'
+  | 'gulp'
   | 'slime.split'
   | 'slime.squish'
   | 'slime.grab'
@@ -116,6 +120,11 @@ export const SFX: Record<SfxId, Note[]> = {
     { at: 0.16, freq: 2637, dur: 0.3, wave: 'sine', gain: 0.16 },
   ],
   'ui.tap': [{ at: 0, freq: 880, to: 990, dur: 0.06, wave: 'sine', gain: 0.25 }],
+  jump: [{ at: 0, freq: 260, to: 700, dur: 0.16, wave: 'sine', gain: 0.24 }],
+  land: [
+    { at: 0, freq: 190, to: 90, dur: 0.12, wave: 'sine', gain: 0.3 },
+    { at: 0, freq: 500, dur: 0.05, wave: 'sine', gain: 0.08, noise: true },
+  ],
   'ui.back': [{ at: 0, freq: 660, to: 520, dur: 0.08, wave: 'sine', gain: 0.22 }],
   correct: [
     { at: 0, freq: C5, dur: 0.12, wave: 'triangle', gain: 0.26 },
@@ -169,6 +178,18 @@ export const SFX: Record<SfxId, Note[]> = {
     { at: 0.2, freq: E5 * 2, dur: 0.3, wave: 'sine', gain: 0.25 },
   ],
   merge: [{ at: 0, freq: 220, to: 660, dur: 0.25, wave: 'sine', gain: 0.3 }],
+  // a crisp bite into a fruit
+  bite: [
+    { at: 0, freq: 2600, dur: 0.05, wave: 'sine', gain: 0.2, noise: true },
+    { at: 0.03, freq: 1300, dur: 0.07, wave: 'sine', gain: 0.16, noise: true },
+    { at: 0, freq: 240, to: 150, dur: 0.07, wave: 'triangle', gain: 0.16 },
+  ],
+  // down it goes, and it liked it
+  gulp: [
+    { at: 0, freq: 260, to: 520, dur: 0.11, wave: 'sine', gain: 0.3 },
+    { at: 0.14, freq: C5, dur: 0.12, wave: 'triangle', gain: 0.18 },
+    { at: 0.24, freq: G5, dur: 0.24, wave: 'triangle', gain: 0.2 },
+  ],
   pop: [{ at: 0, freq: 700, to: 200, dur: 0.09, wave: 'sine', gain: 0.3 }],
   // wet "blorp-squelch": falling blob + filtered wet noise + rubbery rebound + two little bubble pops
   'slime.squish': [

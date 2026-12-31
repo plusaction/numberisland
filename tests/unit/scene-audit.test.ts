@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { defects, type Scene } from '../../tools/scene-audit/report';
 
-const scene = (over: Partial<Scene['snaps'][number]>, vp = 'phone'): Scene => ({
+const scene = (over: Partial<Scene['snaps'][number]>, vp = 'laptop'): Scene => ({
   stage: 's',
   map: 0,
   vp,
-  viewport: { width: 390, height: 844 },
+  viewport: { width: 1366, height: 640 },
   errors: [],
-  snaps: [{ moment: 'start', canvas: { left: 0, top: 0, width: 390, height: 844 }, hud: [], ...over }],
+  snaps: [{ moment: 'start', canvas: { left: 0, top: 0, width: 1366, height: 640 }, hud: [], ...over }],
 });
 const label = (text: string, x: number, y: number, glyphPx = 40, occluded = false) => ({
   text,
@@ -32,7 +32,7 @@ describe('[V2 0.1] scene audit rules', () => {
   it('a target under the HUD or off the screen is reported', () => {
     const d = defects(
       scene({
-        hud: [{ sel: 'goal', x: 0, y: 0, w: 390, h: 100 }],
+        hud: [{ sel: 'goal', x: 0, y: 0, w: 1366, h: 100 }],
         targets: [
           { id: 1, at: { x: 0, y: 0.95 } },
           { id: 2, at: { x: 1.2, y: 0 } },

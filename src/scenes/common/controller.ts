@@ -11,7 +11,10 @@ export interface PointerInfo {
 }
 
 export interface SceneController {
-  update(dt: number, input: ActionSnapshot): void;
+  /** `shown`: the real time the picture moves on with this step (a game's rules always take `dt`, D155). */
+  update(dt: number, input: ActionSnapshot, shown?: number): void;
+  /** A picture between two steps of the rules: move what is seen, judge nothing. */
+  between?(shown: number): void;
   /** Hold this scene's clock until its picture is on screen (stages: timers, rivals, fuel). */
   waitsForPicture?: boolean;
   /** Judges nothing, so it moves with the pictures (their real time) instead of in 60 Hz steps (D148). */

@@ -58,6 +58,8 @@ export interface Village {
   asker(out: Vector3): Vector3 | null;
   /** The child's friend put a foot down here, on its way that way. */
   step(at: { x: number; y: number; z: number }, way: number): void;
+  /** The child's friend came down from a jump here, so hard (0–1): friends near by jump along, things bounce. */
+  jolt(x: number, z: number, hard: number): void;
   /** Everyone dances for a while (the fifth favour). */
   party(): void;
   dispose(): void;
@@ -253,6 +255,14 @@ export function createVillage(o: VillageOptions): Village {
     },
     step(p, way) {
       if (!o.calm) feet.step(p, way);
+    },
+    jolt(x, z, hard) {
+      if (o.calm) return;
+      for (const g of guests) {
+        const p = g.guest.group.position;
+        if (Math.hypot(p.x - x, p.z - z) < 3) g.guest.hop();
+      }
+      for (const s of stands) if (Math.hypot(s.x - x, s.z - z) - s.r < 1.4) s.bounce.impulse(3 * hard);
     },
     update(dt, t, hero) {
       feet.update(dt);

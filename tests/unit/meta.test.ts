@@ -10,14 +10,19 @@ import {
   decorOn,
   decorOpen,
   feedFriend,
+  friendSize,
   friendStage,
+  friendWear,
   newestDecor,
   nextDecor,
+  nextWear,
   snacksLeft,
+  treatAt,
 } from '../../src/domain/meta';
 import { defaultProfile } from '../../src/domain/profile';
 import { applyRoundResult } from '../../src/domain/progression/progression';
 import { islandOf, PLAYABLE, type RoundResult, STAGE_IDS } from '../../src/domain/stage/types';
+import { ko } from '../../src/i18n/ko';
 
 const round = (over: Partial<RoundResult>): RoundResult =>
   ({
@@ -153,5 +158,31 @@ describe('[P3] [M3] 오늘의 모험', () => {
     expect(again.stamped).toBe(false);
     expect(again.profile.stamps).toEqual([day]);
     expect(dailyDone(dailyCourse('2026-11-17', PLAYABLE), p, '2026-11-17', -540).every(Boolean)).toBe(false);
+  });
+});
+
+describe('[G7] 먹이를 주면 언제나 달라진다 (D157)', () => {
+  it('every snack changes the fruit colour, and until it is grown the size too', () => {
+    for (let n = 1; n < 60; n++) {
+      expect(treatAt(n)).not.toBe(treatAt(n - 1));
+      expect(friendSize(n)).toBeGreaterThanOrEqual(friendSize(n - 1));
+      if (n <= BALANCE.evolution.stage3) expect(friendSize(n)).toBeGreaterThan(friendSize(n - 1));
+    }
+    expect(friendSize(0)).toBeCloseTo(0.75);
+    expect(friendSize(BALANCE.evolution.stage2)).toBeCloseTo(0.92);
+    expect(friendSize(1000)).toBeCloseTo(1.1);
+  });
+  it('things to wear come at their marks and never go; the way to the next fills up one by one', () => {
+    expect(ko.friend.got).toHaveLength(BALANCE.friendWear.length);
+    expect(ko.friend.treats).toHaveLength(6);
+    for (let n = 0; n < 60; n++) {
+      expect(friendWear(n + 1)).toBeGreaterThanOrEqual(friendWear(n));
+      const way = nextWear(n);
+      if (!way) expect(friendWear(n)).toBe(BALANCE.friendWear.length);
+      else {
+        expect(way.have).toBeLessThan(way.need);
+        expect(friendWear(n + 1) > friendWear(n)).toBe(way.have + 1 === way.need);
+      }
+    }
   });
 });

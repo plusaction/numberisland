@@ -52,6 +52,9 @@ export function shadowOfBiggest(toy: Object3D, share = 0.7): void {
   for (const p of parts) if (p.r < most * share) p.o.castShadow = false;
 }
 
+/** No water in the water; and trunks, planks, posts and little shiny fittings are behind the rim or too thin to see. */
+const UNSEEN = ['water', 'wood', 'toyv|0.3|0.6'];
+
 /** Puts meshes under `root` at least `minRadius` big on the mirror layer too (they stay on layer 0). */
 export function mirrorBig(root: Object3D, minRadius: number): number {
   let n = 0;
@@ -61,7 +64,7 @@ export function mirrorBig(root: Object3D, minRadius: number): number {
     // is the water
     if (!o.layers.isEnabled(0)) return;
     const name = (o as { material?: { name?: string } }).material?.name ?? '';
-    if (o.userData.noMirror === true || name.startsWith('water')) return;
+    if (o.userData.noMirror === true || UNSEEN.some((n) => name.startsWith(n))) return;
     if (worldRadius(o) >= minRadius) {
       o.layers.enable(MIRROR_LAYER);
       n++;

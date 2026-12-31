@@ -10,11 +10,10 @@ import { keepReadable } from '../../engine/numbers/keep-readable';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { ActionSnapshot } from '../../infra/input/input';
-import { buzz } from '../../infra/platform/haptics';
 import type { PointerInfo, SceneController } from '../../scenes/common/controller';
+import { viewLean } from './juice-kit';
 import type { StageCtx, StageModule, StageScene } from './module';
 import { type PlayThings, playThings } from './play-things';
-import { setPreview } from './press-preview';
 import type { RoundCore } from './round';
 import { type StreakShow, showKind, showLevel, streakShow } from './streak-show';
 
@@ -84,6 +83,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       world.particles.emit('sparkle', { x: at.x, y: at.y + 0.15, z: at.z }, 5);
     },
   });
+  const view = viewLean(ctx, world.camera);
   const show = streakShow({
     root: world.scene,
     camera: world.camera,
@@ -148,7 +148,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     return !ids || ids.includes(hit.userData.hit as number);
   };
   /**
-   * V2 2.2 — every toy answers the finger at once: the thing a press lands on squashes a little and springs
+   * V2 2.2 — every toy answers the press at once: the thing a press lands on squashes a little and springs
    * back (≈ 0.16 s), in the same frame as the press, whatever the stage does next. The pulse is put on after
    * the scene has posed the toy and taken off before it poses it again, so it never adds up.
    */
@@ -162,19 +162,6 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     if (!toy || toy === world.scene || (!named && toy.parent === world.scene)) return;
     if (pulse) pulse.obj.scale.divideScalar(pulse.k);
     pulse = { obj: toy, t: -1, k: 1, at: performance.now() };
-    // V2 2.4: the number on the pressed toy, shown big above the finger while it is held
-    let text: string | null = null;
-    // a badge that floats beside its toy (so it never turns with it) is named by the proxy: `userData.label`
-    const badge = hit?.userData.label as (Object3D & { value?: number | string }) | undefined;
-    if (badge && shown(badge) && badge.value !== undefined && String(badge.value) !== '')
-      text = String(badge.value);
-    toy.traverse((o) => {
-      if (text === null && o.name === 'number-label' && shown(o)) {
-        const v = (o as { value?: number | string }).value;
-        if (v !== undefined && String(v) !== '') text = String(v);
-      }
-    });
-    if (text !== null) setPreview({ text, x, y });
   };
   const notify = () => {
     for (const fn of subs) fn(state);
@@ -273,25 +260,23 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       }
     },
     pointer(p: PointerInfo) {
-      if (p.type === 'up') setPreview(null);
       if (rt.locked || finished) return;
       if (p.type === 'down') press(p.x, p.y);
       let emitted = false;
       const emit = (a: A) => {
         emitted = true;
-        // V2 2.3: the same press twice in a blink (a bouncing finger) counts once — a double tap must not
+        // V2 2.3: the same press twice in a blink (a bouncing button) counts once — a double tap must not
         // cut and reconnect the same wire
         const key = JSON.stringify(a);
         const now = performance.now();
         if (p.type !== 'move' && key === lastPress.key && now - lastPress.at < DOUBLE_PRESS_MS) return;
         lastPress = { key, at: now };
-        buzz('tap'); // V2 2.5: the hand feels the toy being pressed, like a button
         rt.dispatch(a);
       };
       scene.pointer(p, state, emit);
       if (emitted || p.type === 'move' || scene.holding?.() || onTarget(p.x, p.y)) return;
-      // V2 2.1 magnet: a finger that lands just beside a target still means that target — the nearest
-      // tappable thing within MAGNET_PX on screen gets the press (small toys, small fingers)
+      // V2 2.1 magnet: a click that lands just beside a target still means that target — the nearest
+      // tappable thing within MAGNET_PX on screen gets the press (small toys, small hands)
       const near = nearestTarget(p.x, p.y);
       if (near) {
         magnetRay.layers.enable(1); // hit proxies live on layer 1
@@ -300,21 +285,22 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       } else if (p.type === 'down') toys.poke(p.x, p.y); // nothing to answer here: the scenery plays along
     },
     dispose() {
-      setPreview(null);
       toys.before();
       show.dispose();
+      view.rest();
       scene.dispose();
       subs.clear();
     },
   };
-  // render-rate sync lives in update's caller via world frame; we hook a light per-frame sync here
+  // the rules step 60 times a second; what is seen moves with the pictures (D155)
   const origUpdate = rt.update;
   let pruneAge = 1;
-  rt.update = (dt, input) => {
-    origUpdate(dt, input);
+  const draw = (dt: number) => {
     toys.before();
+    view.rest();
     if (pulse) pulse.obj.scale.divideScalar(pulse.k);
     scene.sync(state, prev, dt);
+    view.lean(state, prev, dt);
     const level = prev ? showLevel(prev.core.streak, state.core.streak) : 0;
     if (level) show.start(level);
     show.update(dt);
@@ -334,7 +320,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     toys.after(dt);
     // every number stays readable on this screen size (V2 3.1)
     const el = world.renderer.domElement;
-    keepReadable(world.scene, world.camera, el.clientWidth, el.clientHeight, dt);
+    keepReadable(world.scene, world.camera, el.clientHeight, dt);
     // draw budget (V3 1.4): tiny parts (eyes, beads, rivets) cast no shadow — each caster is one more draw
     // in the shadow pass. Puzzles add pieces as they go, so this looks again twice a second.
     pruneAge += dt;
@@ -350,5 +336,10 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       scene.setGlow(state.core.puzzleHints >= 3 && mod.glowTarget ? mod.glowTarget(state) : null);
     prev = state;
   };
+  rt.update = (dt, input, shown = dt) => {
+    origUpdate(dt, input);
+    draw(shown);
+  };
+  rt.between = draw;
   return rt;
 }

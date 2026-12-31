@@ -1,7 +1,7 @@
 /**
  * [V2 0.2] The mischievous bot: a child who presses everything. For every stage, a seeded stream of rough
  * input — taps on targets and on nothing, double/triple taps, drags, two fingers at once, key mashing,
- * hint/undo, resizing and turning the screen, hiding the tab, leaving and coming back — then the round must
+ * hint/undo, resizing the window, hiding the tab, leaving and coming back — then the round must
  * still be finishable. Fails on any page error or a stage that stops taking input ("stuck").
  * Filters: CHAOS_STG=a,b  CHAOS_N=<actions per stage> (default 90)  CHAOS_SEED=<n>.
  */
@@ -15,9 +15,9 @@ const N = Number(process.env.CHAOS_N ?? 90);
 const SEED = Number(process.env.CHAOS_SEED ?? 7);
 const SIZES = [
   { width: 1280, height: 800 },
-  { width: 390, height: 844 },
-  { width: 844, height: 390 },
-  { width: 820, height: 1180 },
+  { width: 1366, height: 640 },
+  { width: 960, height: 540 },
+  { width: 1000, height: 940 },
 ];
 const KEYS = [
   'ArrowLeft',

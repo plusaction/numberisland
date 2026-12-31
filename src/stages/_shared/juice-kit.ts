@@ -8,12 +8,12 @@
  * whose scale the scene does not animate every frame (their scale at the first frame is their rest size).
  * Stages that time their own wrong moment (the frog lands on a pad later) call `wobble()` themselves.
  */
-import type { Camera, Object3D } from 'three/webgpu';
+import type { Camera, Object3D, PerspectiveCamera } from 'three/webgpu';
 import { HitStop, Shake, Spring, squashScale } from '../../engine/fx/juice';
 import type { StageCtx } from './module';
 
 interface Counted {
-  core: { correct: number; wrong: number };
+  core: { correct: number; wrong: number; streak?: number };
 }
 
 export interface JuiceKitOptions {
@@ -39,6 +39,10 @@ export interface JuiceKit {
 const KICK_GOOD = 2.6;
 const KICK_BAD = -3.2;
 const SQUASH_AMP = 0.5;
+/** The view leans in on a right answer (a little more in a streak) and back on a wrong one (v4.1): 1–3 % of zoom. */
+const LEAN_GOOD = 0.32;
+const LEAN_STREAK = 0.09;
+const LEAN_BAD = -0.2;
 
 export function juiceKit(ctx: StageCtx, camera: Camera, opts: JuiceKitOptions = {}): JuiceKit {
   const hit = new HitStop();
@@ -89,5 +93,41 @@ export function juiceKit(ctx: StageCtx, camera: Camera, opts: JuiceKitOptions = 
     },
     wobble,
     cheer,
+  };
+}
+
+/**
+ * The view answers too, in every game (v4.1): it leans in a little on a right answer — a little more in a streak —
+ * and back on a wrong one, then settles. Off with reduced motion and with the shake slider at 0.
+ */
+export function viewLean(ctx: StageCtx, cam: PerspectiveCamera) {
+  const spring = new Spring(0, 150, 15);
+  const on = !ctx.reducedMotion && ctx.shakeIntensity > 0;
+  let off = 1;
+  /**
+   * Only the finished projection is scaled, never `cam.zoom`: seven games fit their camera to the zoom and pulled
+   * back against every lean, and a zoom left behind by leaving mid-lean added up from game to game.
+   */
+  const rest = () => {
+    if (off === 1) return;
+    off = 1;
+    cam.updateProjectionMatrix();
+  };
+  return {
+    /** Before the scene is moved: the camera as it stands, for everything that measures by it. */
+    rest,
+    /** After it: this picture's lean. */
+    lean(state: Counted, prev: Counted | null, dt: number) {
+      if (!on) return;
+      if (prev && state.core.correct > prev.core.correct)
+        spring.impulse((LEAN_GOOD + LEAN_STREAK * Math.min(4, state.core.streak ?? 0)) * ctx.shakeIntensity);
+      if (prev && state.core.wrong > prev.core.wrong) spring.impulse(LEAN_BAD * ctx.shakeIntensity);
+      if (spring.settled) return;
+      off = 1 + spring.update(Math.min(dt, 1 / 30));
+      const m = cam.projectionMatrix.elements;
+      m[0] *= off;
+      m[5] *= off;
+      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    },
   };
 }

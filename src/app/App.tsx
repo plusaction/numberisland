@@ -181,6 +181,9 @@ export function App() {
             </div>
           )}
         </ErrorBoundary>
+        <p className="window-too-small" role="status">
+          {ko.app.widen}
+        </p>
       </main>
     </WorldHost>
   );

@@ -8,7 +8,7 @@
 import { Group } from 'three/webgpu';
 import type { RenderWorld } from '../../engine/world';
 import type { PointerInfo } from '../../scenes/common/controller';
-import { disposeTree, fitCameraToPoints, mapDiorama, stageCamera } from '../_shared/diorama';
+import { disposeTree, fitCameraToPoints, mapDiorama, stageCamera, viewShape } from '../_shared/diorama';
 import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
 import { startStageMap } from '../_shared/stagemap';
@@ -28,19 +28,12 @@ export function createBubbleScene(world: RenderWorld, ctx: StageCtx): StageScene
   const lane = createBubbleLane(world, ctx, look);
   root.add(lane.group);
 
-  /** Layout per screen shape: on a tall phone the bubbles sit closer and the numbers grow. */
   let fitKey = '';
   const fitView = () => {
-    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
+    const key = viewShape(world);
     if (key === fitKey) return;
     fitKey = key;
-    const tall = world.camera.aspect < 0.8;
-    fitCameraToPoints(
-      world,
-      lane.layout(tall),
-      tall ? 14 : 16,
-      tall ? { top: 0.18, bottom: 0.1, side: 0.04 } : { top: 0.2, bottom: 0.08, side: 0.04 },
-    );
+    fitCameraToPoints(world, lane.layout(), 16, { top: 0.2, bottom: 0.08, side: 0.04 });
   };
 
   let t = 0;

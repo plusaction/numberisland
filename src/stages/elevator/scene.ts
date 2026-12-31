@@ -26,6 +26,7 @@ import {
   hitId,
   mapDiorama,
   stageCamera,
+  viewShape,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
@@ -213,7 +214,7 @@ export function createElevatorScene(
   let bellPulse = 0;
 
   let puzzleRef: LiftPuzzle | null = null;
-  let tall: boolean | null = null;
+  let fitKey = '';
   let cursorId: number | null = null;
   let glowId: number | null = null;
   let shown = 0;
@@ -228,7 +229,9 @@ export function createElevatorScene(
     const ks = keys(p);
     const cols = p.places.length;
     // a key is as wide as its number: "+1000" and "+100" never touch
-    const wides = p.places.map((v) => Math.max(1.08, badgeWidth(String(v).length + 1, 0.49) + 0.08));
+    // (in a low, wide window the numbers are drawn larger for their keys, and there is room beside the tower)
+    const roomy = world.camera.aspect > 1.9 ? 1.17 : 1;
+    const wides = p.places.map((v) => Math.max(1.08, badgeWidth(String(v).length + 1, 0.49) + 0.08) * roomy);
     const all = wides.reduce((a, b) => a + b, 0);
     ks.forEach((k, i) => {
       const g = new Group();
@@ -264,46 +267,29 @@ export function createElevatorScene(
     display.set(p.start);
     flag.visible = !p.asksFloor;
     flagLabel.set(p.target);
-    tall = null;
+    fitKey = '';
   };
 
-  /** Landscape: tower left, panel right. Tall phones: tower behind, panel in front, camera higher. */
+  /** Tower left, panel right. */
   const fitView = () => {
-    const now = world.camera.aspect < 0.8;
-    if (now === tall) return;
-    tall = now;
-    if (now) {
-      tower.position.set(0, 0, -2.4);
-      panel.position.set(-0.4, 0, 2.6);
-      panel.scale.setScalar(1.2); // the numbers grow on a phone: so do their keys
-      flag.position.set(1.8, 0, -1.9);
-      // the whole tower (roof too) under the goal bar, the keys above the big button (art review 3.4)
-      fitCameraToPoints(
-        world,
-        [
-          ...boxPoints({ x: -1.6, y: 0, z: -2.9 }, { x: 1.6, y: SHAFT_H + 1.1, z: -1.8 }),
-          ...boxPoints({ x: -1.9, y: 0, z: 1.9 }, { x: 1.9, y: 0.9, z: 3.4 }),
-        ],
-        34,
-        { top: 0.2, bottom: 0.26, side: 0.04 },
-      );
-    } else {
-      tower.position.set(-3.7, 0, -1.2);
-      // big keys: small ones looked lost on the wide floor, and in a low window their numbers touched
-      panel.position.set(1.0, 0, 1.35);
-      panel.scale.setScalar((puzzleRef?.places.length ?? 2) > 2 ? 1.25 : 1.6);
-      flag.position.set(-1.7, 0, -0.4);
-      // the whole tower, roof too, left of the question bar (it was cut off at the top and half covered, V3 7.3)
-      fitCameraToPoints(
-        world,
-        [
-          ...boxPoints({ x: -5.1, y: 0, z: -1.7 }, { x: -2.3, y: SHAFT_H + 1.1, z: -0.6 }),
-          ...boxPoints({ x: -1.5, y: 0, z: 0.2 }, { x: 4.4, y: 0.9, z: 2.6 }),
-        ],
-        30,
-        { top: 0.115, bottom: 0.14, side: 0.03 },
-      );
-    }
+    const key = viewShape(world);
+    if (key === fitKey) return;
+    fitKey = key;
+    tower.position.set(-3.7, 0, -1.2);
+    // big keys: small ones looked lost on the wide floor, and in a low window their numbers touched
+    panel.position.set(1.0, 0, 1.35);
+    panel.scale.setScalar((puzzleRef?.places.length ?? 2) > 2 ? 1.25 : 1.6);
+    flag.position.set(-1.7, 0, -0.4);
+    // the whole tower, roof too, left of the question bar (it was cut off at the top and half covered, V3 7.3)
+    fitCameraToPoints(
+      world,
+      [
+        ...boxPoints({ x: -5.1, y: 0, z: -1.7 }, { x: -2.3, y: SHAFT_H + 1.1, z: -0.6 }),
+        ...boxPoints({ x: -1.5, y: 0, z: 0.2 }, { x: 4.4, y: 0.9, z: 2.6 }),
+      ],
+      30,
+      { top: 0.115, bottom: 0.14, side: 0.03 },
+    );
   };
 
   return {

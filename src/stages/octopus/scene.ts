@@ -21,6 +21,7 @@ import {
   hitCylinder,
   hitId,
   stageCamera,
+  viewShape,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
@@ -228,7 +229,7 @@ export function createOctopusScene(
   const hop = new Spring(0, 220, 10);
   const legUp: number[] = [];
   let puzzleRef: OctopusPuzzle | null = null;
-  let tall: boolean | null = null;
+  let fitKey = '';
   let cursorId: number | null = null;
   let glowId: number | null = null;
   let t = 0;
@@ -236,18 +237,18 @@ export function createOctopusScene(
   const tmp = new Vector3();
 
   const fitView = () => {
-    const now = world.camera.aspect < 0.8;
-    if (now === tall) return;
-    tall = now;
-    panel.position.z = now ? 2.5 : 1.75;
+    const key = viewShape(world);
+    if (key === fitKey) return;
+    fitKey = key;
+    panel.position.z = 1.75;
     fitCameraToPoints(
       world,
       [
         ...boxPoints({ x: -3.4, y: 0, z: -2.6 }, { x: 3.4, y: 3.2, z: -1.2 }),
-        ...boxPoints({ x: -2.8, y: 0, z: 0.6 }, { x: 2.8, y: 0.5, z: now ? 3.3 : 2.55 }),
+        ...boxPoints({ x: -2.8, y: 0, z: 0.6 }, { x: 2.8, y: 0.5, z: 2.55 }),
       ],
-      now ? 38 : 31,
-      now ? { top: 0.2, bottom: 0.14, side: 0.03 } : { top: 0.22, bottom: 0.15, side: 0.03 },
+      31,
+      { top: 0.22, bottom: 0.15, side: 0.03 },
     );
   };
 

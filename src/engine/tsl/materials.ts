@@ -10,6 +10,7 @@
 
 import {
   cameraPosition,
+  cameraViewMatrix,
   color,
   cos,
   float,
@@ -22,6 +23,7 @@ import {
   normalWorld,
   positionGeometry,
   positionLocal,
+  positionView,
   positionViewDirection,
   positionWorld,
   reflect,
@@ -33,6 +35,7 @@ import {
   uniform,
   vec2,
   vec3,
+  vec4,
   vertexColor,
 } from 'three/tsl';
 import {
@@ -51,7 +54,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { WAVES_POND, type WaveParams } from '../water/waves';
-import { noiseTexture } from './noise-texture';
+import { noiseTexture, reliefTexture } from './noise-texture';
 
 /**
  * Shared animation clock for water (seconds). Advanced by `RenderWorld.frame`; CPU code reads `.value` so
@@ -68,7 +71,8 @@ const rim = (power: number) =>
   float(1).sub(normalView.dot(positionViewDirection).abs().clamp(0, 1)).pow(power);
 
 const cache = new Map<string, MeshPhysicalNodeMaterial | MeshStandardNodeMaterial | MeshBasicNodeMaterial>();
-function shared<T extends MeshPhysicalNodeMaterial | MeshStandardNodeMaterial | MeshBasicNodeMaterial>(
+/** One material per key for the whole game. */
+export function shared<T extends MeshPhysicalNodeMaterial | MeshStandardNodeMaterial | MeshBasicNodeMaterial>(
   key: string,
   make: () => T,
 ): T {
@@ -127,6 +131,54 @@ const noiseAt = (scale: number) => {
   return texture(noiseTexture(), vec2(p.x.add(p.y.mul(0.37)), p.z.sub(p.y.mul(0.29))).mul(scale));
 };
 
+type Vec2 = Node<'vec2'>;
+/**
+ * The surface's normal tilted by its own grain (v4.1, D154): one read of the shared slopes at `at`, `fine` for the
+ * grain and `lumps` for the bigger waves. Works on any face: the tilt is kept in the plane of the surface.
+ */
+const grainy = (at: Vec2, fine: number, lumps: number) => {
+  // the fine grain is for close by: from afar it would only shimmer and make the numbers harder to read
+  const near = smoothstep(17, 6, positionView.z.negate());
+  const s = texture(reliefTexture(), at).sub(0.5).mul(near.mul(0.75).add(0.25));
+  const v = vec3(
+    s.r.mul(fine).add(s.b.mul(lumps)),
+    s.r.sub(s.a).mul((fine + lumps) * 0.5),
+    s.g.mul(fine).add(s.a.mul(lumps)),
+  );
+  // straight through the view matrix: `transformNormalToView` makes every vector one long, however small the tilt
+  return normalViewGeometry.add(cameraViewMatrix.mul(vec4(v, 0)).xyz).normalize();
+};
+const flat = (scale: number) => {
+  const p = positionLocal;
+  return vec2(p.x.add(p.y.mul(0.37)), p.z.sub(p.y.mul(0.29))).mul(scale);
+};
+/** Under a toy the light comes back from the floor: its lower side is a little deeper and cooler, never grey. */
+const formShade = () =>
+  mix(vec3(0.8, 0.77, 0.9), vec3(1.03, 1.02, 1), smoothstep(-0.95, 0.45, normalWorld.y));
+/** From here on a toy is not polished: felt, clay, chalky wood. */
+const DULL = 0.7;
+
+/** What every toy surface shares, one colour or many (`toyMaterial`, `toyVertexMaterial`). */
+function toySurface(m: MeshStandardNodeMaterial, rough: number, rimS: number, tinted: Node<'vec3'>) {
+  if (rough >= DULL) {
+    // clay and felt: soft mottling and a fine grain that takes the light
+    const n = noiseAt(0.55);
+    m.colorNode = materialColor
+      .mul(formShade())
+      .mul(mix(float(0.94), float(1.03), n.g))
+      .mul(mix(float(0.98), float(1.015), noiseAt(1.6).r));
+    m.normalNode = grainy(flat(0.8), 0.08, 0.14);
+  } else {
+    // moulded plastic: the gloss is not the same all over, and light creeps round the edge
+    const n = noiseAt(0.42);
+    m.colorNode = materialColor.mul(formShade());
+    m.roughnessNode = float(rough).mul(mix(float(0.72), float(1.22), n.g));
+  }
+  m.emissiveNode = rimS
+    ? tinted.mul(rim(2.5).mul(rimS).add(0.05))
+    : tinted.mul(rim(3).mul(rough >= DULL ? 0.12 : 0.17));
+}
+
 /**
  * Toy plastic: standard PBR (one specular lobe — cheap on phones) with low roughness, so the sky
  * environment and the sun give it a glossy, real-plastic look. `rimStrength` keeps a soft self-light for
@@ -146,9 +198,7 @@ export function toyMaterial(
     m.userData.toyLook = `${rough}|${opts.rimStrength ?? 0}`;
     // the colour is a material uniform, not a shader constant: one compiled shader serves every colour
     m.color.set(hex);
-    const base = materialColor;
-    m.colorNode = base;
-    if (opts.rimStrength) m.emissiveNode = base.mul(rim(2.5).mul(opts.rimStrength).add(0.05));
+    toySurface(m, rough, opts.rimStrength ?? 0, materialColor);
     return m;
   });
 }
@@ -161,7 +211,7 @@ export function toyVertexMaterial(look: string): MeshStandardNodeMaterial {
   return shared(`toyv|${look}`, () => {
     const [rough = 0.3, rimS = 0] = look.split('|').map(Number);
     const m = new MeshStandardNodeMaterial({ roughness: rough, metalness: 0, vertexColors: true });
-    if (rimS) m.emissiveNode = vertexColor().mul(rim(2.5).mul(rimS).add(0.05));
+    toySurface(m, rough, rimS, vertexColor().rgb);
     const low = new MeshLambertNodeMaterial({ vertexColors: true });
     low.userData.shared = true;
     low.userData.isLow = true;
@@ -239,14 +289,15 @@ export function woodMaterial(
     m.userData.lowColor = new Color(hex).getHex();
     const p = positionLocal;
     const n = texture(noiseTexture(), vec2(p.x.add(p.z).mul(0.35), p.y.mul(2.5))).g;
-    const rings = sin(p.x.mul(7).add(p.z.mul(3)).add(n.mul(9)))
+    const rings = sin(p.x.mul(7).add(p.z.mul(3)).add(n.mul(6)))
       .mul(0.5)
       .add(0.5);
     // the colour is a material uniform, not a shader constant: one compiled shader serves every colour
     m.color.set(hex);
     const base = materialColor;
-    m.colorNode = base.mul(mix(float(0.78), float(1.08), rings.mul(rings)));
-    m.roughnessNode = mix(float(roughness * 0.75), float(roughness * 1.25), rings);
+    m.colorNode = base.mul(mix(float(0.89), float(1.05), rings));
+    m.roughnessNode = mix(float(roughness * 0.7), float(roughness * 1.25), rings);
+    m.normalNode = grainy(vec2(p.x.add(p.z).mul(0.7), p.y.mul(0.12)), 0.08, 0.1);
     return m;
   });
 }
@@ -271,9 +322,9 @@ export function tableMaterial(hex: ColorRepresentation = '#c89a6e'): MeshStandar
     const base = materialColor;
     m.colorNode = base
       .mul(mix(float(0.82), float(1.08), tintN))
-      .mul(mix(float(0.9), float(1.05), grain))
+      .mul(mix(float(0.87), float(1.06), grain))
       .mul(mix(float(0.55), float(1), seam));
-    m.roughnessNode = mix(float(0.5), float(0.18), seam.mul(grain.mul(0.5).add(0.5)));
+    m.roughnessNode = mix(float(0.62), float(0.2), seam.mul(grain.mul(0.6).add(0.4)));
     return m;
   });
 }
@@ -288,8 +339,14 @@ export function sandMaterial(hex: ColorRepresentation, caustics = false): MeshSt
     // the colour is a material uniform, not a shader constant: one compiled shader serves every colour
     m.color.set(hex);
     const base = materialColor;
-    m.colorNode = base.mul(mix(float(0.86), float(1.06), big.b)).mul(mix(float(0.93), float(1.04), fine.r));
-    m.roughnessNode = mix(float(0.8), float(0.97), fine.r);
+    const mid = noiseAt(0.5);
+    // warm and cool patches, drifts and grains: a flat disc of one colour was most of what a game showed
+    m.colorNode = base
+      .mul(mix(float(0.84), float(1.07), big.b))
+      .mul(mix(vec3(0.94, 0.95, 0.99), vec3(1.03, 1.01, 0.96), mid.g))
+      .mul(mix(float(0.96), float(1.03), fine.r));
+    m.roughnessNode = mix(float(0.78), float(0.97), fine.r);
+    m.normalNode = grainy(flat(0.42), 0.22, 0.3);
     if (caustics) {
       const p = positionLocal;
       const uvA = vec2(p.x, p.z)
@@ -316,7 +373,8 @@ export function grassMaterial(hex: ColorRepresentation): MeshStandardNodeMateria
     const base = materialColor;
     m.colorNode = base
       .mul(mix(float(0.78), float(1.1), n.g))
-      .mul(mix(float(0.92), float(1.05), noiseAt(3).r));
+      .mul(mix(float(0.91), float(1.05), noiseAt(1.6).r));
+    m.normalNode = grainy(flat(0.6), 0.45, 0.4);
     return m;
   });
 }
@@ -338,6 +396,13 @@ export function grassVertexMaterial(): MeshStandardNodeMaterial {
   });
 }
 
+/** The shade of a cloud drifting slowly over the land (v4.1, D156): soft-edged and never deep. */
+const cloudShade = () => {
+  const at = vec2(positionWorld.x, positionWorld.z).mul(0.027);
+  const n = texture(noiseTexture(), at.add(vec2(waterTime.mul(0.0035), waterTime.mul(0.0014)))).b;
+  return mix(vec3(0.8, 0.86, 0.95), vec3(1.03, 1.02, 0.99), smoothstep(0.34, 0.56, n));
+};
+
 /**
  * The island lawn (D66): the grass colour broken up at five scales — sunny patches, mid mottling, clumps,
  * blade speckle and a very fine grain — sampled in flat xz so close-up views stay crisp instead of blurry.
@@ -354,13 +419,15 @@ export function lawnMaterial(hex: ColorRepresentation): MeshStandardNodeMaterial
     const patch = texture(tex, xz.mul(0.07)).b;
     const mottle = texture(tex, xz.mul(0.32)).g;
     const clump = texture(tex, xz.mul(1.4).add(vec2(0.31, 0.17))).g;
+    m.normalNode = grainy(xz.mul(0.55), 0.6, 0.45);
     const blade = texture(tex, xz.mul(3.4)).r;
     const grain = texture(tex, xz.mul(9).add(vec2(0.13, 0.57))).r;
     m.colorNode = materialColor
-      .mul(mix(float(0.84), float(1.08), patch))
-      .mul(mix(float(0.88), float(1.06), mottle))
+      .mul(mix(vec3(0.8, 0.88, 0.86), vec3(1.1, 1.06, 0.92), patch))
+      .mul(mix(float(0.84), float(1.07), mottle))
       .mul(mix(float(0.93), float(1.05), clump))
-      .mul(mix(float(0.88), float(1.1), blade.mul(0.6).add(grain.mul(0.4))));
+      .mul(mix(float(0.86), float(1.1), blade.mul(0.6).add(grain.mul(0.4))))
+      .mul(cloudShade());
     m.roughnessNode = float(0.8).add(grain.mul(0.15));
     return m;
   });
@@ -583,12 +650,32 @@ export function waterMaterial(
     m.positionNode = p.add(vec3(dx, dy, dz).mul(swell));
     // fine ripples running over the swell: two noise layers scrolling against each other tilt the normal
     // (cheap: two texture reads), so light and reflections shimmer all over the surface
-    const rippleA = texture(noiseTexture(), xz.mul(0.9).add(vec2(waterTime.mul(0.07), waterTime.mul(0.045))));
-    const rippleB = texture(noiseTexture(), xz.mul(1.6).sub(vec2(waterTime.mul(0.05), waterTime.mul(0.08))));
+    // the open sea is big: ripples as small as a pond's were finer than a pixel there and turned to grain (D156)
+    const fine = opaque ? 0.24 : 0.9;
+    const calm = opaque ? 0.4 : 1;
+    const rippleA = texture(
+      noiseTexture(),
+      xz.mul(fine).add(vec2(waterTime.mul(0.07 * calm), waterTime.mul(0.045 * calm))),
+    );
+    // turned against the first layer: laid square on each other they drew a chequered cloth over the open sea (v4.1)
+    const turned = vec2(p.x.mul(0.8).sub(p.z.mul(0.6)), p.x.mul(0.6).add(p.z.mul(0.8)));
+    const rippleB = texture(
+      noiseTexture(),
+      turned.mul(fine * 1.52).sub(vec2(waterTime.mul(0.05 * calm), waterTime.mul(0.08 * calm))),
+    );
+    // away from the shore long swells take over from the ripples, whose small tile showed from afar
+    // (soft lumps of two sizes crossing each other: the fine grain stretched one way read as woven cloth, D156)
+    const longA = opaque
+      ? texture(noiseTexture(), turned.mul(0.043).add(vec2(waterTime.mul(0.004), waterTime.mul(0.007))))
+      : rippleB;
+    const longB = opaque
+      ? texture(noiseTexture(), xz.mul(0.117).sub(vec2(waterTime.mul(0.011), waterTime.mul(0.006))))
+      : rippleB;
+    const away = opaque ? smoothstep(radius * 0.24, radius * 0.7, r).mul(0.96) : float(0);
     const chop = vec3(
-      rippleA.r.add(rippleB.g).sub(1).mul(0.45),
+      mix(rippleA.r.add(rippleB.g).sub(1), longA.g.add(longB.g).sub(1).mul(0.8), away).mul(0.45),
       float(0),
-      rippleA.g.add(rippleB.r).sub(1).mul(0.45),
+      mix(rippleA.g.add(rippleB.r).sub(1), longA.g.sub(longB.g).mul(0.8), away).mul(0.45),
       // the open sea keeps its ripples past the wave mesh and calms down slowly with distance: cut off at the mesh's
       // edge they drew a ring round the island and left the far sea a flat dark slab (v3.2)
     ).mul(
@@ -604,7 +691,7 @@ export function waterMaterial(
     const fresnel = float(0.02).add(float(0.98).mul(float(1).sub(facing).pow(5)));
     const crest = smoothstep(waves.foamAt * 1.3, waves.foamAt * 2.2, dy).mul(0.45);
     const scrollA = xz.mul(0.35).add(vec2(waterTime.mul(0.02), waterTime.mul(0.013)));
-    const scrollB = xz.mul(0.5).sub(vec2(waterTime.mul(0.017), waterTime.mul(0.021)));
+    const scrollB = turned.mul(0.5).sub(vec2(waterTime.mul(0.017), waterTime.mul(0.021)));
     const ripple = texture(noiseTexture(), scrollA).g;
     // a foam rim where a pond meets its bank; the open sea has no bank (foam there drew a white ring, v3.2)
     const edge = opaque ? float(0) : smoothstep(radius * 0.93, radius * 0.99, r.add(ripple.mul(0.12)));
@@ -619,10 +706,20 @@ export function waterMaterial(
     // far out (the open-sea ring) the grazing mirror of a pale sky used to pile up into a white band at the
     // horizon: there the surface turns a little matte and keeps more of its own deep blue (V3)
     const farOut = smoothstep(radius * 1.15, radius * 3.2, r);
-    m.roughnessNode = mix(float(0.04), float(0.6), foam).add(farOut.mul(0.35));
-    // tiny sparkling glints (sun on wave facets), strongest at grazing angles
-    const sparkle = texture(noiseTexture(), scrollA.mul(6)).r.mul(texture(noiseTexture(), scrollB.mul(7)).r);
-    const glint = smoothstep(0.5, 0.75, sparkle);
+    // tiny sparkling glints (sun on wave facets), strongest at grazing angles. Far from the eye one facet is
+    // smaller than a pixel and the glints turned to white sand: there the open sea shines softly instead (v4.1)
+    const eye = cameraPosition.sub(positionWorld).length();
+    const close = opaque ? smoothstep(24, 9, eye) : float(1);
+    m.roughnessNode = mix(float(0.04), float(0.6), foam)
+      .add(farOut.mul(0.35))
+      .add(away.mul(0.14))
+      .add(close.oneMinus().mul(0.22));
+    const sparkle = texture(noiseTexture(), scrollA.mul(opaque ? 1.3 : 6)).r.mul(
+      texture(noiseTexture(), scrollB.mul(opaque ? 1.5 : 7)).r,
+    );
+    const glint = smoothstep(opaque ? 0.6 : 0.5, opaque ? 0.82 : 0.75, sparkle)
+      .mul(float(1).sub(away).pow(2))
+      .mul(close);
     // reflection: the sky (or, on high tiers, the live scene) mirrored by the rippled surface, strongest at
     // grazing angles (Fresnel), plus a sharp sun streak dancing on the wave facets
     const toEye = cameraPosition.sub(positionWorld).normalize();
@@ -636,7 +733,7 @@ export function waterMaterial(
       );
       reflected = mix(skyRefl, mirror.rgb, float(0.85));
     }
-    const sunStreak = refl.dot(waterSunDir).max(0).pow(220).mul(6);
+    const sunStreak = refl.dot(waterSunDir).max(0).pow(220).mul(close.mul(5).add(1));
     const reflectAmount = fresnel
       .mul(0.75)
       .add(0.08)

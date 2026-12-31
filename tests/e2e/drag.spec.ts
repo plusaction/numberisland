@@ -31,8 +31,9 @@ async function drag(page: Page, a: { x: number; y: number }, b: { x: number; y: 
 }
 
 const GAP = 900;
-const answer = (page: Page) =>
-  page.evaluate(() => {
+/** A right car, or a wrong one (two cars may be right: "2" and "8−6"). */
+const answer = (page: Page, right = true) =>
+  page.evaluate((right) => {
     const p = (
       globalThis as unknown as {
         __stage: {
@@ -42,8 +43,8 @@ const answer = (page: Page) =>
         };
       }
     ).__stage.runtime.state.puzzle;
-    return p.choices.find((c) => c.value === p.cars[p.gap])?.id ?? -1;
-  });
+    return p.choices.find((c) => (c.value === p.cars[p.gap]) === right)?.id ?? -1;
+  }, right);
 
 test('[V3.1 2.2] 기차: 끌어서 끼우고, 딴 데 놓으면 제자리로, 누르기와 키보드로도 된다', async ({
   page,
@@ -59,7 +60,7 @@ test('[V3.1 2.2] 기차: 끌어서 끼우고, 딴 데 놓으면 제자리로, �
   await page.waitForTimeout(700);
   expect(await state(page)).toEqual({ phase: 'play', index: 0, wrong: 0, hooked: null });
   // a wrong car over the gap: it clunks back
-  await drag(page, await spot(page, (id + 1) % 3), await spot(page, GAP));
+  await drag(page, await spot(page, await answer(page, false)), await spot(page, GAP));
   await expect.poll(async () => (await state(page)).wrong).toBe(1);
   await ready(page);
   await page.waitForTimeout(600);
@@ -122,7 +123,10 @@ test('[V3.1 2.3] 로켓: 손잡이를 당겨 놓고, 덜 당기면 그대로, �
     return p.cards.find((c: { value: number }) => c.value === p.from - p.pad).id as number;
   };
   const top = await spot(page, LEVER);
-  await carry(page, top, { x: top.x, y: top.y + 30 });
+  // half the way to the first stop (three or four of them stand there) is no answer yet
+  const cards = (await raw(page)).puzzle.cards as { id: number; value: number }[];
+  const near = await spot(page, cards.reduce((a, b) => (b.value < a.value ? b : a)).id);
+  await carry(page, top, { x: top.x, y: (top.y + near.y) / 2 });
   await page.waitForTimeout(500);
   expect((await raw(page)).phase).toBe('play');
   let to = await spot(page, await right());

@@ -4,7 +4,7 @@ import { startFresh, throughPlacement, url } from './helpers';
 /**
  * "누른 숫자가 안 눌려" guard: in every tap stage, every thing that can be tapped right now is clicked with
  * the real mouse at its spot on screen, and the stage must react (its state changes). Then the tap is undone.
- * Phone size — the tightest layout, where an invisible overlay or a hidden hit shape hurt most.
+ * A small window — the tightest layout, where an invisible overlay or a hidden hit shape hurt most.
  * Slime merges tap-then-tap, so there the second tap goes on another slime.
  */
 const STAGES = [
@@ -140,7 +140,7 @@ test.describe.configure({ mode: 'serial' });
 for (const id of STAGES) {
   test(`[${id}] every target reacts to a real tap`, async ({ page }, info) => {
     test.setTimeout(300_000);
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1024, height: 576 });
     await startFresh(page, url(info, '/?tier=low'));
     await throughPlacement(page);
     await enter(page, id);
@@ -159,21 +159,17 @@ for (const id of STAGES) {
     }
     const dead: string[] = [];
     let tried = 0;
-    let fingerShown = 0;
     let kept = false; // a tap the stage cannot take back (escape: a found clue stays found)
     for (const tid of ids) {
       if (!(await ready(page))) break;
       // a right tap moved on to another step (the fruit shop packs a crate first): this one is not asked for now
       if (!(await targets()).includes(tid)) continue;
       const at = await spot(page, tid);
-      if (!at || at.x < 0 || at.y < 0 || at.x > 390 || at.y > 844) continue;
+      if (!at || at.x < 0 || at.y < 0 || at.x > 1024 || at.y > 576) continue;
       const before = await signature(page);
-      // a press held like a finger: the number shows above it (V2 2.4), and goes when the finger lifts
       await page.mouse.move(at.x, at.y);
       await page.mouse.down();
-      if (await page.getByTestId('finger-preview').isVisible()) fingerShown++;
       await page.mouse.up();
-      await expect(page.getByTestId('finger-preview')).toHaveCount(0);
       await page.waitForTimeout(350);
       if (id === 'slime') {
         const other = ids.find((o) => o !== tid);
@@ -224,7 +220,6 @@ for (const id of STAGES) {
         [],
     );
     const ps = press.slice().sort((a, b) => a - b);
-    console.info(`[finger:${id}:${info.project.name}] shown ${fingerShown}/${tried}`);
     console.info(
       `[press:${id}:${info.project.name}] n ${ps.length} median ${ps.length ? (ps[Math.floor(ps.length / 2)] as number).toFixed(0) : '-'} ms max ${ps.length ? (ps[ps.length - 1] as number).toFixed(0) : '-'} ms`,
     );
@@ -253,7 +248,7 @@ for (const id of STAGES) {
         const closest = spots.reduce((b, x) =>
           Math.hypot(x.at.x - p.x, x.at.y - p.y) < Math.hypot(b.at.x - p.x, b.at.y - p.y) ? x : b,
         );
-        if (closest.o === tid && p.x > 0 && p.y > 0 && p.x < 390 && p.y < 844) near = p;
+        if (closest.o === tid && p.x > 0 && p.y > 0 && p.x < 1024 && p.y < 576) near = p;
       }
       if (!near) continue;
       const before = await signature(page);
@@ -270,7 +265,7 @@ for (const id of STAGES) {
 
 /** Race answers with keys on the screen (no 3D targets): the pressed key itself must sink under the pointer at once. */
 test('[G2] race: an answer key sinks within 100 ms of the press', async ({ page }, info) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 576 });
   await startFresh(page, url(info, '/?tier=low'));
   await throughPlacement(page);
   await enter(page, 'race');

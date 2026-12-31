@@ -6,6 +6,7 @@ import type { MisconceptionTag, Question } from '../../src/domain/edu/types';
 import { aimsAt, invites, type Weakness, weakSpot, workedOut } from '../../src/domain/edu/weakness';
 import type { AnswerLog } from '../../src/domain/profile';
 import { initRound, nextStageQuestion, recordAttempt, weakTurn } from '../../src/stages/_shared/round';
+import { roleOf } from '../../src/stages/pizza/rules';
 import { shoalModule } from '../../src/stages/shoal/index';
 import { initShoal, stepShoal } from '../../src/stages/shoal/rules';
 
@@ -74,7 +75,7 @@ describe('[v4.0] 자주 하는 실수', () => {
       for (let seed = 0; seed < 80; seed++) {
         const core = {
           ...initRound('train', `c${seed}`, 'A3', { step: 2, term: '1-2', weak: { tag, op: '+' } }),
-          index: 3,
+          index: 2,
         };
         const q = nextStageQuestion(core, ['ADD_NOCARRY', 'ADD_CARRY']).asked?.question;
         if (q && q.skill === 'ADD_CARRY') n++;
@@ -129,12 +130,21 @@ describe('[v4.0] 자주 하는 실수', () => {
     for (const step of [2, 3] as const) expect(share(weak, step)).toBeGreaterThan(share(null, step) + 0.08);
   });
 
+  it('the pizza shop asks for a take-away slip at a take-away order, for a sum slip at a sum', () => {
+    const at = (weak: Weakness) =>
+      [0, 1, 2, 3, 4].filter((index) => weakTurn({ stage: 'pizza', weak, index }));
+    expect(at({ tag: 'BORROW_REVERSED', op: '-' })).toEqual([3]);
+    expect(at({ tag: 'CARRY_FORGOTTEN', op: '+' })).toEqual([2]);
+    expect([2, 3].map(roleOf)).toEqual(['bake', 'pack']);
+  });
+
   it('after a miss it waits: the next one is not the hard one again', () => {
     const core = initRound('train', 'm', 'A3', { step: 2, weak: { tag: 'CARRY_FORGOTTEN', op: '+' } });
-    expect(weakTurn({ ...core, index: 3 })).not.toBeNull();
-    expect(weakTurn({ ...core, index: 3, missRun: 1 })).toBeNull();
-    // not the first one, and not the last of eight (its bonus is no place for the hard one)
-    for (const index of [0, 1, 2, 4, 7]) expect(weakTurn({ ...core, index })).toBeNull();
+    expect(weakTurn({ ...core, index: 2 })).not.toBeNull();
+    expect(weakTurn({ ...core, index: 2, missRun: 1 })).toBeNull();
+    expect(weakTurn({ ...core, index: 5 })).not.toBeNull();
+    // not the first one, not the extra one (the 4th), and not the last of eight
+    for (const index of [0, 1, BALANCE.bonus.at, 4, 6, 7, 8]) expect(weakTurn({ ...core, index })).toBeNull();
   });
 
   it('물고기 떼: the slip comes back in its story for + as well as for −', () => {
@@ -151,7 +161,7 @@ describe('[v4.0] 자주 하는 실수', () => {
           const q = s.core.asked?.question;
           if (q && s.core.index !== at) {
             at = s.core.index;
-            if (at === 3 || at === 6) {
+            if (at === 2 || at === 5) {
               turns++;
               if (aimsAt(q, weak)) hits++;
             }

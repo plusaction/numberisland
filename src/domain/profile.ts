@@ -31,7 +31,7 @@ export interface Settings {
   shakeIntensity: number; // 0..1
   /** The island's number step for every stage (① one-digit, ② with a two-digit, ③ two-digit pairs, D61). */
   numberStep: NumberStep;
-  /** A short buzz on presses / answers where the device can (Android). */
+  /** No longer used (computer only, D156). It stays in the save: a tab still open on an older version needs it. */
   haptics: boolean;
   /** Grown-up switch: every island's boat is open whatever has been played (D66). */
   allIslands: boolean;

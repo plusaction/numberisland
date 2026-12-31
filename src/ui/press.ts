@@ -1,11 +1,9 @@
 /**
- * Press feel for the whole app (one listener, every button): the key goes down the instant a finger or
- * mouse touches it — not on release — with its tick sound and a tiny buzz, and springs back on release
- * (held at least a moment so a quick tap still shows). A tap on the 3D scene leaves a small ripple at the
- * finger. Reduced motion keeps the colour/shadow change only (CSS).
+ * Press feel for the whole app (one listener, every button): the key goes down the instant the
+ * mouse presses it — not on release — with its tick sound, and springs back on release
+ * (held at least a moment so a quick tap still shows). A click on the 3D scene leaves a small ripple. Reduced motion keeps the colour/shadow change only (CSS).
  */
 import { audio } from '../infra/audio/audio';
-import { buzz } from '../infra/platform/haptics';
 
 const PRESSABLE = 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])';
 const MIN_HOLD = 90;
@@ -29,7 +27,7 @@ export function installPressFeel(doc: Document = document) {
 
   const ripple = (x: number, y: number) => {
     const r = doc.createElement('span');
-    r.className = 'touch-ripple';
+    r.className = 'press-ripple';
     r.style.left = `${x}px`;
     r.style.top = `${y}px`;
     doc.body.append(r);
@@ -48,19 +46,15 @@ export function installPressFeel(doc: Document = document) {
         el.setAttribute('data-pressed', '');
         held = { el, at: performance.now() };
         audio.play('ui.tap');
-        buzz('tap');
         return;
       }
-      // a tap on the 3D world: a ripple where the finger landed (the scene answers with its own effects)
+      // a click on the 3D world: a ripple there (the scene answers with its own effects)
       if (target instanceof HTMLCanvasElement) {
         ripple(e.clientX, e.clientY);
-        buzz('tap');
       }
     },
     { capture: true, passive: true },
   );
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const)
     doc.addEventListener(ev, release, { capture: true, passive: true });
-  // iOS only applies :active styles when a touch listener exists
-  doc.addEventListener('touchstart', () => {}, { passive: true });
 }

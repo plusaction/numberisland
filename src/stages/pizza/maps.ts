@@ -16,6 +16,7 @@ import {
   type Object3D,
   TorusGeometry,
 } from 'three/webgpu';
+import { bakeParts } from '../../engine/geo/merge';
 import { ball, capsule, disc, roundedBox } from '../../engine/geo/shapes';
 import { crab, snowman, tree } from '../../engine/life/critters';
 import { bob, critters, fall, flock, flutter, glow, type Life, spin, sway } from '../../engine/life/life';
@@ -150,7 +151,7 @@ export function dressPizza(map: number, root: Group, life: Life) {
           f.position.set(Math.cos(k * 2.1) * 0.15, 0.7 + k * 0.05, Math.sin(k * 2.1) * 0.15);
           pot.add(f);
         }
-        add(pot, x, 0, z);
+        add(bakeParts(pot), x, 0, z);
       }
       flutter(life, {
         count: 5,

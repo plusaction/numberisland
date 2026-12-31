@@ -45,19 +45,18 @@ export function leafFlakes(balls: readonly Ball[], n: number, size: number, rng:
       pos.push(c[0] + v.x, c[1] + v.y, c[2] + v.z);
       nrm.push(light.x, light.y, light.z);
     };
-    for (const w of [1, -1]) {
-      const edge = () => put(0.1, w * 0.42, s * 0.12);
-      const root = () => put(-0.6, 0, -s * 0.1);
-      const tip = () => put(0.75, 0, s * 0.42);
-      root();
-      if (w > 0) {
-        edge();
-        tip();
-      } else {
-        tip();
-        edge();
+    // a rounded leaf: a half on each side of the middle, broad to well past its middle, the tip lifted
+    const outline = [
+      [-0.6, 0, -0.1],
+      [-0.1, 0.42, 0.1],
+      [0.42, 0.36, 0.28],
+      [0.8, 0, 0.44],
+    ] as const;
+    for (const w of [1, -1])
+      for (const k of [1, 2]) {
+        const three = [outline[0], outline[k], outline[k + 1]];
+        for (const p of w > 0 ? three : three.reverse()) if (p) put(p[0], p[1] * w, p[2] * s);
       }
-    }
     i++;
   }
   const g = new BufferGeometry();
@@ -85,7 +84,7 @@ export function bushGeometry(first: BufferGeometry, rng: Rng): BufferGeometry {
     if (!i) g.scale(0.86, 0.86, 0.86);
     return g.translate(x, y, z);
   });
-  parts.push(leafFlakes(BUSH, 64, 0.13, rng) as (typeof parts)[number]);
+  parts.push(leafFlakes(BUSH, 100, 0.15, rng) as (typeof parts)[number]);
   const out = mergeGeometries(parts, false);
   for (const g of parts) g.dispose();
   return out;

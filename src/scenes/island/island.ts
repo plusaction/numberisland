@@ -34,6 +34,7 @@ import { createMeadow } from '../../engine/geo/meadow';
 import { markStatic, mergeStatic } from '../../engine/geo/merge';
 import { releaseTree } from '../../engine/geo/release';
 import { ball, blob, cached, disc, ring } from '../../engine/geo/shapes';
+import { beach, COAST, LAWN_EDGE, rolledLawn } from '../../engine/geo/shore';
 import { PALETTE } from '../../engine/palette';
 import {
   grassMaterial,
@@ -42,6 +43,7 @@ import {
   sandMaterial,
   toyMaterial,
 } from '../../engine/tsl/materials';
+import { beachMaterial } from '../../engine/tsl/shore-materials';
 import { type Grade, OPEN_SKY_GRADE, type RenderWorld, SKIES, UNDERWATER_GRADE } from '../../engine/world';
 import type { ActionSnapshot } from '../../infra/input/input';
 import { retryImport } from '../../infra/platform/chunk';
@@ -56,9 +58,10 @@ import type { Decor } from './lands/land';
 import { bushGeometry } from './leafy';
 import type { Obstacle } from './paths';
 import { portalModel } from './portal-models';
-import { openSea, sailBoat } from './sea';
+import { openSea, SAND_FROM, SEA_Y, sailBoat } from './sea';
 import type { Fireworks, SeasonDress } from './season';
 import { DECOR_SIZE, DECOR_SPOT, FAVOR_SPOT } from './spots';
+import type { Treats } from './treats';
 import { numberTree } from './tree';
 import type { Village } from './village';
 
@@ -123,8 +126,8 @@ const BOW_BACK = 4.4;
 /** The hub's UI boxes that floating friends hide behind (V3 1.3), and the margin round them in CSS px. */
 const UI_PANELS = '.hub-overlay .pill, .hub-overlay .card, .hub-overlay button';
 const UI_PAD_PX = 28;
-/** How far out the boat waits: the sand rim is r 7.2, the hull is ±0.55 wide (side-on). */
-const BOAT_R = 8.15;
+/** How far out the boat waits: the waves meet the sand at about r 7.75 (`COAST`), the hull is ±0.55 wide (side-on). */
+const BOAT_R = 8.65;
 /** The stand under a game: a soft step at the foot and a round lip. */
 const pedestalGeo = () =>
   cached(
@@ -150,7 +153,7 @@ const LOOK: Record<IslandId, { sand: string; grass: string; crown: string; house
   1: { sand: PALETTE.sand, grass: '#7cc96f', crown: '#5fb86c', houses: true },
   2: { sand: '#ffe0ef', grass: '#9fe3c4', crown: '#ffb3d1', houses: false },
   3: { sand: '#f3f0ff', grass: '#bfe6a8', crown: '#ffd27a', houses: false },
-  4: { sand: '#eccb8c', grass: '#f3cf8a', crown: '#ff9fb8', houses: false },
+  4: { sand: '#fbe3b4', grass: '#f3cf8a', crown: '#ff9fb8', houses: false },
 };
 
 export interface IslandOptions {
@@ -168,6 +171,10 @@ export interface IslandOptions {
   onPlace?(place: PlaceId | null): void;
   /** Something is open over the island: keys and presses are not for the friend now. */
   busy?(): boolean;
+  /** The friend jumped or landed. */
+  onJump?(landed: boolean): void;
+  /** The friend took a bite of its snack (`last`: down it went). */
+  onBite?(last: boolean): void;
   onEnter(stage: StageId): void;
   /** The monster friend was tapped (hub: feed it). */
   onFriend?(): void;
@@ -181,8 +188,8 @@ export interface IslandMeta {
   stars: Partial<Record<StageId, number>>;
   /** How many of this island's ten decorations are open. */
   decor: number;
-  /** 0 baby, 1 child, 2 grown. */
-  friendStage: 0 | 1 | 2;
+  /** How many snacks the friend ate: its size, colour and what it wears follow from it. */
+  fed: number;
   /** The festival outfit the island wears (V3 3.5), or null for its own look. */
   season: SeasonId | null;
   /** The friends' favours: how many were thanked for, and whether the current one waits for its thanks (v4.0). */
@@ -201,8 +208,8 @@ export interface IslandController extends SceneController {
   setGrowth(stages: readonly number[]): void;
   /** Hub: show earned stars, decorations and the friend's size (new decorations pop in with sparkles). */
   setMeta(meta: IslandMeta): void;
-  /** Hub: the friend got a snack. */
-  feed(): void;
+  /** Hub: the friend eats the snack that makes it this many. */
+  feed(fed: number): void;
   /** Hub: fireworks over the island (a number festival opens, V3 3.5). */
   festival(): void;
   /** The island's fifth favour is done: the view goes up, everyone dances, fireworks (v4.0). */
@@ -212,11 +219,16 @@ export interface IslandController extends SceneController {
   portalScreenPos(stage: StageId): { x: number; y: number };
   /** Where the friend is and what it stands beside (tests). */
   hero(): {
+    /** How big it is, and its colour (they follow what it ate). */
+    size: number;
+    coat: string;
     x: number;
     z: number;
     place: PlaceId | null;
     walking: boolean;
     cutOff: PlaceId[];
+    /** Height over the ground in a jump. */
+    air: number;
     things: readonly Obstacle[];
   } | null;
 }
@@ -240,7 +252,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   // wash out to white; an own copy, so leaving takes off only this hub's grade, never a stage's
   // (D93: under the new tone curve all three hubs looked a stop duller than the games, so each is lifted)
   const grade: Grade = land?.underwater
-    ? { ...UNDERWATER_GRADE, exposure: 1, hemi: 0.92 } // near the ground the pale sand fills the picture
+    ? { ...UNDERWATER_GRADE, exposure: 1.1, hemi: 0.95 } // near the ground the pale sand fills the picture
     : islandId === 1
       ? { exposure: 1.18, sun: 1.12, hemi: 1.15, env: 1.05, fog: 1, sky: 0 }
       : { ...OPEN_SKY_GRADE, exposure: 1.22, sun: 1.04, hemi: 1.05, env: 0.9 };
@@ -252,12 +264,15 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const rich = world.governor.tier === 'high' || world.governor.tier === 'ultra';
   const mirror = rich && !land?.underwater ? reflector({ resolutionScale: 0.4, bounces: false }) : undefined;
   if (!land?.underwater) root.add(...openSea(world, mirror));
-  const base = new Mesh(disc(7.2, 1.4, 96), sandMaterial(look.sand));
-  base.position.y = -0.7;
+  // the sand runs down into the sea in bays and capes, dark where the waves wet it (v4.1, D156)
+  const base = new Mesh(
+    beach('hub', SAND_FROM, COAST, land?.underwater ? -1.12 : SEA_Y),
+    land?.underwater ? sandMaterial(look.sand) : beachMaterial(look.sand, SEA_Y),
+  );
   base.receiveShadow = true;
   root.add(markStatic(base));
-  const grass = new Mesh(disc(6.6, 0.3, 128), lawnMaterial(look.grass));
-  grass.position.y = 0.1;
+  const grass = new Mesh(rolledLawn('hub', LAWN_EDGE, 0.3), lawnMaterial(look.grass));
+  grass.position.y = 0.25;
   grass.receiveShadow = true;
   // not part of the static batch: a festival outfit gives the lawn another colour (it was a draw of its own anyway)
   root.add(grass);
@@ -398,7 +413,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   const boat = land?.boat?.() ?? sailBoat(islandId);
   {
     const ba = (BOAT_ANGLE[islandId] * Math.PI) / 180;
-    // side-on to the beach and clear of the sand rim (r 7.2): the hull no longer pokes into the island
+    // side-on to the beach and clear of the sand (`COAST`): the hull no longer pokes into the island
     boat.position.set(Math.cos(ba) * BOAT_R, boatY, Math.sin(ba) * BOAT_R);
     // the submarine's nose is along +Z, the hull along X: both lie side-on
     boat.rotation.y = land?.boat ? -ba : -ba + Math.PI / 2;
@@ -665,6 +680,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   let fire: Fireworks | null = null;
   let lastMeta: IslandMeta | null = null;
   let askedVillage = false;
+  let treats: Treats | null = null;
+  let askedTreats: Promise<void> | null = null;
   /** Fetched parts that belong in the first picture. */
   const arriving: Promise<unknown>[] = [];
   const askerAt = new Vector3();
@@ -693,6 +710,24 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         calm: opts.reducedMotion,
         lawn: { r: 6.55, y: 0.25, sand: 0 },
         onStep: (at, way) => village?.step(at, way),
+        onJump(at, down) {
+          opts.onJump?.(down > 0);
+          if (opts.reducedMotion || !down) return;
+          // a ring of dust, and what stands near gives a little hop with it
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            village?.step({ x: at.x + Math.cos(a) * 0.42, y: at.y, z: at.z + Math.sin(a) * 0.42 }, a);
+          }
+          for (const p of portals.values())
+            if (Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < 2.2) p.spring.impulse(26 * down);
+          for (const b of leafy)
+            if (Math.hypot(b.at.x - at.x, b.at.z - at.z) < 1.6) {
+              b.spring.impulse(4 * down);
+              b.busy = true;
+            }
+          village?.jolt(at.x, at.z, down);
+          if (Math.hypot(at.x, at.z) < 2.4) treeSpring.impulse(5 * down);
+        },
         onPlace(id) {
           if (id && portals.has(id as StageId)) applySelection(id as StageId);
           else for (const p of portals.values()) p.ring.visible = false;
@@ -727,7 +762,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       wantLook.set(0, 1.1, 2.2);
       return;
     }
-    hero?.camera(world.camera.aspect, wantPos, wantLook);
+    hero?.camera(wantPos, wantLook);
   };
   target();
   camPos.copy(wantPos);
@@ -753,6 +788,9 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         view: hero.view,
         walking: hero.state.path.length > 0 || hero.state.speed > 0.1,
         cutOff: hero.cutOff(),
+        air: hero.air,
+        size: friend.group.scale.x,
+        coat: friend.look.skin.getHexString(),
         things: obstacles,
       },
     setGrowth: (stages) => growth.set(stages),
@@ -773,8 +811,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
               ground: { obstacles, edge: WALK_EDGE, body: 0 },
               emit: (at, n) => world.particles.emit('sparkle', at.clone(), n),
               placed(o) {
+                // little things on the lawn: the island's rim hides them from the water, so none is mirrored
                 pruneShadowCasters(o, SHADOW_MIN_R);
-                if (mirror) mirrorBig(o, MIRROR_MIN_R);
                 void world.prepare(o);
                 castAge = 9; // low tier: the newcomers get no shadow either, from the next frame on
               },
@@ -799,7 +837,23 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
           }),
         );
       }
-      hero?.size([0.75, 0.92, 1.1][meta.friendStage] ?? 0.75);
+      if (treats) treats.set(meta.fed);
+      else if (hero) {
+        askedTreats ??= retryImport(() => import('./treats')).then((mod) => {
+          if (gone) return;
+          treats = mod.createTreats({
+            friend,
+            calm: opts.reducedMotion,
+            prepare: (g) => void world.prepare(g),
+            bite: (last) => opts.onBite?.(last),
+            sparkle: (high, n) =>
+              world.particles.emit('sparkle', friend.group.position.clone().setY(high + 0.4), n),
+          });
+          treats.set(lastMeta?.fed ?? 0);
+          hero.size(treats.size());
+        });
+        arriving.push(askedTreats);
+      }
       arriving.push(wear(meta.season));
     },
     party() {
@@ -830,9 +884,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         });
       });
     },
-    feed() {
-      friend.cheer(true);
-      world.particles.emit('sparkle', friend.group.position.clone().setY(1.6), 24);
+    feed(fed) {
+      treats?.feed(fed);
     },
     portalScreenPos(stage) {
       const p = (portals.get(stage)?.pos ?? new Vector3()).clone().setY(1.6).project(world.camera);
@@ -863,7 +916,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         sight.update(dt, camPos, sightTargets, camLook);
       }
       for (const [sid, p] of portals) {
-        const bob = sid === selected && !opts.reducedMotion ? Math.sin(t * 3) * 0.06 : 0;
+        const bob = sid === selected && !opts.reducedMotion ? 0.05 + Math.sin(t * 3) * 0.05 : 0;
         const s = 1 + p.spring.update(dt) * 0.05;
         p.group.position.y = 0.3 + bob;
         p.group.scale.setScalar(sid === selected ? 1.12 * s : s);
@@ -892,6 +945,15 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
           world.camera.position.x - friend.group.position.x,
           world.camera.position.z - friend.group.position.z,
         );
+      }
+      if (treats && hero) {
+        treats.update(dt);
+        hero.size(treats.size());
+        // while it eats it turns to the child, unless it walks off with its mouth full
+        const turn = treats.facing * (hero.state.speed > 0.1 ? 0 : 1);
+        const g = friend.group;
+        const to = Math.atan2(camPos.x - g.position.x, camPos.z - g.position.z) - g.rotation.y;
+        g.rotation.y += Math.atan2(Math.sin(to), Math.cos(to)) * turn;
       }
       friend.update(dt, t, opts.reducedMotion);
       if (hero) {

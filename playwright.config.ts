@@ -19,7 +19,8 @@ export default defineConfig({
   workers: 1,
   reporter: [['list'], ['json', { outputFile: 'reports/e2e.json' }]],
   use: {
-    baseURL: 'http://localhost:4173',
+    // another build beside the one under test (E2E_URL): what was fixed is tried again while the rest still runs
+    baseURL: process.env.E2E_URL ?? 'http://localhost:4173',
     viewport: { width: 1280, height: 800 },
   },
   projects: [

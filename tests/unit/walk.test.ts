@@ -3,7 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { createRng } from '../../src/domain/rng/rng';
 import type { Action } from '../../src/infra/input/actions';
 import { type Ground, girth, isFree, type Obstacle, openSpot } from '../../src/scenes/island/paths';
-import { besideSpot, keyWay, standAt, stepWalk, WALK, walkTo } from '../../src/scenes/island/walk';
+import {
+  besideSpot,
+  glide,
+  glideAt,
+  JUMP,
+  keyWay,
+  onGround,
+  standAt,
+  stepJump,
+  stepWalk,
+  WALK,
+  walkTo,
+} from '../../src/scenes/island/walk';
 
 const PORTALS = [200, 230, 280, 315, 350, 50, 95, 140];
 /** Roughly the hub island: tree, four houses, eight portals, a few decorations. */
@@ -146,5 +158,86 @@ describe('[G7] 걸어 다니기', () => {
     expect(s.path.length).toBeGreaterThan(0);
     stepWalk(s, w, { x: 1, z: 0 }, 1 / 60);
     expect(s.path).toHaveLength(0);
+  });
+});
+
+describe('[v4.1] the view glides', () => {
+  it('starts and stops softly, never passes its target, and the frame rate does not matter', () => {
+    const run = (hz: number) => {
+      const g = glideAt(0);
+      const path = [0];
+      for (let i = 0; i < hz * 3; i++) path.push(glide(g, 1, 0.5, 1 / hz));
+      return path;
+    };
+    const p = run(60);
+    // the first frame hardly moves (easing towards it took its biggest step first), the last ones rest
+    const steps = p.slice(1).map((v, i) => v - (p[i] as number));
+    const most = Math.max(...steps);
+    expect(steps[0]).toBeLessThan(most * 0.2);
+    expect(steps.at(-1)).toBeLessThan(1e-4);
+    for (const v of p) expect(v).toBeLessThanOrEqual(1 + 1e-9);
+    expect(p.at(-1)).toBeCloseTo(1, 3);
+    for (const hz of [30, 75, 144])
+      for (const s of [0.2, 0.5, 1])
+        expect(run(hz)[Math.round(hz * s)]).toBeCloseTo(p[Math.round(60 * s)] as number, 1);
+  });
+
+  it('a new target half-way makes no jerk', () => {
+    const g = glideAt(0);
+    const at: number[] = [];
+    for (let i = 0; i < 90; i++) at.push(glide(g, i < 20 ? 3 : -2, i < 45 ? 0.26 : 0.6, 1 / 60));
+    const v = at.slice(1).map((x, i) => x - (at[i] as number));
+    const jerk = v.slice(1).map((x, i) => Math.abs(x - (v[i] as number)));
+    // easing towards the target changed the speed by 0.58 in one frame here (5 units × 7 a second ÷ 60)
+    expect(Math.max(...jerk)).toBeLessThan(0.3);
+  });
+});
+
+describe('the friend jumps with the space bar (D153)', () => {
+  const leap = (dt: number, held = true, calm = false) => {
+    const a = onGround();
+    const seen = { top: 0, time: 0, offs: 0, downs: 0 };
+    for (let t = 0; t < 2; t += dt) {
+      const r = stepJump(a, t === 0, held, dt, calm);
+      if (r.off) seen.offs++;
+      if (r.down) seen.downs++;
+      if (a.y > 0) seen.time += dt;
+      seen.top = Math.max(seen.top, a.y);
+    }
+    return { ...seen, a };
+  };
+
+  it('one press is one jump: up over its own height and down on the ground again, on any screen', () => {
+    for (const hz of [30, 60, 75, 144]) {
+      const j = leap(1 / hz, false);
+      expect([j.offs, j.downs]).toEqual([1, 1]);
+      expect(j.a.y).toBe(0);
+      expect(j.top).toBeGreaterThan(1.1);
+      expect(j.top).toBeLessThan(1.35);
+      expect(j.time).toBeLessThan(0.85);
+    }
+  });
+
+  it('holding the key jumps higher; reduced motion makes it a small hop', () => {
+    expect(leap(1 / 60, true).top).toBeGreaterThan(leap(1 / 60, false).top + 0.2);
+    expect(leap(1 / 60, true, true).top).toBeLessThan(0.45);
+  });
+
+  it('a press just before landing jumps again, one high in the air does not', () => {
+    const again = (left: number) => {
+      const a = onGround();
+      stepJump(a, true, false, 1 / 60);
+      let offs = 0;
+      const land = (2 * JUMP.up) / JUMP.pull;
+      let asked = false;
+      for (let t = 1 / 60; t < land + 0.3; t += 1 / 60) {
+        const press: boolean = !asked && t >= land - left;
+        asked ||= press;
+        if (stepJump(a, press, false, 1 / 60).off) offs++;
+      }
+      return offs;
+    };
+    expect(again(0.08)).toBe(1);
+    expect(again(0.45)).toBe(0);
   });
 });

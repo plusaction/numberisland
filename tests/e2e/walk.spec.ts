@@ -8,6 +8,7 @@ type Hub = {
     z: number;
     place: string | null;
     walking: boolean;
+    air: number;
     cutOff: string[];
     things: { r: number }[];
   };
@@ -96,6 +97,48 @@ test('[G7] (원칙 P9) the keys walk the friend away and into a game; the card c
   // Enter goes in: the card's key has the focus
   await expect.poll(async () => (await hero(page)).walking).toBe(false);
   await expect(card).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('intro')).toBeVisible();
+});
+
+test('[G7] the space bar jumps, whatever has the focus; Enter still goes in, an open sheet keeps the space bar', async ({
+  page,
+}, info) => {
+  await startFresh(page, url(info, '/'));
+  await throughPlacement(page);
+  await expect(page.getByTestId('info-card')).toBeVisible();
+  await expect.poll(async () => (await hero(page))?.air).toBe(0);
+  // the highest it gets, watched in every picture
+  await page.evaluate(() => {
+    const g = globalThis as unknown as Hub & { __top: number };
+    g.__top = 0;
+    const look = () => {
+      g.__top = Math.max(g.__top, g.__hub()?.air ?? 0);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const jump = async () => {
+    await page.evaluate(() => {
+      (globalThis as unknown as { __top: number }).__top = 0;
+    });
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(300);
+    await expect.poll(async () => (await hero(page)).air, { timeout: 20_000 }).toBe(0);
+    return page.evaluate(() => (globalThis as unknown as { __top: number }).__top);
+  };
+  await page.getByTestId('start').focus();
+  expect(await jump()).toBeGreaterThan(0.8);
+  // it stayed on the island: the key under the focus was not pressed
+  await expect(page.getByTestId('intro')).toHaveCount(0);
+  await expect(page.getByTestId('hub')).toBeVisible();
+  // over an open sheet nothing jumps
+  await page.getByTestId('open-settings').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await jump()).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByTestId('start').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('intro')).toBeVisible();
 });
@@ -192,13 +235,12 @@ test('[F7] small windows: no key on the left is under the card, the bubble or of
   });
   await expect(page.locator('.dock-key')).toHaveCount(4);
   for (const [width, height] of [
-    [640, 360],
-    [568, 320],
+    [700, 480],
     [844, 390],
-    [390, 844],
-    [360, 640],
-    [320, 568],
+    [1000, 940],
     [1280, 720],
+    [1366, 640],
+    [1920, 1080],
   ] as const) {
     await page.setViewportSize({ width, height });
     await expect

@@ -22,6 +22,7 @@ import {
   hitId,
   mapDiorama,
   stageCamera,
+  viewShape,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
@@ -45,10 +46,10 @@ const MAX_CRATES = 10;
 const MAX_LOOSE = 20;
 const FRUIT_R = 0.17;
 const CUSTOMER = new Vector3(-5.7, 0, -0.4);
-/** On tall phones the cat waits behind the counter's left end. */
-const CUSTOMER_TALL = new Vector3(-3.9, 0, -3.6);
 const KEY_POS = new Vector3(4.2, 0, 1.9);
 const TAG_Z = 2.3;
+/** Tags stand this far apart, so their numbers never run together (D71). */
+const TAG_GAP = 1.6;
 
 /** Where crate i sits (two rows of five on the left of the counter). */
 function crateSlot(i: number, out: Vector3) {
@@ -228,7 +229,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
       const proxy = hitCylinder(0.65, 1.4, tg.id);
       proxy.position.y = 0.6;
       g.add(board, stick, label, proxy);
-      const home = new Vector3((i - (n - 1) / 2) * tagGap - 0.8, 0, TAG_Z);
+      const home = new Vector3((i - (n - 1) / 2) * TAG_GAP - 0.8, 0, TAG_Z);
       g.position.copy(home);
       tagsG.add(g);
       tags.set(tg.id, { g, board, label, home });
@@ -252,13 +253,10 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
 
   /**
    * Fit the shop to the screen (D65): the counter, crate key, tags and the cat fill the free band between the
-   * HUD bars. On tall phones the cat waits behind the counter (so the counter can span the width) and every
-   * number grows.
+   * HUD bars.
    */
   let fitKey = '';
   let boost = 1;
-  /** Tags stand wider apart (and bigger) on a phone, so their numbers never run together (D71). */
-  let tagGap = 1.6;
   const applyBoost = () => {
     root.traverse((o) => {
       if (o instanceof NumberLabel && o !== puzzled) o.scale.setScalar(boost);
@@ -266,38 +264,38 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
     const n = tags.size;
     let i = 0;
     for (const tg of tags.values()) {
-      tg.home.x = (i++ - (n - 1) / 2) * tagGap - 0.8;
+      tg.home.x = (i++ - (n - 1) / 2) * TAG_GAP - 0.8;
       // the board grows with its number (the pose below multiplies this; it used to overwrite it)
-      tg.label.scale.setScalar(tagGap > 1.6 ? 1.3 : boost);
-      // a phone looks down steeply: the board leans further back there, or it would look like a thin strip
-      tg.board.rotation.x = tagGap > 1.6 ? -0.95 : -0.42;
+      tg.label.scale.setScalar(boost);
+      tg.board.rotation.x = -0.42;
     }
   };
   const fitCamera = () => {
-    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
+    const key = viewShape(world);
     if (key === fitKey) return;
     fitKey = key;
-    const tall = world.camera.aspect < 0.8;
-    cust.copy(tall ? CUSTOMER_TALL : CUSTOMER);
+    cust.copy(CUSTOMER);
     customer.position.copy(cust);
-    customer.rotation.y = tall ? 0.15 : 0.55;
+    customer.rotation.y = 0.55;
     fitCameraToPoints(
       world,
       [
-        // counter + crates (+ the cat beside it on wide screens, behind it on tall ones)
-        ...boxPoints(tall ? { x: -4.9, y: 0, z: -4.3 } : { x: -6.6, y: 0, z: -3.1 }, {
-          x: 4.9,
-          y: 1.9,
-          z: -0.3,
-        }),
+        // counter + crates (+ the cat beside it)
+        ...boxPoints(
+          { x: -6.6, y: 0, z: -3.1 },
+          {
+            x: 4.9,
+            y: 1.9,
+            z: -0.3,
+          },
+        ),
         // the tags and the crate key in front
         ...boxPoints({ x: -3.6, y: 0, z: 1.3 }, { x: 4.9, y: 1.4, z: 2.9 }),
       ],
-      tall ? 52 : 38,
-      tall ? { top: 0.15, bottom: 0.06, side: 0.02 } : { top: 0.18, bottom: 0.06, side: 0.02 },
+      38,
+      { top: 0.18, bottom: 0.06, side: 0.02 },
     );
-    boost = tall ? 1.9 : world.camera.aspect < 1.2 ? 1.35 : 1.3;
-    tagGap = tall ? 2.6 : 1.6;
+    boost = 1.3;
     applyBoost();
   };
 
@@ -427,8 +425,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
       customer.rotation.z = state.phase === 'oops' ? Math.sin(f * Math.PI * 3) * 0.2 : 0;
       // sold: a happy wiggle-dance and three hearts drifting up; packed a crate of ten: a little clap-hop
       const dance = state.phase === 'sold' && !ctx.reducedMotion;
-      customer.rotation.y =
-        (world.camera.aspect < 0.8 ? 0.15 : 0.55) + (dance ? Math.sin(f * Math.PI * 6) * 0.35 : 0);
+      customer.rotation.y = 0.55 + (dance ? Math.sin(f * Math.PI * 6) * 0.35 : 0);
       if (state.phase === 'packing' && !ctx.reducedMotion)
         customer.position.y += Math.abs(Math.sin(f * Math.PI * 2)) * 0.15;
       hearts.forEach((h, k) => {
@@ -461,7 +458,7 @@ export function createFruitScene(world: RenderWorld, ctx: StageCtx): StageScene<
         tg.g.position.set(tg.home.x, y + lift, tg.home.z);
         tg.g.rotation.z = rz;
         const glow = glowId === id ? 1 + Math.abs(Math.sin(t * 4)) * 0.12 : 1;
-        tg.g.scale.setScalar((tagGap > 1.6 ? 1.85 : 1) * (cursorId === id ? 1.08 : 1) * glow);
+        tg.g.scale.setScalar((cursorId === id ? 1.08 : 1) * glow);
       }
     },
     pointer(ptr: PointerInfo, state, emit) {

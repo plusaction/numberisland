@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { ISLAND_IDS, ISLAND_STAGES } from '../../src/domain/stage/types';
 import { transitions, worstFlashesPerSecond } from './flash-math';
 import { showCeremony, startFresh, throughPlacement } from './helpers';
 import { decodePng } from './png';
@@ -85,32 +86,34 @@ async function playAndWatch(page: Page, stage: string, ms: number) {
   return seen;
 }
 
-test('[S2] 광과민성 — 연속 정답·폭죽·결과 화면에서 화면 4분면 어디도 초당 3번 넘게 번쩍이지 않음', async ({
-  page,
-}, info) => {
-  test.skip(info.project.name !== 'webgl', 'what is on screen does not depend on the renderer');
-  test.setTimeout(300_000);
-  await page.setViewportSize({ width: 640, height: 360 });
-  await startFresh(page, '/?renderer=webgl');
-  await throughPlacement(page);
-  const report: Record<string, unknown> = {};
-  for (const stage of ['bomb', 'fishing', 'rocket', 'race', 'castle']) {
-    const r = await playAndWatch(page, stage, 12_000);
-    report[stage] = r;
-    expect(r.fps, `${stage}: enough samples to see a 3 Hz flash`).toBeGreaterThanOrEqual(6);
-    for (const w of r.worst) expect(w, `${stage} flashes in one second`).toBeLessThanOrEqual(3);
-    await page.goto('/?renderer=webgl');
-    await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
-  }
-  console.info('[S2 flash]', JSON.stringify(report));
-});
+// all of them (v4.1; it was five of 24): one test per island, so that they can run side by side
+for (const isl of ISLAND_IDS)
+  test(`[S2] 광과민성 — 섬 ${isl}: 연속 정답·폭죽·결과 화면에서 화면 4분면 어디도 초당 3번 넘게 번쩍이지 않음`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'webgl', 'what is on screen does not depend on the renderer');
+    test.setTimeout(600_000);
+    await page.setViewportSize({ width: 720, height: 405 });
+    await startFresh(page, '/?renderer=webgl');
+    await throughPlacement(page);
+    const report: Record<string, unknown> = {};
+    for (const stage of ISLAND_STAGES[isl]) {
+      const r = await playAndWatch(page, stage, 12_000);
+      report[stage] = r;
+      expect(r.fps, `${stage}: enough samples to see a 3 Hz flash`).toBeGreaterThanOrEqual(10);
+      for (const w of r.worst) expect(w, `${stage} flashes in one second`).toBeLessThanOrEqual(3);
+      await page.goto('/?renderer=webgl');
+      await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
+    }
+    console.info(`[S2 flash ${isl}]`, JSON.stringify(report));
+  });
 
 test('[A3] [S2] 세리머니 4종: 저마다 다른 장면, 3초 안에 스스로 끝나고, 화면이 번쩍이지 않음', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'webgl', 'what is on screen does not depend on the renderer');
   test.setTimeout(240_000);
-  await page.setViewportSize({ width: 640, height: 360 });
+  await page.setViewportSize({ width: 720, height: 405 });
   await startFresh(page, '/?renderer=webgl&tier=low');
   await throughPlacement(page);
   const report: Record<string, unknown> = {};
@@ -120,7 +123,7 @@ test('[A3] [S2] 세리머니 4종: 저마다 다른 장면, 3초 안에 스스�
     await expect(page.getByTestId('ceremony')).toHaveAttribute('data-kind', kind);
     const r = await seen;
     report[kind] = r;
-    expect(r.fps, `${kind}: enough samples to see a 3 Hz flash`).toBeGreaterThanOrEqual(6);
+    expect(r.fps, `${kind}: enough samples to see a 3 Hz flash`).toBeGreaterThanOrEqual(10);
     for (const w of r.worst) expect(w, `${kind} flashes in one second`).toBeLessThanOrEqual(1);
     await expect(page.getByTestId('ceremony')).toHaveCount(0, { timeout: 10_000 });
     await expect(page.getByTestId(kind === 'evolve' ? 'hub' : 'result')).toBeVisible();

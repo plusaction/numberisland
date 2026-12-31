@@ -6,12 +6,22 @@
  * one off. Ten singles click into a bar; taking a single from an empty column breaks a bar into ten.
  */
 
-import { CylinderGeometry, Group, Mesh, Vector3 } from 'three/webgpu';
-import { roundedBox } from '../../engine/geo/shapes';
+import {
+  type BufferGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  Group,
+  type Material,
+  Mesh,
+  Vector3,
+} from 'three/webgpu';
+import { markStatic, mergeStatic } from '../../engine/geo/merge';
+import { ball, roundedBox } from '../../engine/geo/shapes';
 import { crab } from '../../engine/life/critters';
 import { NumberLabel } from '../../engine/numbers/number-label';
 import { placeColor } from '../../engine/palette';
-import { toyMaterial } from '../../engine/tsl/materials';
+import { sandMaterial, toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
@@ -23,6 +33,7 @@ import {
   hitId,
   mapDiorama,
   stageCamera,
+  viewShape,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
@@ -81,36 +92,88 @@ function crateModel(color: string, inside: Group | Mesh, value: number) {
   return { g, label };
 }
 
+const shade = new Color();
+/** A hollow in the sand: the wall's own colour, deeper. */
+const hollow = (wall: string) => `#${shade.set(wall).lerp(new Color('#7a4f33'), 0.42).getHexString()}`;
+
+/**
+ * The castle of packed sand (v4.1, D156): battlements all round the towers, windows and a gate sunk into the wall,
+ * ledges, and shells pressed into it. It never moves in itself, so it is drawn in three goes.
+ */
 function castleWall(wall: string, roof: string) {
   const g = new Group();
-  const body = new Mesh(roundedBox(7.6, 2.0, 0.7, 0.1), toyMaterial(wall));
-  body.position.y = 1.0;
-  body.castShadow = true;
-  g.add(body);
-  for (let i = 0; i < 9; i++) {
-    const m = new Mesh(roundedBox(0.5, 0.4, 0.7, 0.06), toyMaterial(wall));
-    m.position.set(-3.5 + i * 0.875, 2.2, 0);
-    g.add(m);
+  const sand = sandMaterial(wall);
+  const dark = toyMaterial(hollow(wall), { finish: 'matte' });
+  const put = (geo: BufferGeometry, mat: Material, x: number, y: number, z: number, cast = false) => {
+    const m = new Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    g.add(markStatic(m));
+    return m;
+  };
+  /** An arched opening, flat against the wall. */
+  const arch = (w: number, h: number, x: number, y: number, z: number, turn = 0) => {
+    const slab = put(roundedBox(w, h, 0.08, 0.03), dark, x, y, z);
+    const round = put(new CylinderGeometry(w / 2, w / 2, 0.08, 18), dark, x, y + h / 2, z);
+    round.rotation.set(Math.PI / 2, 0, 0);
+    if (turn) for (const m of [slab, round]) m.rotateOnWorldAxis(UP, turn);
+  };
+  put(roundedBox(7.6, 2.0, 0.7, 0.1), sand, 0, 1.0, 0, true);
+  put(roundedBox(7.6, 0.16, 0.86, 0.06), sand, 0, 1.94, 0);
+  put(roundedBox(7.6, 0.3, 0.96, 0.1), sand, 0, 0.12, 0);
+  for (let i = 0; i < 9; i++) put(roundedBox(0.5, 0.4, 0.7, 0.06), sand, -3.5 + i * 0.875, 2.2, 0, true);
+  for (const x of [-2.75, -1.45]) arch(0.34, 0.42, x, 1.2, 0.33);
+  for (const side of [-1, 1]) {
+    const x = side * 4.2;
+    put(new CylinderGeometry(0.75, 0.86, 3.0, 28), sand, x, 1.5, 0, true);
+    put(new CylinderGeometry(0.95, 1.02, 0.3, 28), sand, x, 0.12, 0);
+    put(new CylinderGeometry(0.92, 0.76, 0.3, 28), sand, x, 2.86, 0);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      put(
+        roundedBox(0.3, 0.3, 0.2, 0.05),
+        sand,
+        x + Math.sin(a) * 0.82,
+        3.12,
+        Math.cos(a) * 0.82,
+      ).rotation.y = a;
+    }
+    put(new ConeGeometry(0.86, 1.3, 28), toyMaterial(roof, { finish: 'satin' }), x, 3.7, 0, true);
+    put(ball(0.09, 12), toyMaterial('#ffd166', { finish: 'satin' }), x, 4.36, 0);
+    for (const [turn, y] of [
+      [0, 2.0],
+      [-side * 0.8, 1.15],
+    ] as const)
+      arch(0.26, 0.36, x + Math.sin(turn) * 0.775, y, Math.cos(turn) * 0.775, turn);
+    // shells pressed into the sand at the foot
+    for (let i = 0; i < 4; i++) {
+      const a = -0.9 + i * 0.6;
+      const c = ['#ff9fb8', '#ffffff', '#9ad8ea', '#ffd166'][i] as string;
+      put(
+        ball(0.085, 10),
+        toyMaterial(c, { finish: 'satin' }),
+        x + Math.sin(a) * 0.98,
+        0.3,
+        Math.cos(a) * 0.98,
+      );
+    }
   }
-  const towers: Group[] = [];
-  for (const x of [-4.2, 4.2]) {
-    const tw = new Group();
-    const drum = new Mesh(new CylinderGeometry(0.75, 0.8, 3.0, 20), toyMaterial(wall));
-    drum.position.y = 1.5;
-    drum.castShadow = true;
-    const cone = new Mesh(new CylinderGeometry(0.02, 0.95, 1.2, 20), toyMaterial(roof));
-    cone.position.y = 3.6;
-    cone.castShadow = true;
-    tw.add(drum, cone);
-    tw.position.x = x;
-    g.add(tw);
-    towers.push(tw);
-  }
-  const door = new Mesh(roundedBox(1.0, 1.3, 0.2, 0.3), toyMaterial('#f2c28a'));
-  door.position.set(0, 0.65, 0.38);
-  g.add(door);
+  // the gate: a wooden door in its arch
+  arch(1.16, 0.86, 0, 0.42, 0.34);
+  put(roundedBox(0.92, 0.95, 0.12, 0.05), toyMaterial('#d99a5b', { finish: 'satin' }), 0, 0.47, 0.42);
+  put(
+    new CylinderGeometry(0.46, 0.46, 0.12, 24),
+    toyMaterial('#d99a5b', { finish: 'satin' }),
+    0,
+    0.93,
+    0.42,
+  ).rotation.x = Math.PI / 2;
+  put(ball(0.06, 10), toyMaterial('#ffd166', { finish: 'satin' }), 0.3, 0.55, 0.5);
+  mergeStatic(g, { colors: true, look: '0.5|0' });
   return g;
 }
+const UP = new Vector3(0, 1, 0);
 
 export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene<CastleState, CastleAction> {
   const root = new Group();
@@ -211,16 +274,14 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
   let glowId: number | null = null;
   let t = 0;
   let lastPhase = 'play';
-  let boost = 1;
+  const boost = 1.2;
   let fitKey = '';
   const tmp = new Vector3();
 
   const fitView = () => {
-    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
+    const key = viewShape(world);
     if (key === fitKey) return;
     fitKey = key;
-    const tall = world.camera.aspect < 0.8;
-    boost = tall ? 1.5 : 1.2;
     for (const l of [targetLabel, valueLabel, tenCrate.label, oneCrate.label]) l.scale.setScalar(boost);
     fitCameraToPoints(
       world,
@@ -228,8 +289,8 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
         ...boxPoints({ x: -5.0, y: 0, z: WALL_Z - 0.8 }, { x: 5.0, y: 4.4, z: WALL_Z + 0.6 }),
         ...boxPoints({ x: -3.6, y: 0, z: BUILD_Z - 0.4 }, { x: 3.0, y: 2.9, z: CRATE_Z + 0.6 }),
       ],
-      tall ? 30 : 26,
-      tall ? { top: 0.2, bottom: 0.1, side: 0.02 } : { top: 0.2, bottom: 0.08, side: 0.03 },
+      26,
+      { top: 0.2, bottom: 0.08, side: 0.03 },
     );
   };
 

@@ -33,6 +33,7 @@ import {
   Scene,
   SphereGeometry,
   SRGBColorSpace,
+  Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
 import { createRng } from '../domain/rng/rng';
@@ -47,8 +48,6 @@ import { createParticles, type ParticleSystem } from './particles';
 import type { BurstKind, PhysicsFx } from './physics/physics';
 import {
   createGovernor,
-  isMobile,
-  MOBILE_DPR_CAP,
   maxTier,
   type QualityGovernor,
   TIER_CONFIG,
@@ -180,12 +179,23 @@ function skyWithClouds(sky: Node<'vec3'>, horizon: Node<'color'>): Node<'vec3'> 
   const az = atan(d.x, d.z.negate()).div(Math.PI * 2);
   const drift = time.mul(0.0012);
   const at = vec2(az.mul(3).add(drift), d.y.mul(1.9));
-  const n = texture(noiseTexture(), at)
-    .b.mul(0.62)
-    .add(texture(noiseTexture(), at.mul(vec2(1, 1.3))).g.mul(0.38));
-  const band = smoothstep(-0.32, -0.02, d.y).mul(smoothstep(0.75, 0.3, d.y));
-  const cloud = smoothstep(0.5, 0.68, n).mul(band).mul(0.8);
-  return mix(sky, vec3(horizon.mul(0.4).add(0.6)), cloud);
+  // heaps with a lit top and a shaded belly (v4.1): the same cloud a little higher up tells which side is which
+  const heap = (at: Node<'vec2'>) =>
+    texture(noiseTexture(), at)
+      .b.mul(0.58)
+      .add(texture(noiseTexture(), at.mul(vec2(1, 1.3))).g.mul(0.32))
+      .add(texture(noiseTexture(), at.mul(vec2(3, 3.2))).g.mul(0.1));
+  const n = heap(at);
+  const over = heap(at.add(vec2(0.012, 0.045)));
+  const band = smoothstep(-0.32, -0.02, d.y).mul(smoothstep(0.8, 0.34, d.y));
+  const cloud = smoothstep(0.47, 0.6, n).mul(band).mul(0.92);
+  const lit = smoothstep(-0.07, 0.09, n.sub(over));
+  const top = vec3(horizon.mul(0.18).add(0.86));
+  const belly = vec3(horizon.mul(0.45)).add(sky.mul(0.42)).add(0.06);
+  // a warm glow round the sun, so the sky has a side the light comes from
+  const glow = d.dot(waterSunDir).max(0);
+  const warm = glow.pow(6).mul(0.12).add(glow.pow(60).mul(0.25));
+  return mix(sky.add(vec3(1, 0.86, 0.6).mul(warm)), mix(belly, top, lit), cloud);
 }
 
 export class RenderWorld {
@@ -290,7 +300,6 @@ export class RenderWorld {
       this.handle.backend,
       prev ? start : undefined,
       this.opts.lockTier ?? false,
-      isMobile(),
       known?.cap,
     );
     this.applyTier();
@@ -513,7 +522,27 @@ export class RenderWorld {
     const horizon = smoothstep(-0.08, 0.02, positionWorld.normalize().y);
     const sunDir = vec3(this.sun.position.x, this.sun.position.y, this.sun.position.z).normalize();
     const sunDisc = smoothstep(0.995, 0.999, positionWorld.normalize().dot(sunDir)).mul(40);
-    mat.colorNode = mix(ground, sky, horizon).add(vec3(1, 0.95, 0.85).mul(sunDisc));
+    // what the toys mirror (v4.1, D154): a big soft window up at the left, a long lamp behind and a small one at the
+    // right, as round a photographer's table — before, a glossy toy had only an empty sky to shine with
+    const dir = positionWorld.normalize();
+    const lamp = (at: Vector3, w: number, h: number, power: number) => {
+      const f = at.clone().normalize();
+      const rx = new Vector3(0, 1, 0).cross(f).normalize();
+      const ry = f.clone().cross(rx);
+      const on = dir.dot(vec3(f.x, f.y, f.z));
+      const u = dir.dot(vec3(rx.x, rx.y, rx.z)).abs();
+      const v = dir.dot(vec3(ry.x, ry.y, ry.z)).abs();
+      return smoothstep(w, w * 0.82, u)
+        .mul(smoothstep(h, h * 0.82, v))
+        .mul(smoothstep(0, 0.1, on))
+        .mul(power);
+    };
+    const lamps = lamp(new Vector3(-0.75, 0.8, 0.55), 0.3, 0.24, 4.2)
+      .add(lamp(new Vector3(0.1, 0.42, -1), 0.75, 0.1, 3))
+      .add(lamp(new Vector3(1, 0.5, 0.5), 0.1, 0.3, 2.6));
+    mat.colorNode = mix(ground, sky, horizon)
+      .add(vec3(1, 0.95, 0.85).mul(sunDisc))
+      .add(vec3(1, 0.98, 0.94).mul(lamps));
     const dome = new Mesh(new SphereGeometry(10, 48, 24), mat);
     env.add(dome);
     const gen = new PMREMGenerator(this.renderer);
@@ -646,8 +675,7 @@ export class RenderWorld {
 
   private applyRatio() {
     const cfg = TIER_CONFIG[this.governor.tier];
-    const cap = isMobile() ? Math.min(cfg.dprCap, MOBILE_DPR_CAP) : cfg.dprCap;
-    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, cap));
+    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, cfg.dprCap) * this.governor.sharp);
   }
 
   resize() {
@@ -656,8 +684,8 @@ export class RenderWorld {
     const h = c.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // portrait phones: widen the view so the diorama's sides are not cut off (scenes frame for landscape)
-    this.camera.zoom = Math.min(1, Math.max(0.55, this.camera.aspect / 0.85));
+    // a window over half of the screen is nearly square: a wider view, so the sides are not cut off
+    this.camera.zoom = Math.min(1, Math.max(0.55, this.camera.aspect / 1.25));
     this.camera.updateProjectionMatrix();
   }
 
@@ -685,8 +713,12 @@ export class RenderWorld {
    * the quality it will be drawn in.
    */
   betweenScenes() {
+    const sharp = this.governor.sharp;
     const tier = this.governor.settle();
-    if (!tier) return;
+    if (!tier) {
+      if (sharp !== this.governor.sharp) this.applyRatio();
+      return;
+    }
     this.setCanvasShown(false);
     this.applyTier();
     this.onTierChange(tier);
@@ -886,7 +918,9 @@ export class RenderWorld {
     this.stats.geometries = info.memory?.geometries ?? 0;
     this.stats.textures = info.memory?.textures ?? 0;
     this.stats.frameMs = frameMs;
+    const sharp = this.governor.sharp;
     const changed = this.governor.sample(dt * 1000, this.calm);
+    if (!changed && sharp !== this.governor.sharp) this.applyRatio();
     if (changed) this.changeTier(changed);
     this.checkBackendSpeed(frameMs);
   }

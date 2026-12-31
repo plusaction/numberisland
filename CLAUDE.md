@@ -3,7 +3,7 @@
 초등 1-2 ~ 2-2 덧셈·뺄셈을 3D 장난감 섬 허브 + 24개 스테이지로 익히는 오프라인 웹게임(PWA).
 전체 사양: `docs/SPEC.md`, 품질 루브릭: `docs/QUALITY96.md` (충돌 시 QUALITY96 우선).
 **큰 문서는 통째로 읽지 말고 필요한 § 만 grep/부분 읽기.** 진행 상황은 `docs/PROGRESS.md` 먼저.
-**v4.0 완료(2026-12-28, main)**: 기록은 `docs/V4_PLAN.md`·`docs/V3_2_PLAN.md`·`docs/V3_1_PLAN.md`·`docs/AUDIT.md`·`docs/PROGRESS.md`(v3.0은 `docs/V3_PLAN.md`). 남은 약점은 PROGRESS "다음 할 일"(v4.1 후보).
+**v4.1 완료(2026-12-31, main)**: 기록은 `docs/V4_1_PLAN.md`·`docs/V4_PLAN.md`·`docs/V3_2_PLAN.md`·`docs/V3_1_PLAN.md`·`docs/AUDIT.md`·`docs/PROGRESS.md`(v3.0은 `docs/V3_PLAN.md`). 남은 약점은 PROGRESS "다음 할 일"(v4.2 후보).
 
 ## 불변 원칙 (위반 = 실패)
 - P1 네트워크 0: fetch/XHR/WebSocket/외부 CDN·폰트 금지. `tools/check-offline.mjs`가 빌드 검사.
@@ -14,7 +14,7 @@
 - P6 시드 RNG(xoshiro128**) + 고정 60Hz → 리플레이 재현.
 - P7 IndexedDB만, 별명 외 개인정보 X.
 - P8 60fps 목표/30fps 하한, 품질 티어 자동.
-- P9 키보드·마우스 전 기능(혼자 전용, D91), 색+모양 이중 인코딩, 모션 감소.
+- P9 컴퓨터 전용(D156), 키보드·마우스 전 기능(혼자 전용, D91), 색+모양 이중 인코딩, 모션 감소.
 - P10 언제든 다시 하기/나가기.
 - 기대감 윤리: 확률 뽑기·FOMO·사라지는 보상·카운트다운 압박 금지.
 

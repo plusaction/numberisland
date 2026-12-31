@@ -192,7 +192,18 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
   });
   await expect(feed).toHaveAttribute('data-snacks', '2');
   await feed.click();
+  await expect(page.getByTestId('hub-note')).toContainText('냠냠');
   await expect(feed).toHaveAttribute('data-snacks', '1');
+  // it is a little bigger and has its fruit's colour, and stays so (D157)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => (globalThis as unknown as { __hub(): { size: number; coat: string } }).__hub().coat,
+        ),
+      { timeout: 60_000 },
+    )
+    .toBe('ff6f91');
   await feed.click();
   await expect(feed).toHaveCount(0);
   expect(await fed()).toBe(2);
@@ -615,7 +626,9 @@ test('[V2 R2] three hard rounds → "한 단계 쉽게?" offer; yes lowers the s
     page.evaluate(() => (globalThis as unknown as S).__store.getState().profile.settings.numberStep);
   await offer(3);
   await expect(page.getByTestId('step-down')).toBeVisible();
-  await page.getByTestId('step-down-no').click();
+  // over a card the space bar is the card's key again, not a jump (D153)
+  await page.getByTestId('step-down-no').focus();
+  await page.keyboard.press('Space');
   await expect(page.getByTestId('step-down')).toHaveCount(0);
   expect(await step()).toBe(3);
   await offer(3);

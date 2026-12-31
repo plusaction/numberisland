@@ -91,10 +91,10 @@ export function dressRocket(map: number, root: Group, life: Life) {
   };
   switch (map) {
     case 0: {
-      add(windsock(), 5.4, 0, -1.6);
+      add(windsock(), 3.4, 0, -4.4);
       const bs = [
         add(balloon('#ff6f91'), -5.6, 0, 0.6),
-        add(balloon('#ffd23f'), 5.8, 0, 1.2),
+        add(balloon('#ffd23f'), 6.3, 0, -1.4),
         add(balloon('#7fc8ff'), -6.2, 0, -2.0),
       ];
       bob(life, bs, 0.15, 0.9);

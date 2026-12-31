@@ -49,7 +49,7 @@ const FACE = roundedBox(1.25, 1.75, 0.05, 0.12);
 const RIM = roundedBox(1.37, 1.87, 0.04, 0.15);
 
 /** A standing card: holo face (+z) with a big place-coloured number, a starry navy back (−z). */
-export function card(tint: string, value: number): Card {
+export function card(tint: string, value: number, size = 0.82): Card {
   const group = new Group();
   const rim = new Mesh(RIM, toyMaterial(PALETTE.white));
   const face = new Mesh(FACE, holoMaterial(tint));
@@ -60,7 +60,7 @@ export function card(tint: string, value: number): Card {
   const star = new Mesh(new OctahedronGeometry(0.28), metalMaterial('#f2b632', 0.2));
   star.position.z = -0.08;
   star.scale.z = 0.3;
-  const label = new NumberLabel(value, { size: 0.82, placeColors: true });
+  const label = new NumberLabel(value, { size, placeColors: true });
   // well in front of the face: the label always faces the camera, the card is tilted back — closer to the
   // face its top would sink behind the card
   label.centreOn(0, 0, 0.025, 0.5);

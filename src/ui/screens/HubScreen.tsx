@@ -18,8 +18,11 @@ import {
   decorOpen,
   feedFriend,
   friendStage,
+  friendWear,
   newestDecor,
+  nextWear,
   snacksLeft,
+  treatAt,
 } from '../../domain/meta';
 import type { MapGift, Profile } from '../../domain/profile';
 import type { Ceremony as Moment } from '../../domain/progression/ceremony';
@@ -96,6 +99,11 @@ let restSince = performance.now();
 /** The day the daily-play reminder was last shown (once a day, per visit). */
 let dayShown = '';
 
+/** The snacks in their turn (`treatAt`). */
+const TREATS = ['🍓', '🍊', '🍌', '🍏', '🫐', '🍇'];
+/** How far it is to the next thing the friend gets to wear. */
+type Way = ReturnType<typeof nextWear>;
+
 /** The friend has walked in this visit: the picture of the keys is not needed any more. */
 let everWalked = false;
 
@@ -114,7 +122,7 @@ function islandMeta(p: Profile, island: IslandId): IslandMeta {
   return {
     stars,
     decor: decorOn(p, island),
-    friendStage: friendStage(p.friendFed),
+    fed: p.friendFed,
     season: seasonWorn(p, island),
     favors: p.favors[island].done,
     ready: favorNow(p, island)?.ready ?? false,
@@ -127,6 +135,18 @@ function treeLine(growth: string): string {
   const n = [...growth].filter((c) => Number(c) === best).length;
   const name = ko.tree.stages[best] ?? '';
   return best > 0 ? `${name} ${n}` : name;
+}
+
+/** The space bar jumps on the island; a sheet or a card over it gets the key back for its buttons (D153). */
+function SpaceJumps({ input, on }: { input: { spacePlays: boolean } | undefined; on: boolean }) {
+  useEffect(() => {
+    if (!input) return;
+    input.spacePlays = on;
+    return () => {
+      input.spacePlays = false;
+    };
+  }, [input, on]);
+  return null;
 }
 
 export function HubScreen({
@@ -216,14 +236,23 @@ export function HubScreen({
     trip !== null;
   sheetRef.current = sheet;
   /** A short cheer line over the island (fed, grew, new decoration). */
-  const [note, setNote] = useState<{ key: number; text: string } | null>(null);
+  const [note, setNote] = useState<{ key: number; text: string; way: Way } | null>(null);
+  const fedTimer = useRef(0);
+  const growTimer = useRef(0);
   const noteTimer = useRef(0);
-  const say = (text: string) => {
+  const say = (text: string, way: Way = null) => {
     window.clearTimeout(noteTimer.current);
-    setNote({ key: performance.now(), text });
+    setNote({ key: performance.now(), text, way });
     noteTimer.current = window.setTimeout(() => setNote(null), 2600);
   };
-  useEffect(() => () => window.clearTimeout(noteTimer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(noteTimer.current);
+      window.clearTimeout(fedTimer.current);
+      window.clearTimeout(growTimer.current);
+    },
+    [],
+  );
   const feed = () => {
     const p = store.getState().profile;
     if (!p || sheetRef.current) return;
@@ -232,12 +261,30 @@ export function HubScreen({
       return;
     }
     const fed = feedFriend(p);
+    const n = fed.friendFed;
+    islandRef.current?.feed(n);
     store.getState().setProfile(fed);
-    islandRef.current?.feed();
-    audio.play('star', { pitch: 1.2 });
-    const stage = friendStage(fed.friendFed);
-    if (stage > friendStage(p.friendFed) && stage !== 0) setGrown({ kind: 'evolve', stage });
-    else say(ko.friend.yum);
+    audio.play('ui.tap', { pitch: 1.2 });
+    const way = nextWear(p.friendFed);
+    say(
+      fmt(ko.friend.yum, { name: ko.friend.treats[treatAt(n - 1)] ?? '' }),
+      way && { ...way, have: way.have + 1 },
+    );
+    // what it turned into is seen on the island first, then told
+    const stage = friendStage(n);
+    const got = friendWear(n) > friendWear(p.friendFed) ? ko.friend.got[friendWear(n) - 1] : undefined;
+    window.clearTimeout(fedTimer.current);
+    fedTimer.current = window.setTimeout(() => {
+      if (got) say(got);
+    }, 1600);
+    if (stage > friendStage(p.friendFed) && stage !== 0) {
+      // the next snack does not take this one away, and it waits for an open sheet
+      const show = () => {
+        if (sheetRef.current) growTimer.current = window.setTimeout(show, 800);
+        else setGrown({ kind: 'evolve', stage });
+      };
+      growTimer.current = window.setTimeout(show, 2900);
+    }
   };
   const feedRef = useRef(feed);
   feedRef.current = feed;
@@ -294,6 +341,8 @@ export function HubScreen({
           setWalked(true);
           if (id && id !== 'tree' && id !== 'boat' && id !== 'favor') store.getState().select(id);
         },
+        onJump: (landed) => audio.play(landed ? 'land' : 'jump'),
+        onBite: (last) => audio.play(last ? 'gulp' : 'bite'),
         onEnter: (s) => {
           if (sheetRef.current) return;
           store.getState().select(s);
@@ -418,6 +467,8 @@ export function HubScreen({
   const next = NEXT_ISLAND[island];
   const boatTo = calm && next && !profile[next.seen] && islandOpen(profile, next.to) ? next : null;
   const fest = calm && !boatTo && !festLater ? festivalDue(profile, island) : null;
+  /** A card with keys of its own is up. */
+  const card = !!(rest || easier || boatTo || fest || (present && calm));
   const openFestival = () => {
     const p = store.getState().profile;
     if (!p) return;
@@ -515,7 +566,8 @@ export function HubScreen({
         {/* only while there is something to give */}
         {snacks > 0 && (
           <DockKey
-            icon="🍪"
+            // the fruit it eats next: the colour it will take
+            icon={TREATS[treatAt(profile.friendFed)] ?? ''}
             label={ko.friend.feed}
             says={String(snacks)}
             data-testid="feed"
@@ -528,6 +580,13 @@ export function HubScreen({
       {note && (
         <p key={note.key} className="hub-note" role="status" data-testid="hub-note">
           {note.text}
+          {note.way && (
+            <span className="note-way" aria-hidden="true">
+              {Array.from({ length: note.way.need }, (_, i) => i).map((i) => (
+                <i key={i} data-on={i < (note.way?.have ?? 0)} />
+              ))}
+            </span>
+          )}
         </p>
       )}
       {!rest && easier && (
@@ -826,6 +885,7 @@ export function HubScreen({
         </section>
       )}
 
+      <SpaceJumps input={api?.input} on={!sheet && !card} />
       {!walked && !sheet && <WalkHint />}
       <nav className="sr-only" aria-label={ko.hub.regions}>
         {ISLAND_STAGES[island].map((s) => (

@@ -21,6 +21,7 @@ import {
   hitId,
   mapDiorama,
   stageCamera,
+  viewShape,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
@@ -103,29 +104,23 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
   root.name = 'stage-scale';
   world.scene.add(root);
   stageCamera(world, 12.8, 7.4, 40, 1.6);
-  /** Fit the scale + weight shelf to the screen (D65); numbers grow on narrow screens. */
+  /** Fit the scale + weight shelf to the screen (D65). */
   let fitKey = '';
   let boost = 1;
-  let arm = ARM;
-  let shelfGap = 1.6;
+  const arm = ARM;
+  const shelfGap = 1.6;
   const applyBoost = () => {
     root.traverse((o) => {
       if (o instanceof NumberLabel) o.scale.setScalar(boost);
     });
   };
   const fitView = () => {
-    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}|${weights.size}`;
+    const key = `${viewShape(world)}|${weights.size}`;
     if (key === fitKey) return;
     fitKey = key;
-    const tall = world.camera.aspect < 0.8;
-    // tall phones: a shorter beam, so the pans (and their numbers) can be drawn bigger
-    arm = tall ? 2.2 : ARM;
-    // the shelf weights spread wider on a phone, so their big numbers never touch
     const n = weights.size;
-    shelfGap = !tall ? 1.6 : n > 3 ? 1.7 : 2.0;
     let i = 0;
     for (const w of weights.values()) w.home.x = (i++ - (n - 1) / 2) * shelfGap;
-    beam.scale.x = arm / ARM;
     const shelfEnd = Math.max(2.3, ((n - 1) / 2) * shelfGap + 0.5);
     fitCameraToPoints(
       world,
@@ -135,10 +130,10 @@ export function createScaleScene(world: RenderWorld, ctx: StageCtx): StageScene<
         ...boxPoints({ x: -shelfEnd, y: 0, z: 3.0 }, { x: shelfEnd, y: 1.5, z: 4.2 }),
       ],
       // a little steeper and tighter (D71): the scale fills the screen and the weights on the pans show
-      tall ? 40 : 36,
-      tall ? { top: 0.15, bottom: 0.1, side: 0.02 } : { top: 0.18, bottom: 0.06, side: 0.02 },
+      36,
+      { top: 0.18, bottom: 0.06, side: 0.02 },
     );
-    boost = tall ? 1.5 : 1.25;
+    boost = 1.25;
     applyBoost();
   };
   const env = startStageMap(world, root, ctx, SCALE_MOODS, { radius: 7.2, seed: 'scale' });

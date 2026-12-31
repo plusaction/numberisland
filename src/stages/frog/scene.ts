@@ -204,21 +204,6 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     landed = false;
   };
 
-  /** How wide the number line may be right now (narrow phones squeeze the pads closer). */
-  /** Tall phone screens: come closer and look down more, so the whole number line fills the width. */
-  let tall: boolean | null = null;
-  const fitCamera = () => {
-    const now = world.camera.aspect < 0.8;
-    if (now === tall) return;
-    tall = now;
-    if (now) {
-      world.camera.position.set(0, 10.4, 6.4);
-      world.camera.lookAt(0, 0, 0.8); // the back row clear of the sum card (V3 7.1)
-    } else {
-      world.camera.position.set(0, CAM_H, CAM_D);
-      world.camera.lookAt(0, 0.6, 0);
-    }
-  };
   /**
    * Where the pads go right now (D65): one straight line when it fits with big numbers; on narrow screens the
    * line wraps into rows that all read left→right like a number chart (수 배열표, D67 — the snake's
@@ -228,18 +213,17 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
     const cam = world.camera;
     const dist = Math.hypot(cam.position.z - LINE_Z, cam.position.y);
     const halfW = (Math.tan(((cam.fov / 2) * Math.PI) / 180) / Math.max(0.3, cam.zoom)) * dist * cam.aspect;
-    const avail = Math.min(5.85, halfW * (cam.aspect < 0.8 ? 0.66 : 0.9) - 0.45) * 2;
+    const avail = Math.min(5.85, halfW * 0.9 - 0.45) * 2;
     const n = Math.max(1, pads.length);
-    const maxPerRow = Math.max(3, Math.floor(avail / (cam.aspect < 0.8 ? 1.45 : 1.25)) + 1);
-    const rows = Math.min(cam.aspect < 0.8 ? 4 : 3, Math.ceil(n / maxPerRow));
+    const maxPerRow = Math.max(3, Math.floor(avail / 1.25) + 1);
+    const rows = Math.min(3, Math.ceil(n / maxPerRow));
     const perRow = Math.ceil(n / rows);
     const gap = Math.min(2.1, avail / Math.max(1, perRow - 1));
     return { gap, perRow, rows };
   };
   type Layout = ReturnType<typeof layout>;
   // rows far enough apart that the back row's numbers never sit on the front row's (D69: 1.35 merged them)
-  // four rows only on a phone: 16 pads in three rows of six ran into one long number there (V3 7.3)
-  const rowGap = (L: Layout) => (L.rows >= 4 ? 1.45 : L.rows === 3 ? 1.6 : 1.9);
+  const rowGap = (L: Layout) => (L.rows === 3 ? 1.6 : 2.15);
   const padAt = (i: number, L: Layout, out: Vector3) => {
     const r = Math.floor(i / L.perRow);
     const c = i % L.perRow;
@@ -275,7 +259,6 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         if (p) build(p);
       }
       if (!p) return;
-      fitCamera();
       const L = layout();
       const gap = L.gap;
       // short lines get bigger pads and numbers; crowded ones shrink a little so neighbours never overlap
@@ -307,8 +290,22 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         // …in the back row of three the sum card is right above: there it slips out in front (V3.1 1.4)
         else if (i === frogOn && landed)
           v.label.centreOn(pa.x, PAD_Y + 0.1 + v.y + v.pulse * 0.25, pa.z + 0.5 * fit, 0.5);
-        else v.label.centreOn(pa.x, PAD_Y + 0.05 + v.y + v.pulse * 0.25, pa.z, 0.4);
-        v.label.scale.setScalar(Math.max(0.9, fit) * (1 + v.pulse * 0.35));
+        else {
+          // right behind the frog its head stood in front of the number (v4.1): there the number stands up a
+          // little and comes out in front of the frog
+          const ahead = frog.position.z - pa.z;
+          const near = Math.max(0, 1 - Math.abs(frog.position.x - pa.x) / (1.25 * fit));
+          const behind = ahead > 0.6 && ahead < rowGap(L) * 1.4 ? Math.min(1, near * 2.5) : 0;
+          v.label.centreOn(
+            pa.x,
+            PAD_Y + 0.05 + v.y + v.pulse * 0.25 + behind * 0.3 * fit,
+            pa.z,
+            0.4 + behind * (ahead + 0.4),
+          );
+        }
+        // out in front of the frog it is nearer to the camera, but must not look bigger than its neighbours
+        const nearer = 1 - Math.max(0, v.label.out - 0.5) / world.camera.position.distanceTo(pa);
+        v.label.scale.setScalar(Math.max(0.9, fit) * nearer * (1 + v.pulse * 0.35));
       });
       const ti = padIndex(p.target);
       target.position.copy(padAt(ti, L, pa));
@@ -466,10 +463,7 @@ export function createFrogScene(world: RenderWorld, ctx: StageCtx): StageScene<F
         const lift = cursorId === id ? 0.18 + Math.sin(t * 6) * 0.05 : used ? 0.3 : 0;
         const glow = glowId === id ? 1 + Math.abs(Math.sin(t * 4)) * 0.12 : 1;
         c.group.position.y = 0.05 + lift;
-        // five cards on a phone stand closer and a little smaller
-        const k = tall ? Math.min(1, 3.7 / cards.size) : 1;
-        c.group.position.x = c.x * k;
-        c.group.scale.setScalar((cursorId === id ? 1.08 : 1) * glow * k);
+        c.group.scale.setScalar((cursorId === id ? 1.08 : 1) * glow);
         if (glow > 1 && Math.floor(t * 6) % 4 === 0) {
           c.group.getWorldPosition(tmp);
           world.particles.emit('sparkle', tmp.setY(tmp.y + 0.6), 2);

@@ -311,7 +311,7 @@ export function createFishingScene(
     if (!pond.live) for (let i = 0; i < 2; i++) wake.spawn(x, WATER_Y + 0.02, z, i * 1.6, 1);
   };
 
-  /** How far to the side a fish may swim with its number still in the picture (tall screens show less, V3 7.1). */
+  /** How far to the side a fish may swim with its number still in the picture (a narrow window shows less, V3 7.1). */
   const reach = (z: number) => {
     const c = world.camera;
     const half =

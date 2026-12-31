@@ -85,16 +85,25 @@ export function PlaceCard({ id, title, go, onGo }: { id: string; title: string; 
   );
 }
 
-/** How to walk, in pictures: the arrow keys and a mouse. Gone after the first steps. */
+/** How to walk and jump, in pictures: the arrow keys and the space bar. Gone after the first steps. */
 export function WalkHint() {
   return (
-    <div className="walk-hint" data-testid="walk-hint" role="img" aria-label={ko.walk.hint}>
+    <div
+      className="walk-hint"
+      data-testid="walk-hint"
+      role="img"
+      aria-label={`${ko.walk.hint} ${ko.walk.jump}`}
+    >
       <span className="walk-keys" aria-hidden="true">
         {['↑', '←', '↓', '→'].map((k) => (
           <kbd key={k}>{k}</kbd>
         ))}
       </span>
       <b aria-hidden="true">{ko.walk.hint}</b>
+      <span className="walk-keys" aria-hidden="true">
+        <kbd className="space-key" />
+      </span>
+      <b aria-hidden="true">{ko.walk.jump}</b>
     </div>
   );
 }

@@ -28,6 +28,7 @@ import {
   hitId,
   mapDiorama,
   stageCamera,
+  viewShape,
 } from '../_shared/diorama';
 import { DRAG_NDC, handKit } from '../_shared/drag';
 import { celebrate } from '../_shared/fx';
@@ -52,9 +53,8 @@ const SIZE_COLOR: Record<number, string> = {
   100: placeColor(100),
   1000: placeColor(1000),
 };
-/** Width of the number line on the table (narrower on a tall phone screen, so it can come closer). */
-const WIDE = 8.4;
-const NARROW = 5.6;
+/** Width of the number line on the table. */
+const W = 8.4;
 const LINE_Z = -0.6;
 const DOTS = 7;
 const HOP_TIME = 0.24;
@@ -110,11 +110,7 @@ export function createKangarooScene(
   dressKangaroo(env.map, root, env.life);
 
   // ── the number line
-  let W = WIDE;
-  const strip = new Mesh(
-    roundedBox(WIDE + 1.2, 0.08, 0.5, 0.04),
-    toyMaterial(look.line, { finish: 'satin' }),
-  );
+  const strip = new Mesh(roundedBox(W + 1.2, 0.08, 0.5, 0.04), toyMaterial(look.line, { finish: 'satin' }));
   strip.position.set(0, 0.08, LINE_Z);
   strip.receiveShadow = true;
   root.add(strip);
@@ -207,7 +203,7 @@ export function createKangarooScene(
   let puzzleRef: HopPuzzle | null = null;
   let lo = 0;
   let hi = 10;
-  let tall: boolean | null = null;
+  let fitKey = '';
   let cursorId: number | null = null;
   let glowId: number | null = null;
   let t = 0;
@@ -236,12 +232,10 @@ export function createKangarooScene(
       ticks.remove(c);
       disposeTree(c);
     }
-    // only as many numbers as fit side by side, the round ones first: on a phone 8, 10 and 12 ran into one
-    // (and 5650, 5700, 5750 too)
+    // only as many numbers as fit side by side, the round ones first (8, 10 and 12 ran into one)
     const long = String(Math.round(hi)).length;
-    const wide = world.camera.aspect >= 0.8;
-    const share = long > 3 ? [0.14, 0.31] : long > 2 ? [0.115, 0.24] : [0.085, 0.135];
-    const room = W * (share[wide ? 0 : 1] as number);
+    const share = long > 3 ? 0.14 : long > 2 ? 0.115 : 0.085;
+    const room = W * share;
     const named = [xOf(p.start)];
     const values: number[] = [];
     for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) values.push(v);
@@ -331,50 +325,33 @@ export function createKangarooScene(
     hopT = 1;
     shownX = xOf(s.spot);
     trailRef = [];
-    tall = null;
+    fitKey = '';
   };
 
   const fitView = () => {
-    const now = world.camera.aspect < 0.8;
-    if (now === tall) return;
-    tall = now;
-    W = now ? NARROW : WIDE;
-    strip.scale.x = (W + 1.2) / (WIDE + 1.2);
-    panel.position.z = now ? 2.2 : 1.8;
-    const four = (puzzleRef?.sizes.length ?? 2) > 3; // four keys side by side on a phone: a little smaller
+    const key = viewShape(world);
+    if (key === fitKey) return;
+    fitKey = key;
+    panel.position.z = 1.8;
+    const four = (puzzleRef?.sizes.length ?? 2) > 3;
     // wide screen, four keys: "+1000" lay half under the help card at the lower left (audit at the big numbers)
-    panel.position.x = !now && four ? 0.35 : 0;
-    panel.scale.setScalar(now ? (four ? 1.14 : 1.3) : four ? 1.26 : 1.4); // big keys: the numbers grow on a small screen, and covered them
+    panel.position.x = four ? 0.35 : 0;
+    panel.scale.setScalar(four ? 1.26 : 1.4); // big keys: the numbers grow on a small screen, and covered them
     if (puzzleRef) {
       layoutLine(puzzleRef, lastSpot);
       trailRef = [];
       hopT = 1;
     }
-    if (now) {
-      fitCameraToPoints(
-        world,
-        [
-          ...boxPoints({ x: -W / 2 - 0.4, y: 0, z: LINE_Z - 0.4 }, { x: W / 2 + 0.4, y: 2, z: LINE_Z + 0.5 }),
-          ...boxPoints({ x: -2.3, y: 0, z: 1.6 }, { x: 2.3, y: 0.6, z: 3.0 }),
-        ],
-        44,
-        { top: 0.2, bottom: 0.14, side: 0.02 },
-      );
-    } else {
-      // the line is what to read: it fills the width, close up (it lay small in a wide empty meadow, V3 7.3)
-      fitCameraToPoints(
-        world,
-        [
-          ...boxPoints(
-            { x: -W / 2 - 0.6, y: 0, z: LINE_Z - 0.4 },
-            { x: W / 2 + 0.6, y: 2.4, z: LINE_Z + 0.5 },
-          ),
-          ...boxPoints({ x: -2.3, y: 0, z: 0.8 }, { x: 2.3, y: 0.6, z: 3.0 }),
-        ],
-        36,
-        { top: 0.235, bottom: 0.15, side: 0.04 },
-      );
-    }
+    // the line is what to read: it fills the width, close up (it lay small in a wide empty meadow, V3 7.3)
+    fitCameraToPoints(
+      world,
+      [
+        ...boxPoints({ x: -W / 2 - 0.6, y: 0, z: LINE_Z - 0.4 }, { x: W / 2 + 0.6, y: 2.4, z: LINE_Z + 0.5 }),
+        ...boxPoints({ x: -2.3, y: 0, z: 0.8 }, { x: 2.3, y: 0.6, z: 3.0 }),
+      ],
+      36,
+      { top: 0.235, bottom: 0.15, side: 0.04 },
+    );
   };
 
   return {

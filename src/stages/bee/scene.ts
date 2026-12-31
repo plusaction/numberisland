@@ -21,6 +21,7 @@ import {
   hitId,
   mapDiorama,
   stageCamera,
+  viewShape,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
@@ -158,22 +159,14 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
   let glowId: number | null = null;
   let t = 0;
   let lastPhase = 'play';
-  let tall = false;
-  let boost = 1;
+  const boost = 1.2;
   let sneezed = true;
   const beePos = new Vector3(HIVE.x + 1.6, 2.6, HIVE.z + 0.8);
   const beeWant = new Vector3();
   const tmp = new Vector3();
 
-  /** Where flower i of n stands: an arc in front of the hive (two rows on a tall phone). */
+  /** Where flower i of n stands: an arc in front of the hive. */
   const homeOf = (i: number, n: number, out: Vector3) => {
-    if (tall) {
-      const perRow = Math.ceil(n / 2);
-      const row = i < perRow ? 0 : 1;
-      const k = row === 0 ? i : i - perRow;
-      const m = row === 0 ? perRow : n - perRow;
-      return out.set((k - (m - 1) / 2) * 2.3, 0, row === 0 ? 0.2 : 2.5);
-    }
     const u = n === 1 ? 0 : i / (n - 1) - 0.5;
     // the outer ones stand further back: the help card after a miss has the corner in front (V3 7.3)
     return out.set(u * 9.2, 0, 0.85 + Math.cos(u * Math.PI) ** 4 * 0.95);
@@ -208,22 +201,18 @@ export function createBeeScene(world: RenderWorld, ctx: StageCtx): StageScene<Be
     hive.label.scale.setScalar(boost);
   };
   const fitView = () => {
-    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
+    const key = viewShape(world);
     if (key === fitKey) return;
     fitKey = key;
-    tall = world.camera.aspect < 0.8;
-    boost = tall ? 1.5 : 1.2;
     layout();
     fitCameraToPoints(
       world,
       [
         ...boxPoints({ x: -1.6, y: 0, z: HIVE.z - 1.4 }, { x: 1.6, y: 3.2, z: HIVE.z + 1.4 }),
-        ...(tall
-          ? boxPoints({ x: -3.6, y: 0, z: -0.5 }, { x: 3.6, y: 2.0, z: 3.2 })
-          : boxPoints({ x: -5.4, y: 0, z: 0.2 }, { x: 5.4, y: 2.0, z: 2.8 })),
+        ...boxPoints({ x: -5.4, y: 0, z: 0.2 }, { x: 5.4, y: 2.0, z: 2.8 }),
       ],
-      tall ? 34 : 30,
-      tall ? { top: 0.2, bottom: 0.06, side: 0.03 } : { top: 0.22, bottom: 0.06, side: 0.03 },
+      30,
+      { top: 0.22, bottom: 0.06, side: 0.03 },
     );
     applyBoost();
   };

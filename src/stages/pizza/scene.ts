@@ -111,7 +111,7 @@ export function createPizzaScene(world: RenderWorld, ctx: StageCtx): StageScene<
       env.update(dt);
       const { push, sh } = shop.sync(state, prev, dt);
       // camera: a gentle push-in while the customer walks in
-      // narrow (portrait) screens: back off until the shop's width (door to 피자랑) fits
+      // a narrow window: back off until the shop's width (door to 피자랑) fits
       const halfH = Math.tan(((world.camera.fov / 2) * Math.PI) / 180);
       const fit = Math.min(1.25, Math.max(1, 5.6 / (halfH * world.camera.aspect) / CAM.z));
       const p = reduced ? 0 : push;

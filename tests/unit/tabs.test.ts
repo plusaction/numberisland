@@ -330,4 +330,67 @@ describe('[P4] a tab of the older version is still open on the day of an update 
     await oldTabWrites(p, PROFILE_VERSION + 1);
     await expect(db.putProfile(p, p)).rejects.toThrow('newer');
   });
+
+  it('this tab is the old one: what it could not write any more is left beside the newer save and added once', async () => {
+    const id = 'day-left';
+    const p = defaultProfile(id, '별', '2026-12-28T00:00:00.000Z');
+    p.economy.coins = 100;
+    const db = await openStore();
+    await db.putProfile(p);
+    // it cannot read what the newer version writes, so it only ever writes
+    const old = createSaver(db, 5);
+    old.saw(p);
+    open.push(old);
+    let gems = 100;
+    const earn = (n: number) => {
+      gems += n;
+      old.save({ ...p, economy: { ...p.economy, coins: gems } });
+      return old.flush();
+    };
+    const raw = await openDB('numberisland', 1);
+    /** The disk as a newer version leaves it, and the same save seen with that version's eyes. */
+    const as = async (version: number, coins?: number) => {
+      const there = await raw.get('profiles', id);
+      if (coins !== undefined) there.economy.coins = coins;
+      await raw.put('profiles', { ...there, version });
+    };
+    await as(PROFILE_VERSION + 1, 150);
+    await earn(30);
+    await old.flush(); // it keeps trying
+    expect((await raw.get('profiles', id)).economy.coins).toBe(150); // never written over
+
+    await as(PROFILE_VERSION);
+    expect((await disk(id)).economy.coins).toBe(180);
+    const [seen] = await db.listProfiles();
+    expect(seen?.economy.coins).toBe(180);
+    const b = await tab(seen as Profile);
+    b.earn(5);
+    await b.saver.flush();
+    expect(b.gems).toBe(185);
+    expect((await disk(id)).economy.coins).toBe(185);
+
+    // the old tab is still open and tries again: nothing counts twice, what it wins next does
+    await as(PROFILE_VERSION + 1);
+    await old.flush();
+    await as(PROFILE_VERSION);
+    expect((await disk(id)).economy.coins).toBe(185);
+    await as(PROFILE_VERSION + 1);
+    await earn(7);
+    await as(PROFILE_VERSION);
+    expect((await disk(id)).economy.coins).toBe(192);
+    b.earn(1);
+    await b.saver.flush();
+    expect((await disk(id)).economy.coins).toBe(193);
+
+    // a file loaded by a grown-up takes the whole place: what was left beside the old one is not added to it
+    await as(PROFILE_VERSION + 1);
+    await earn(30);
+    await as(PROFILE_VERSION);
+    const file = { ...(await disk(id)), economy: { ...p.economy, coins: 500 } };
+    await db.putProfile(file);
+    expect((await disk(id)).economy.coins).toBe(500);
+    await db.putProfile(file, file);
+    expect((await disk(id)).economy.coins).toBe(500);
+    raw.close();
+  });
 });

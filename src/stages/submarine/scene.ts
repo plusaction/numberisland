@@ -31,6 +31,7 @@ import {
   hitId,
   hitSphere,
   stageCamera,
+  viewShape,
 } from '../_shared/diorama';
 import { DRAG_NDC, handKit } from '../_shared/drag';
 import { celebrate } from '../_shared/fx';
@@ -270,7 +271,7 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
   const hitStop = new HitStop();
   const bob = new Spring(0, 220, 10);
   let puzzleRef: SubPuzzle | null = null;
-  let tall: boolean | null = null;
+  let fitKey = '';
   let cursorId: number | null = null;
   let glowId: number | null = null;
   let shown = 0;
@@ -279,18 +280,18 @@ export function createSubmarineScene(world: RenderWorld, ctx: StageCtx): StageSc
   const tmp = new Vector3();
 
   const fitView = () => {
-    const now = world.camera.aspect < 0.8;
-    if (now === tall) return;
-    tall = now;
-    front.position.z = now ? 2.6 : 1.55;
+    const key = viewShape(world);
+    if (key === fitKey) return;
+    fitKey = key;
+    front.position.z = 1.55;
     fitCameraToPoints(
       world,
       [
         ...boxPoints({ x: -3.45, y: 0, z: BACK_Z - 0.4 }, { x: 3.45, y: TOP_Y + 1.2, z: BACK_Z + 0.4 }),
         ...boxPoints({ x: -3.2, y: 0, z: 0.8 }, { x: 3.2, y: 0.9, z: front.position.z + 0.7 }),
       ],
-      now ? 38 : 26,
-      now ? { top: 0.22, bottom: 0.22, side: 0.03 } : { top: 0.21, bottom: 0.17, side: 0.03 },
+      26,
+      { top: 0.21, bottom: 0.17, side: 0.03 },
     );
   };
   const yOf = (depth: number, floor: number) => TOP_Y - (depth / floor) * (TOP_Y - LOW_Y);

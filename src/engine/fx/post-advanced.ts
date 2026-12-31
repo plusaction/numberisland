@@ -2,12 +2,14 @@
  * Post-processing per tier (D16):
  * - full (ultra):     GTAO contact shadows + screen-space reflections (water, glossy toys, table) + bloom
  * - partial (high):   GTAO + bloom
+ * Both finish the picture: a soft far background and the colour grade.
  * - min (balanced):   vignette only (direct scene pass, no extra targets)
  * - none (low):       direct render
  * Expensive passes run at half resolution. One MRT scene pass feeds every effect (no re-render).
  */
 
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import {
@@ -21,18 +23,57 @@ import {
   packNormalToRGB,
   pass,
   roughness,
+  rtt,
   sample,
+  saturation,
   screenUV,
   smoothstep,
+  uniform,
   unpackRGBToNormal,
   vec2,
   vec3,
   vec4,
 } from 'three/tsl';
-import { type Camera, RenderPipeline, type Scene, type WebGPURenderer } from 'three/webgpu';
+import {
+  type Camera,
+  type Node,
+  RenderPipeline,
+  type Scene,
+  Vector3,
+  type WebGPURenderer,
+} from 'three/webgpu';
 import { setLabelMask } from '../numbers/number-label';
 import type { TierConfig } from '../quality/quality';
 import { compileFor, type Post } from './post-types';
+
+/**
+ * The colours of the finished picture (v4.1, D156): deeper middle tones, so pastels no longer float in a haze, a
+ * little violet in the shade and gold in the light. The numbers keep theirs exactly (the label mask).
+ */
+function graded(c: Node<'vec3'>): Node<'vec3'> {
+  const top = 1.15; // from here up the light keeps its strength
+  const deep = c
+    .max(0)
+    .div(top)
+    .pow(1.25)
+    .mul(top * 1.05);
+  const lum = c.dot(vec3(0.2126, 0.7152, 0.0722));
+  const base = mix(deep, c, smoothstep(1.05, 1.7, lum));
+  return saturation(
+    base.mul(mix(vec3(0.98, 0.97, 1.06), vec3(1.025, 1.005, 0.965), smoothstep(0.04, 0.7, lum))),
+    1.06,
+  );
+}
+
+/** How far off the middle of the play area is: where the camera's line of sight meets the ground. */
+function focusOf(camera: Camera): number {
+  camera.getWorldDirection(look);
+  const down = -look.y;
+  const y = camera.getWorldPosition(eye).y;
+  return down > 0.08 ? Math.min(40, Math.max(5, y / down)) : 16;
+}
+const look = new Vector3();
+const eye = new Vector3();
 
 /** Loaded on demand (separate chunk) only when a tier with contact shadows / reflections runs. */
 export function createAdvancedPost(
@@ -46,6 +87,7 @@ export function createAdvancedPost(
   const d = screenUV.sub(0.5).length().mul(1.35);
   const vig = mix(float(1), float(0.86), smoothstep(0.45, 1.0, d));
   const disposers: { dispose(): void }[] = [];
+  const focus = uniform(focusOf(camera));
 
   {
     const full = cfg.post === 'full';
@@ -88,6 +130,20 @@ export function createAdvancedPost(
       disposers.push(refl);
       lit = blendColor(lit, refl);
     }
+    // what lies far behind the toys goes soft, as round a photographed model (v4.1, D156): the eye stays with the
+    // numbers. Only what is soft itself is spread, so no toy bleeds into the sea behind it.
+    const away = scenePass.getViewZNode().negate();
+    const soft = smoothstep(focus.mul(1.75), focus.mul(3.8), away).mul(0.9);
+    const far = rtt(vec4(lit.rgb.mul(soft), soft));
+    far.setResolutionScale(0.5);
+    const spread = gaussianBlur(far, null, 3, { resolutionScale: 0.5 });
+    disposers.push(far, spread);
+    const s = spread.getTextureNode().sample(screenUV);
+    lit = vec4(
+      mix(lit.rgb, s.rgb.div(s.a.max(0.001)), soft.mul(smoothstep(0, 0.02, s.a))),
+      lit.a,
+    ) as typeof lit;
+    lit = vec4(graded(lit.rgb), lit.a) as typeof lit;
     const glow = bloom(lit, full ? 0.3 : 0.2, 0.45, 0.92);
     // the strongest cards draw the glow at full size: no shimmer round small lights while walking (v4.0)
     if (full) glow.setResolutionScale(1);
@@ -101,7 +157,10 @@ export function createAdvancedPost(
     pipeline.outputNode = mix(lit.add(glow), colorTex, mask).mul(vig);
   }
   return {
-    render: () => pipeline.render(),
+    render: () => {
+      focus.value += (focusOf(camera) - focus.value) * 0.12;
+      pipeline.render();
+    },
     compile: (only) => compileFor(renderer, scene, camera, scenePass, only),
     dispose: () => {
       setLabelMask(null);

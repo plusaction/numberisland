@@ -260,7 +260,7 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
   };
 
   const label = new NumberLabel(0, { size: 1.1, placeColors: true });
-  label.position.set(0, 2.2, -0.15);
+  label.position.set(0, 2.42, -0.15);
   root.add(label);
 
   const wires = new Map<number, WireView>();
@@ -346,11 +346,11 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
     p.wires.forEach((w, i) => {
       const spacing = Math.min(1.5, 9 / n);
       const x = (i - (n - 1) / 2) * spacing;
-      const start = new Vector3((i - (n - 1) / 2) * 0.35, 1.3, -0.9);
+      const start = new Vector3((i - (n - 1) / 2) * 0.42, 1.02, -0.75); // under the number, never over it
       const end = new Vector3(x, 0.75, 2.4);
       const curve = new CatmullRomCurve3([
         start,
-        new Vector3((start.x + end.x) / 2, 1.6 + (i % 2) * 0.4, 0.6),
+        new Vector3((start.x + end.x) / 2, 1.12 + (i % 2) * 0.3, 0.6),
         end,
       ]);
       const mat = wireMaterial(WIRE_COLORS[w.color] ?? '#ffffff', w.pattern);
@@ -374,8 +374,8 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
       proxy.position.set(end.x, 1.3, end.z + 0.3);
       const wireProxy = hitSphere(0.45, w.id);
       wireProxy.position.copy(curve.getPoint(0.82));
-      // V2 2.4: a press squashes the plug post and shows the wire's number above the finger
-      for (const q of [proxy, wireProxy]) Object.assign(q.userData, { press: post, label: lab });
+      // a press squashes the plug post
+      for (const q of [proxy, wireProxy]) q.userData.press = post;
       proxies.push(proxy, wireProxy);
       root.add(whole, stubA, stubB, post, lab, proxy, wireProxy);
       wires.set(w.id, {

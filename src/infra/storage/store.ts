@@ -84,6 +84,34 @@ interface Kept {
   old: Profile | null;
 }
 const keptKey = (id: string) => `kept:${id}`;
+
+/**
+ * What a tab of this version still had to write when it found the save of a newer one (D150). It must not write
+ * its older shape over that, so it leaves its own beside it — one entry for each tab, with what that tab had
+ * started from — and the newer version adds it the next time it reads or writes the child's save. The entry
+ * stays, with how far it has been added: the old tab tries again every few seconds, and nothing may count twice.
+ */
+interface Left {
+  tab: string;
+  base: Profile | null;
+  mine: Profile;
+  /** The `mine` that is in the save already. */
+  taken?: Profile;
+}
+/** Old tabs remembered for each child. */
+const LEFT_TABS = 6;
+const leftKey = (id: string) => `left:${id}`;
+const TAB = Math.random().toString(36).slice(2);
+
+/** Adds what other tabs have left behind. An entry this version cannot read stays where it is. */
+function gather(profile: Profile, left: readonly Left[] | undefined): Profile {
+  let out = profile;
+  for (const l of left ?? []) {
+    const mine = readable(l.mine);
+    if (mine) out = mergeProfiles(readable(l.taken ?? l.base) ?? out, out, mine);
+  }
+  return out;
+}
 const older = (raw: unknown): boolean =>
   Number((raw as { version?: unknown } | undefined)?.version ?? 0) < PROFILE_VERSION;
 
@@ -100,7 +128,8 @@ function settle(
   return { profile: mergeProfiles(base, mine, read.profile), repaired: [], old: read.profile };
 }
 
-const reloadHidden = () => void reloadOnce();
+/** A moment later: whatever is being left beside the save on this very occasion gets there first. */
+const reloadHidden = () => void setTimeout(reloadOnce, 400);
 /** A newer version runs in another tab: this one starts again as soon as nobody is looking at it. */
 function leaveToNewer() {
   if (typeof document === 'undefined' || document.visibilityState === 'hidden') reloadOnce();
@@ -117,13 +146,14 @@ function idbStore(db: IDBPDatabase): Store {
         try {
           const id = String((raw as { id?: unknown })?.id);
           const { profile, repaired } = settle(raw, await store.getMeta<Kept>(keptKey(id)));
+          const whole = gather(profile, await store.getMeta<Left[]>(leftKey(id)));
           if (repaired.length)
             await store.log({
               at: new Date().toISOString(),
               level: 'warn',
               message: `repaired ${profile.id}: ${repaired.join(', ')}`,
             });
-          out.push(profile);
+          out.push(whole);
         } catch (err) {
           await store.log({
             at: new Date().toISOString(),
@@ -136,7 +166,9 @@ function idbStore(db: IDBPDatabase): Store {
     },
     async getProfile(id) {
       const raw = (await db.get('profiles', id)) as unknown;
-      return raw ? settle(raw, await store.getMeta<Kept>(keptKey(id))).profile : null;
+      if (!raw) return null;
+      const { profile } = settle(raw, await store.getMeta<Kept>(keptKey(id)));
+      return gather(profile, await store.getMeta<Left[]>(leftKey(id)));
     },
     async putProfile(p, base) {
       // one transaction: check + merge + write (two quick creates cannot exceed the limit)
@@ -146,9 +178,12 @@ function idbStore(db: IDBPDatabase): Store {
       const there = (await saves.get(p.id)) as unknown;
       const kept = (await copies.get(keptKey(p.id))) as Kept | undefined;
       // another tab runs a newer game: writing the older shape over it would lose what was won there (P2)
+      const left = ((await copies.get(leftKey(p.id))) as Left[] | undefined) ?? [];
       if (newer(there) || (there !== undefined && newer(kept?.profile))) {
-        tx.abort();
-        await tx.done.catch(() => undefined);
+        const mine: Left = { ...left.find((l) => l.tab === TAB), tab: TAB, base: base ?? null, mine: p };
+        const all = [...left.filter((l) => l.tab !== TAB), mine].slice(-LEFT_TABS);
+        await copies.put(structuredClone(all), leftKey(p.id));
+        await tx.done;
         leaveToNewer();
         throw new Error('saved by a newer version');
       }
@@ -162,7 +197,10 @@ function idbStore(db: IDBPDatabase): Store {
       }
       let now: ReturnType<typeof settle> | null = null;
       try {
-        if (there !== undefined) now = settle(there, kept);
+        if (there !== undefined) {
+          now = settle(there, kept);
+          now.profile = gather(now.profile, left);
+        }
       } catch {
         // broken beyond repair: this tab's own profile takes its place
       }
@@ -172,12 +210,20 @@ function idbStore(db: IDBPDatabase): Store {
         structuredClone({ profile: out, old: now?.old ?? null } satisfies Kept),
         keptKey(p.id),
       );
+      // added just now; what cannot be read here waits for a version that can
+      // (a loaded file takes the whole place: what was left beside the old one goes with it, not into the new one)
+      if ((now || !base) && left.length)
+        await copies.put(
+          left.map((l) => (readable(l.mine) ? { ...l, taken: l.mine } : l)),
+          leftKey(p.id),
+        );
       await tx.done;
       return out;
     },
     async deleteProfile(id) {
       await db.delete('profiles', id);
       await db.delete('meta', keptKey(id));
+      await db.delete('meta', leftKey(id));
     },
     async getMeta<T>(key: string) {
       return (await db.get('meta', key)) as T | undefined;

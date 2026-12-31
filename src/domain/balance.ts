@@ -15,6 +15,8 @@ export const BALANCE = {
   /** Winds of the reel after a right catch (taps, never timed); two fish on the line are heavier. */
   fishing: { reelWinds: 3, reelWindsPair: 5 },
   evolution: { stage2: 5, stage3: 12 },
+  /** Snacks at which the friend gets something new to wear, for good: heart, tail, stars, cape, flower, crown. */
+  friendWear: [2, 5, 8, 12, 18, 25],
   /** Coins ever earned that open the island decorations, in order (coins are never spent). */
   decorAt: [
     30, 90, 200, 380, 600, 850, 1150, 1500, 1900, 2350,
@@ -98,7 +100,7 @@ export const BALANCE = {
   secondWayChance: 0.6,
   /**
    * The slip of the last `window` answers (v4.0): it counts from `slips` times on, until `healed` sums that could
-   * have brought it up went right. A round asks for it at every `every`-th puzzle — never twice running.
+   * have brought it up went right. A round asks for it at its 3rd and 6th puzzle (`weakTurn`).
    */
   weakness: { window: 60, slips: 3, healed: 4, every: 3 },
   /** Slime: coins for making the target in the fewest merges ("깔끔!"). */

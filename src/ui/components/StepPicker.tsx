@@ -9,7 +9,6 @@ import type { GameStore } from '../../application/stores/game';
 import { maxStepForTerm, NUMBER_STEPS, type NumberStep } from '../../domain/edu/steps';
 import { ko } from '../../i18n/ko';
 import { audio } from '../../infra/audio/audio';
-import { buzz } from '../../infra/platform/haptics';
 
 export function StepPicker({ store, compact = false }: { store: GameStore; compact?: boolean }) {
   const step = useStore(store, (s) => s.profile?.settings.numberStep ?? 1);
@@ -20,7 +19,6 @@ export function StepPicker({ store, compact = false }: { store: GameStore; compa
     if (!p || p.settings.numberStep === v) return;
     store.getState().setProfile({ ...p, settings: { ...p.settings, numberStep: v } });
     audio.play('pop', { pitch: 0.9 + v * 0.15 });
-    buzz('tap');
   };
   return (
     <fieldset

@@ -3,7 +3,6 @@ import { SCREENS } from '../application/machines';
 import { createGameStore, type GameStore } from '../application/stores/game';
 import { defaultProfile, fitProfileToTerm, type Profile } from '../domain/profile';
 import { audio } from '../infra/audio/audio';
-import { setHaptics } from '../infra/platform/haptics';
 import { createSaver, type Store, sharedStore } from '../infra/storage/store';
 import { keepTabsTogether } from '../infra/storage/tabs';
 
@@ -46,11 +45,6 @@ export async function bootApp(): Promise<App> {
     (p) => {
       if (p && !adopting) saver.save(p);
     },
-  );
-  store.subscribe(
-    (s) => s.profile?.settings.haptics,
-    (on) => setHaptics(on !== false),
-    { fireImmediately: true },
   );
   // saved volumes drive the audio buses (they used to stay at the engine defaults)
   store.subscribe(

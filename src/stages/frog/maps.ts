@@ -15,6 +15,7 @@ import {
   type Object3D,
   TorusGeometry,
 } from 'three/webgpu';
+import { bakeParts } from '../../engine/geo/merge';
 import { ball, disc } from '../../engine/geo/shapes';
 import { duck, glowShroom, snail, tree } from '../../engine/life/critters';
 import { critters, fall, flock, flutter, glow, type Life, sway } from '../../engine/life/life';
@@ -69,7 +70,7 @@ function lotus(color = '#ff9fc5'): Group {
   const mid = new Mesh(ball(0.08, 10), toyMaterial('#ffd23f'));
   mid.position.y = 0.12;
   g.add(mid);
-  return g;
+  return bakeParts(g); // one draw, not seven (and seven more for the shadow)
 }
 
 /** A clump of reeds (thin stalks with brown tops) that sway. */
@@ -89,7 +90,7 @@ function reeds(): Group {
     top.position.set(stalk.position.x, h + 0.1, stalk.position.z);
     g.add(stalk, top);
   }
-  return g;
+  return bakeParts(g);
 }
 
 /** Returns what floats on the pond: the water carries it from then on. */

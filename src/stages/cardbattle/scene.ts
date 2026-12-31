@@ -10,7 +10,7 @@
 import { Group, Mesh, TorusGeometry, Vector3 } from 'three/webgpu';
 import { HitStop, Shake, Spring } from '../../engine/fx/juice';
 import { disc, roundedBox } from '../../engine/geo/shapes';
-import { NumberLabel } from '../../engine/numbers/number-label';
+import { badgeWidth, NumberLabel } from '../../engine/numbers/number-label';
 import { PALETTE } from '../../engine/palette';
 import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
@@ -24,7 +24,9 @@ import { type Bot, botModel, type Card, card, gem, holoMaterial } from './cards3
 import { CARD_LOOKS, CARD_MOODS, dressCards } from './maps';
 import { type CardAction, type CardState, DEAL_TICKS, HAND, REVEAL_TICKS, WINS_NEEDED } from './rules';
 
-const HAND_X = [-1.65, 0, 1.65];
+/** How far apart the cards stand: long numbers push them further apart, and are drawn a little smaller (v4.1). */
+const HAND_GAP = 1.65;
+const PAIR_GAP = 1.45;
 /** `screenPos` id of the point under the hand (the HUD's + / − row). */
 export const TOGGLE_ANCHOR = 20;
 const BOT_X = [-1.05, 0, 1.05];
@@ -134,6 +136,8 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
   const tmp = new Vector3();
   const tmp2 = new Vector3();
 
+  let gap = HAND_GAP;
+  let pair = PAIR_GAP;
   const build = (s: CardState) => {
     for (const v of [...mine, ...theirs]) disposeTree(v.card.group);
     mine.length = theirs.length = proxies.length = 0;
@@ -144,8 +148,13 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
       bot.group.position.set(0, 0.25, -3.9);
       root.add(bot.group);
     }
+    const digits = Math.max(...d.hand, ...d.botHand).toString().length;
+    const size = digits < 4 ? 0.82 : 0.7;
+    const need = badgeWidth(digits, size) + 0.2;
+    gap = Math.max(HAND_GAP, need);
+    pair = Math.max(PAIR_GAP, Math.min(need, 2.05));
     d.hand.forEach((v, i) => {
-      const c = card(TINTS[i % TINTS.length] as string, v);
+      const c = card(TINTS[i % TINTS.length] as string, v, size);
       root.add(c.group);
       const proxy = hitSphere(0.95, i);
       proxy.userData.press = c.group; // the card squashes under the finger (V2 2.2)
@@ -154,7 +163,7 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
       mine.push({ card: c, spring: new Spring(0, 200, 10), proxy });
     });
     d.botHand.forEach((v) => {
-      const c = card('#e8dcff', v);
+      const c = card('#e8dcff', v, size);
       root.add(c.group);
       theirs.push({ card: c, spring: new Spring(0, 200, 10) });
     });
@@ -223,7 +232,7 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
         const k = ease((dealK - delay) / 0.55);
         const picked = state.picked.includes(i);
         const idx = state.mine?.cards.indexOf(i) ?? -1;
-        tmp.set(HAND_X[i] as number, 1.25, 2.4);
+        tmp.set((i - 1) * gap, 1.25, 2.4);
         if (picked) {
           // a picked card lifts a little and comes forward (never up into the monster's cards)
           tmp.y += 0.3 + (ctx.reducedMotion ? 0 : Math.sin(t * 2.5 + i) * 0.05);
@@ -234,7 +243,7 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
         let left = 1;
         if (reveal >= 0) {
           const m = ease(reveal / 0.25);
-          if (idx >= 0) tmp.lerp(tmp2.set(-2.9 + idx * 1.45, 1.55, 0.55), m);
+          if (idx >= 0) tmp.lerp(tmp2.set(-2.175 + (idx - 0.5) * pair, 1.55, 0.55), m);
           else left = Math.max(0.001, 1 - m);
         }
         g.visible = left > 0.01;
@@ -263,7 +272,7 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
         if (reveal >= 0) {
           const m = ease(reveal / 0.25);
           if (idx >= 0) {
-            tmp.lerp(tmp2.set(1.45 + idx * 1.45, 1.55, 0.55), m);
+            tmp.lerp(tmp2.set(2.175 + (idx - 0.5) * pair, 1.55, 0.55), m);
             flip = ease((reveal - 0.12) / 0.2);
             grow = m;
           } else left = Math.max(0.001, 1 - m);

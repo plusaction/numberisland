@@ -8,7 +8,20 @@ import type { StageId } from '../../domain/stage/types';
 import type { ActionSnapshot } from '../../infra/input/input';
 import type { Friend } from './friend';
 import { type Ground, isFree, openSpot, planPath, pushOut, type Spot, shutIn } from './paths';
-import { besideFrom, besideSpot, keyWay, standAt, stepWalk, type WalkState, walkTo } from './walk';
+import {
+  besideFrom,
+  besideSpot,
+  glide,
+  glideAt,
+  JUMP,
+  keyWay,
+  onGround,
+  standAt,
+  stepJump,
+  stepWalk,
+  type WalkState,
+  walkTo,
+} from './walk';
 
 /** What the friend can stand beside. */
 export type PlaceId = StageId | 'tree' | 'boat' | 'favor';
@@ -34,6 +47,8 @@ export interface HeroOptions {
   onPlace(id: PlaceId | null): void;
   /** A step was taken (for dust and footprints). */
   onStep?(at: Vector3, way: number): void;
+  /** It jumped (`down` 0) or landed again (`down` = how hard, 0–1). */
+  onJump?(at: Vector3, down: number): void;
 }
 
 export interface Hero {
@@ -42,6 +57,8 @@ export interface Hero {
   /** The view's angle round the island. */
   readonly view: number;
   size(scale: number): void;
+  /** Height over the ground in a jump. */
+  readonly air: number;
   /** Walk to a place. */
   goTo(id: PlaceId): void;
   /** Walk to a point on the ground (the nearest free one). Returns where it will stop. */
@@ -58,7 +75,7 @@ export interface Hero {
   /** Places the friend could not walk to from here (tests: always none). */
   cutOff(): PlaceId[];
   /** Where the camera wants to stand and look. */
-  camera(aspect: number, pos: Vector3, look: Vector3): void;
+  camera(pos: Vector3, look: Vector3): void;
 }
 
 const BODY = 0.36;
@@ -112,17 +129,22 @@ export function createHero(o: HeroOptions): Hero {
   let bank = 0;
   let y = o.lawn.y;
   /** 1 while a card is up beside the view, eased. */
-  let card = place ? 1 : 0;
+  const card = glideAt(place ? 1 : 0);
   const ADMIRE = 3.4;
   let admiring = 0;
   const wonder = new Vector3();
   let clearSide = 0;
   let showing = 0;
   /** 0 = behind the friend, 1 = the whole island. */
-  let up = 0;
+  const up = glideAt(0);
   /** 1 = close to the new thing. */
-  let close = 0;
-  const focus = new Vector3(at.x, 0, at.z);
+  const close = glideAt(0);
+  const focusX = glideAt(at.x);
+  const focusZ = glideAt(at.z);
+  /** How far the view lags behind: close on a walk, unhurried over to a door, the tree or a new thing. */
+  const lag = glideAt(0.26);
+  /** How fast the view swings round now (radians per second). */
+  let swing = 0;
   const aim = new Vector3();
   const gaze = new Vector3();
   const foot = new Vector3();
@@ -130,6 +152,7 @@ export function createHero(o: HeroOptions): Hero {
   /** How many things stood there when it was last looked at whether the friend can still get away. */
   let things = ground.obstacles.length;
   let last = ground.obstacles[things - 1];
+  const air = onGround();
   let hop: { from: Spot; to: Spot; t: number } | null = null;
   /** Where it was sent, to go on after a hop or a route that failed (once). */
   let sent: { to: Spot; face: Spot | null; id: PlaceId | null; again: boolean } | null = null;
@@ -185,6 +208,9 @@ export function createHero(o: HeroOptions): Hero {
     get view() {
       return view + kept + hand;
     },
+    get air() {
+      return air.y;
+    },
     size(k) {
       want = k;
     },
@@ -238,24 +264,40 @@ export function createHero(o: HeroOptions): Hero {
       }
       if (goal && !s.path.length && !hop) goal = null;
       showing = gone > dt * 0.6 ? 0 : Math.max(0, showing - dt);
-      up += ((showing ? 1 : 0) - up) * (1 - Math.exp(-dt * 1.6));
+      glide(up, showing ? 1 : 0, 1, dt);
       if (showing && !o.calm) kept = wrap(kept + dt * 0.22);
       admiring = gone > dt * 0.6 && way ? 0 : Math.max(0, admiring - dt);
       tell(admiring || showing ? null : (goal ?? beside()));
 
       // the view: round the island after the friend, slowly near the middle where a small step is a big angle
+      const leap = stepJump(
+        air,
+        !!input?.pressed.has('primary') && !hop,
+        !!input?.held.has('primary'),
+        dt,
+        o.calm,
+      );
+      if (leap.off || leap.down) {
+        const hard = Math.min(1, leap.down / JUMP.up);
+        if (leap.off) admiring = showing = 0;
+        o.friend.leap(hard);
+        o.onJump?.(foot.set(s.x, y, s.z), hard);
+      }
       const r = Math.hypot(s.x, s.z);
       const near = Math.min(1, Math.max(0, (r - 0.9) / 2.4));
       const to = admiring ? clearSide : Math.atan2(s.z, s.x);
-      const turn = wrap(to - view) * (1 - Math.exp(-dt * 2.6 * (admiring ? 1 : near)));
-      view = wrap(view + Math.max(-1.7 * dt, Math.min(1.7 * dt, turn)));
+      const turn = Math.max(-1.7, Math.min(1.7, wrap(to - view) * 2.6 * (admiring ? 1 : near)));
+      swing += (turn - swing) * (1 - Math.exp(-dt * 11));
+      view = wrap(view + swing * dt);
       if (gone > 0 && hand === 0) kept *= Math.exp(-dt * 0.9);
-      card += ((place ? 1 : 0) - card) * (1 - Math.exp(-dt * 3.5));
+      glide(card, place ? 1 : 0, 0.5, dt);
       const p = place && !s.path.length ? o.places.get(place) : null;
       aim.set(p ? s.x * 0.45 + p.x * 0.55 : s.x, 0, p ? s.z * 0.45 + p.z * 0.55 : s.z);
       if (admiring) aim.copy(wonder);
-      focus.lerp(aim, 1 - Math.exp(-dt * (p || admiring ? 3 : 7)));
-      close += ((admiring ? 1 : 0) - close) * (1 - Math.exp(-dt * 2.4));
+      glide(lag, p || admiring ? 0.6 : 0.26, 0.4, dt);
+      glide(focusX, aim.x, lag.at, dt);
+      glide(focusZ, aim.z, lag.at, dt);
+      glide(close, admiring ? 1 : 0, 0.8, dt);
 
       // the body: a bouncy waddle
       const g = o.friend.group;
@@ -265,17 +307,17 @@ export function createHero(o: HeroOptions): Hero {
       steps += gone * 5.2;
       // by the way it really makes: pushing against the shore it stands, it does not march on the spot
       brisk += (Math.min(1, gone / Math.max(dt, 1e-3) / 1.5) - brisk) * (1 - Math.exp(-dt * 14));
-      const pace = brisk;
+      const pace = brisk * (air.y > 0 ? 0.25 : 1);
       const floor = r < o.lawn.r ? o.lawn.y : o.lawn.sand;
       y += (floor - y) * (1 - Math.exp(-dt * 14));
-      g.position.set(s.x, y + (hop ? Math.sin(hop.t * Math.PI) * HOP.high * (o.calm ? 0.2 : 1) : 0), s.z);
+      g.position.set(s.x, y + (hop ? Math.sin(hop.t * Math.PI) * HOP.high * (o.calm ? 0.2 : 1) : air.y), s.z);
       g.rotation.y = s.heading;
       // leaning into the turn, as a runner does
       const spin = dt > 0 ? wrap(s.heading - facing) / dt : 0;
       facing = s.heading;
       bank += (Math.max(-0.22, Math.min(0.22, -spin * 0.07)) * pace - bank) * (1 - Math.exp(-dt * 9));
       if (!o.calm) o.friend.gait(steps, pace, bank);
-      if (Math.floor(steps / Math.PI) !== was) {
+      if (Math.floor(steps / Math.PI) !== was && air.y === 0) {
         const side = was % 2 ? 1 : -1;
         foot.set(s.x + Math.cos(s.heading) * 0.16 * side, y, s.z - Math.sin(s.heading) * 0.16 * side);
         o.onStep?.(foot, s.heading);
@@ -311,24 +353,25 @@ export function createHero(o: HeroOptions): Hero {
         return bad || !planPath(ground, s.x, s.z, to.x, to.z).length ? [id] : [];
       });
     },
-    camera(aspect, pos, look) {
+    camera(pos, look) {
       const a = hero.view;
       const cos = Math.cos(a);
       const sin = Math.sin(a);
-      const narrow = aspect < 1;
-      const r = Math.hypot(focus.x, focus.z);
+      const fx = focusX.at;
+      const fz = focusZ.at;
+      const r = Math.hypot(fx, fz);
       // further in, a little higher: over what stands on the shore
-      const far = (narrow ? 8.6 : 7.4) - close * 2.4;
-      const high = (narrow ? 5.6 : 4.5) + Math.max(0, 5 - r) * 0.42 - close * 0.3;
-      // beside a card (bottom right; on a phone the lower half) the picture moves over to the free part
-      const over = narrow ? 0 : card * 1.25;
-      const down = narrow ? card * 1.9 : card * 0.25;
-      look.set(focus.x + sin * over, 0.85 - down, focus.z - cos * over);
-      pos.set(focus.x + cos * far + sin * over, high, focus.z + sin * far - cos * over);
-      if (up > 0.001) {
-        const wide = narrow ? 19 : 13.5;
-        pos.lerp(wideAt.set(cos * wide, 8.2, sin * wide), up);
-        look.lerp(wideAt.set(0, 0.6, 0), up);
+      const far = 7.4 - close.at * 2.4;
+      const high = 4.5 + Math.max(0, 5 - r) * 0.42 - close.at * 0.3;
+      // beside a card (bottom right) the picture moves over to the free part
+      const over = card.at * 1.25;
+      const down = card.at * 0.25;
+      look.set(fx + sin * over, 0.85 - down, fz - cos * over);
+      pos.set(fx + cos * far + sin * over, high, fz + sin * far - cos * over);
+      if (up.at > 0.001) {
+        const wide = 13.5;
+        pos.lerp(wideAt.set(cos * wide, 8.2, sin * wide), up.at);
+        look.lerp(wideAt.set(0, 0.6, 0), up.at);
       }
     },
   };

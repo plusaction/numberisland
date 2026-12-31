@@ -25,7 +25,7 @@ const ink = (page: Page, selector: string) =>
 
 for (const [name, size] of [
   ['desktop', { width: 1280, height: 800 }],
-  ['phone', { width: 390, height: 844 }],
+  ['laptop', { width: 1366, height: 640 }],
 ] as const)
   test(`[A1] digits, arrows and key words sit in the middle of their boxes, and nothing asks for two players (${name})`, async ({
     page,

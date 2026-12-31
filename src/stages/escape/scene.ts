@@ -129,21 +129,21 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
     if (Math.abs(-2.2 + i * 1.0 - 0.4) < 1.1) continue; // the window
     stripes.push(st);
   }
-  const winFrame = new Mesh(roundedBox(0.14, 1.5, 1.7, 0.05), woodMaterial('#f4f1ec'));
+  const winFrame = new Mesh(roundedBox(0.14, 1.5, 1.7, 0.05), toyMaterial('#f4f1ec', { finish: 'satin' }));
   winFrame.position.set(-4.76, 2.5, 0.4);
   const winSky = new Mesh(
     roundedBox(0.06, 1.24, 1.44, 0.03),
     toyMaterial(house.window, { rimStrength: 0.5 }),
   );
-  winSky.position.set(-4.72, 2.5, 0.4);
+  winSky.position.set(-4.7, /* clear of the frame's own face: level with it, the two flickered */ 2.5, 0.4);
   const winBars = [
-    new Mesh(roundedBox(0.08, 1.24, 0.07, 0.02), woodMaterial('#f4f1ec')),
-    new Mesh(roundedBox(0.08, 0.07, 1.44, 0.02), woodMaterial('#f4f1ec')),
+    new Mesh(roundedBox(0.08, 1.24, 0.07, 0.02), toyMaterial('#f4f1ec', { finish: 'satin' })),
+    new Mesh(roundedBox(0.08, 0.07, 1.44, 0.02), toyMaterial('#f4f1ec', { finish: 'satin' })),
   ];
-  for (const b of winBars) b.position.set(-4.7, 2.5, 0.4);
+  for (const b of winBars) b.position.set(-4.67, 2.5, 0.4);
   const cloud = new Mesh(ball(0.16, 12), toyMaterial('#ffffff', { finish: 'matte' }));
   cloud.scale.set(0.3, 0.6, 1.4);
-  cloud.position.set(-4.7, 2.75, 0.1);
+  cloud.position.set(-4.65, 2.75, 0.1);
   const picture = new Group();
   const pFrame = new Mesh(roundedBox(1.1, 0.85, 0.08, 0.04), woodMaterial('#c98a5c'));
   const pArt = new Mesh(roundedBox(0.9, 0.65, 0.05, 0.02), toyMaterial('#fff6dc', { finish: 'matte' }));
@@ -340,7 +340,7 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   lock.position.set(DOOR_W / 2, 1.75, 0.2);
   lock.scale.setScalar(1.15);
   hinge.add(lock);
-  const body = new Mesh(roundedBox(2.5, 1.1, 0.34, 0.16), toyMaterial(PALETTE.sun));
+  const body = new Mesh(roundedBox(2.86, 1.1, 0.34, 0.16), toyMaterial(PALETTE.sun));
   body.castShadow = true;
   const shackle = new Mesh(new CylinderGeometry(0.07, 0.07, 0.55, 10), metalMaterial('#cfd6e4'));
   shackle.position.set(-0.55, 0.75, 0);
@@ -353,14 +353,14 @@ export function createEscapeScene(world: RenderWorld, ctx: StageCtx): StageScene
   const keyProxies: Mesh[] = [];
   for (let i = 0; i < KEYS; i++) {
     // wide enough apart that two-digit numbers stay three numbers on a phone (V3 7.1: "435362")
-    const x = (i - 1) * 0.8;
-    const mesh = new Mesh(roundedBox(0.7, 0.6, 0.2, 0.1), keyMat);
+    const x = (i - 1) * 0.94;
+    const mesh = new Mesh(roundedBox(0.8, 0.6, 0.2, 0.1), keyMat);
     mesh.position.set(x, -0.02, 0.22);
     mesh.castShadow = true;
     const label = new NumberLabel('?', { size: 0.5, tint: '#9a93b0' });
     label.position.set(x, -0.02, 0.5);
     lock.add(mesh, label);
-    const proxy = hitSphere(0.36, KEY(i));
+    const proxy = hitSphere(0.42, KEY(i));
     proxy.position.copy(mesh.position);
     lock.add(proxy);
     keyProxies.push(proxy);

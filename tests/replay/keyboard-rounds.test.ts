@@ -48,7 +48,11 @@ function playByKeys(mod: Any, seed: string, opts: Any) {
   let presses = 0;
   const tick = (...keys: Action[]) => {
     if (keys.length) presses++;
-    rt.update(1 / 60, { pressed: new Set(keys), held: new Set() });
+    rt.update(1 / 60, { pressed: new Set(keys), held: new Set() }, 1 / 144);
+    // a fast screen draws once more before the next step: that never touches the rules (D155)
+    const before = rt.state;
+    rt.between(1 / 144);
+    expect(rt.state).toBe(before);
   };
   /** Arrow to a target, then Enter. */
   const choose = (id: number) => {

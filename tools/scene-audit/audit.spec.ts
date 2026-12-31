@@ -1,7 +1,7 @@
 /**
  * Scene audit (V2_PLAN 0.1): every stage × map × screen size, measured at the start of a round, after a solved
  * question and — V3 7.3 — with the help card of a wrong answer up. Writes one JSON per scene to reports/scene-audit/; `report.ts` turns them into
- * docs/V2_DEFECTS.md. Filters: STG=a,b  MAPS=0,1  VPS=phone,tablet,desktop  SHOTS=<dir> (screenshots).
+ * docs/V2_DEFECTS.md. Filters: STG=a,b  MAPS=0,1  VPS=full,desktop,laptop,small  SHOTS=<dir> (screenshots).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test } from '@playwright/test';
@@ -9,14 +9,18 @@ import { islandOf, PLAYABLE, type StageId } from '../../src/domain/stage/types';
 import { startFresh, throughPlacement } from '../../tests/e2e/helpers';
 
 const VIEWPORTS = {
-  phone: { width: 390, height: 844 },
-  tablet: { width: 820, height: 1180 },
+  /** A whole full-HD screen. */
+  full: { width: 1920, height: 1080 },
   desktop: { width: 1440, height: 900 },
+  /** A low, wide window (v4.1). */
+  small: { width: 844, height: 390 },
+  /** A 1366 × 768 laptop, less the browser's own bars (v4.1). */
+  laptop: { width: 1366, height: 640 },
 } as const;
 type Vp = keyof typeof VIEWPORTS;
 const STAGES = process.env.STG ? process.env.STG.split(',') : [...PLAYABLE];
 const MAPS = (process.env.MAPS ?? '0,1,2,3,4').split(',').map(Number);
-const VPS = (process.env.VPS ?? 'phone,tablet,desktop').split(',') as Vp[];
+const VPS = (process.env.VPS ?? 'desktop,laptop,small').split(',') as Vp[];
 const OUT = process.env.AUDIT_OUT ?? 'reports/scene-audit';
 const HUD =
   '[data-testid=goal], .hud-top > *, .hud-bottom > *, [data-testid=toggles], [data-testid=primary], .say-bubble, [data-testid=feedback], [data-testid=stuck], .help-corner';

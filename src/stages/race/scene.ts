@@ -326,8 +326,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
     beam.position.y = 3.8;
     g.add(markStatic(beam));
     mergeStatic(g, { colors: true }); // posts + balloons + beam: 5 draws → 2
-    // phones see the arch from further back: a bigger sign, so its number stays readable (V3 7.1)
-    const label = new NumberLabel(1, { size: world.camera.aspect < 0.7 ? 1.1 : 0.7, placeColors: true });
+    const label = new NumberLabel(1, { size: 0.7, placeColors: true });
     label.position.set(0, 3.8, 0.3);
     g.add(label);
     root.add(g);
@@ -676,8 +675,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         slot.label.visible = n === numbered;
         // … and on wide screens it hangs under the beam: the chase camera's top edge cuts the beam at the start
         // (only there: on tall screens a nearer beam would cover a hanging number)
-        // phones: it stands on top of the beam, clear of the nearer arch's beam that crosses in front (V3 7.1)
-        slot.label.position.y = wide ? 3.0 : world.camera.aspect < 0.7 ? 4.75 : 3.8;
+        slot.label.position.y = wide ? 3.0 : 3.8;
         onRoad(slot.g, n * SEG, 0);
         slot.g.rotation.x = 0;
       }
@@ -686,7 +684,7 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
       onRoad(gantry, 7, 0);
       gantry.rotation.x = 0;
       // the start lights sit ahead of the line and go once the lights are done — the first question's arch
-      // number behind them must not be hidden (scene audit: "1" behind the bulbs on phones)
+      // number behind them must not be hidden
       gantry.visible = state.phase === 'start';
       const lit = state.phase === 'start' ? Math.floor((1 - state.phaseLeft / START_TICKS) * 3.6) : 4;
       bulbs.forEach((b, i) => {
@@ -805,17 +803,15 @@ export function createRaceScene(world: RenderWorld, ctx: StageCtx): StageScene<R
         world.camera.updateProjectionMatrix();
       }
       const sh = shake.update(dt);
-      // portrait screens: back off so all three lanes stay in view
-      const tall = world.camera.aspect < 1 ? 1.5 : 1;
       // wide screens: a step further back, so the arches ahead fit under the top bar (scene audit, desktop)
       const back = world.camera.aspect > 1.2 ? 1.3 : 1;
       const fin = state.phase === 'finish' && !reduced ? ease((1 - state.phaseLeft / FINISH_TICKS) * 1.3) : 0;
       const orbit = fin * 2.5;
       const pull = reduced ? 0 : fast * 0.9;
       world.camera.position.set(
-        Math.sin(orbit) * (CAM.z * tall * back + pull) + sh.x,
-        (CAM.y - fin * 2.2) * tall + sh.y - (reduced ? 0 : Math.atan(slope(me.vis)) * 1.2),
-        Math.cos(orbit) * (CAM.z * tall * back + pull),
+        Math.sin(orbit) * (CAM.z * back + pull) + sh.x,
+        CAM.y - fin * 2.2 + sh.y - (reduced ? 0 : Math.atan(slope(me.vis)) * 1.2),
+        Math.cos(orbit) * (CAM.z * back + pull),
       );
       world.camera.lookAt(0, AIM_Y + fin * 3.4, -5 * Math.cos(orbit));
     },

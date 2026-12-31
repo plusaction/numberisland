@@ -29,6 +29,7 @@ import { goalText } from '../goalText';
 import { GrowthIcon } from '../growth/GrowthIcon';
 import { Icon } from '../icons/Icon';
 import { mapName } from '../mapName';
+import { layPrizes, type PraiseId, type PrizeId } from '../result/prizes';
 import { WayStrip } from '../result/WayStrip';
 
 /** Gems counted up one by one with a soft clink (shown at once with reduced motion). */
@@ -103,15 +104,15 @@ export function ResultScreen(props: ResultProps) {
   useLayoutEffect(() => {
     const el = card.current;
     if (moment || !el) return;
-    const fit = () => podium.current?.setFree(freeBeside(el));
-    fit();
+    const settle = () => podium.current?.setFree(freeBeside(el));
+    settle();
     podium.current?.play();
-    const seen = new ResizeObserver(fit);
+    const seen = new ResizeObserver(settle);
     seen.observe(el);
-    window.addEventListener('resize', fit);
+    window.addEventListener('resize', settle);
     return () => {
       seen.disconnect();
-      window.removeEventListener('resize', fit);
+      window.removeEventListener('resize', settle);
     };
   }, [moment]);
   return moment ? (
@@ -121,12 +122,10 @@ export function ResultScreen(props: ResultProps) {
   );
 }
 
-/** The free part of the screen beside the card (a wide screen) or above it (a tall one), as fractions. */
+/** The free part of the screen beside the card, as fractions. */
 function freeBeside(card: HTMLElement): FreeArea {
   const r = card.getBoundingClientRect();
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  return w > h ? { x0: 0, y0: 0.03, x1: r.left / w, y1: 0.97 } : { x0: 0, y0: 0.01, x1: 1, y1: r.top / h };
+  return { x0: 0, y0: 0.03, x1: r.left / window.innerWidth, y1: 0.97 };
 }
 
 function ResultCard({
@@ -168,6 +167,169 @@ function ResultCard({
     outcome.profile.settings.term,
   );
   const kinds = outcome.newBadges.map((id) => id.split('.')[1] as BadgeKind);
+  const hatched = DEX.filter((d) => outcome.newDex.includes(d.id));
+  /** How the round went well, each with its picture: they stand together as one (D149). */
+  const praise: Partial<Record<PraiseId, { e: string; says: string }>> = {
+    ...(best >= 3 ? { streak: { e: '🔥', says: fmt(ko.result.best, { n: best }) } } : {}),
+    ...(outcome.beatLastWeek !== undefined ? { week: { e: '🌟', says: ko.tree.beat } } : {}),
+    ...(outcome.stamped ? { stamp: { e: '🧭', says: ko.daily.stamped } } : {}),
+    ...(result.highlights.includes('otherWay')
+      ? { otherWay: { e: '🔀', says: ko.result.highlights.otherWay ?? '' } }
+      : {}),
+  };
+  const praised = Object.values(praise);
+  const has: Record<PrizeId, boolean> = {
+    hatch: hatched.length > 0,
+    favor: !!asker,
+    map: !!opened,
+    festival: !!outcome.newFestival,
+    toy: !!outcome.newToy,
+    keyrings: rings.length > 0,
+    growth: grew.length > 0,
+    badges: kinds.length > 0,
+    praise: praised.length > 0,
+    egg: !!egg && !hatched.length,
+    gift: !!gift,
+  };
+  const {
+    big,
+    small,
+    way: roomForWay,
+  } = layPrizes(new Set((Object.keys(has) as PrizeId[]).filter((id) => has[id])));
+  const prize = (id: PrizeId, i: number): ReactNode => {
+    const p = { id, at: at(i) };
+    switch (id) {
+      case 'hatch':
+        return hatched.map((e) => <EggHatch key={e.id} entry={e} delay={delay(3)} still={reduce} />);
+      case 'favor':
+        return (
+          asker && (
+            <Prize
+              key={id}
+              {...p}
+              id="favor-done"
+              tone="pink"
+              icon={<DexPortrait entry={asker} open size={64} />}
+              label={ko.favors.done}
+            />
+          )
+        );
+      case 'map':
+        return (
+          opened && (
+            <Prize
+              key={id}
+              {...p}
+              id="map-mission"
+              tone="sun"
+              icon={opened.icon}
+              label={fmt(ko.result.newMap, { name: opened.name })}
+            />
+          )
+        );
+      case 'festival':
+        return (
+          <Prize
+            key={id}
+            {...p}
+            id="new-festival"
+            tone="pink"
+            icon={<Icon e="🎆" />}
+            label={ko.festival.opens}
+          />
+        );
+      case 'toy':
+        return (
+          outcome.newToy && (
+            <Prize
+              key={id}
+              {...p}
+              id="new-toy"
+              tone="sun"
+              icon={<Icon e="🧸" />}
+              label={ko.toys[outcome.newToy]}
+            />
+          )
+        );
+      case 'keyrings':
+        return (
+          rings[0] && (
+            <Prize
+              key={id}
+              {...p}
+              id="new-keyrings"
+              n={rings.length}
+              tone="peach"
+              icon={<KeyringIcon ring={rings[0]} />}
+              label={rings.length > 1 ? `${ko.bag.fresh} ×${rings.length}` : ko.bag.fresh}
+            />
+          )
+        );
+      case 'growth':
+        return (
+          grew[0] && (
+            <Prize
+              key={id}
+              {...p}
+              id="new-growth"
+              n={grew.length}
+              tone="leaf"
+              icon={<GrowthIcon stage={grew[0].stage} />}
+              label={grew.length === 1 ? (ko.tree.grewShort[grew[0].stage] ?? '') : ko.tree.grewMany}
+            />
+          )
+        );
+      case 'badges':
+        return (
+          <Prize
+            key={id}
+            {...p}
+            id="new-badges"
+            n={kinds.length}
+            tone="sun"
+            icon={kinds.map((k) => <Icon key={k} e={ko.badges.icons[k]} />)}
+            label={ko.badges.fresh}
+          />
+        );
+      case 'praise':
+        return (
+          <Prize
+            key={id}
+            {...p}
+            n={praised.length}
+            tone="peach"
+            icon={praised.map((x) => <Icon key={x.e} e={x.e} />)}
+            label={praised.length === 1 ? (praised[0]?.says ?? '') : ko.result.praise}
+            {...(praised.length > 1 ? { more: praised.map((x) => x.says).join(', ') } : {})}
+          />
+        );
+      case 'egg':
+        return (
+          egg && (
+            <Prize
+              key={id}
+              {...p}
+              tone="mint"
+              icon={<EggIcon cracks={egg.cracks} />}
+              label={fmt(ko.dex.eggShort, { n: egg.left })}
+            />
+          )
+        );
+      case 'gift':
+        return (
+          gift && (
+            <Prize
+              key={id}
+              {...p}
+              id="new-gift"
+              tone="pink"
+              icon={<Icon e="🎁" />}
+              label={fmt(ko.tomorrow.pill, { name: mapName(gift) })}
+            />
+          )
+        );
+    }
+  };
   return (
     <div className="screen-center result-back" data-testid="result">
       <div className="card result-card" ref={cardRef}>
@@ -202,122 +364,16 @@ function ResultCard({
         >
           {newThing}
         </motion.p>
-        {/* everything won in this round: one picture and a word or two each (D102) */}
-        <div className="prizes">
-          {outcome.newDex.map((id) => {
-            const e = DEX.find((d) => d.id === id);
-            return e ? <EggHatch key={id} entry={e} delay={delay(3)} still={reduce} /> : null;
-          })}
-          {egg && outcome.newDex.length === 0 && (
-            <Prize
-              id="egg"
-              tone="mint"
-              at={at(0)}
-              icon={<EggIcon cracks={egg.cracks} />}
-              label={fmt(ko.dex.eggShort, { n: egg.left })}
-            />
-          )}
-          {opened && (
-            <Prize
-              id="map-mission"
-              tone="sun"
-              at={at(1)}
-              icon={opened.icon}
-              label={fmt(ko.result.newMap, { name: opened.name })}
-            />
-          )}
-          {outcome.newFestival && (
-            <Prize
-              id="new-festival"
-              tone="pink"
-              at={at(1)}
-              icon={<Icon e="🎆" />}
-              label={ko.festival.opens}
-            />
-          )}
-          {asker && (
-            <Prize
-              id="favor-done"
-              tone="pink"
-              at={at(1)}
-              icon={<DexPortrait entry={asker} open size={64} />}
-              label={ko.favors.done}
-            />
-          )}
-          {outcome.newToy && (
-            <Prize
-              id="new-toy"
-              tone="sun"
-              at={at(1)}
-              icon={<Icon e="🧸" />}
-              label={ko.toys[outcome.newToy]}
-            />
-          )}
-          {grew[0] && (
-            <Prize
-              id="new-growth"
-              n={grew.length}
-              tone="leaf"
-              at={at(2)}
-              icon={<GrowthIcon stage={grew[0].stage} />}
-              label={grew.length === 1 ? (ko.tree.grewShort[grew[0].stage] ?? '') : ko.tree.grewMany}
-            />
-          )}
-          {kinds[0] && (
-            <Prize
-              id="new-badges"
-              n={kinds.length}
-              tone="sun"
-              at={at(3)}
-              icon={kinds.map((k) => <Icon key={k} e={ko.badges.icons[k]} />)}
-              label={ko.badges.fresh}
-            />
-          )}
-          {rings[0] && (
-            <Prize
-              id="new-keyrings"
-              n={rings.length}
-              tone="peach"
-              at={at(3)}
-              icon={<KeyringIcon ring={rings[0]} />}
-              label={rings.length > 1 ? `${ko.bag.fresh} ×${rings.length}` : ko.bag.fresh}
-            />
-          )}
-          {outcome.beatLastWeek !== undefined && (
-            <Prize id="beat-last-week" tone="sky" at={at(4)} icon={<Icon e="🌟" />} label={ko.tree.beat} />
-          )}
-          {outcome.stamped && (
-            <Prize id="stamped" tone="sky" at={at(4)} icon={<Icon e="🧭" />} label={ko.daily.stamped} />
-          )}
-          {result.highlights.includes('otherWay') && (
-            <Prize
-              id="other-way"
-              tone="mint"
-              at={at(4)}
-              icon={<Icon e="🔀" />}
-              label={ko.result.highlights.otherWay ?? ''}
-            />
-          )}
-          {best >= 3 && (
-            <Prize
-              id="best-streak"
-              tone="peach"
-              at={at(4)}
-              icon={<Icon e="🔥" />}
-              label={fmt(ko.result.best, { n: best })}
-            />
-          )}
-          {gift && (
-            <Prize
-              id="new-gift"
-              tone="pink"
-              at={at(5)}
-              icon={<Icon e="🎁" />}
-              label={fmt(ko.tomorrow.pill, { name: mapName(gift) })}
-            />
-          )}
-        </div>
-        {way && <WayStrip way={way} />}
+        {/* what was won: three big pictures at most, whatever else there is small beside them (D149) */}
+        {big.length > 0 && (
+          <div className="prize-row">
+            <div className="prizes">{big.map(prize)}</div>
+            {small.length > 0 && (
+              <div className="prizes prizes-small">{small.map((id, i) => prize(id, big.length + i))}</div>
+            )}
+          </div>
+        )}
+        {way && roomForWay && <WayStrip way={way} />}
         <p className="result-goal" data-testid="next-goal">
           <Icon e="🎯" /> {ko.result.nextGoal}: <b>{goal}</b>
         </p>
@@ -357,6 +413,7 @@ function Prize({
   tone,
   at,
   n,
+  more,
 }: {
   id: string;
   icon: ReactNode;
@@ -364,6 +421,8 @@ function Prize({
   tone: 'mint' | 'sun' | 'leaf' | 'peach' | 'sky' | 'pink';
   at: number | null;
   n?: number;
+  /** Read out only: what the pictures stand for one by one. */
+  more?: string;
 }) {
   return (
     <motion.p
@@ -378,6 +437,7 @@ function Prize({
         {icon}
       </span>
       <span className="prize-label">{label}</span>
+      {more && <span className="sr-only">{more}</span>}
     </motion.p>
   );
 }
