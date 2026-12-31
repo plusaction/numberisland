@@ -1046,6 +1046,10 @@
     .stage-hud:has(> .hud-bottom > [data-testid="undo"]:not(.invisible)) > .help-corner {
       bottom: 5.6rem;
     }
+    /* under a big key ("냈어요!") the picture is a little lower, so the two never touch */
+    .stage-hud:has(> .hud-primary) > .help-corner svg {
+      max-height: 2.4rem;
+    }
     /* pizza: the done key owns the corner */
     .stage-hud[data-stage="pizza"] > :is(.feedback, .help-corner) {
       bottom: 5.8rem;
