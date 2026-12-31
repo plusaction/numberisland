@@ -12,6 +12,7 @@ import { audio } from '../../infra/audio/audio';
 import type { ActionSnapshot } from '../../infra/input/input';
 import { buzz } from '../../infra/platform/haptics';
 import type { PointerInfo, SceneController } from '../../scenes/common/controller';
+import { viewLean } from './juice-kit';
 import type { StageCtx, StageModule, StageScene } from './module';
 import { type PlayThings, playThings } from './play-things';
 import { setPreview } from './press-preview';
@@ -84,6 +85,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       world.particles.emit('sparkle', { x: at.x, y: at.y + 0.15, z: at.z }, 5);
     },
   });
+  const lean = viewLean(ctx, world.camera);
   const show = streakShow({
     root: world.scene,
     camera: world.camera,
@@ -314,6 +316,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
     toys.before();
     if (pulse) pulse.obj.scale.divideScalar(pulse.k);
     scene.sync(state, prev, dt);
+    lean(state, prev, dt);
     const level = prev ? showLevel(prev.core.streak, state.core.streak) : 0;
     if (level) show.start(level);
     show.update(dt);

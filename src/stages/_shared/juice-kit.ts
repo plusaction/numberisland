@@ -53,11 +53,6 @@ export function juiceKit(ctx: StageCtx, camera: Camera, opts: JuiceKitOptions = 
   }));
   const spring = new Spring(0, 260, 11);
   const squashing = heroes.length > 0 && !ctx.reducedMotion;
-  const lean = new Spring(0, 150, 15);
-  const leaning = !ctx.reducedMotion && ctx.shakeIntensity > 0;
-  let zoomOff = 1;
-  let setZoom = Number.NaN;
-  let streak = 0;
   const auto = opts.auto ?? true;
   let off = { x: 0, y: 0 };
   let setX = Number.NaN;
@@ -66,16 +61,13 @@ export function juiceKit(ctx: StageCtx, camera: Camera, opts: JuiceKitOptions = 
     hit.trigger(opts.goodMs ?? 45);
     shake.add((opts.good ?? 0.18) * ctx.shakeIntensity);
     if (squashing) spring.impulse(KICK_GOOD);
-    if (leaning) lean.impulse((LEAN_GOOD + LEAN_STREAK * Math.min(4, streak)) * ctx.shakeIntensity);
   };
   const wobble = () => {
     shake.add((opts.bad ?? 0.4) * ctx.shakeIntensity);
     if (squashing) spring.impulse(KICK_BAD);
-    if (leaning) lean.impulse(LEAN_BAD * ctx.shakeIntensity);
   };
   return {
     step(state, prev, dt) {
-      streak = state.core.streak ?? 0;
       if (prev && auto) {
         if (state.core.correct > prev.core.correct) cheer();
         if (state.core.wrong > prev.core.wrong) wobble();
@@ -89,16 +81,6 @@ export function juiceKit(ctx: StageCtx, camera: Camera, opts: JuiceKitOptions = 
       p.y = baseY + off.y;
       setX = p.x;
       setY = p.y;
-      const cam = camera as PerspectiveCamera;
-      if (leaning && cam.isPerspectiveCamera && !(lean.settled && zoomOff === 1)) {
-        // the same trick as above: a zoom set by someone else (a resize) is the new rest
-        const rest = cam.zoom === setZoom ? cam.zoom / zoomOff : cam.zoom;
-        zoomOff = 1 + lean.update(Math.min(dt, 1 / 30));
-        if (lean.settled) zoomOff = 1;
-        cam.zoom = zoomOff === 1 ? rest : rest * zoomOff;
-        setZoom = cam.zoom;
-        cam.updateProjectionMatrix();
-      }
       const vdt = hit.filter(dt);
       if (squashing) {
         const s = squashScale(spring.update(Math.min(vdt, 1 / 30)) * SQUASH_AMP);
@@ -111,5 +93,30 @@ export function juiceKit(ctx: StageCtx, camera: Camera, opts: JuiceKitOptions = 
     },
     wobble,
     cheer,
+  };
+}
+
+/**
+ * The view answers too, in every game (v4.1): it leans in a little on a right answer — a little more in a streak —
+ * and back on a wrong one, then settles. Off with reduced motion and with the shake slider at 0.
+ */
+export function viewLean(ctx: StageCtx, cam: PerspectiveCamera) {
+  const spring = new Spring(0, 150, 15);
+  const on = !ctx.reducedMotion && ctx.shakeIntensity > 0;
+  let off = 1;
+  let set = Number.NaN;
+  return (state: Counted, prev: Counted | null, dt: number) => {
+    if (!on) return;
+    if (prev && state.core.correct > prev.core.correct)
+      spring.impulse((LEAN_GOOD + LEAN_STREAK * Math.min(4, state.core.streak ?? 0)) * ctx.shakeIntensity);
+    if (prev && state.core.wrong > prev.core.wrong) spring.impulse(LEAN_BAD * ctx.shakeIntensity);
+    if (spring.settled && off === 1) return;
+    // a zoom set by someone else (a resize) is the new rest
+    const rest = cam.zoom === set ? cam.zoom / off : cam.zoom;
+    off = 1 + spring.update(Math.min(dt, 1 / 30));
+    if (spring.settled) off = 1;
+    cam.zoom = off === 1 ? rest : rest * off;
+    set = cam.zoom;
+    cam.updateProjectionMatrix();
   };
 }
