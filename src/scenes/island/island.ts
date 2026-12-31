@@ -749,7 +749,7 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
       wantLook.set(0, 1.1, 2.2);
       return;
     }
-    hero?.camera(world.camera.aspect, wantPos, wantLook);
+    hero?.camera(wantPos, wantLook);
   };
   target();
   camPos.copy(wantPos);

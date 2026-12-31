@@ -15,7 +15,15 @@ import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
-import { boxPoints, disposeTree, fitCameraToPoints, hitId, hitSphere, stageCamera } from '../_shared/diorama';
+import {
+  boxPoints,
+  disposeTree,
+  fitCameraToPoints,
+  hitId,
+  hitSphere,
+  stageCamera,
+  viewShape,
+} from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
@@ -142,7 +150,7 @@ export function createShellsScene(world: RenderWorld, ctx: StageCtx): StageScene
   const hop = new Spring(0, 220, 10);
   const lid = new Spring(OPEN, 150, 13);
   let puzzleRef: ShellsPuzzle | null = null;
-  let tall: boolean | null = null;
+  let fitKey = '';
   let homeZ = 2.2;
   let cursorId: number | null = null;
   let glowId: number | null = null;
@@ -151,18 +159,18 @@ export function createShellsScene(world: RenderWorld, ctx: StageCtx): StageScene
   const want = new Vector3();
 
   const fitView = () => {
-    const now = world.camera.aspect < 0.8;
-    if (now === tall) return;
-    tall = now;
-    homeZ = now ? 2.75 : 2.1;
+    const key = viewShape(world);
+    if (key === fitKey) return;
+    fitKey = key;
+    homeZ = 2.1;
     fitCameraToPoints(
       world,
       [
         ...boxPoints({ x: -3.1, y: 0, z: -3 }, { x: 3.1, y: 3.35, z: -2.2 }),
-        ...boxPoints({ x: -3.1, y: 0, z: -0.6 }, { x: 3.1, y: 0.8, z: now ? 3.4 : 2.75 }),
+        ...boxPoints({ x: -3.1, y: 0, z: -0.6 }, { x: 3.1, y: 0.8, z: 2.75 }),
       ],
-      now ? 40 : 33,
-      now ? { top: 0.2, bottom: 0.15, side: 0.03 } : { top: 0.2, bottom: 0.14, side: 0.03 },
+      33,
+      { top: 0.2, bottom: 0.14, side: 0.03 },
     );
   };
 

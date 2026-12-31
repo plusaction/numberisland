@@ -51,10 +51,7 @@ export interface Defect {
 }
 
 /** Smallest digit height (CSS px) a child can read at arm’s length; on a computer screen 5% of its height (V3.1 1.5). */
-export const MIN_GLYPH = { phone: 28, tablet: 24, desktop: 45, small: 24, laptop: 32 } as Record<
-  string,
-  number
->;
+export const MIN_GLYPH = { full: 54, desktop: 45, laptop: 32, small: 24 } as Record<string, number>;
 /** Two numbers overlapping by more than this share of the smaller one read as one blob. */
 export const OVERLAP_SHARE = 0.25;
 /**
@@ -169,7 +166,7 @@ function main() {
   const lines = [
     '# v2 장면 검사 결함표 (자동 생성 — `pnpm audit:scenes` → `pnpm audit:report`)',
     '',
-    `장면 ${scenes.length}개 · 결함 **${all.length}개** · 기준: 숫자 글자 높이 폰 ≥ ${MIN_GLYPH.phone}px/그 밖 ≥ ${MIN_GLYPH.desktop}px, 숫자끼리 겹침 ≤ ${OVERLAP_SHARE * 100}%, 가림·화면 밖·HUD 밑 없음, 오류 없음.`,
+    `장면 ${scenes.length}개 · 결함 **${all.length}개** · 기준: 숫자 글자 높이 창 높이의 5% 이상, 숫자끼리 겹침 ≤ ${OVERLAP_SHARE * 100}%, 가림·화면 밖·HUD 밑 없음, 오류 없음.`,
     '',
     `| 놀이 | ${kinds.join(' | ')} | 합 |`,
     `|---|${kinds.map(() => '---').join('|')}|---|`,

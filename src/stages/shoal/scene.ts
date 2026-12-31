@@ -14,7 +14,15 @@ import { toyMaterial } from '../../engine/tsl/materials';
 import type { RenderWorld } from '../../engine/world';
 import { audio } from '../../infra/audio/audio';
 import type { PointerInfo } from '../../scenes/common/controller';
-import { boxPoints, disposeTree, fitCameraToPoints, hitId, hitSphere, stageCamera } from '../_shared/diorama';
+import {
+  boxPoints,
+  disposeTree,
+  fitCameraToPoints,
+  hitId,
+  hitSphere,
+  stageCamera,
+  viewShape,
+} from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
 import type { StageCtx, StageScene } from '../_shared/module';
@@ -126,7 +134,7 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const hitStop = new HitStop();
   let puzzleRef: ShoalPuzzle | null = null;
   let foundRef = false;
-  let tall: boolean | null = null;
+  let fitKey = '';
   let cursorId: number | null = null;
   let glowId: number | null = null;
   let t = 0;
@@ -142,17 +150,17 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
   const tmp = new Vector3();
 
   const fitView = () => {
-    const now = world.camera.aspect < 0.8;
-    if (now === tall) return;
-    tall = now;
+    const key = viewShape(world);
+    if (key === fitKey) return;
+    fitKey = key;
     fitCameraToPoints(
       world,
       [
         ...boxPoints({ x: -4, y: 0, z: GATE_Z - 0.2 }, { x: 4, y: 2.15, z: GATE_Z + 0.4 }),
         ...boxPoints({ x: -3.7, y: 0, z: 0 }, { x: 3.7, y: 1.4, z: 3 }),
       ],
-      now ? 42 : 30,
-      now ? { top: 0.24, bottom: 0.15, side: 0.02 } : { top: 0.25, bottom: 0.09, side: 0.03 },
+      30,
+      { top: 0.25, bottom: 0.09, side: 0.03 },
     );
   };
 
@@ -197,11 +205,8 @@ export function createShoalScene(world: RenderWorld, ctx: StageCtx): StageScene<
           const v = p.answers[i];
           const text = state.found && v ? String(v.value) : s ? `${s.a}${s.op}${s.b}` : '';
           if (text) g.label.set(text);
-          // three long sentences (1300 + 600) share the width of the row; on a narrow phone the middle one
-          // stands higher, as the digits may not get smaller there
+          // three long sentences (1300 + 600) share the width of the row
           g.fit = Math.min(1, (GATE_X * 0.95) / badgeWidth(text.length, SIGN_SIZE));
-          const crowded = text.length > 5 && world.camera.aspect < 0.8;
-          g.label.position.y = SIGN_Y + (crowded && i === 1 ? 0.8 : 0);
           g.pop.value = 0.3;
         });
       }

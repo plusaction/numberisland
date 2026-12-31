@@ -122,12 +122,10 @@ export function ResultScreen(props: ResultProps) {
   );
 }
 
-/** The free part of the screen beside the card (a wide screen) or above it (a tall one), as fractions. */
+/** The free part of the screen beside the card, as fractions. */
 function freeBeside(card: HTMLElement): FreeArea {
   const r = card.getBoundingClientRect();
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  return w > h ? { x0: 0, y0: 0.03, x1: r.left / w, y1: 0.97 } : { x0: 0, y0: 0.01, x1: 1, y1: r.top / h };
+  return { x0: 0, y0: 0.03, x1: r.left / window.innerWidth, y1: 0.97 };
 }
 
 function ResultCard({

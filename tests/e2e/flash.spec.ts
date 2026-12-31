@@ -93,7 +93,7 @@ for (const isl of ISLAND_IDS)
   }, info) => {
     test.skip(info.project.name !== 'webgl', 'what is on screen does not depend on the renderer');
     test.setTimeout(600_000);
-    await page.setViewportSize({ width: 640, height: 360 });
+    await page.setViewportSize({ width: 720, height: 405 });
     await startFresh(page, '/?renderer=webgl');
     await throughPlacement(page);
     const report: Record<string, unknown> = {};
@@ -113,7 +113,7 @@ test('[A3] [S2] 세리머니 4종: 저마다 다른 장면, 3초 안에 스스�
 }, info) => {
   test.skip(info.project.name !== 'webgl', 'what is on screen does not depend on the renderer');
   test.setTimeout(240_000);
-  await page.setViewportSize({ width: 640, height: 360 });
+  await page.setViewportSize({ width: 720, height: 405 });
   await startFresh(page, '/?renderer=webgl&tier=low');
   await throughPlacement(page);
   const report: Record<string, unknown> = {};

@@ -67,12 +67,3 @@
 .way-end circle {
   fill: #ffd23f;
 }
-@media (orientation: portrait) {
-  .way {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .way svg {
-    grid-column: 1;
-    grid-row: auto;
-  }
-}

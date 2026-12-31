@@ -48,8 +48,6 @@ import { createParticles, type ParticleSystem } from './particles';
 import type { BurstKind, PhysicsFx } from './physics/physics';
 import {
   createGovernor,
-  isMobile,
-  MOBILE_DPR_CAP,
   maxTier,
   type QualityGovernor,
   TIER_CONFIG,
@@ -302,7 +300,6 @@ export class RenderWorld {
       this.handle.backend,
       prev ? start : undefined,
       this.opts.lockTier ?? false,
-      isMobile(),
       known?.cap,
     );
     this.applyTier();
@@ -678,8 +675,7 @@ export class RenderWorld {
 
   private applyRatio() {
     const cfg = TIER_CONFIG[this.governor.tier];
-    const cap = isMobile() ? Math.min(cfg.dprCap, MOBILE_DPR_CAP) : cfg.dprCap;
-    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, cap) * this.governor.sharp);
+    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, cfg.dprCap) * this.governor.sharp);
   }
 
   resize() {
@@ -688,8 +684,8 @@ export class RenderWorld {
     const h = c.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // portrait phones: widen the view so the diorama's sides are not cut off (scenes frame for landscape)
-    this.camera.zoom = Math.min(1, Math.max(0.55, this.camera.aspect / 0.85));
+    // a window over half of the screen is nearly square: a wider view, so the sides are not cut off
+    this.camera.zoom = Math.min(1, Math.max(0.55, this.camera.aspect / 1.25));
     this.camera.updateProjectionMatrix();
   }
 

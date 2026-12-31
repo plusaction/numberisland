@@ -8,6 +8,7 @@ export const ko = {
   app: {
     title: '숫자섬 탐험대',
     loading: '섬으로 가는 중…',
+    widen: '창을 크게 해 주세요!',
   },
   praise: {
     correct: [
@@ -301,7 +302,6 @@ export const ko = {
     min15: '15분',
     min30: '30분',
     step: '🔢 숫자 단계',
-    haptics: '📳 진동',
     allIslands: '🌈 모든 섬 열기',
     build: '판',
     save: '💾 저장',

@@ -1,23 +1,19 @@
 /**
  * V2 3.1 — one rule for every 3D number: on screen, a digit is never shorter than a child can read at arm's
- * length (upright phone 28 px, other screens 24 px, and on a computer's wide screen 5% of its height). Each frame, a label that would come out smaller grows (its
+ * length: 5% of the window's height, 24 px at least. Each frame, a label that would come out smaller grows (its
  * inner `fit` group, up to MAX_BOOST, eased so nothing pops); one that is big enough is left at its size.
  * And it is always one straight line across the screen, however the toy under it turns (V3 7.1).
  */
 import { type Object3D, type PerspectiveCamera, type Quaternion, type Scene, Vector3 } from 'three/webgpu';
 import { NumberLabel } from './number-label';
 
-export const MIN_GLYPH_PX = { phone: 28, other: 24 } as const;
+export const MIN_GLYPH_PX = 24;
 export const MAX_BOOST = 1.8;
 /** A computer screen is looked at from further away and is bigger: there the bar follows its height (V3.1 1.1). */
 export const WIDE_SHARE = 0.05;
 
-/** The shortest digit (CSS px) this screen may show. Pure (unit-tested). */
-export function minGlyphPx(viewW: number, viewH: number): number {
-  // a low, wide window too: grown to the phone's bar, the keys of a four-digit game ran into each other (v4.1)
-  if (viewW > viewH) return Math.max(MIN_GLYPH_PX.other, viewH * WIDE_SHARE);
-  return viewW < 600 ? MIN_GLYPH_PX.phone : MIN_GLYPH_PX.other;
-}
+/** The shortest digit (CSS px) this window may show. Pure (unit-tested). */
+export const minGlyphPx = (viewH: number): number => Math.max(MIN_GLYPH_PX, viewH * WIDE_SHARE);
 
 const v = new Vector3();
 const ws = new Vector3();
@@ -56,14 +52,8 @@ export function screenTurn(o: Object3D, camera: PerspectiveCamera, to: Quaternio
   return o.getWorldQuaternion(to).invert().multiply(camera.quaternion);
 }
 
-export function keepReadable(
-  scene: Scene,
-  camera: PerspectiveCamera,
-  viewW: number,
-  viewH: number,
-  dt: number,
-) {
-  const minPx = minGlyphPx(viewW, viewH);
+export function keepReadable(scene: Scene, camera: PerspectiveCamera, viewH: number, dt: number) {
+  const minPx = minGlyphPx(viewH);
   const k = Math.min(1, dt * 10);
   const tanHalf = Math.tan((camera.fov * Math.PI) / 180 / 2) / (camera.zoom || 1);
   camera.updateMatrixWorld();

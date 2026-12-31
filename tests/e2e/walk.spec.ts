@@ -235,13 +235,12 @@ test('[F7] small windows: no key on the left is under the card, the bubble or of
   });
   await expect(page.locator('.dock-key')).toHaveCount(4);
   for (const [width, height] of [
-    [640, 360],
-    [568, 320],
+    [700, 480],
     [844, 390],
-    [390, 844],
-    [360, 640],
-    [320, 568],
+    [1000, 940],
     [1280, 720],
+    [1366, 640],
+    [1920, 1080],
   ] as const) {
     await page.setViewportSize({ width, height });
     await expect

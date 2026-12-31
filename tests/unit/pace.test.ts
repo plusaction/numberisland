@@ -145,7 +145,7 @@ describe('[E] quality follows late pictures, at a quiet moment, and is remembere
     const note = { webgpu: { tier: 'balanced', cap: 'balanced', at: now - 86_400_000 } };
     const m = readTierMemory(note, 'webgpu', now);
     expect(m).toEqual({ tier: 'balanced', cap: 'balanced' });
-    const g = createGovernor('webgpu', m?.tier, false, false, m?.cap);
+    const g = createGovernor('webgpu', m?.tier, false, m?.cap);
     expect(g.tier).toBe('balanced');
     for (let i = 0; i < 3000; i++) g.sample(7);
     expect(g.settle()).toBeNull();

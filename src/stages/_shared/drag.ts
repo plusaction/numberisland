@@ -6,7 +6,6 @@
 import { type Mesh, Plane, type Raycaster, Vector3 } from 'three/webgpu';
 import type { PointerInfo } from '../../scenes/common/controller';
 import { hitId } from './diorama';
-import { setPreview } from './press-preview';
 
 /** How far (NDC, half a screen = 1) the pointer must travel before a press is a drag: 20 px on an 800 px screen, so
  * a small hand that trembles while it clicks still clicks. */
@@ -85,8 +84,6 @@ export function handKit(opts: {
           from.y = p.y;
         }
         travel = Math.max(travel, Math.hypot(p.x - from.x, p.y - from.y));
-        // the toy itself is in sight now: the big number of the press would stay behind where it was picked up
-        if (travel >= DRAG_NDC) setPreview(null);
         follow(p.raycaster);
         return null;
       }

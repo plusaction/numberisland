@@ -75,7 +75,7 @@ export interface Hero {
   /** Places the friend could not walk to from here (tests: always none). */
   cutOff(): PlaceId[];
   /** Where the camera wants to stand and look. */
-  camera(aspect: number, pos: Vector3, look: Vector3): void;
+  camera(pos: Vector3, look: Vector3): void;
 }
 
 const BODY = 0.36;
@@ -353,24 +353,23 @@ export function createHero(o: HeroOptions): Hero {
         return bad || !planPath(ground, s.x, s.z, to.x, to.z).length ? [id] : [];
       });
     },
-    camera(aspect, pos, look) {
+    camera(pos, look) {
       const a = hero.view;
       const cos = Math.cos(a);
       const sin = Math.sin(a);
-      const narrow = aspect < 1;
       const fx = focusX.at;
       const fz = focusZ.at;
       const r = Math.hypot(fx, fz);
       // further in, a little higher: over what stands on the shore
-      const far = (narrow ? 8.6 : 7.4) - close.at * 2.4;
-      const high = (narrow ? 5.6 : 4.5) + Math.max(0, 5 - r) * 0.42 - close.at * 0.3;
-      // beside a card (bottom right; on a phone the lower half) the picture moves over to the free part
-      const over = narrow ? 0 : card.at * 1.25;
-      const down = narrow ? card.at * 1.9 : card.at * 0.25;
+      const far = 7.4 - close.at * 2.4;
+      const high = 4.5 + Math.max(0, 5 - r) * 0.42 - close.at * 0.3;
+      // beside a card (bottom right) the picture moves over to the free part
+      const over = card.at * 1.25;
+      const down = card.at * 0.25;
       look.set(fx + sin * over, 0.85 - down, fz - cos * over);
       pos.set(fx + cos * far + sin * over, high, fz + sin * far - cos * over);
       if (up.at > 0.001) {
-        const wide = narrow ? 19 : 13.5;
+        const wide = 13.5;
         pos.lerp(wideAt.set(cos * wide, 8.2, sin * wide), up.at);
         look.lerp(wideAt.set(0, 0.6, 0), up.at);
       }

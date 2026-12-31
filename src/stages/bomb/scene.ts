@@ -65,7 +65,6 @@ interface WireView {
   wireProxy: Mesh;
   end: Vector3;
   /** Where the scissors snip (the gap between the two stubs). */
-  row: number;
   cutAt: Vector3;
 }
 
@@ -334,7 +333,6 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
   const snipAt = new Vector3();
   const SNIP_SECS = 0.55;
 
-  let tightRow = false;
   const build = (s: BombState) => {
     for (const w of wires.values())
       for (const m of [w.whole, w.stubA, w.stubB, w.post, w.proxy, w.wireProxy]) disposeTree(m);
@@ -345,7 +343,6 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
     if (!p) return;
     label.set(p.target);
     const n = p.wires.length;
-    tightRow = n > 4 && p.wires.some((w) => w.value >= 1000);
     p.wires.forEach((w, i) => {
       const spacing = Math.min(1.5, 9 / n);
       const x = (i - (n - 1) / 2) * spacing;
@@ -377,8 +374,8 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
       proxy.position.set(end.x, 1.3, end.z + 0.3);
       const wireProxy = hitSphere(0.45, w.id);
       wireProxy.position.copy(curve.getPoint(0.82));
-      // V2 2.4: a press squashes the plug post and shows the wire's number above the finger
-      for (const q of [proxy, wireProxy]) Object.assign(q.userData, { press: post, label: lab });
+      // a press squashes the plug post
+      for (const q of [proxy, wireProxy]) q.userData.press = post;
       proxies.push(proxy, wireProxy);
       root.add(whole, stubA, stubB, post, lab, proxy, wireProxy);
       wires.set(w.id, {
@@ -390,7 +387,6 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
         proxy,
         wireProxy,
         end,
-        row: i,
         cutAt: curve.getPoint(0.52),
       });
     });
@@ -456,11 +452,7 @@ export function createBombScene(world: RenderWorld, ctx: StageCtx): StageScene<B
         w.whole.visible = !cut;
         w.stubA.visible = w.stubB.visible = cut;
         const lift = cursorId === id && !cut ? 0.15 + Math.sin(t * 6) * 0.06 : 0;
-        // five long numbers side by side are wider than an upright phone: there every other one stands lower
-        const low = tightRow && w.row % 2 === 0 && world.camera.aspect < 0.8;
-        w.label.position.x = w.end.x * (tightRow && world.camera.aspect < 0.8 ? 0.93 : 1);
-        w.label.position.y = (low ? 1 : 1.65) + lift;
-        w.label.position.z = w.end.z + (low ? 0.75 : 0.4);
+        w.label.position.y = 1.65 + lift;
         const glow = glowId === id && !cut ? 1 + Math.abs(Math.sin(t * 4)) * 0.25 : 1;
         w.post.scale.setScalar((cursorId === id ? 1.12 : 1) * glow);
         if (glow > 1 && Math.floor(t * 6) % 4 === 0) world.particles.emit('sparkle', w.post.position, 2);

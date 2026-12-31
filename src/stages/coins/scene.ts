@@ -26,6 +26,7 @@ import {
   hitCylinder,
   mapDiorama,
   stageCamera,
+  viewShape,
 } from '../_shared/diorama';
 import { DRAG_NDC, handKit } from '../_shared/drag';
 import { celebrate } from '../_shared/fx';
@@ -225,7 +226,7 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
 
   const hitStop = new HitStop();
   let puzzleRef: CoinPuzzle | null = null;
-  let tall: boolean | null = null;
+  let fitKey = '';
   let cursorId: number | null = null;
   let glowId: number | null = null;
   let t = 0;
@@ -324,42 +325,26 @@ export function createCoinsScene(world: RenderWorld, ctx: StageCtx): StageScene<
       tagA.set(p.a);
       tagB.set(p.b);
     }
-    tall = null;
+    fitKey = '';
   };
 
   const fitView = () => {
-    const now = world.camera.aspect < 0.8;
-    if (now === tall) return;
-    tall = now;
-    if (now) {
-      // the stall (posts to awning) and the key rows fill the narrow screen between the HUD bars (D65)
-      root.scale.setScalar(1);
-      panel.position.z = 2.3;
-      panel.scale.setScalar(1);
-      fitCameraToPoints(
-        world,
-        [
-          ...boxPoints({ x: -2.7, y: 0, z: -2.3 }, { x: 2.7, y: 3.7, z: -0.8 }),
-          ...boxPoints({ x: -2, y: 0, z: 1.6 }, { x: 2, y: 0.8, z: 3.2 }),
-        ],
-        38,
-        { top: 0.2, bottom: 0.14, side: 0.03 },
-      );
-    } else {
-      root.scale.setScalar(1);
-      panel.position.z = 1.35; // big coins close to the counter
-      panel.scale.setScalar(1.65);
-      // the whole stall below the question bar: awning, the cat's face, goods and keys (V3 4.4)
-      fitCameraToPoints(
-        world,
-        [
-          ...boxPoints({ x: -2.7, y: 0, z: -2.3 }, { x: 2.7, y: 3.6, z: -1.2 }),
-          ...boxPoints({ x: -2.2, y: 0, z: 0.2 }, { x: 2.2, y: 0.5, z: 2.75 }),
-        ],
-        30,
-        { top: 0.23, bottom: 0.14, side: 0.03 },
-      );
-    }
+    const key = viewShape(world);
+    if (key === fitKey) return;
+    fitKey = key;
+    root.scale.setScalar(1);
+    panel.position.z = 1.35; // big coins close to the counter
+    panel.scale.setScalar(1.65);
+    // the whole stall below the question bar: awning, the cat's face, goods and keys (V3 4.4)
+    fitCameraToPoints(
+      world,
+      [
+        ...boxPoints({ x: -2.7, y: 0, z: -2.3 }, { x: 2.7, y: 3.6, z: -1.2 }),
+        ...boxPoints({ x: -2.2, y: 0, z: 0.2 }, { x: 2.2, y: 0.5, z: 2.75 }),
+      ],
+      30,
+      { top: 0.23, bottom: 0.14, side: 0.03 },
+    );
   };
 
   return {

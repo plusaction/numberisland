@@ -22,6 +22,7 @@ import {
   hitCylinder,
   mapDiorama,
   stageCamera,
+  viewShape,
 } from '../_shared/diorama';
 import { DRAG_NDC, handKit } from '../_shared/drag';
 import { celebrate } from '../_shared/fx';
@@ -207,8 +208,6 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
   let yOf = (v: number) => BOTTOM + v;
   /** Width of the widest board now. */
   let widest = 1.5;
-  /** A little bigger on a tall screen. */
-  let boards = 1;
 
   const build = (p: RocketPuzzle) => {
     for (const c of [...deck.children, ...ticks.children]) disposeTree(c);
@@ -257,15 +256,13 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
     for (const c of cards.values()) c.label.scale.setScalar(1.27);
   };
   const fitView = () => {
-    const tall = world.camera.aspect < 0.8;
     // the heights beside the tower and the boards beside the lever: as much room as their numbers are long
-    const left = 0.65 + (badgeWidth(String(puzzleRef?.from ?? 0).length, 0.72) / 2) * (tall ? 1.45 : 1.15);
-    boards = tall && cards.size < 4 ? 1.12 : 1;
-    const right = CLEAR_OF_KNOB + widest * (1 + boards) * 0.5 + 0.2;
-    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}|${left}|${right}`;
+    const left = 0.65 + (badgeWidth(String(puzzleRef?.from ?? 0).length, 0.72) / 2) * 1.15;
+    const right = CLEAR_OF_KNOB + widest + 0.2;
+    const key = `${viewShape(world)}|${left}|${right}`;
     if (key === fitKey) return;
     fitKey = key;
-    boost = tall ? 1.45 : 1.15;
+    boost = 1.15;
     applyBoost();
     fitCameraToPoints(
       world,
@@ -276,8 +273,8 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
           { x: LEVER_X + right, y: LEVER_TOP + 0.5, z: LEVER_Z + 0.6 },
         ),
       ],
-      tall ? 18 : 18,
-      tall ? { top: 0.19, bottom: 0.07, side: 0.03 } : { top: 0.19, bottom: 0.07, side: 0.04 },
+      18,
+      { top: 0.19, bottom: 0.07, side: 0.04 },
     );
   };
 
@@ -387,7 +384,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
         const on = mine || inStop === id;
         const glow = glowId === id && phase === 'play' ? 1 + Math.abs(Math.sin(t * 4)) * 0.1 : 1;
         c.g.position.x += (c.home.x + (on ? 0.12 : 0) - c.g.position.x) * Math.min(1, dt * 12);
-        c.g.scale.setScalar((on ? 1.12 : 1) * glow * plate * boards);
+        c.g.scale.setScalar((on ? 1.12 : 1) * glow * plate);
         if (glow > 1 && Math.floor(t * 6) % 4 === 0) {
           c.label.getWorldPosition(tmp);
           world.particles.emit('sparkle', tmp, 2);

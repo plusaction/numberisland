@@ -31,7 +31,6 @@ test('[V3.1 3.4] 저울: 작은 추 두 개로도 수평이 되고, 올린 추�
   test.setTimeout(240_000);
   const errors = await collectErrors(page);
   const shots = process.env.SHOTS;
-  if (process.env.PHONE) await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 'scale', 2, url(info, '/?tier=low'));
   await page.waitForTimeout(1500); // the camera and the shelf have settled
   let s = await state(page);

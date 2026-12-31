@@ -77,8 +77,8 @@ export interface LaneLook {
 
 export interface BubbleLane {
   group: Group;
-  /** Lay out for a tall (stacked) or wide screen; returns the lane-space points the camera must see. */
-  layout(tall: boolean): { x: number; y: number; z: number }[];
+  /** Set everything in its place; returns the lane-space points the camera must see. */
+  layout(): { x: number; y: number; z: number }[];
   sync(state: BubbleState, dt: number, t: number): void;
   /** The tap under the pointer (LEFT / RIGHT / TWIN) or null. */
   hit(ray: Raycaster): number | null;
@@ -142,7 +142,7 @@ export function createBubbleLane(world: RenderWorld, ctx: StageCtx, look: LaneLo
     proxyOf.set(id, p);
   }
 
-  let size = 1;
+  const size = 1;
   const homes = [new Vector3(), new Vector3()];
   const twinHome = new Vector3();
 
@@ -163,41 +163,27 @@ export function createBubbleLane(world: RenderWorld, ctx: StageCtx, look: LaneLo
 
   return {
     group,
-    layout(tall) {
-      // a tall phone stacks the bubbles (first on top, second below) with the twins beside them: side by side
-      // the two sums would have to share the narrow width and every number would shrink
+    layout() {
       const gap = 2.7;
-      size = tall ? 0.95 : 1;
-      const boost = tall ? 1.6 : 1.2;
+      const boost = 1.2;
       const r = R * size;
-      if (tall) {
-        homes[0]?.set(-0.6, 2.3 + r * 2 + 0.35, -0.4);
-        homes[1]?.set(-0.6, 2.3, 0.4);
-        twinHome.set(2.3, 3.0, 1.2);
-      } else {
-        homes[0]?.set(-gap, HEIGHT, 0);
-        homes[1]?.set(gap, HEIGHT, 0);
-        twinHome.set(0, 1.0, 1.1);
-      }
+      homes[0]?.set(-gap, HEIGHT, 0);
+      homes[1]?.set(gap, HEIGHT, 0);
+      twinHome.set(0, 1.0, 1.1);
       views.forEach((v, i) => {
         const h = homes[i] as Vector3;
         v.dish.position.set(h.x, 0, h.z);
         v.dish.scale.setScalar(size);
-        // the upper bubble floats free on a phone: only the lower one has a dish under it
-        v.dish.visible = !(tall && i === 0);
         v.label.scale.setScalar(boost);
         v.worth.scale.setScalar(boost);
       });
       twinDish.position.set(twinHome.x, 0, twinHome.z);
-      twinDish.visible = !tall;
       eq.scale.setScalar(boost);
       const top = (homes[0] as Vector3).y + r + 0.9;
-      return tall
-        ? [...boxPoints({ x: -0.6 - r - 0.5, y: 0, z: -1.2 }, { x: 3.1, y: top, z: 1.9 })]
-        : [
-            ...boxPoints({ x: -(gap + r + 0.3), y: 0, z: -1.2 }, { x: gap + r + 0.3, y: top, z: 1.9 }),
-            ...boxPoints({ x: -1.2, y: 0, z: 1.0 }, { x: 1.2, y: 1.6, z: 2.0 }),
-          ];
+      return [
+        ...boxPoints({ x: -(gap + r + 0.3), y: 0, z: -1.2 }, { x: gap + r + 0.3, y: top, z: 1.9 }),
+        ...boxPoints({ x: -1.2, y: 0, z: 1.0 }, { x: 1.2, y: 1.6, z: 2.0 }),
+      ];
     },
     sync(state, dt, t) {
       blowT += dt;

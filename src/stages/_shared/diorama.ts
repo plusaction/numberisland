@@ -46,6 +46,10 @@ const center = new Vector3();
 const dir = new Vector3();
 const up = new Vector3();
 
+/** The window's shape in a word: the play area is framed again whenever it changes. */
+export const viewShape = (world: RenderWorld): string =>
+  `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
+
 type P3 = { x: number; y: number; z: number };
 
 /** Corners of a box, for `fitCameraToPoints`. */

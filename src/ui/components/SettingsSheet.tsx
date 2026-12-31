@@ -159,8 +159,8 @@ export function SettingsSheet({ store, db, onClose }: { store: GameStore; db?: S
   const sheet = useRef<HTMLElement | null>(null);
   /** The grown-up page is showing (after the 3-second hold). */
   const [parent, setParent] = useState(false);
-  // focus starts on the close key (one press to leave) without scrolling a tall sheet down to it:
-  // on a short phone the title and the first switches stay in view
+  // focus starts on the close key (one press to leave) without scrolling a long sheet down to it:
+  // in a low window the title and the first switches stay in view
   const closeKey = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     closeKey.current?.focus({ preventScroll: true });
@@ -282,16 +282,6 @@ export function SettingsSheet({ store, db, onClose }: { store: GameStore; db?: S
                 { v: true, name: s.on },
               ]}
               onPick={(reducedMotion) => set({ reducedMotion })}
-            />
-            <Seg
-              label={s.haptics}
-              testid="set-haptics"
-              value={settings.haptics}
-              options={[
-                { v: false, name: s.off },
-                { v: true, name: s.on },
-              ]}
-              onPick={(haptics) => set({ haptics })}
             />
             <div className="sheet-row">
               <span />

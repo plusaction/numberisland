@@ -23,6 +23,7 @@ import {
   hitId,
   mapDiorama,
   stageCamera,
+  viewShape,
 } from '../_shared/diorama';
 import { celebrate } from '../_shared/fx';
 import { juiceKit } from '../_shared/juice-kit';
@@ -211,16 +212,14 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
   let glowId: number | null = null;
   let t = 0;
   let lastPhase = 'play';
-  let boost = 1;
+  const boost = 1.2;
   let fitKey = '';
   const tmp = new Vector3();
 
   const fitView = () => {
-    const key = `${world.camera.aspect.toFixed(3)}|${world.camera.zoom.toFixed(3)}`;
+    const key = viewShape(world);
     if (key === fitKey) return;
     fitKey = key;
-    const tall = world.camera.aspect < 0.8;
-    boost = tall ? 1.5 : 1.2;
     for (const l of [targetLabel, valueLabel, tenCrate.label, oneCrate.label]) l.scale.setScalar(boost);
     fitCameraToPoints(
       world,
@@ -228,8 +227,8 @@ export function createCastleScene(world: RenderWorld, ctx: StageCtx): StageScene
         ...boxPoints({ x: -5.0, y: 0, z: WALL_Z - 0.8 }, { x: 5.0, y: 4.4, z: WALL_Z + 0.6 }),
         ...boxPoints({ x: -3.6, y: 0, z: BUILD_Z - 0.4 }, { x: 3.0, y: 2.9, z: CRATE_Z + 0.6 }),
       ],
-      tall ? 30 : 26,
-      tall ? { top: 0.2, bottom: 0.1, side: 0.02 } : { top: 0.2, bottom: 0.08, side: 0.03 },
+      26,
+      { top: 0.2, bottom: 0.08, side: 0.03 },
     );
   };
 

@@ -149,10 +149,9 @@ export function createCardScene(world: RenderWorld, ctx: StageCtx): StageScene<C
       root.add(bot.group);
     }
     const digits = Math.max(...d.hand, ...d.botHand).toString().length;
-    const size = digits < 4 ? 0.82 : world.camera.aspect < 1 ? 0.6 : 0.7;
+    const size = digits < 4 ? 0.82 : 0.7;
     const need = badgeWidth(digits, size) + 0.2;
-    // a narrow screen has no room to the sides: there only the smaller digits help
-    gap = world.camera.aspect < 1 ? HAND_GAP : Math.max(HAND_GAP, need);
+    gap = Math.max(HAND_GAP, need);
     pair = Math.max(PAIR_GAP, Math.min(need, 2.05));
     d.hand.forEach((v, i) => {
       const c = card(TINTS[i % TINTS.length] as string, v, size);

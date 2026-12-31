@@ -11,7 +11,7 @@ import { openGrownUp, startFresh, throughPlacement } from './helpers';
 const OUT = process.env.SHOTS ?? 'reports/ui-states';
 mkdirSync(OUT, { recursive: true });
 const GLYPHS: string = JSON.parse(readFileSync('src/assets/fonts/glyphs.json', 'utf8'));
-const SIZES = { wide: { width: 880, height: 495 }, tall: { width: 390, height: 844 } } as const;
+const SIZES = { wide: { width: 880, height: 495 }, laptop: { width: 1366, height: 640 } } as const;
 
 /** What is wrong on the screen now (nothing = []). */
 const faults = (page: Page) =>

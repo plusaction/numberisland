@@ -55,12 +55,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
   },
 };
 
-/** Phones/tablets (coarse pointer): lower pixel ratio cap and start one tier lower (thermals, battery). */
-export const isMobile = (): boolean => globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
-export const MOBILE_DPR_CAP = 1.25;
-
-export function initialTier(backend: Backend, mobile = false): Tier {
-  if (mobile) return 'balanced';
+export function initialTier(backend: Backend): Tier {
   return backend === 'webgpu' ? 'high' : 'balanced';
 }
 
@@ -118,7 +113,6 @@ export function createGovernor(
   backend: Backend,
   start?: Tier,
   locked = false,
-  mobile = false,
   maxed?: Tier,
 ): QualityGovernor {
   let ema = 16.7;
@@ -163,7 +157,7 @@ export function createGovernor(
     return changed(TIERS[idx - 1] as Tier);
   };
   const gov: QualityGovernor = {
-    tier: start ?? initialTier(backend, mobile),
+    tier: start ?? initialTier(backend),
     locked,
     get cap() {
       return TIERS[cap] as Tier;
