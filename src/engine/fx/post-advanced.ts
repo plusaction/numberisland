@@ -61,7 +61,7 @@ function graded(c: Node<'vec3'>): Node<'vec3'> {
   const base = mix(deep, c, smoothstep(1.05, 1.7, lum));
   return saturation(
     base.mul(mix(vec3(0.98, 0.97, 1.06), vec3(1.025, 1.005, 0.965), smoothstep(0.04, 0.7, lum))),
-    1.12,
+    1.06,
   );
 }
 

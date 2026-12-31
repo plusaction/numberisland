@@ -234,7 +234,7 @@ export function baseDiorama(color: string = PALETTE.sand, radius = 7, floor: Dio
 const SEA_Y = -0.8;
 const BEACH_Y = -0.1;
 /** How far the edge of a play top lies from its middle, by the angle round it (its shape, see `mapDiorama`). */
-function outlineOf(shape: GroundShape, r: number): Outline {
+export function outlineOf(shape: GroundShape, r: number): Outline {
   switch (shape) {
     case 'round':
       return () => r;
