@@ -4555,4 +4555,10 @@
     transform-origin: 0 100%;
     scale: 0.8;
   }
+  /* the bee's first flower stands in that corner: there the card hangs under the dots, in the empty sky */
+  .stage-hud[data-stage="bee"] > :is(.feedback, .feedback-rest) {
+    top: 4.4rem;
+    bottom: auto;
+    transform-origin: 0 0;
+  }
 }
