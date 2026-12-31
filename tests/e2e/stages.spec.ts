@@ -81,7 +81,7 @@ for (const stage of [
     // the stage's own code chunk is fetched on demand: CPU-rendered CI needs more than the default 5 s here
     await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', stage, { timeout: 30_000 });
     // tutorial: wordless ghost hand, skippable (P4, SPEC §11)
-    await expect(page.getByTestId('tutorial')).toBeVisible();
+    await expect(page.getByTestId('tutorial')).toBeVisible({ timeout: 30_000 });
     // skip it; on a slow software-GL run the two demo loops may already have ended by the time the click lands
     await page
       .getByTestId('skip-tutorial')
@@ -217,7 +217,7 @@ test('[G7] tutorial plays to the end by itself and unlocks input (no skip)', asy
   await throughPlacement(page);
   await page.getByTestId('start').click();
   await page.getByTestId('go').click();
-  await expect(page.getByTestId('tutorial')).toBeVisible();
+  await expect(page.getByTestId('tutorial')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('tutorial')).toHaveCount(0, { timeout: 60_000 });
   const locked = await page.evaluate(
     () => (globalThis as { __stage?: { runtime: { locked: boolean } } }).__stage?.runtime.locked,
