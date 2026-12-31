@@ -416,7 +416,8 @@ test('[F7] 단추는 가리키면·누르면 모양이 바뀌고, 키보드가 �
       await page.waitForTimeout(200);
       const down = await lookOf(key);
       if (JSON.stringify(down) === JSON.stringify(over)) bad.push(`${screen} ${id}: 눌러도 그대로`);
-      await page.screenshot({ path: `${OUT}/state-${screen}-pressed.png` });
+      // the grown-up door opens after three seconds under the finger: on a busy computer a photo takes longer
+      if (!id.includes('parent-gate')) await page.screenshot({ path: `${OUT}/state-${screen}-pressed.png` });
       await page.mouse.move(2, 490); // let go elsewhere: nothing is chosen
       await page.mouse.up();
       // the keyboard's way in: Tab first, so the ring counts as asked for
