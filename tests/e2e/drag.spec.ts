@@ -123,7 +123,10 @@ test('[V3.1 2.3] 로켓: 손잡이를 당겨 놓고, 덜 당기면 그대로, �
     return p.cards.find((c: { value: number }) => c.value === p.from - p.pad).id as number;
   };
   const top = await spot(page, LEVER);
-  await carry(page, top, { x: top.x, y: top.y + 30 });
+  // half the way to the first stop (three or four of them stand there) is no answer yet
+  const cards = (await raw(page)).puzzle.cards as { id: number; value: number }[];
+  const near = await spot(page, cards.reduce((a, b) => (b.value < a.value ? b : a)).id);
+  await carry(page, top, { x: top.x, y: (top.y + near.y) / 2 });
   await page.waitForTimeout(500);
   expect((await raw(page)).phase).toBe('play');
   let to = await spot(page, await right());

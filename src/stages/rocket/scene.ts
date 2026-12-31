@@ -57,6 +57,8 @@ const STOPS_FOUR = [3.98, 2.86, 1.74, 0.62];
 /** The handle clicks into a stop from this near. */
 const STOP_REACH = 0.62;
 const REACH_FOUR = 0.46;
+/** A shorter tug than this is no answer, however many stops there are: the handle springs back. */
+const TUG = 0.53;
 /** Boards on a lever with four stops are this much smaller. */
 const FOUR = 0.82;
 const CARD_COLORS = ['#ff9fc5', '#ffd23f', '#7fe0c0', '#b9a6f2'];
@@ -182,6 +184,7 @@ export function createRocketScene(world: RenderWorld, ctx: StageCtx): StageScene
   /** The stop the handle is in, or null above the first one. */
   const stopAt = (y: number): CardView | null => {
     let best: CardView | null = null;
+    if (y > LEVER_TOP - TUG) return best;
     for (const c of cards.values())
       if (
         c.g.visible &&
