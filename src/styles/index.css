@@ -3100,19 +3100,28 @@
     background: #ffd45e;
   }
   /* a low window: a tall tree (five rows) keeps its fruit in the crown, off the trunk */
-  @media (max-height: 540px) {
+  @media (max-height: 920px) {
     .tree-view[data-rows="5"] > svg {
-      max-height: 72dvh;
+      max-height: 65dvh;
     }
     .tree-view[data-rows="5"] .growth-icon {
-      width: 2.4rem;
-      height: 2.4rem;
+      width: 2.6rem;
+      height: 2.6rem;
     }
     .tree-view[data-rows="5"] .tree-name {
       line-height: 1.2;
     }
     .tree-view[data-rows="5"] .tree-spot {
       padding: 0;
+    }
+  }
+  @media (max-height: 620px) {
+    .tree-view[data-rows="5"] > svg {
+      max-height: max(68dvh, 22.8rem);
+    }
+    .tree-view[data-rows="5"] .growth-icon {
+      width: 2.4rem;
+      height: 2.4rem;
     }
   }
   .tree-say > span {
