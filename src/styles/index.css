@@ -1823,7 +1823,7 @@
     scale: 0.78;
   }
   /* boards that reach into the corner: the card comes in at its resting size, so no digit is ever under it */
-  .stage-hud:is([data-stage="bubble"], [data-stage="submarine"]) > .feedback {
+  .stage-hud:is([data-stage="bubble"], [data-stage="submarine"], [data-stage="frog"]) > .feedback {
     scale: 0.78;
   }
   .hint-panel {
