@@ -381,6 +381,16 @@ describe('[P4] a tab of the older version is still open on the day of an update 
     b.earn(1);
     await b.saver.flush();
     expect((await disk(id)).economy.coins).toBe(193);
+
+    // a file loaded by a grown-up takes the whole place: what was left beside the old one is not added to it
+    await as(PROFILE_VERSION + 1);
+    await earn(30);
+    await as(PROFILE_VERSION);
+    const file = { ...(await disk(id)), economy: { ...p.economy, coins: 500 } };
+    await db.putProfile(file);
+    expect((await disk(id)).economy.coins).toBe(500);
+    await db.putProfile(file, file);
+    expect((await disk(id)).economy.coins).toBe(500);
     raw.close();
   });
 });

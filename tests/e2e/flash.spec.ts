@@ -100,7 +100,7 @@ for (const isl of ISLAND_IDS)
     for (const stage of ISLAND_STAGES[isl]) {
       const r = await playAndWatch(page, stage, 12_000);
       report[stage] = r;
-      expect(r.fps, `${stage}: enough samples to see a 3 Hz flash`).toBeGreaterThanOrEqual(6);
+      expect(r.fps, `${stage}: enough samples to see a 3 Hz flash`).toBeGreaterThanOrEqual(10);
       for (const w of r.worst) expect(w, `${stage} flashes in one second`).toBeLessThanOrEqual(3);
       await page.goto('/?renderer=webgl');
       await expect(page.getByTestId('hub')).toBeVisible({ timeout: 30_000 });
@@ -123,7 +123,7 @@ test('[A3] [S2] 세리머니 4종: 저마다 다른 장면, 3초 안에 스스�
     await expect(page.getByTestId('ceremony')).toHaveAttribute('data-kind', kind);
     const r = await seen;
     report[kind] = r;
-    expect(r.fps, `${kind}: enough samples to see a 3 Hz flash`).toBeGreaterThanOrEqual(6);
+    expect(r.fps, `${kind}: enough samples to see a 3 Hz flash`).toBeGreaterThanOrEqual(10);
     for (const w of r.worst) expect(w, `${kind} flashes in one second`).toBeLessThanOrEqual(1);
     await expect(page.getByTestId('ceremony')).toHaveCount(0, { timeout: 10_000 });
     await expect(page.getByTestId(kind === 'evolve' ? 'hub' : 'result')).toBeVisible();

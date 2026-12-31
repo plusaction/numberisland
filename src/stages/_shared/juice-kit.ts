@@ -104,19 +104,30 @@ export function viewLean(ctx: StageCtx, cam: PerspectiveCamera) {
   const spring = new Spring(0, 150, 15);
   const on = !ctx.reducedMotion && ctx.shakeIntensity > 0;
   let off = 1;
-  let set = Number.NaN;
-  return (state: Counted, prev: Counted | null, dt: number) => {
-    if (!on) return;
-    if (prev && state.core.correct > prev.core.correct)
-      spring.impulse((LEAN_GOOD + LEAN_STREAK * Math.min(4, state.core.streak ?? 0)) * ctx.shakeIntensity);
-    if (prev && state.core.wrong > prev.core.wrong) spring.impulse(LEAN_BAD * ctx.shakeIntensity);
-    if (spring.settled && off === 1) return;
-    // a zoom set by someone else (a resize) is the new rest
-    const rest = cam.zoom === set ? cam.zoom / off : cam.zoom;
-    off = 1 + spring.update(Math.min(dt, 1 / 30));
-    if (spring.settled) off = 1;
-    cam.zoom = off === 1 ? rest : rest * off;
-    set = cam.zoom;
+  /**
+   * Only the finished projection is scaled, never `cam.zoom`: seven games fit their camera to the zoom and pulled
+   * back against every lean, and a zoom left behind by leaving mid-lean added up from game to game.
+   */
+  const rest = () => {
+    if (off === 1) return;
+    off = 1;
     cam.updateProjectionMatrix();
+  };
+  return {
+    /** Before the scene is moved: the camera as it stands, for everything that measures by it. */
+    rest,
+    /** After it: this picture's lean. */
+    lean(state: Counted, prev: Counted | null, dt: number) {
+      if (!on) return;
+      if (prev && state.core.correct > prev.core.correct)
+        spring.impulse((LEAN_GOOD + LEAN_STREAK * Math.min(4, state.core.streak ?? 0)) * ctx.shakeIntensity);
+      if (prev && state.core.wrong > prev.core.wrong) spring.impulse(LEAN_BAD * ctx.shakeIntensity);
+      if (spring.settled) return;
+      off = 1 + spring.update(Math.min(dt, 1 / 30));
+      const m = cam.projectionMatrix.elements;
+      m[0] *= off;
+      m[5] *= off;
+      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    },
   };
 }

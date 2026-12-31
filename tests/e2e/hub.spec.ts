@@ -615,7 +615,9 @@ test('[V2 R2] three hard rounds → "한 단계 쉽게?" offer; yes lowers the s
     page.evaluate(() => (globalThis as unknown as S).__store.getState().profile.settings.numberStep);
   await offer(3);
   await expect(page.getByTestId('step-down')).toBeVisible();
-  await page.getByTestId('step-down-no').click();
+  // over a card the space bar is the card's key again, not a jump (D153)
+  await page.getByTestId('step-down-no').focus();
+  await page.keyboard.press('Space');
   await expect(page.getByTestId('step-down')).toHaveCount(0);
   expect(await step()).toBe(3);
   await offer(3);

@@ -288,13 +288,13 @@ export function woodMaterial(
     m.userData.lowColor = new Color(hex).getHex();
     const p = positionLocal;
     const n = texture(noiseTexture(), vec2(p.x.add(p.z).mul(0.35), p.y.mul(2.5))).g;
-    const rings = sin(p.x.mul(7).add(p.z.mul(3)).add(n.mul(9)))
+    const rings = sin(p.x.mul(7).add(p.z.mul(3)).add(n.mul(6)))
       .mul(0.5)
       .add(0.5);
     // the colour is a material uniform, not a shader constant: one compiled shader serves every colour
     m.color.set(hex);
     const base = materialColor;
-    m.colorNode = base.mul(mix(float(0.78), float(1.08), rings.mul(rings)));
+    m.colorNode = base.mul(mix(float(0.89), float(1.05), rings));
     m.roughnessNode = mix(float(roughness * 0.7), float(roughness * 1.25), rings);
     m.normalNode = grainy(vec2(p.x.add(p.z).mul(0.7), p.y.mul(0.12)), 0.08, 0.1);
     return m;

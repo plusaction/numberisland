@@ -228,7 +228,9 @@ export function createElevatorScene(
     const ks = keys(p);
     const cols = p.places.length;
     // a key is as wide as its number: "+1000" and "+100" never touch
-    const wides = p.places.map((v) => Math.max(1.08, badgeWidth(String(v).length + 1, 0.49) + 0.08));
+    // (in a low, wide window the numbers are drawn larger for their keys, and there is room beside the tower)
+    const roomy = world.camera.aspect > 1.9 ? 1.17 : 1;
+    const wides = p.places.map((v) => Math.max(1.08, badgeWidth(String(v).length + 1, 0.49) + 0.08) * roomy);
     const all = wides.reduce((a, b) => a + b, 0);
     ks.forEach((k, i) => {
       const g = new Group();

@@ -129,6 +129,18 @@ function treeLine(growth: string): string {
   return best > 0 ? `${name} ${n}` : name;
 }
 
+/** The space bar jumps on the island; a sheet or a card over it gets the key back for its buttons (D153). */
+function SpaceJumps({ input, on }: { input: { spacePlays: boolean } | undefined; on: boolean }) {
+  useEffect(() => {
+    if (!input) return;
+    input.spacePlays = on;
+    return () => {
+      input.spacePlays = false;
+    };
+  }, [input, on]);
+  return null;
+}
+
 export function HubScreen({
   store,
   db,
@@ -277,14 +289,6 @@ export function HubScreen({
   treeRef.current = openTree;
   const boatRef = useRef(boat);
   boatRef.current = boat;
-  // the space bar jumps here; a sheet over the island gets it back for its buttons
-  useEffect(() => {
-    if (!api) return;
-    api.input.spacePlays = !sheet;
-    return () => {
-      api.input.spacePlays = false;
-    };
-  }, [api, sheet]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the scene is rebuilt when the island changes
   useEffect(() => {
     if (!api) return;
@@ -427,6 +431,8 @@ export function HubScreen({
   const next = NEXT_ISLAND[island];
   const boatTo = calm && next && !profile[next.seen] && islandOpen(profile, next.to) ? next : null;
   const fest = calm && !boatTo && !festLater ? festivalDue(profile, island) : null;
+  /** A card with keys of its own is up. */
+  const card = !!(rest || easier || boatTo || fest || (present && calm));
   const openFestival = () => {
     const p = store.getState().profile;
     if (!p) return;
@@ -835,6 +841,7 @@ export function HubScreen({
         </section>
       )}
 
+      <SpaceJumps input={api?.input} on={!sheet && !card} />
       {!walked && !sheet && <WalkHint />}
       <nav className="sr-only" aria-label={ko.hub.regions}>
         {ISLAND_STAGES[island].map((s) => (

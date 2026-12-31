@@ -4480,6 +4480,12 @@
     max-width: 30vw;
     bottom: 6.6rem;
   }
+  /* beside the hand of cards, never over the first one */
+  .stage-hud[data-stage="cardbattle"] > .say-bubble {
+    max-width: 29vw;
+    bottom: 1rem;
+    font-size: 1.2rem;
+  }
   .stage-hud[data-stage="elevator"] > .hud-goal {
     translate: 1.6rem 0;
   }
@@ -4488,7 +4494,7 @@
  * Low, wide windows (v4.1): the goal stands in the free end of the top row, not in a second row under it. There it
  * lay over the numbers of the play field — the cameras keep the top quarter free, and two rows took a third.
  */
-@media (max-height: 680px) and (min-width: 700px) and (orientation: landscape) {
+@media (max-height: 760px) and (min-width: 700px) and (orientation: landscape) {
   .stage-hud:not([data-stage="race"]) > .hud-goal {
     top: 0.6rem;
     left: 24.5rem;
@@ -4514,7 +4520,7 @@
   }
 }
 /* wide enough on both sides: the goal keeps to the middle of the window, over the play field */
-@media (max-height: 680px) and (min-width: 1120px) and (orientation: landscape) {
+@media (max-height: 760px) and (min-width: 1120px) and (orientation: landscape) {
   .stage-hud:not([data-stage="race"]) > .hud-goal {
     right: 24.5rem;
     max-width: calc(100vw - 49rem);

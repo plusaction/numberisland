@@ -283,13 +283,16 @@ export function stepQuestion(
  * last of eight, never the extra one (the 4th, v4.1), and never right after a miss.
  * The question still comes from the step's own sources, so the term and the size of the numbers stay.
  */
-export const weakTurn = (core: Partial<Pick<RoundCore, 'weak' | 'index' | 'missRun'>>): Weakness | null =>
-  core.weak &&
-  (core.missRun ?? 0) === 0 &&
-  (core.index ?? 0) < 6 &&
-  (core.index ?? 0) % BALANCE.weakness.every === BALANCE.weakness.every - 1
-    ? core.weak
-    : null;
+export const weakTurn = (
+  core: Partial<Pick<RoundCore, 'weak' | 'index' | 'missRun' | 'stage'>>,
+): Weakness | null => {
+  const { weak, index = 0 } = core;
+  if (!weak || (core.missRun ?? 0) > 0) return null;
+  // the pizza shop's odd orders are always sums and its even ones always take away: the slip's own kind of order
+  if (core.stage === 'pizza') return index === (weak.op === '-' ? 3 : 2) ? weak : null;
+  const { every } = BALANCE.weakness;
+  return index < 6 && index % every === every - 1 ? weak : null;
+};
 
 /**
  * 7.5: a grade-2 step's sources without the levels above the grown-up's term (no term → all of them).

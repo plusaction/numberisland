@@ -103,8 +103,14 @@ describe('[E] quality follows late pictures, at a quiet moment, and is remembere
     const g = createGovernor('webgpu', 'high');
     for (let i = 0; g.sharp === 1 && i < 900; i++) g.sample(stutter(i));
     for (let i = 0; i < 9000; i++) expect(g.sample(8)).toBeNull();
+    expect(g.sharp).toBeLessThan(1);
+    // a long even stretch: sharp again when the screen changes, but only once
     expect(g.settle()).toBeNull();
     expect(g.tier).toBe('high');
+    expect(g.sharp).toBe(1);
+    for (let i = 0; g.sharp === 1 && i < 900; i++) g.sample(stutter(i));
+    for (let i = 0; i < 9000; i++) g.sample(8);
+    g.settle();
     expect(g.sharp).toBeLessThan(1);
   });
 
@@ -113,12 +119,14 @@ describe('[E] quality follows late pictures, at a quiet moment, and is remembere
     for (let i = 0; i < 6000; i++) expect(g.sample(i % 90 === 0 ? 60 : 16.7)).toBeNull();
   });
 
-  it('waits while the child walks, unless it is very slow already', () => {
+  it('while something moves only the sharpness may change, unless it is very slow already', () => {
     const g = createGovernor('webgpu', 'high');
-    for (let i = 0; i < 2000; i++) expect(g.sample(stutter(i), false)).toBeNull();
-    expect(g.sharp).toBe(1);
-    expect(g.sample(16.7, true)).toBeNull();
-    expect(g.sharp).toBeLessThan(1); // a quiet moment: softer
+    for (let i = 0; i < 3000; i++) expect(g.sample(stutter(i), false)).toBeNull();
+    expect(g.sharp).toBeLessThan(1); // no shader is made for that
+    expect(g.tier).toBe('high');
+    let quiet: string | null = null;
+    for (let i = 0; i < 60 && !quiet; i++) quiet = g.sample(stutter(i), true);
+    expect(quiet).toBe('balanced'); // a quiet moment
     const slow = createGovernor('webgpu', 'high');
     let t: string | null = null;
     for (let i = 0; i < 100 && !t; i++) t = slow.sample(60, false);

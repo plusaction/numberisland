@@ -85,7 +85,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       world.particles.emit('sparkle', { x: at.x, y: at.y + 0.15, z: at.z }, 5);
     },
   });
-  const lean = viewLean(ctx, world.camera);
+  const view = viewLean(ctx, world.camera);
   const show = streakShow({
     root: world.scene,
     camera: world.camera,
@@ -305,6 +305,7 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
       setPreview(null);
       toys.before();
       show.dispose();
+      view.rest();
       scene.dispose();
       subs.clear();
     },
@@ -314,9 +315,10 @@ export function createStageRuntime<S extends { phase: string; core: RoundCore },
   let pruneAge = 1;
   const draw = (dt: number) => {
     toys.before();
+    view.rest();
     if (pulse) pulse.obj.scale.divideScalar(pulse.k);
     scene.sync(state, prev, dt);
-    lean(state, prev, dt);
+    view.lean(state, prev, dt);
     const level = prev ? showLevel(prev.core.streak, state.core.streak) : 0;
     if (level) show.start(level);
     show.update(dt);

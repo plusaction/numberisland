@@ -128,12 +128,17 @@ export function createGovernor(
   /** After a change, and while a new scene settles, nothing is counted. */
   let cooldown = 0;
   let sharp = 1;
+  /** How long the softer picture has been even, and whether full sharpness was tried again. */
+  let evenFor = 0;
+  let retried = false;
   const top = TIERS.indexOf(maxTier(backend));
   /** Tiers that were too slow are out of reach for good (kept over a reload, too). */
   let cap = Math.min(top, maxed ? TIERS.indexOf(maxed) : top);
   const changed = (t: Tier) => {
     gov.tier = t;
     sharp = 1;
+    retried = false;
+    evenFor = 0;
     ema = 16.7;
     late = 0;
     slowFor = 0;
@@ -146,6 +151,7 @@ export function createGovernor(
     if (slowFor <= 2000) return null;
     if (sharp === 1 && ema <= VERY_SLOW_MS) {
       sharp = SOFT;
+      evenFor = 0;
       ema = 16.7;
       late = 0;
       slowFor = 0;
@@ -180,13 +186,22 @@ export function createGovernor(
         slowFor = 0;
         fastFor = ema < 12 ? fastFor + frameMs : 0;
       }
-      return calm || ema > VERY_SLOW_MS ? down() : null;
+      evenFor = ema < 18 && late < 0.02 ? evenFor + frameMs : 0;
+      // softer makes no shader, so it need not wait for a quiet moment; a lower tier does
+      return calm || sharp === 1 || ema > VERY_SLOW_MS ? down() : null;
     },
     settle() {
       if (gov.locked || cooldown > 0) return null;
       const idx = TIERS.indexOf(gov.tier);
       const lower = down();
       if (lower) return lower;
+      // a slow minute that is over (another program was busy): sharp again, once
+      if (sharp < 1 && !retried && evenFor > 20_000) {
+        sharp = 1;
+        retried = true;
+        cooldown = 1500;
+        return null;
+      }
       return fastFor > 6000 && idx < cap && sharp === 1 ? changed(TIERS[idx + 1] as Tier) : null;
     },
     rest(ms) {

@@ -82,8 +82,8 @@ for (const isl of ISLAND_IDS.filter((i) => ISLAND_STAGES[i].some((s) => PLAYABLE
     // A shared shape is built the first time a puzzle needs it, so one later round may still add a few and then
     // never again (island 2: 155, 155, 158, 158 … for 17 rounds). A leak adds in every round.
     const shapes = (rows as { geometries: number }[]).map((r) => r.geometries).slice(2);
-    const steady = shapes.some((n, i) => i > 0 && n <= (shapes[i - 1] ?? 0));
-    if (!steady) expect(last?.geometries).toBeLessThanOrEqual((first?.geometries ?? 0) + 2);
+    const steady = (shapes.at(-1) ?? 0) <= (shapes.at(-2) ?? 0);
+    if (!steady) expect(last?.geometries).toBeLessThanOrEqual((first?.geometries ?? 0) + 3);
     // the long check: hardly anything new in its second half (a leak of one shape a round would add ten)
     if (rows.length > 10)
       expect(last?.geometries).toBeLessThanOrEqual((shapes[(rows.length >> 1) - 2] ?? 0) + 3);

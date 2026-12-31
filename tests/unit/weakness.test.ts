@@ -6,6 +6,7 @@ import type { MisconceptionTag, Question } from '../../src/domain/edu/types';
 import { aimsAt, invites, type Weakness, weakSpot, workedOut } from '../../src/domain/edu/weakness';
 import type { AnswerLog } from '../../src/domain/profile';
 import { initRound, nextStageQuestion, recordAttempt, weakTurn } from '../../src/stages/_shared/round';
+import { roleOf } from '../../src/stages/pizza/rules';
 import { shoalModule } from '../../src/stages/shoal/index';
 import { initShoal, stepShoal } from '../../src/stages/shoal/rules';
 
@@ -127,6 +128,14 @@ describe('[v4.0] 자주 하는 실수', () => {
       return hit / all;
     };
     for (const step of [2, 3] as const) expect(share(weak, step)).toBeGreaterThan(share(null, step) + 0.08);
+  });
+
+  it('the pizza shop asks for a take-away slip at a take-away order, for a sum slip at a sum', () => {
+    const at = (weak: Weakness) =>
+      [0, 1, 2, 3, 4].filter((index) => weakTurn({ stage: 'pizza', weak, index }));
+    expect(at({ tag: 'BORROW_REVERSED', op: '-' })).toEqual([3]);
+    expect(at({ tag: 'CARRY_FORGOTTEN', op: '+' })).toEqual([2]);
+    expect([2, 3].map(roleOf)).toEqual(['bake', 'pack']);
   });
 
   it('after a miss it waits: the next one is not the hard one again', () => {

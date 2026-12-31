@@ -150,7 +150,7 @@ const LOOK: Record<IslandId, { sand: string; grass: string; crown: string; house
   1: { sand: PALETTE.sand, grass: '#7cc96f', crown: '#5fb86c', houses: true },
   2: { sand: '#ffe0ef', grass: '#9fe3c4', crown: '#ffb3d1', houses: false },
   3: { sand: '#f3f0ff', grass: '#bfe6a8', crown: '#ffd27a', houses: false },
-  4: { sand: '#eccb8c', grass: '#f3cf8a', crown: '#ff9fb8', houses: false },
+  4: { sand: '#fbe3b4', grass: '#f3cf8a', crown: '#ff9fb8', houses: false },
 };
 
 export interface IslandOptions {

@@ -211,7 +211,8 @@ function idbStore(db: IDBPDatabase): Store {
         keptKey(p.id),
       );
       // added just now; what cannot be read here waits for a version that can
-      if (now && base && left.length)
+      // (a loaded file takes the whole place: what was left beside the old one goes with it, not into the new one)
+      if ((now || !base) && left.length)
         await copies.put(
           left.map((l) => (readable(l.mine) ? { ...l, taken: l.mine } : l)),
           leftKey(p.id),
