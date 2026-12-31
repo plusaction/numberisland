@@ -61,6 +61,7 @@ import { portalModel } from './portal-models';
 import { openSea, SAND_FROM, SEA_Y, sailBoat } from './sea';
 import type { Fireworks, SeasonDress } from './season';
 import { DECOR_SIZE, DECOR_SPOT, FAVOR_SPOT } from './spots';
+import type { Treats } from './treats';
 import { numberTree } from './tree';
 import type { Village } from './village';
 
@@ -172,6 +173,8 @@ export interface IslandOptions {
   busy?(): boolean;
   /** The friend jumped or landed. */
   onJump?(landed: boolean): void;
+  /** The friend took a bite of its snack (`last`: down it went). */
+  onBite?(last: boolean): void;
   onEnter(stage: StageId): void;
   /** The monster friend was tapped (hub: feed it). */
   onFriend?(): void;
@@ -185,8 +188,8 @@ export interface IslandMeta {
   stars: Partial<Record<StageId, number>>;
   /** How many of this island's ten decorations are open. */
   decor: number;
-  /** 0 baby, 1 child, 2 grown. */
-  friendStage: 0 | 1 | 2;
+  /** How many snacks the friend ate: its size, colour and what it wears follow from it. */
+  fed: number;
   /** The festival outfit the island wears (V3 3.5), or null for its own look. */
   season: SeasonId | null;
   /** The friends' favours: how many were thanked for, and whether the current one waits for its thanks (v4.0). */
@@ -205,8 +208,8 @@ export interface IslandController extends SceneController {
   setGrowth(stages: readonly number[]): void;
   /** Hub: show earned stars, decorations and the friend's size (new decorations pop in with sparkles). */
   setMeta(meta: IslandMeta): void;
-  /** Hub: the friend got a snack. */
-  feed(): void;
+  /** Hub: the friend eats the snack that makes it this many. */
+  feed(fed: number): void;
   /** Hub: fireworks over the island (a number festival opens, V3 3.5). */
   festival(): void;
   /** The island's fifth favour is done: the view goes up, everyone dances, fireworks (v4.0). */
@@ -216,6 +219,9 @@ export interface IslandController extends SceneController {
   portalScreenPos(stage: StageId): { x: number; y: number };
   /** Where the friend is and what it stands beside (tests). */
   hero(): {
+    /** How big it is, and its colour (they follow what it ate). */
+    size: number;
+    coat: string;
     x: number;
     z: number;
     place: PlaceId | null;
@@ -674,6 +680,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
   let fire: Fireworks | null = null;
   let lastMeta: IslandMeta | null = null;
   let askedVillage = false;
+  let treats: Treats | null = null;
+  let askedTreats: Promise<void> | null = null;
   /** Fetched parts that belong in the first picture. */
   const arriving: Promise<unknown>[] = [];
   const askerAt = new Vector3();
@@ -781,6 +789,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         walking: hero.state.path.length > 0 || hero.state.speed > 0.1,
         cutOff: hero.cutOff(),
         air: hero.air,
+        size: friend.group.scale.x,
+        coat: friend.look.skin.getHexString(),
         things: obstacles,
       },
     setGrowth: (stages) => growth.set(stages),
@@ -827,7 +837,23 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
           }),
         );
       }
-      hero?.size([0.75, 0.92, 1.1][meta.friendStage] ?? 0.75);
+      if (treats) treats.set(meta.fed);
+      else if (hero) {
+        askedTreats ??= retryImport(() => import('./treats')).then((mod) => {
+          if (gone) return;
+          treats = mod.createTreats({
+            friend,
+            calm: opts.reducedMotion,
+            prepare: (g) => void world.prepare(g),
+            bite: (last) => opts.onBite?.(last),
+            sparkle: (high, n) =>
+              world.particles.emit('sparkle', friend.group.position.clone().setY(high + 0.4), n),
+          });
+          treats.set(lastMeta?.fed ?? 0);
+          hero.size(treats.size());
+        });
+        arriving.push(askedTreats);
+      }
       arriving.push(wear(meta.season));
     },
     party() {
@@ -858,9 +884,8 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
         });
       });
     },
-    feed() {
-      friend.cheer(true);
-      world.particles.emit('sparkle', friend.group.position.clone().setY(1.6), 24);
+    feed(fed) {
+      treats?.feed(fed);
     },
     portalScreenPos(stage) {
       const p = (portals.get(stage)?.pos ?? new Vector3()).clone().setY(1.6).project(world.camera);
@@ -920,6 +945,15 @@ export function createIsland(world: RenderWorld, opts: IslandOptions): IslandCon
           world.camera.position.x - friend.group.position.x,
           world.camera.position.z - friend.group.position.z,
         );
+      }
+      if (treats && hero) {
+        treats.update(dt);
+        hero.size(treats.size());
+        // while it eats it turns to the child, unless it walks off with its mouth full
+        const turn = treats.facing * (hero.state.speed > 0.1 ? 0 : 1);
+        const g = friend.group;
+        const to = Math.atan2(camPos.x - g.position.x, camPos.z - g.position.z) - g.rotation.y;
+        g.rotation.y += Math.atan2(Math.sin(to), Math.cos(to)) * turn;
       }
       friend.update(dt, t, opts.reducedMotion);
       if (hero) {

@@ -33,6 +33,8 @@ export type SfxId =
   | 'gift'
   | 'merge'
   | 'pop'
+  | 'bite'
+  | 'gulp'
   | 'slime.split'
   | 'slime.squish'
   | 'slime.grab'
@@ -176,6 +178,18 @@ export const SFX: Record<SfxId, Note[]> = {
     { at: 0.2, freq: E5 * 2, dur: 0.3, wave: 'sine', gain: 0.25 },
   ],
   merge: [{ at: 0, freq: 220, to: 660, dur: 0.25, wave: 'sine', gain: 0.3 }],
+  // a crisp bite into a fruit
+  bite: [
+    { at: 0, freq: 2600, dur: 0.05, wave: 'sine', gain: 0.2, noise: true },
+    { at: 0.03, freq: 1300, dur: 0.07, wave: 'sine', gain: 0.16, noise: true },
+    { at: 0, freq: 240, to: 150, dur: 0.07, wave: 'triangle', gain: 0.16 },
+  ],
+  // down it goes, and it liked it
+  gulp: [
+    { at: 0, freq: 260, to: 520, dur: 0.11, wave: 'sine', gain: 0.3 },
+    { at: 0.14, freq: C5, dur: 0.12, wave: 'triangle', gain: 0.18 },
+    { at: 0.24, freq: G5, dur: 0.24, wave: 'triangle', gain: 0.2 },
+  ],
   pop: [{ at: 0, freq: 700, to: 200, dur: 0.09, wave: 'sine', gain: 0.3 }],
   // wet "blorp-squelch": falling blob + filtered wet noise + rubbery rebound + two little bubble pops
   'slime.squish': [

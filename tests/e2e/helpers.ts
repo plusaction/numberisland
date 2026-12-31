@@ -160,5 +160,9 @@ export async function showCeremony(page: Page, kind: 'first' | 'course' | 'recor
       },
     });
   }, kind);
-  if (kind === 'evolve') await page.getByTestId('feed').click();
+  if (kind === 'evolve') {
+    // it eats first (about three seconds), then it grows up
+    await page.getByTestId('feed').click();
+    await page.getByTestId('ceremony').waitFor({ timeout: 20_000 });
+  }
 }

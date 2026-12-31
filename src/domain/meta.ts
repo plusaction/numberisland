@@ -96,6 +96,24 @@ export const snacksLeft = (p: Pick<Profile, 'economy' | 'friendFed'>) =>
 export function friendStage(fed: number): 0 | 1 | 2 {
   return fed >= BALANCE.evolution.stage3 ? 2 : fed >= BALANCE.evolution.stage2 ? 1 : 0;
 }
+/** How big it is: a little more with every snack until it is grown. */
+export function friendSize(fed: number): number {
+  const { stage2, stage3 } = BALANCE.evolution;
+  if (fed >= stage3) return 1.1;
+  return fed < stage2 ? 0.75 + (0.17 * fed) / stage2 : 0.92 + (0.18 * (fed - stage2)) / (stage3 - stage2);
+}
+/** What the n-th snack is (0-based): six fruits in a fixed turn, so every snack looks different from the last. */
+export const treatAt = (n: number): number => n % 6;
+/** How many things to wear it has. */
+export const friendWear = (fed: number): number => BALANCE.friendWear.filter((at) => fed >= at).length;
+/** The way to the next one: how many of its snacks are eaten; null when it has them all. */
+export function nextWear(fed: number): { have: number; need: number } | null {
+  const i = friendWear(fed);
+  const to = BALANCE.friendWear[i];
+  if (to === undefined) return null;
+  const from = BALANCE.friendWear[i - 1] ?? 0;
+  return { have: fed - from, need: to - from };
+}
 /** Feed one snack if there is one (returns the same profile otherwise). */
 export function feedFriend<P extends Pick<Profile, 'economy' | 'friendFed'>>(p: P): P {
   return snacksLeft(p) > 0 ? { ...p, friendFed: p.friendFed + 1 } : p;

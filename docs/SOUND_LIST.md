@@ -46,6 +46,7 @@
 | splash / reel | ③ 시그니처: 물방울·줄 감기 | ✅ |
 | reel.crank | ③ 릴 손잡이 한 바퀴: 점점 느려지는 래칫 딸깍 + 낮은 윙 소리 | ✅ |
 | snip / gift / fuse | ① 시그니처: 선 자르기·선물 변신·퓨즈 | ✅ |
+| bite / gulp | 섬에서 먹이 주기: 아삭 두 번, 꿀꺽 | ✅ |
 | merge / pop / slime.split | ④ 시그니처: 합체·톡·뺄셈 분리 | ✅ |
 | firework | 6+7=13 숨은 폭죽 | ✅ |
 | levelup | 새 코스 세리머니 | ✅ |

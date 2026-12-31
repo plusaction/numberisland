@@ -192,7 +192,18 @@ test('[R2] long game on the island: badges, snack feeding (never below zero), to
   });
   await expect(feed).toHaveAttribute('data-snacks', '2');
   await feed.click();
+  await expect(page.getByTestId('hub-note')).toContainText('냠냠');
   await expect(feed).toHaveAttribute('data-snacks', '1');
+  // it is a little bigger and has its fruit's colour, and stays so (D157)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => (globalThis as unknown as { __hub(): { size: number; coat: string } }).__hub().coat,
+        ),
+      { timeout: 60_000 },
+    )
+    .toBe('ff6f91');
   await feed.click();
   await expect(feed).toHaveCount(0);
   expect(await fed()).toBe(2);

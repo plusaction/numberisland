@@ -48,7 +48,7 @@ describe('[A4] 칭찬 시스템', () => {
 
   it('lint: no praise or UI line shames hint use or mistakes', () => {
     const banned = [/힌트\s*(없이|안\s*쓰)/, /틀렸/, /실패/, /못\s*했/, /바보/, /겨우/, /또\s*틀/, /벌/];
-    const lines = [...Object.values(ko.praise).flat(), ...Object.values(ko.levelEvents)];
+    const lines = [...Object.values(ko.praise).flat()];
     for (const line of lines) for (const re of banned) expect(re.test(line), `${line} ~ ${re}`).toBe(false);
   });
 

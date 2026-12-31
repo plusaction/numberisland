@@ -15,6 +15,8 @@ export const BALANCE = {
   /** Winds of the reel after a right catch (taps, never timed); two fish on the line are heavier. */
   fishing: { reelWinds: 3, reelWindsPair: 5 },
   evolution: { stage2: 5, stage3: 12 },
+  /** Snacks at which the friend gets something new to wear, for good: heart, tail, stars, cape, flower, crown. */
+  friendWear: [2, 5, 8, 12, 18, 25],
   /** Coins ever earned that open the island decorations, in order (coins are never spent). */
   decorAt: [
     30, 90, 200, 380, 600, 850, 1150, 1500, 1900, 2350,

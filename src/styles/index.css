@@ -442,7 +442,7 @@
   /* how to walk: four keys in a cross and two words, gone after the first steps (v4.0) */
   .walk-hint {
     position: absolute;
-    left: min(42%, calc(100% - 40rem));
+    left: min(42%, calc(100% - 46rem));
     bottom: 1.4rem;
     translate: -50% 0;
     display: flex;
@@ -1039,6 +1039,22 @@
     text-wrap: balance;
     pointer-events: none;
     animation: hub-note-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .note-way {
+    display: flex;
+    justify-content: center;
+    gap: 0.35rem;
+    margin-top: 0.3rem;
+  }
+  .note-way i {
+    width: 0.95rem;
+    height: 0.95rem;
+    border: 2.5px solid var(--color-ink);
+    border-radius: 50%;
+    background: #fff;
+  }
+  .note-way i[data-on="true"] {
+    background: #ff8fab;
   }
   @keyframes hub-note-in {
     from {
