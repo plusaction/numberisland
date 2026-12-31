@@ -24,10 +24,11 @@ import {
 import type { Rng } from '../../domain/rng/rng';
 import { createRng } from '../../domain/rng/rng';
 import { createMeadow, type Meadow } from '../geo/meadow';
+import { bakeParts } from '../geo/merge';
 import { releaseTree } from '../geo/release';
 import { ball, disc } from '../geo/shapes';
 import type { Tier } from '../quality/quality';
-import { sandMaterial, toyMaterial } from '../tsl/materials';
+import { toyMaterial } from '../tsl/materials';
 
 const CANDY = ['#ff8fb8', '#ffd166', '#8ee6a8', '#7fd3f0', '#c7b3ff', '#ffffff'] as const;
 const RAINBOW = ['#ff6f91', '#ffc93c', '#7ee08a', '#2fb4cc', '#b9a6f2'] as const;
@@ -64,7 +65,7 @@ export interface RainbowDress {
 
 function islet(rng: Rng): Group {
   const g = new Group();
-  const sand = new Mesh(disc(1.1 + rng.float() * 0.6, 0.5, 24), sandMaterial('#ffe0ef'));
+  const sand = new Mesh(disc(1.1 + rng.float() * 0.6, 0.5, 24), toyMaterial('#ffe0ef', { finish: 'matte' }));
   sand.position.y = -0.2;
   g.add(sand);
   const trees = 1 + rng.int(0, 2);
@@ -83,7 +84,7 @@ function islet(rng: Rng): Group {
     puff.position.set(x, 0.95, z);
     g.add(trunk, puff);
   }
-  return g;
+  return bakeParts(g);
 }
 
 export function rainbowDress(o: RainbowDressOptions): RainbowDress {

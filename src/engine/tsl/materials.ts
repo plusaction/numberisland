@@ -690,10 +690,16 @@ export function waterMaterial(
     // far out (the open-sea ring) the grazing mirror of a pale sky used to pile up into a white band at the
     // horizon: there the surface turns a little matte and keeps more of its own deep blue (V3)
     const farOut = smoothstep(radius * 1.15, radius * 3.2, r);
-    m.roughnessNode = mix(float(0.04), float(0.6), foam).add(farOut.mul(0.35)).add(away.mul(0.14));
-    // tiny sparkling glints (sun on wave facets), strongest at grazing angles
+    // tiny sparkling glints (sun on wave facets), strongest at grazing angles. Far from the eye one facet is
+    // smaller than a pixel and the glints turned to white sand: there the open sea shines softly instead (v4.1)
+    const eye = cameraPosition.sub(positionWorld).length();
+    const close = opaque ? smoothstep(24, 9, eye) : float(1);
+    m.roughnessNode = mix(float(0.04), float(0.6), foam)
+      .add(farOut.mul(0.35))
+      .add(away.mul(0.14))
+      .add(close.oneMinus().mul(0.22));
     const sparkle = texture(noiseTexture(), scrollA.mul(6)).r.mul(texture(noiseTexture(), scrollB.mul(7)).r);
-    const glint = smoothstep(0.5, 0.75, sparkle).mul(float(1).sub(away).pow(2));
+    const glint = smoothstep(0.5, 0.75, sparkle).mul(float(1).sub(away).pow(2)).mul(close);
     // reflection: the sky (or, on high tiers, the live scene) mirrored by the rippled surface, strongest at
     // grazing angles (Fresnel), plus a sharp sun streak dancing on the wave facets
     const toEye = cameraPosition.sub(positionWorld).normalize();
@@ -707,7 +713,7 @@ export function waterMaterial(
       );
       reflected = mix(skyRefl, mirror.rgb, float(0.85));
     }
-    const sunStreak = refl.dot(waterSunDir).max(0).pow(220).mul(6);
+    const sunStreak = refl.dot(waterSunDir).max(0).pow(220).mul(close.mul(5).add(1));
     const reflectAmount = fresnel
       .mul(0.75)
       .add(0.08)
